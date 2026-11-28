@@ -3271,23 +3271,25 @@ Rock One Wild Tea Sanctuary Concierge Team
 
     // Summary statistics for Admin
     getStats() {
-        const boxBookings = this.state.bookings.filter(b => b.boxId && !b.type);
-        const productBookings = this.state.bookings.filter(b => b.type === 'product');
-        const tourBookings = this.state.bookings.filter(b => b.type === 'tour');
+        const boxBookings = (this.state.bookings || []).filter(b => b.boxId && !b.type);
+        const productBookings = (this.state.bookings || []).filter(b => b.type === 'product');
+        const tourBookings = (this.state.bookings || []).filter(b => b.type === 'tour');
+        const orders = this.state.orders || [];
         
         const boxSales = boxBookings.reduce((sum, b) => sum + (Number(b.price) || 0), 0);
         const productSales = productBookings.reduce((sum, b) => sum + (Number(b.price) || 0), 0);
+        const ordersSales = orders.reduce((sum, o) => sum + (Number(o.total_usd) || Number(o.totalPrice) || Number(o.amount) || 0), 0);
         const totalDeposits = tourBookings.reduce((sum, b) => sum + (Number(b.depositPaid) || 0), 0);
 
         return {
-            totalBookingsCount: this.state.bookings.length,
+            totalBookingsCount: (this.state.bookings || []).length + orders.length,
             boxBookingsCount: boxBookings.length,
             totalBoxesCount: this.state.boxes ? this.state.boxes.length : 10,
-            productBookingsCount: productBookings.length,
+            productBookingsCount: productBookings.length + orders.length,
             tourBookingsCount: tourBookings.length,
             inquiriesCount: (this.state.inquiries || []).length,
             availableBoxesCount: (this.state.boxes || []).filter(b => b.status === "Available").length,
-            revenue: (boxSales || 0) + (productSales || 0),
+            revenue: (boxSales || 0) + (productSales || 0) + (ordersSales || 0),
             tourRevenue: totalDeposits || 0
         };
     }

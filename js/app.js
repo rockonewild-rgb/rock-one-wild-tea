@@ -399,7 +399,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // Hash navigation (e.g. #admin, #tours, #catalog, #gallery, #reserve)
+    // Hash navigation (e.g. #admin, #tours, #products, #catalog, #gallery, #reserve, #science, #contact, #home)
     function handleUrlHash() {
         const hash = (window.location.hash || '').toLowerCase().replace('#', '').trim();
         if (!hash) return;
@@ -407,12 +407,18 @@ document.addEventListener('DOMContentLoaded', () => {
             switchTab('admin');
         } else if (hash === 'tours' || hash === 'tour') {
             switchTab('tours');
-        } else if (hash === 'catalog' || hash === 'shop') {
+        } else if (hash === 'catalog' || hash === 'shop' || hash === 'products' || hash === 'teas') {
             switchTab('catalog');
         } else if (hash === 'gallery') {
             switchTab('gallery');
         } else if (hash === 'reserve') {
             switchTab('reserve');
+        } else if (hash === 'science' || hash === 'lab') {
+            switchTab('science');
+        } else if (hash === 'contact' || hash === 'concierge') {
+            switchTab('contact');
+        } else if (hash === 'home' || hash === 'sanctuary') {
+            switchTab('home');
         }
     }
     window.addEventListener('hashchange', handleUrlHash);
@@ -10860,29 +10866,41 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // 2. Category Filter Chips for Desktop/Tablet
         const groupChips = document.querySelectorAll('.admin-group-chip');
+        const applyGroupFilter = (group) => {
+            window.currentAdminGroup = group;
+            groupChips.forEach(c => {
+                if (c.getAttribute('data-group') === group) c.classList.add('active');
+                else c.classList.remove('active');
+            });
+            const buttons = document.querySelectorAll('.admin-tab-btn');
+            buttons.forEach(btn => {
+                const btnGroup = btn.getAttribute('data-desk-group');
+                if (group === 'all' || btnGroup === group) {
+                    btn.style.display = 'inline-flex';
+                } else {
+                    btn.style.display = 'none';
+                }
+            });
+        };
+
         groupChips.forEach(chip => {
             chip.addEventListener('click', () => {
                 const group = chip.getAttribute('data-group');
-                groupChips.forEach(c => c.classList.remove('active'));
-                chip.classList.add('active');
-
-                const buttons = document.querySelectorAll('.admin-tab-btn');
-                buttons.forEach(btn => {
-                    const btnGroup = btn.getAttribute('data-desk-group');
-                    if (group === 'all' || btnGroup === group) {
-                        btn.style.display = 'inline-flex';
-                    } else {
-                        btn.style.display = 'none';
-                    }
-                });
+                applyGroupFilter(group);
             });
         });
+
+        if (window.currentAdminGroup && window.currentAdminGroup !== 'all') {
+            applyGroupFilter(window.currentAdminGroup);
+        }
 
         // 3. Sub Navigation Tabs for Concierge Desk
         const subTabButtons = document.querySelectorAll('.admin-tab-btn');
         subTabButtons.forEach(btn => {
             btn.addEventListener('click', () => {
                 const targetSubTab = btn.getAttribute('data-subtab');
+                const deskGroup = btn.getAttribute('data-desk-group');
+                if (deskGroup) window.currentAdminGroup = deskGroup;
                 activeAdminSubTab = targetSubTab;
                 renderTabContent('admin');
             });

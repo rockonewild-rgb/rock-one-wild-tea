@@ -352,7 +352,7 @@ function buildDocumentXml() {
     wParagraph(wText('Location: /#tours', { code: true, bold: true, color: '8C6B2D' }), { spaceBefore: 40, spaceAfter: 60 }),
     wBullet([wText('Star Attraction: ', { bold: true }), wText('"Strap On A Traditional Basket & Hand-Pluck Fresh Ceylon Tea With Master Estate Artisans".')]),
     wBullet([wText('Step 1 (Select Date): ', { bold: true }), wText('Visitor chooses target date on the interactive calendar picker (#tour-date-picker).')]),
-    wBullet([wText('Step 2 (Select Time Slot): ', { bold: true }), wText('Selects preferred daily slot: 09:30 AM (Dew Plucking), 11:30 AM (Factory Processing), 02:00 PM (Gongfu Cupping), or 04:00 PM (Twilight Stroll).')]),
+    wBullet([wText('Step 2 (Select Time Slot): ', { bold: true }), wText('Selects preferred daily slot: 09:30 AM (Dew Plucking), 11:00 AM (Factory Processing), 01:30 PM (Gongfu Cupping), or 03:30 PM (Twilight Stroll).')]),
     wBullet([wText('Step 3 (Select Guests): ', { bold: true }), wText('Selects Adult and Child passes with live guest count tally.')]),
     wBullet([wText('Step 4 (Launch Allocation Drawer): ', { bold: true }), wText('Click "Proceed to Reserve Pass" to open the Experience Allocation drawer.')]),
     wBullet([wText('Step 5 (Review Pricing & Details): ', { bold: true }), wText('Review dynamic price total in USD and LKR, input lead visitor contact info and special dietary/mobility notes.')]),
@@ -406,7 +406,7 @@ function buildDocumentXml() {
     wBullet([wText('Orders Desk: ', { bold: true }), wText('Review transactions, verify customer bank slips in high-res lightbox, update fulfillment status (Processing, Verified & Paid, Dispatched, Delivered), and 1-click dispatch WhatsApp dispatch messages.')]),
     wBullet([wText('Active Reservations Log: ', { bold: true }), wText('Chronological audit log of all tour slots and orders with instant CSV export for accounting.')]),
     wBullet([wText('Gift Box Quotations & Links: ', { bold: true }), wText('Generate bespoke quotation pricing for numbered teak chests and copy private invitation links.')]),
-    wBullet([wText('Tour Operations & Slots: ', { bold: true }), wText('Manage hourly slot capacity (09:30 AM, 11:30 AM, 02:00 PM, 04:00 PM) and execute daily resets with "Release All Slots".')]),
+    wBullet([wText('Tour Operations & Slots: ', { bold: true }), wText('Manage hourly slot capacity (09:30 AM, 11:00 AM, 01:30 PM, 03:30 PM) and execute daily resets with "Release All Slots".')]),
 
     wHeading3('📦 Catalog & Inventory Desks'),
     wBullet([wText('Products Catalog Desk: ', { bold: true }), wText('Add/edit teas, set pricing, update elevation and tasting notes, and toggle inventory stock availability.')]),
@@ -436,7 +436,7 @@ function buildDocumentXml() {
 
     wHeading3('Workflow B: Manage Tour Departure Slots & Capacities'),
     wBullet([wText('Step 1: ', { bold: true }), wText('Go to 🛒 Commerce & Bookings -> Tours.')]),
-    wBullet([wText('Step 2: ', { bold: true }), wText('Review guest bookings for 09:30 AM, 11:30 AM, 02:00 PM, and 04:00 PM.')]),
+    wBullet([wText('Step 2: ', { bold: true }), wText('Review guest bookings for 09:30 AM, 11:00 AM, 01:30 PM, and 03:30 PM.')]),
     wBullet([wText('Step 3: ', { bold: true }), wText('Adjust slot capacities or toggle inactive during bad weather.')]),
     wBullet([wText('Step 4: ', { bold: true }), wText('Click "Release All Slots" at 08:30 AM every morning for schedule synchronization.')]),
 
@@ -522,12 +522,12 @@ function buildDocumentXml() {
     wBullet([wText('[ ] ', { bold: true, color: '1A3626' }), wText('Open http://localhost:3000/api/health and verify "tursoHealth": {"success": true}.')]),
     wBullet([wText('[ ] ', { bold: true, color: '1A3626' }), wText('Log in to Admin Console at /#admin using passcode hasi@123.')]),
     wBullet([wText('[ ] ', { bold: true, color: '1A3626' }), wText('Open Orders Desk: Review overnight orders and bank transfer slips. Mark verified orders as "Verified & Paid".')]),
-    wBullet([wText('[ ] ', { bold: true, color: '1A3626' }), wText('Open Tour Operations: Check morning 09:30 AM & 11:30 AM guest manifests. Brief plucking guides and sanitize bamboo baskets.')]),
+    wBullet([wText('[ ] ', { bold: true, color: '1A3626' }), wText('Open Tour Operations: Check morning 09:30 AM & 11:00 AM guest manifests. Brief plucking guides and sanitize bamboo baskets.')]),
     wBullet([wText('[ ] ', { bold: true, color: '1A3626' }), wText('Check Seasonal Themes: Verify active banner reflects current day\'s celebration or promotional event.')]),
 
     wHeading2('☀️ Afternoon Operations Checklist (01:30 PM)'),
     wBullet([wText('[ ] ', { bold: true, color: '8C6B2D' }), wText('Open Private Reserve Inquiries: Follow up on bespoke teak chest quotations via WhatsApp (+94 77 320 9950).')]),
-    wBullet([wText('[ ] ', { bold: true, color: '8C6B2D' }), wText('Review Tour Operations: Confirm bookings for afternoon 02:00 PM & 04:00 PM cupping sessions.')]),
+    wBullet([wText('[ ] ', { bold: true, color: '8C6B2D' }), wText('Review Tour Operations: Confirm bookings for afternoon 01:30 PM & 03:30 PM cupping sessions.')]),
     wBullet([wText('[ ] ', { bold: true, color: '8C6B2D' }), wText('Check Coupons Desk: Verify active marketing campaigns and dispatch VIP codes.')]),
 
     wHeading2('🌙 Evening Closing Checklist (06:00 PM)'),

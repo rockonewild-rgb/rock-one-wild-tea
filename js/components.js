@@ -1809,6 +1809,14 @@ const UIComponents = {
             };
         const tourBookings = (bookings || []).filter(b => b.type === 'tour' || (b.id && b.id.startsWith('TB-')));
 
+        const deskToGroup = {
+            orders: 'commerce', audits: 'commerce', giftquotes: 'commerce', tours: 'commerce',
+            products: 'catalog', boxes: 'catalog', coupons: 'catalog',
+            slides: 'content', gallery: 'content', reviews: 'content', inquiries: 'content', announcements: 'content',
+            themes: 'system', seasons: 'system', emails: 'system', users: 'system'
+        };
+        const activeGroup = window.currentAdminGroup || (activeSubTab ? deskToGroup[activeSubTab] : 'all') || 'all';
+
         let html = `
             <div class="admin-dashboard-wrapper">
                 <div class="admin-header-block" style="display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; margin-bottom: 2rem; flex-wrap: wrap; background: #ffffff; border: 1px solid #e8e4df; border-top: 3px solid #b8860b; border-radius: 14px; padding: 1.75rem 2rem; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);">
@@ -1865,19 +1873,19 @@ const UIComponents = {
             <div class="admin-nav-categorized">
                 <!-- 1. Category Filter Chips (Desktop & Tablet) -->
                 <div class="admin-group-chips-bar" id="admin-group-chips">
-                    <button type="button" class="admin-group-chip active" data-group="all">
+                    <button type="button" class="admin-group-chip ${activeGroup === 'all' ? 'active' : ''}" data-group="all">
                         <span>All Desks (16)</span>
                     </button>
-                    <button type="button" class="admin-group-chip" data-group="commerce">
+                    <button type="button" class="admin-group-chip ${activeGroup === 'commerce' ? 'active' : ''}" data-group="commerce">
                         <span>🛒 Commerce &amp; Bookings (4)</span>
                     </button>
-                    <button type="button" class="admin-group-chip" data-group="catalog">
+                    <button type="button" class="admin-group-chip ${activeGroup === 'catalog' ? 'active' : ''}" data-group="catalog">
                         <span>📦 Catalog &amp; Inventory (3)</span>
                     </button>
-                    <button type="button" class="admin-group-chip" data-group="content">
+                    <button type="button" class="admin-group-chip ${activeGroup === 'content' ? 'active' : ''}" data-group="content">
                         <span>✨ Content &amp; Marketing (5)</span>
                     </button>
-                    <button type="button" class="admin-group-chip" data-group="system">
+                    <button type="button" class="admin-group-chip ${activeGroup === 'system' ? 'active' : ''}" data-group="system">
                         <span>⚙️ System &amp; Settings (4)</span>
                     </button>
                 </div>

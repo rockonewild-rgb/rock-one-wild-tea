@@ -119,9 +119,9 @@ All main sections are accessible via high-level URL anchors or top-navigation li
   3. **Select Date of Visit:** On the interactive date picker (`#tour-date-picker`), the visitor chooses their desired calendar date (defaulted to tomorrow).
   4. **Select Daily Departure Time Slot:** Visitor picks from 4 daily slots:
      - **09:30 AM** (Morning Dew Plucking)
-     - **11:30 AM** (Orthodox Factory & Processing)
-     - **02:00 PM** (Gongfu Sensory Cupping)
-     - **04:00 PM** (Twilight Mountain Stroll)
+     - **11:00 AM** (Orthodox Factory & Processing)
+     - **01:30 PM** (Gongfu Sensory Cupping)
+     - **03:30 PM** (Twilight Mountain Stroll)
   5. **Select Guest Count:** Choose number of Adult and Child passes using the `+` / `-` guest count counters.
   6. **Launch Experience Allocation Drawer:** Click **"Proceed to Reserve Pass"**.
   7. **Review Reservation Details:** The drawer displays:
@@ -222,7 +222,7 @@ The console uses an organized 2-tier categorization bar:
 #### Desk 4: Tour Operations & Slots (`data-subtab="tours"`)
 * **Purpose:** Control daily visitor schedules and booking limits.
 * **Actions:**
-  - View daily manifest for each hourly slot (09:30 AM, 11:30 AM, 02:00 PM, 04:00 PM).
+  - View daily manifest for each hourly slot (09:30 AM, 11:00 AM, 01:30 PM, 03:30 PM).
   - Adjust maximum guest capacities per slot.
   - Click **"Release All Slots"** at the start of each morning or after seasonal resets.
 
@@ -307,7 +307,7 @@ The console uses an organized 2-tier categorization bar:
 
 #### Workflow B: How to Manage Daily Tour Departure Slots & Capacity
 1. Go to `/#admin` &rarr; **`🛒 Commerce & Bookings`** &rarr; **`Tours`**.
-2. Review the daily schedule table for **09:30 AM**, **11:30 AM**, **02:00 PM**, and **04:00 PM**.
+2. Review the daily schedule table for **09:30 AM**, **11:00 AM**, **01:30 PM**, and **03:30 PM**.
 3. View current booked guest count vs maximum guest capacity for each slot.
 4. To increase slot capacity during peak season, type the new limit into the **Max Capacity** field and click **Save**.
 5. To close off a time slot (e.g., during factory maintenance or heavy rain), set capacity to `0` or toggle slot status to `Inactive`.
@@ -407,7 +407,7 @@ Administrators can customize or edit this greeting message for **any theme** thr
 - [ ] Check API Health: Open `http://localhost:3000/api/health` and verify `"tursoHealth": { "success": true }`.
 - [ ] Log in to Admin Console at `/#admin` using passcode `hasi@123`.
 - [ ] Open **`Orders Desk`**: Check for overnight bank transfers or web orders. Verify payment slips and mark as `Verified & Paid`.
-- [ ] Open **`Tour Operations`**: Check visitor guest count for the morning 09:30 AM & 11:30 AM slots. Brief the plucking guides and prepare traditional bamboo baskets.
+- [ ] Open **`Tour Operations`**: Check visitor guest count for the morning 09:30 AM & 11:00 AM slots. Brief the plucking guides and prepare traditional bamboo baskets.
 - [ ] Verify **`Seasonal Themes`**: Ensure active seasonal banner reflects current day's celebration or promotion.
 
 ### Afternoon Operations (01:30 PM)
