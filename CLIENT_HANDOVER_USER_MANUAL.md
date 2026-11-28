@@ -73,30 +73,70 @@ All main sections are accessible via high-level URL anchors or top-navigation li
 
 ## 3. CUSTOMER-FACING TOUCHPOINTS & WORKFLOWS
 
-### 3.1 Artisanal Tea Catalog & E-Commerce Checkout
+### 3.1 Artisanal Tea Catalog & E-Commerce Checkout (Step-by-Step)
 * **Location:** `/#products`
-* **Workflow:**
-  1. Visitors browse teas (e.g., *Golden Curl, Imperial Silver Tips, White Peony, Emerald Green Tea*).
-  2. Customers select tin weights: **50g, 100g, or 250g**.
-  3. Clicking **"Add to Cart"** triggers the slide-out Cart Drawer (`#cart-drawer`).
-  4. Patrons can enter a **Coupon Code** (e.g., `ESTATE25`, `HOLIDAY15`) to receive instant price deductions.
-  5. Checkout supports:
-     - **Direct Bank Wire / Online Deposit Transfer:** Visitors upload an image of their deposit slip or transfer screenshot (`.png`, `.jpg`).
-     - **Online Payment Link / Gateway:** Customers complete payment via secure payment URLs.
-  6. Upon completion, a reference order ID (e.g., `PRD-prod-rock-one-black-tea-4431`) is created and dispatched immediately to Turso Cloud and the Admin Orders Desk.
+* **Complete Step-by-Step Customer Journey:**
+  1. **Browse Teas:** The patron navigates to `/#products` and browses the artisanal single-estate tea collection (*Golden Curl, Imperial Silver Tips, White Peony, Emerald Green Tea, Montane Orthodox Black*). Patrons can filter by category pills (*All, Black Tea, White Tea, Green Tea, Artisan Blends*).
+  2. **Select Tin Weight:** On the selected product card, the customer clicks their preferred tin weight: **50g**, **100g**, or **250g**. The price updates immediately in real-time.
+  3. **Add to Cart:** Clicking the gold **"Add to Cart"** button opens the slide-out Cart Drawer (`#cart-drawer`) from the right of the screen.
+  4. **Review & Adjust Cart:** Inside the Cart Drawer:
+     - Adjust quantities using the `+` and `-` buttons.
+     - View the live subtotal calculated in USD ($) and LKR (₨).
+  5. **Apply Promotional Coupon:**
+     - Enter a promo code (e.g., `ESTATE25`, `HOLIDAY15`) in the coupon text field.
+     - Click **"Apply"** — the discount percentage is deducted instantly with a gold confirmed badge.
+  6. **Proceed to Checkout:** Click the **"Proceed to Checkout"** button to open the checkout drawer.
+  7. **Enter Customer & Delivery Details:**
+     - Full Name
+     - Email Address
+     - WhatsApp / Phone Number (including country code)
+     - Delivery Address, City, Postal Code, and Country
+  8. **Select Payment Method:**
+     - **Option A: Direct Bank Wire / Online Deposit Transfer:**
+       - The drawer displays the official estate bank credentials (Bank Name, Branch, Account Number, Account Name).
+       - Patron completes the transfer via their mobile banking app or ATM deposit.
+       - Patron clicks **"Upload Transfer Slip / Receipt Screenshot"** and attaches an image (`.jpg`, `.png`, `.jpeg`).
+     - **Option B: Online Payment Gateway / Card Link:**
+       - Patron clicks through to complete payment via secure payment link.
+  9. **Submit Order:** Click **"Confirm Order & Submit"**.
+  10. **Order Confirmation & WhatsApp Sync:**
+      - The screen displays a luxury order confirmation voucher containing the unique Order Reference ID (e.g., `PRD-prod-rock-one-black-tea-4431`).
+      - Patron can click **"Send to WhatsApp Concierge"** to send their order receipt directly to estate staff at `+94 77 320 9950`.
+      - The order and uploaded slip immediately sync to the Turso Cloud database and appear in the Admin Orders Desk.
 
-### 3.2 Estate Tour & Gongfu Cupping Reservation Engine
+---
+
+### 3.2 Estate Tour & Gongfu Cupping Reservation Engine (Step-by-Step)
 * **Location:** `/#tours`
-* **Features:**
-  - Star attraction: **"Strap On A Traditional Basket & Hand-Pluck Fresh Ceylon Tea"**.
-  - Sensory journey overview: 4 sequential stages (Mountain Walk, Orthodox Factory & Bamboo Withering, Gongfu Cupping, Artisanal Packaging).
-  - Daily time slots: **09:30 AM, 11:30 AM, 02:00 PM, 04:00 PM**.
-* **Booking Workflow:**
-  1. Visitor selects date on `#tour-date-picker` (defaulted to tomorrow).
-  2. Visitor selects preferred time slot and guest count.
-  3. Clicking **"Proceed to Reserve Pass"** opens the dedicated **Experience Allocation** checkout drawer.
-  4. Real-time pricing recalculates in both USD ($) and LKR (₨).
-  5. The reservation is logged in the cloud database, reserving that time slot to prevent overbooking.
+* **Star Experience:** *"Strap On A Traditional Basket & Hand-Pluck Fresh Ceylon Tea With Master Estate Artisans"*.
+* **Complete Step-by-Step Booking Workflow:**
+  1. **Navigate to Tours:** Visitor clicks **"Tours"** in the top navigation or visits `https://rockonewildtea.com/#tours`.
+  2. **Review the 4-Stage Sensory Journey:**
+     - *Stage 1:* Montane slope walk & traditional basket hand-plucking.
+     - *Stage 2:* Orthodox factory machinery & bamboo trough withering.
+     - *Stage 3:* Gongfu cupping room sensory analysis with estate tea sommeliers.
+     - *Stage 4:* Artisan packaging & personalized reserve tin sealing.
+  3. **Select Date of Visit:** On the interactive date picker (`#tour-date-picker`), the visitor chooses their desired calendar date (defaulted to tomorrow).
+  4. **Select Daily Departure Time Slot:** Visitor picks from 4 daily slots:
+     - **09:30 AM** (Morning Dew Plucking)
+     - **11:30 AM** (Orthodox Factory & Processing)
+     - **02:00 PM** (Gongfu Sensory Cupping)
+     - **04:00 PM** (Twilight Mountain Stroll)
+  5. **Select Guest Count:** Choose number of Adult and Child passes using the `+` / `-` guest count counters.
+  6. **Launch Experience Allocation Drawer:** Click **"Proceed to Reserve Pass"**.
+  7. **Review Reservation Details:** The drawer displays:
+     - Selected date, time slot, and guest breakdown.
+     - Dual-currency live pricing total in USD ($) and Sri Lankan Rupees (LKR ₨).
+  8. **Enter Lead Guest Information:**
+     - Lead Visitor Full Name
+     - Email Address
+     - WhatsApp Contact Number
+     - Dietary Preferences (e.g., vegan, gluten-free) or Mobility Assistance Notes.
+  9. **Payment & Deposit Confirmation:** Attach bank deposit receipt or choose online payment.
+  10. **Receive Digital Pass Voucher:**
+      - Unique Reservation ID generated (e.g., `TR-20261129-8821`).
+      - Digital Pass Voucher generated with QR verification code and directions to Ettampitiya Estate.
+      - Slot allocation is logged in Turso Cloud, locking out duplicate bookings.
 
 ### 3.3 Numbered Collector Chests & Wax Seal Customizer
 * **Location:** `/#reserve`
@@ -250,6 +290,59 @@ The console uses an organized 2-tier categorization bar:
   - Filter by login method: **Google Sign-In** or **Web Email ID**.
   - Filter by role: `Connoisseur Patron`, `Administrator`, `Estate Manager`, `Tea Sommelier`, `Concierge Desk`.
   - Actions: **Edit Profile**, **Key (Reset Password)**, or **Delete Account**.
+
+---
+
+### 4.7 Step-by-Step Practical Operator Workflows (How-To Guide)
+
+#### Workflow A: How to Review an Order & Verify a Bank Transfer Slip
+1. Log in to `/#admin` with passcode `hasi@123`.
+2. Click **`🛒 Commerce & Bookings`** on the top filter bar, then click **`Orders`**.
+3. Locate the new transaction in the table (marked as `Processing`).
+4. Click on the uploaded bank receipt image thumbnail — a full-resolution preview modal expands.
+5. Cross-reference the transfer amount, beneficiary account name, and reference code with the estate's bank statement.
+6. In the status dropdown for that row, switch status from `Processing` to **`Verified & Paid`**.
+7. Once packaged by the dispatch staff, switch status to **`Dispatched`**.
+8. Click the **`WhatsApp Notify`** icon button on the order row — this automatically launches WhatsApp with a pre-formatted dispatch message containing the patron's name, Order Ref ID, and tracking details.
+
+#### Workflow B: How to Manage Daily Tour Departure Slots & Capacity
+1. Go to `/#admin` &rarr; **`🛒 Commerce & Bookings`** &rarr; **`Tours`**.
+2. Review the daily schedule table for **09:30 AM**, **11:30 AM**, **02:00 PM**, and **04:00 PM**.
+3. View current booked guest count vs maximum guest capacity for each slot.
+4. To increase slot capacity during peak season, type the new limit into the **Max Capacity** field and click **Save**.
+5. To close off a time slot (e.g., during factory maintenance or heavy rain), set capacity to `0` or toggle slot status to `Inactive`.
+6. At the beginning of each morning opening, click **`Release All Slots`** to synchronize active slots for the upcoming schedule.
+
+#### Workflow C: How to Add or Edit a Tea Product
+1. Go to `/#admin` &rarr; **`📦 Catalog & Inventory`** &rarr; **`Products`**.
+2. **To Edit Existing Product:** Click the **`Edit`** button on the product card. Update Base Price (USD), elevation (e.g., 4,200 ft), or tasting notes, then click **`Update Product`**.
+3. **To Toggle Out of Stock:** Toggle the **`In Stock`** switch to off — the public product card immediately shows an elegant `Sold Out` badge and disables checkout.
+4. **To Add New Tea:** Click **`+ Add New Product`**, enter Name, Category (Black, White, Green, Herbal), pricing, weight variations (50g, 100g, 250g), and upload/paste image URL, then click **`Save Product`**.
+
+#### Workflow D: How to Create & Distribute a Promotional Coupon
+1. Go to `/#admin` &rarr; **`📦 Catalog & Inventory`** &rarr; **`Coupons`**.
+2. Click **`+ Create New Coupon`**.
+3. Enter Coupon Code (e.g., `HARVEST20`, `ESTATE15`).
+4. Choose Discount Rate: Click any quick preset button (**`10%`**, **`15%`**, **`20%`**, **`25%`**, **`30%`**) or type a custom percentage.
+5. Set Visibility:
+   - **`🌐 Public Offer`**: Banner displays on public cart drawer for all patrons.
+   - **`🔒 Private VIP Reward`**: Invisible to regular visitors; shared only with privileged guests.
+6. Click **`Save Coupon`**.
+7. Click the **`WhatsApp Share`** button on the coupon card to send a pre-formatted VIP invitation message directly to high-value clients.
+
+#### Workflow E: How to Moderate & Feature Customer Reviews
+1. Go to `/#admin` &rarr; **`✨ Content & Marketing`** &rarr; **`Reviews`**.
+2. Review newly submitted reflections from guests who completed estate tours.
+3. Click **`✓ Approve`** to publish the review on the public `/#tours` review section.
+4. Click **`★ Feature`** to pin exceptional 5-star testimonials to the top of the guest reflections carousel.
+5. If spam or inappropriate text is found, click **`✕ Remove`** to delete the submission.
+
+#### Workflow F: How to Take a Cloud Database Backup & Secure the Console
+1. At the end of every business day, open `/#admin`.
+2. In the top-right header, click the **`Backup`** button (Download icon).
+3. The server immediately compiles all 13 tables into a JSON file: `rock_one_wild_tea_backup_YYYY-MM-DD.json`. Save this file to the estate backup folder or Google Drive.
+3. Click the red **`Lock Panel`** button in the header.
+4. Authentication tokens are wiped immediately from session storage, securing estate data from unauthorized access.
 
 ---
 
