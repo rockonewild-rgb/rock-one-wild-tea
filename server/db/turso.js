@@ -173,6 +173,23 @@ async function initTursoSchema() {
                 status TEXT DEFAULT 'active',
                 last_login TEXT,
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )`,
+            `CREATE TABLE IF NOT EXISTS coupons (
+                id TEXT PRIMARY KEY,
+                code TEXT UNIQUE NOT NULL,
+                percent INTEGER NOT NULL,
+                label TEXT NOT NULL,
+                min_spend REAL DEFAULT 0,
+                start_date TEXT,
+                expiry_date TEXT,
+                visibility TEXT DEFAULT 'private',
+                status TEXT DEFAULT 'active',
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )`,
+            `CREATE TABLE IF NOT EXISTS tour_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT,
+                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
             )`
         ], 'write');
 

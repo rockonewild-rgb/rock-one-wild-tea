@@ -17959,6 +17959,307 @@ div[style*="rgba(6, 24, 14"] p {
     color: #111827 !important;
 }
 
+/* 20.6.1 Admin Panel Comprehensive UX/UI Design System */
+.admin-dashboard-wrapper input[type="text"],
+.admin-dashboard-wrapper input[type="email"],
+.admin-dashboard-wrapper input[type="number"],
+.admin-dashboard-wrapper input[type="date"],
+.admin-dashboard-wrapper input[type="time"],
+.admin-dashboard-wrapper input[type="password"],
+.admin-dashboard-wrapper input[type="search"],
+.admin-dashboard-wrapper select,
+.admin-dashboard-wrapper textarea {
+    background: #ffffff !important;
+    color: #111827 !important;
+    border: 1px solid #d1d5db !important;
+    border-radius: 8px !important;
+    padding: 0.6rem 0.85rem !important;
+    font-size: 0.85rem !important;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
+    box-sizing: border-box !important;
+}
+
+.admin-dashboard-wrapper input:focus,
+.admin-dashboard-wrapper select:focus,
+.admin-dashboard-wrapper textarea:focus {
+    border-color: #b8860b !important;
+    box-shadow: 0 0 0 3px rgba(184, 134, 11, 0.15) !important;
+    outline: none !important;
+}
+
+.admin-dashboard-wrapper label,
+.admin-dashboard-wrapper .form-label {
+    color: #374151 !important;
+    font-weight: 600 !important;
+    font-size: 0.82rem !important;
+    display: inline-block !important;
+    margin-bottom: 0.35rem !important;
+}
+
+.admin-dashboard-wrapper label .req,
+.admin-dashboard-wrapper .form-label .req,
+.admin-dashboard-wrapper .required-star {
+    white-space: nowrap !important;
+    display: inline-block !important;
+    color: #dc2626 !important;
+    margin-left: 0.2rem !important;
+}
+
+/* Admin Sub-Cards, Tour Stat cards, KPI cards */
+.admin-dashboard-wrapper .tour-stat-card,
+.admin-dashboard-wrapper .admin-sub-card,
+.admin-dashboard-wrapper .stat-box,
+.admin-dashboard-wrapper .admin-summary-box {
+    background: #fdfbf7 !important;
+    border: 1px solid #e8e4df !important;
+    border-radius: 10px !important;
+    padding: 1.1rem !important;
+    color: #1f2937 !important;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.02) !important;
+}
+
+.admin-dashboard-wrapper .tour-stat-card .stat-val,
+.admin-dashboard-wrapper .admin-stat-card .stat-value {
+    color: #7a5a06 !important;
+    font-weight: 700 !important;
+}
+
+.admin-dashboard-wrapper .tour-stat-card .stat-lbl,
+.admin-dashboard-wrapper .admin-stat-card .stat-label {
+    color: #4b5563 !important;
+    font-size: 0.78rem !important;
+    font-weight: 600 !important;
+}
+
+/* Tables & Table Rows Contrast */
+.admin-dashboard-wrapper .admin-table-container,
+.admin-dashboard-wrapper .table-responsive {
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    border-radius: 10px !important;
+    border: 1px solid #e8e4df !important;
+    background: #ffffff !important;
+    margin: 1.25rem 0 !important;
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.02) !important;
+}
+
+.admin-dashboard-wrapper table.admin-table,
+.admin-dashboard-wrapper .modern-product-table {
+    width: 100% !important;
+    min-width: 820px !important;
+    border-collapse: collapse !important;
+}
+
+.admin-dashboard-wrapper table.admin-table thead th,
+.admin-dashboard-wrapper .modern-product-table thead th {
+    background: #f8f6f0 !important;
+    color: #7a5a06 !important;
+    font-weight: 700 !important;
+    font-size: 0.75rem !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.8px !important;
+    border-bottom: 2px solid #b8860b !important;
+    padding: 0.9rem 1rem !important;
+}
+
+.admin-dashboard-wrapper table.admin-table tbody tr td,
+.admin-dashboard-wrapper .modern-product-table tbody tr td {
+    background: #ffffff !important;
+    color: #1f2937 !important;
+    border-bottom: 1px solid #f0ece1 !important;
+    padding: 0.95rem 1rem !important;
+    font-size: 0.84rem !important;
+}
+
+.admin-dashboard-wrapper table.admin-table tbody tr:nth-child(even) td,
+.admin-dashboard-wrapper .modern-product-table tbody tr:nth-child(even) td {
+    background: #faf8f5 !important;
+}
+
+.admin-dashboard-wrapper table.admin-table tbody tr:hover td,
+.admin-dashboard-wrapper .modern-product-table tbody tr:hover td {
+    background: #fef9ed !important;
+}
+
+/* Badges and Pills (no-wrap & inline-flex) */
+.admin-dashboard-wrapper .box-badge,
+.admin-dashboard-wrapper .type-pill,
+.admin-dashboard-wrapper .status-badge,
+.admin-dashboard-wrapper .tag-chip {
+    white-space: nowrap !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 0.35rem !important;
+    flex-shrink: 0 !important;
+}
+
+/* Danger and Action Buttons Hierarchy */
+.btn-danger-action,
+.admin-dashboard-wrapper .btn-danger,
+.admin-dashboard-wrapper button.danger {
+    background: #fff5f5 !important;
+    color: #c53030 !important;
+    border: 1px solid #feb2b2 !important;
+    border-radius: 6px !important;
+    padding: 0.4rem 0.75rem !important;
+    font-size: 0.75rem !important;
+    font-weight: 600 !important;
+    cursor: pointer !important;
+    transition: all 0.2s ease !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 0.35rem !important;
+}
+
+.btn-danger-action:hover,
+.admin-dashboard-wrapper .btn-danger:hover,
+.admin-dashboard-wrapper button.danger:hover {
+    background: #dc2626 !important;
+    color: #ffffff !important;
+    border-color: #dc2626 !important;
+    box-shadow: 0 2px 8px rgba(220, 38, 38, 0.25) !important;
+}
+
+.btn-verify-action {
+    background: #f0fdf4 !important;
+    color: #15803d !important;
+    border: 1px solid #bbf7d0 !important;
+    border-radius: 6px !important;
+    padding: 0.4rem 0.75rem !important;
+    font-size: 0.75rem !important;
+    font-weight: 600 !important;
+    cursor: pointer !important;
+    transition: all 0.2s ease !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 0.35rem !important;
+}
+
+.btn-verify-action:hover {
+    background: #16a34a !important;
+    color: #ffffff !important;
+    border-color: #16a34a !important;
+}
+
+/* Categorized Sub-Navigation */
+.admin-nav-categorized {
+    margin-bottom: 2rem;
+}
+
+.admin-group-chips-bar {
+    display: flex;
+    gap: 0.5rem;
+    overflow-x: auto;
+    padding-bottom: 0.6rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid #e8e4df;
+}
+
+.admin-group-chip {
+    padding: 0.45rem 0.95rem;
+    border-radius: 20px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+    background: #f8f6f0;
+    border: 1px solid #e0dad0;
+    color: #5a4a25;
+    white-space: nowrap;
+    transition: all 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.admin-group-chip:hover {
+    background: #f0ebd8;
+    color: #3d3012;
+}
+
+.admin-group-chip.active {
+    background: #7a5a06 !important;
+    color: #ffffff !important;
+    border-color: #634903 !important;
+    box-shadow: 0 2px 8px rgba(122, 90, 6, 0.25) !important;
+}
+
+.admin-subtabs-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+}
+
+.admin-tab-btn {
+    height: 42px;
+    padding: 0 1rem;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    background: #ffffff;
+    border: 1px solid #e5e0d8;
+    color: #374151;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    transition: all 0.2s ease;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+}
+
+.admin-tab-btn:hover {
+    background: #fcfbf7;
+    border-color: #b8860b;
+    color: #7a5a06;
+    transform: translateY(-1px);
+}
+
+.admin-tab-btn.active {
+    background: #b8860b !important;
+    color: #ffffff !important;
+    border-color: #966d09 !important;
+    box-shadow: 0 4px 12px rgba(184, 134, 11, 0.25) !important;
+}
+
+.admin-tab-btn.active svg {
+    stroke: #ffffff !important;
+}
+
+.admin-tab-btn.active .box-badge {
+    background: rgba(255, 255, 255, 0.25) !important;
+    color: #ffffff !important;
+    border-color: rgba(255, 255, 255, 0.4) !important;
+}
+
+.admin-mobile-desk-select-wrap {
+    display: none;
+    margin-bottom: 1.25rem;
+}
+
+#admin-desk-selector {
+    width: 100%;
+    padding: 0.75rem 1rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    border: 1.5px solid #b8860b;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #111827;
+}
+
+@media (max-width: 768px) {
+    .admin-mobile-desk-select-wrap {
+        display: block !important;
+    }
+    .admin-group-chips-bar {
+        display: none !important;
+    }
+    .admin-subtabs-grid {
+        display: none !important;
+    }
+}
+
 /* 20.7 Footer & Floating Navigation Docks */
 .app-footer {
     background: #faf8f5 !important;
@@ -21773,32 +22074,18 @@ body.has-drawer-open .estate-cookie-banner {
 }
 
 .tour-featured-attraction-badge {
-    position: absolute;
-    bottom: 14px;
-    left: 14px;
-    right: 14px;
-    background: rgba(17, 24, 39, 0.88);
-    backdrop-filter: blur(10px);
-    border: 1px solid rgba(212, 175, 55, 0.5);
-    border-radius: 12px;
-    padding: 0.75rem 1rem;
-    color: #ffffff;
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
 }
 
 .tour-badge-pill {
-    font-size: 0.72rem;
-    text-transform: uppercase;
-    color: #facc15;
-    font-weight: 700;
-    letter-spacing: 1px;
-    display: block;
-    margin-bottom: 0.2rem;
+    display: none !important;
 }
 
 .tour-badge-title {
-    font-size: 0.88rem;
-    font-weight: 600;
-    color: #ffffff;
+    display: none !important;
 }
 
 .tour-subheading-gold {

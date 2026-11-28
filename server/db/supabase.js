@@ -9,18 +9,21 @@ const SUPABASE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY ||
                      process.env.SUPABASE_PUBLISHABLE_KEY || '').trim();
 
 // ── Circuit Breaker & High-Availability Resilience Configuration ─────────────
-const QUERY_TIMEOUT_MS = 3000;            // Max wait 3.0s for Supabase before instant local SQLite fallback
-const CIRCUIT_BREAKER_COOLDOWN_MS = 30000; // 30s cooldown after failure before probing Supabase again
+const QUERY_TIMEOUT_MS = 3000;
+const CIRCUIT_BREAKER_COOLDOWN_MS = 30000;
 
-let isSupabaseHealthy = Boolean(SUPABASE_URL && SUPABASE_KEY);
+// Supabase is completely bypassed unless explicitly enabled via ENABLE_SUPABASE=true
+const ENABLE_SUPABASE = process.env.ENABLE_SUPABASE === 'true';
+
+let isSupabaseHealthy = false;
 let lastFailureTime = 0;
-let lastFailureReason = SUPABASE_URL && SUPABASE_KEY ? null : 'Not configured (Turso Cloud active)';
+let lastFailureReason = 'Disabled (Turso Cloud active exclusively)';
 let totalFallbacksCount = 0;
 
 let rawSupabase = null;
 let safeSupabase = null;
 
-if (SUPABASE_URL && SUPABASE_KEY) {
+if (ENABLE_SUPABASE && SUPABASE_URL && SUPABASE_KEY) {
     try {
         rawSupabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
             auth: {
@@ -28,14 +31,13 @@ if (SUPABASE_URL && SUPABASE_KEY) {
                 autoRefreshToken: false
             }
         });
-        console.log('🌿 [Supabase] Connected to:', SUPABASE_URL, `(Auth mode: ${SUPABASE_KEY.includes('service_role') || process.env.SUPABASE_SERVICE_ROLE_KEY ? 'Service Role (Full Admin CRUD)' : 'Standard Client'})`);
+        isSupabaseHealthy = true;
+        console.log('🌿 [Supabase] Connected to:', SUPABASE_URL);
     } catch (err) {
         console.warn('⚠️ [Supabase] Initialization error:', err.message);
         isSupabaseHealthy = false;
         lastFailureReason = err.message;
     }
-} else {
-    console.log('ℹ️ [Supabase] Not configured. Operating with Turso Cloud & local SQLite.');
 }
 
 /**
@@ -206,7 +208,7 @@ module.exports = {
     rawSupabase,
     createAuthClient,
     isConnectivityOrServiceError,
-    isSupabaseAvailable: () => Boolean(SUPABASE_URL && SUPABASE_KEY && safeSupabase && (isSupabaseHealthy || (Date.now() - lastFailureTime >= CIRCUIT_BREAKER_COOLDOWN_MS))),
+    isSupabaseAvailable: () => Boolean(ENABLE_SUPABASE && SUPABASE_URL && SUPABASE_KEY && safeSupabase && (isSupabaseHealthy || (Date.now() - lastFailureTime >= CIRCUIT_BREAKER_COOLDOWN_MS))),
     getSupabaseHealth: () => ({
         url: SUPABASE_URL,
         isHealthy: isSupabaseHealthy,

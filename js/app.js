@@ -10849,7 +10849,36 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function bindAdminEvents() {
-        // Sub Navigation Tabs for Concierge Desk
+        // 1. Mobile Quick Selector for Admin Operations
+        const deskSelector = document.getElementById('admin-desk-selector');
+        if (deskSelector) {
+            deskSelector.addEventListener('change', (e) => {
+                activeAdminSubTab = e.target.value;
+                renderTabContent('admin');
+            });
+        }
+
+        // 2. Category Filter Chips for Desktop/Tablet
+        const groupChips = document.querySelectorAll('.admin-group-chip');
+        groupChips.forEach(chip => {
+            chip.addEventListener('click', () => {
+                const group = chip.getAttribute('data-group');
+                groupChips.forEach(c => c.classList.remove('active'));
+                chip.classList.add('active');
+
+                const buttons = document.querySelectorAll('.admin-tab-btn');
+                buttons.forEach(btn => {
+                    const btnGroup = btn.getAttribute('data-desk-group');
+                    if (group === 'all' || btnGroup === group) {
+                        btn.style.display = 'inline-flex';
+                    } else {
+                        btn.style.display = 'none';
+                    }
+                });
+            });
+        });
+
+        // 3. Sub Navigation Tabs for Concierge Desk
         const subTabButtons = document.querySelectorAll('.admin-tab-btn');
         subTabButtons.forEach(btn => {
             btn.addEventListener('click', () => {

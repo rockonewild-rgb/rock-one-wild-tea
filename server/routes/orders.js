@@ -66,37 +66,40 @@ router.post('/', async (req, res) => {
             gift_options: it.giftOptions || it.gift_options || {}
         }));
 
-        if (isSupabaseAvailable()) {
-            let { error: ordErr } = await supabase.from('orders').insert([orderRecord]);
+        // 1. Insert into Turso Cloud (Primary)
+        if (isTursoAvailable()) {
+            try {
+                await executeTurso(`
+                    INSERT OR REPLACE INTO orders (id, customer_name, customer_email, customer_phone, shipping_address, subtotal_usd, shipping_usd, discount_usd, total_usd, currency_code, currency_rate, total_in_currency, payment_method, payment_status, fulfillment_status, bespoke_notes, slip_image)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                `, [
+                    orderId, customer_name, customer_email, customer_phone,
+                    shipping_address, subtotal, shippingFee, discount, total, currency_code,
+                    currRate, totalCurr, payment_method,
+                    orderRecord.payment_status, 'processing', bespoke_notes || '', slip_image || ''
+                ]);
 
-            // If the Supabase schema is missing columns (e.g. slip_image, shipping_usd), strip each
-            // missing column reported by Supabase and retry, so the order is never lost from the admin list.
-            const fallbackRecord = { ...orderRecord };
-            for (let attempt = 0; attempt < 6 && ordErr && ordErr.message; attempt++) {
-                const m = ordErr.message.match(/Could not find the '([^']+)' column/);
-                if (!m || !(m[1] in fallbackRecord)) break;
-                const missingCol = m[1];
-                console.warn(`[Supabase] orders table is missing column "${missingCol}". Retrying insert without it...`);
-                if (missingCol === 'slip_image' && orderRecord.slip_image) {
-                    fallbackRecord.bespoke_notes = (fallbackRecord.bespoke_notes ? fallbackRecord.bespoke_notes + ' | ' : '') + '[Deposit Slip Attached]';
+                for (const it of itemRecords) {
+                    await executeTurso(`
+                        INSERT OR REPLACE INTO order_items (id, order_id, product_id, product_name, quantity, unit_price_usd, total_price_usd, gift_options)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    `, [it.id, orderId, it.product_id, it.product_name, it.quantity, it.unit_price_usd, it.total_price_usd, JSON.stringify(it.gift_options)]);
                 }
-                if (missingCol === 'shipping_usd' && orderRecord.shipping_usd) {
-                    fallbackRecord.bespoke_notes = (fallbackRecord.bespoke_notes ? fallbackRecord.bespoke_notes + ' | ' : '') + `[Shipping USD ${Number(orderRecord.shipping_usd).toFixed(2)}]`;
-                }
-                delete fallbackRecord[missingCol];
-                const retryRes = await supabase.from('orders').insert([fallbackRecord]);
-                ordErr = retryRes.error;
-            }
-
-            if (ordErr) {
-                console.warn('⚠️ Supabase order insert error:', ordErr.message);
-            } else if (itemRecords.length > 0) {
-                const { error: itmErr } = await supabase.from('order_items').insert(itemRecords);
-                if (itmErr) console.warn('⚠️ Supabase items insert error:', itmErr.message);
+            } catch (te) {
+                console.warn('⚠️ [Turso] Orders insert error:', te.message);
             }
         }
 
-        // Keep local SQLite in sync
+        // 2. Secondary Supabase / SQLite sync (if configured)
+        if (isSupabaseAvailable()) {
+            try {
+                await supabase.from('orders').insert([orderRecord]);
+                if (itemRecords.length > 0) {
+                    await supabase.from('order_items').insert(itemRecords);
+                }
+            } catch (se) {}
+        }
+
         try {
             const insertOrder = db.prepare(`
                 INSERT OR REPLACE INTO orders (id, customer_name, customer_email, customer_phone, shipping_address, subtotal_usd, shipping_usd, discount_usd, total_usd, currency_code, currency_rate, total_in_currency, payment_method, payment_status, fulfillment_status, bespoke_notes)
@@ -116,28 +119,7 @@ router.post('/', async (req, res) => {
             itemRecords.forEach(it => {
                 insertItem.run(it.id, orderId, it.product_id, it.product_name, it.quantity, it.unit_price_usd, it.total_price_usd, JSON.stringify(it.gift_options));
             });
-
-            if (isTursoAvailable()) {
-                await executeTurso(`
-                    INSERT OR REPLACE INTO orders (id, customer_name, customer_email, customer_phone, shipping_address, subtotal_usd, shipping_usd, discount_usd, total_usd, currency_code, currency_rate, total_in_currency, payment_method, payment_status, fulfillment_status, bespoke_notes, slip_image)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                `, [
-                    orderId, customer_name, customer_email, customer_phone,
-                    shipping_address, subtotal, shippingFee, discount, total, currency_code,
-                    currRate, totalCurr, payment_method,
-                    orderRecord.payment_status, 'processing', bespoke_notes || '', slip_image || ''
-                ]);
-
-                for (const it of itemRecords) {
-                    await executeTurso(`
-                        INSERT OR REPLACE INTO order_items (id, order_id, product_id, product_name, quantity, unit_price_usd, total_price_usd, gift_options)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                    `, [it.id, orderId, it.product_id, it.product_name, it.quantity, it.unit_price_usd, it.total_price_usd, JSON.stringify(it.gift_options)]);
-                }
-            }
-        } catch (e) {
-            console.warn('Orders insert notice:', e.message);
-        }
+        } catch (e) {}
 
         // Dispatch Email confirmation
         let emailStatus = null;

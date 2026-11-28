@@ -202,41 +202,40 @@ router.post('/book', async (req, res) => {
             status: initialStatus
         };
 
-        if (isSupabaseAvailable()) {
-            let { error: bookErr } = await supabase.from('tour_bookings').insert([bookingRecord]);
-
-            // If some columns are missing in the Supabase schema, retry gracefully with core fields
-            if (bookErr && bookErr.message) {
-                console.warn('⚠️ Supabase schema retry for tour_bookings:', bookErr.message);
-                const fallbackBooking = {
-                    id: bookingRecord.id,
-                    tour_slot_id: bookingRecord.tour_slot_id,
-                    tour_date: bookingRecord.tour_date,
-                    time_slot: bookingRecord.time_slot,
-                    guest_name: bookingRecord.guest_name,
-                    guest_email: bookingRecord.guest_email,
-                    guest_phone: bookingRecord.guest_phone,
-                    guest_count: bookingRecord.guest_count,
-                    notes: bookingRecord.notes + (bookingRecord.slip_image ? ' | [Deposit Slip Attached]' : ''),
-                    status: bookingRecord.status
-                };
-                const retryRes = await supabase.from('tour_bookings').insert([fallbackBooking]);
-                bookErr = retryRes.error;
-            }
-
-            if (bookErr) console.warn('⚠️ Supabase tour booking notice:', bookErr.message);
-
-            if (tour_slot_id) {
-                const { data: currentSlot } = await supabase.from('tour_slots').select('booked_seats').eq('id', tour_slot_id).single();
-                if (currentSlot) {
-                    await supabase.from('tour_slots').update({
-                        booked_seats: (currentSlot.booked_seats || 0) + count
-                    }).eq('id', tour_slot_id);
+        // 1. Insert into Turso Cloud (Primary)
+        if (isTursoAvailable()) {
+            try {
+                await executeTurso(`
+                    INSERT OR REPLACE INTO tour_bookings (id, tour_slot_id, tour_date, time_slot, guest_name, guest_email, guest_phone, guest_count, notes, slip_image, status, total_price, currency_code, total_in_currency, package_name, payment_method)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                `, [
+                    bookingId, tour_slot_id || null, tour_date, time_slot, guest_name, guest_email, guest_phone || '', count,
+                    notes, slip_image || '', initialStatus, bookingRecord.total_price, bookingRecord.currency_code,
+                    bookingRecord.total_in_currency, bookingRecord.package_name, bookingRecord.payment_method
+                ]);
+                if (tour_slot_id) {
+                    await executeTurso('UPDATE tour_slots SET booked_seats = booked_seats + ? WHERE id = ?', [count, tour_slot_id]);
                 }
+            } catch (te) {
+                console.warn('⚠️ [Turso] Tour booking insert notice:', te.message);
             }
         }
 
-        // SQLite sync
+        // 2. Secondary Supabase / SQLite sync (if configured)
+        if (isSupabaseAvailable()) {
+            try {
+                await supabase.from('tour_bookings').insert([bookingRecord]);
+                if (tour_slot_id) {
+                    const { data: currentSlot } = await supabase.from('tour_slots').select('booked_seats').eq('id', tour_slot_id).single();
+                    if (currentSlot) {
+                        await supabase.from('tour_slots').update({
+                            booked_seats: (currentSlot.booked_seats || 0) + count
+                        }).eq('id', tour_slot_id);
+                    }
+                }
+            } catch (se) {}
+        }
+
         try {
             db.prepare(`
                 INSERT OR REPLACE INTO tour_bookings (id, tour_slot_id, tour_date, time_slot, guest_name, guest_email, guest_phone, guest_count, notes, slip_image, status, total_price, currency_code, total_in_currency, package_name, payment_method)
@@ -250,23 +249,7 @@ router.post('/book', async (req, res) => {
             if (tour_slot_id) {
                 db.prepare('UPDATE tour_slots SET booked_seats = booked_seats + ? WHERE id = ?').run(count, tour_slot_id);
             }
-
-            if (isTursoAvailable()) {
-                await executeTurso(`
-                    INSERT OR REPLACE INTO tour_bookings (id, tour_slot_id, tour_date, time_slot, guest_name, guest_email, guest_phone, guest_count, notes, slip_image, status, total_price, currency_code, total_in_currency, package_name, payment_method)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                `, [
-                    bookingId, tour_slot_id || null, tour_date, time_slot, guest_name, guest_email, guest_phone || '', count,
-                    notes, slip_image || '', initialStatus, bookingRecord.total_price, bookingRecord.currency_code,
-                    bookingRecord.total_in_currency, bookingRecord.package_name, bookingRecord.payment_method
-                ]);
-                if (tour_slot_id) {
-                    await executeTurso('UPDATE tour_slots SET booked_seats = booked_seats + ? WHERE id = ?', [count, tour_slot_id]);
-                }
-            }
-        } catch (e) {
-            console.warn('SQLite tour booking insert notice:', e.message);
-        }
+        } catch (e) {}
 
         // Dispatch Tour Deposit Received Notification to rockonewild@gmail.com
         let emailStatus = null;

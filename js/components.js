@@ -59,12 +59,12 @@ window.renderUserTableRow = function(u) {
     const isGoogle = (u.auth_provider === 'google' || u.password_hash === 'OAUTH_GOOGLE' || (u.id && String(u.id).startsWith('G-')));
     const authMethod = isGoogle ? 'google' : 'email';
     const authBadge = isGoogle ? `
-        <span style="background: rgba(66,133,244,0.15); color: #93c5fd; border: 1px solid rgba(66,133,244,0.35); padding: 0.2rem 0.55rem; border-radius: 4px; font-size: 0.72rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.35rem;">
+        <span style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; padding: 0.2rem 0.55rem; border-radius: 4px; font-size: 0.72rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.35rem;">
             <svg width="12" height="12" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/></svg>
             Google Sign-In
         </span>
     ` : `
-        <span style="background: rgba(34,197,94,0.15); color: #86efac; border: 1px solid rgba(34,197,94,0.35); padding: 0.2rem 0.55rem; border-radius: 4px; font-size: 0.72rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.35rem;">
+        <span style="background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; padding: 0.2rem 0.55rem; border-radius: 4px; font-size: 0.72rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.35rem;">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
             Web Email ID
         </span>
@@ -75,32 +75,32 @@ window.renderUserTableRow = function(u) {
     const role = (u.role || 'patron').toLowerCase();
     switch (role) {
         case 'admin':
-            roleBadge = `<span style="background: rgba(212,175,55,0.15); color: var(--color-gold); border: 1px solid rgba(212,175,55,0.4); padding: 0.25rem 0.6rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.35rem;">
+            roleBadge = `<span style="background: #fefce8; color: #854d0e; border: 1px solid #fef08a; padding: 0.25rem 0.6rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.35rem;">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2l3 7h7l-5.5 4.5 2 7.5L12 17l-6.5 4 2-7.5L2 9h7z"/></svg>
                 ${isOwner ? '👑 Primary Admin' : 'Administrator'}
             </span>`;
             break;
         case 'manager':
-            roleBadge = `<span style="background: rgba(59,130,246,0.15); color: #60a5fa; border: 1px solid rgba(59,130,246,0.4); padding: 0.25rem 0.6rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.35rem;">
+            roleBadge = `<span style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; padding: 0.25rem 0.6rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.35rem;">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                 Estate Manager
             </span>`;
             break;
         case 'sommelier':
-            roleBadge = `<span style="background: rgba(34,197,94,0.15); color: #4ade80; border: 1px solid rgba(34,197,94,0.4); padding: 0.25rem 0.6rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.35rem;">
+            roleBadge = `<span style="background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; padding: 0.25rem 0.6rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.35rem;">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8h1a4 4 0 0 1 0 8h-1"></path><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"></path></svg>
                 Tea Sommelier
             </span>`;
             break;
         case 'concierge':
-            roleBadge = `<span style="background: rgba(245,158,11,0.15); color: #fbbf24; border: 1px solid rgba(245,158,11,0.4); padding: 0.25rem 0.6rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.35rem;">
+            roleBadge = `<span style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; padding: 0.25rem 0.6rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.35rem;">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
                 Concierge Desk
             </span>`;
             break;
         case 'patron':
         default:
-            roleBadge = `<span style="background: rgba(168,85,247,0.15); color: #c084fc; border: 1px solid rgba(168,85,247,0.4); padding: 0.25rem 0.6rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.35rem;">
+            roleBadge = `<span style="background: #faf5ff; color: #7e22ce; border: 1px solid #e9d5ff; padding: 0.25rem 0.6rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.35rem;">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
                 Connoisseur Patron
             </span>`;
@@ -112,15 +112,15 @@ window.renderUserTableRow = function(u) {
     let statusPill = '';
     if (status === 'active') {
         statusPill = `<span class="box-badge status-available" style="font-size: 0.7rem; padding: 0.2rem 0.6rem; display: inline-flex; align-items: center; gap: 0.35rem;">
-            <span style="width: 6px; height: 6px; border-radius: 50%; background: #4ade80;"></span> Active
+            <span style="width: 6px; height: 6px; border-radius: 50%; background: #16a34a;"></span> Active
         </span>`;
     } else if (status === 'suspended') {
         statusPill = `<span class="box-badge status-booked" style="font-size: 0.7rem; padding: 0.2rem 0.6rem; display: inline-flex; align-items: center; gap: 0.35rem;">
-            <span style="width: 6px; height: 6px; border-radius: 50%; background: #f87171;"></span> Suspended
+            <span style="width: 6px; height: 6px; border-radius: 50%; background: #dc2626;"></span> Suspended
         </span>`;
     } else {
         statusPill = `<span class="box-badge status-pending" style="font-size: 0.7rem; padding: 0.2rem 0.6rem; display: inline-flex; align-items: center; gap: 0.35rem;">
-            <span style="width: 6px; height: 6px; border-radius: 50%; background: #fbbf24;"></span> Pending
+            <span style="width: 6px; height: 6px; border-radius: 50%; background: #d97706;"></span> Pending
         </span>`;
     }
 
@@ -128,14 +128,14 @@ window.renderUserTableRow = function(u) {
     const cleanPhone = (u.phone || '').replace(/[^0-9]/g, '');
     const phoneDisplay = u.phone ? `
         <div style="display: flex; align-items: center; gap: 0.45rem;">
-            <span style="color: #cbd5e1; font-size: 0.82rem;">${u.phone}</span>
+            <span style="color: #374151; font-size: 0.82rem; font-weight: 500;">${u.phone}</span>
             ${cleanPhone ? `
-                <a href="https://wa.me/${cleanPhone}" target="_blank" rel="noopener noreferrer" title="Direct WhatsApp Chat" style="color: #25D366; display: inline-flex; align-items: center; background: rgba(37,211,102,0.1); border: 1px solid rgba(37,211,102,0.3); border-radius: 4px; padding: 2px 5px; font-size: 0.7rem; text-decoration: none;">
+                <a href="https://wa.me/${cleanPhone}" target="_blank" rel="noopener noreferrer" title="Direct WhatsApp Chat" style="color: #15803d; display: inline-flex; align-items: center; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 4px; padding: 2px 5px; font-size: 0.7rem; text-decoration: none; font-weight: 600;">
                     WA
                 </a>
             ` : ''}
         </div>
-    ` : `<span style="color: #64748b; font-size: 0.8rem;">—</span>`;
+    ` : `<span style="color: #9ca3af; font-size: 0.8rem;">—</span>`;
 
     // Date display
     let dateStr = 'Recent';
@@ -150,16 +150,16 @@ window.renderUserTableRow = function(u) {
     const safeSearchText = `${fullName} ${u.email || ''} ${u.phone || ''} ${role} ${status} ${authMethod} ${u.id || ''}`.toLowerCase();
 
     return `
-        <tr class="user-table-row" data-user-id="${u.id}" data-role="${role}" data-status="${status}" data-auth-method="${authMethod}" data-search-text="${safeSearchText}" style="border-bottom: 1px solid rgba(255,255,255,0.06); transition: background 0.2s ease;">
+        <tr class="user-table-row" data-user-id="${u.id}" data-role="${role}" data-status="${status}" data-auth-method="${authMethod}" data-search-text="${safeSearchText}" style="border-bottom: 1px solid #f0ece1; transition: background 0.2s ease;">
             <!-- User Identity -->
             <td style="padding: 0.95rem 1rem;">
                 <div style="display: flex; align-items: center; gap: 0.75rem;">
-                    <div style="width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(135deg, rgba(212,175,55,0.2), rgba(7,20,13,0.9)); border: 1.5px solid var(--color-gold); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.82rem; color: var(--color-gold); flex-shrink: 0; box-shadow: 0 0 10px rgba(212,175,55,0.15);">
+                    <div style="width: 36px; height: 36px; border-radius: 50%; background: #f8f6f0; border: 1.5px solid #b8860b; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.82rem; color: #7a5a06; flex-shrink: 0; box-shadow: 0 1px 4px rgba(184,134,11,0.1);">
                         ${initials}
                     </div>
                     <div>
-                        <div style="font-weight: 600; color: #ffffff; font-size: 0.9rem;">${fullName}</div>
-                        <div style="font-family: monospace; font-size: 0.72rem; color: var(--color-text-muted);">${u.id || ''}</div>
+                        <div style="font-weight: 600; color: #111827; font-size: 0.9rem;">${fullName}</div>
+                        <div style="font-family: monospace; font-size: 0.72rem; color: #6b7280;">${u.id || ''}</div>
                     </div>
                 </div>
             </td>
@@ -167,13 +167,13 @@ window.renderUserTableRow = function(u) {
             <!-- Email ID (Primary Identity) -->
             <td style="padding: 0.95rem 1rem;">
                 <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-                    <a href="mailto:${u.email}" style="color: var(--color-gold); font-size: 0.86rem; font-weight: 600; text-decoration: none; word-break: break-all;">
+                    <a href="mailto:${u.email}" style="color: #7a5a06; font-size: 0.86rem; font-weight: 600; text-decoration: none; word-break: break-all;">
                         ${u.email}
                     </a>
-                    <button type="button" class="btn-copy-user-email" data-email="${u.email}" title="Copy Email ID" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); border-radius: 4px; padding: 2px 6px; color: #cbd5e1; cursor: pointer; display: inline-flex; align-items: center;">
+                    <button type="button" class="btn-copy-user-email" data-email="${u.email}" title="Copy Email ID" style="background: #f3f4f6; border: 1px solid #d1d5db; border-radius: 4px; padding: 2px 6px; color: #4b5563; cursor: pointer; display: inline-flex; align-items: center;">
                         <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
                     </button>
-                    <span style="font-size: 0.65rem; background: rgba(34,197,94,0.15); color: #86efac; border: 1px solid rgba(34,197,94,0.3); border-radius: 3px; padding: 1px 4px; font-weight: 600;">Verified ID</span>
+                    <span style="font-size: 0.65rem; background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; border-radius: 3px; padding: 1px 4px; font-weight: 600;">Verified ID</span>
                 </div>
             </td>
 
@@ -198,23 +198,23 @@ window.renderUserTableRow = function(u) {
             </td>
 
             <!-- Created -->
-            <td style="padding: 0.95rem 1rem; color: #94a3b8; font-size: 0.78rem;">
+            <td style="padding: 0.95rem 1rem; color: #4b5563; font-size: 0.78rem;">
                 ${dateStr}
             </td>
 
             <!-- Actions -->
             <td style="padding: 0.95rem 1rem; text-align: right;">
                 <div style="display: inline-flex; align-items: center; gap: 0.4rem;">
-                    <button type="button" class="btn-edit-user" data-user-id="${u.id}" title="Edit Account Profile" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); color: #e2e8f0; border-radius: 5px; padding: 5px 9px; cursor: pointer; display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.75rem;">
+                    <button type="button" class="btn-edit-user" data-user-id="${u.id}" title="Edit Account Profile" style="background: #f3f4f6; border: 1px solid #d1d5db; color: #374151; border-radius: 5px; padding: 5px 9px; cursor: pointer; display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.75rem; font-weight: 600;">
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
                         <span>Edit</span>
                     </button>
-                    <button type="button" class="btn-reset-user-password" data-user-id="${u.id}" title="Reset Password & Email New Credentials" style="background: rgba(212,175,55,0.1); border: 1px solid rgba(212,175,55,0.35); color: var(--color-gold); border-radius: 5px; padding: 5px 9px; cursor: pointer; display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.75rem;">
+                    <button type="button" class="btn-reset-user-password" data-user-id="${u.id}" title="Reset Password & Email New Credentials" style="background: #fefce8; border: 1px solid #fde047; color: #854d0e; border-radius: 5px; padding: 5px 9px; cursor: pointer; display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.75rem; font-weight: 600;">
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
                         <span>Key</span>
                     </button>
                     ${isOwner ? '' : `
-                        <button type="button" class="btn-delete-user" data-user-id="${u.id}" data-email="${u.email}" title="Delete Account" style="background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3); color: #f87171; border-radius: 5px; padding: 5px 8px; cursor: pointer; display: inline-flex; align-items: center;">
+                        <button type="button" class="btn-delete-user btn-danger-action" data-user-id="${u.id}" data-email="${u.email}" title="Delete Account">
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
                         </button>
                     `}
@@ -1811,24 +1811,28 @@ const UIComponents = {
 
         let html = `
             <div class="admin-dashboard-wrapper">
-                <div class="admin-header-block" style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1.5rem; margin-bottom: 2rem; flex-wrap: wrap;">
+                <div class="admin-header-block" style="display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; margin-bottom: 2rem; flex-wrap: wrap; background: #ffffff; border: 1px solid #e8e4df; border-top: 3px solid #b8860b; border-radius: 14px; padding: 1.75rem 2rem; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);">
                     <div>
-                        <h2 class="view-title">Estate Admin Panel</h2>
-                        <p class="view-subtitle">Manage collector box reserves, order records, factory tours, seasonal resets, and bulletins.</p>
+                        <div style="display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; color: #b8860b; margin-bottom: 0.35rem;">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                            Estate Concierge &amp; Operational HQ
+                        </div>
+                        <h2 class="view-title" style="margin: 0 0 0.4rem 0; font-size: 1.85rem; color: #111827; font-family: var(--font-serif, serif);">Estate Admin Panel</h2>
+                        <p class="view-subtitle" style="margin: 0; color: #6b7280; font-size: 0.85rem;">Central management console for patron orders, factory tour reservations, rare reserves, catalog, and bulletins.</p>
                     </div>
                     <div style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;">
-                        <button id="admin-change-passcode-btn" class="btn btn-outline" style="border-color: #d1d5db; color: #1f2937; background: #fdfbf7; font-size: 0.75rem; padding: 0.5rem 0.85rem; display: inline-flex; align-items: center; gap: 0.35rem;" title="Change Admin Panel Passcode">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg> Change Passcode
+                        <button id="admin-change-passcode-btn" class="btn btn-outline" style="border-color: #d1d5db; color: #374151; background: #faf8f5; font-size: 0.75rem; font-weight: 600; padding: 0.55rem 0.95rem; border-radius: 8px; display: inline-flex; align-items: center; gap: 0.4rem; transition: all 0.2s;" title="Change Admin Panel Passcode">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg> Passcode
                         </button>
-                        <button id="admin-backup-db-btn" class="btn btn-outline" style="border-color: #d1d5db; color: #1f2937; background: #fdfbf7; font-size: 0.75rem; padding: 0.5rem 0.85rem; display: inline-flex; align-items: center; gap: 0.35rem;" title="Download full JSON database snapshot">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg> Backup Database (JSON)
+                        <button id="admin-backup-db-btn" class="btn btn-outline" style="border-color: #d1d5db; color: #374151; background: #faf8f5; font-size: 0.75rem; font-weight: 600; padding: 0.55rem 0.95rem; border-radius: 8px; display: inline-flex; align-items: center; gap: 0.4rem; transition: all 0.2s;" title="Download full JSON database snapshot">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg> Backup
                         </button>
-                        <button id="admin-restore-db-trigger-btn" class="btn btn-outline" style="border-color: #d1d5db; color: #1f2937; background: #fdfbf7; font-size: 0.75rem; padding: 0.5rem 0.85rem; display: inline-flex; align-items: center; gap: 0.35rem;" title="Restore state from JSON backup file">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg> Restore Backup
+                        <button id="admin-restore-db-trigger-btn" class="btn btn-outline" style="border-color: #fbd38d; color: #c05621; background: #fffaf0; font-size: 0.75rem; font-weight: 600; padding: 0.55rem 0.95rem; border-radius: 8px; display: inline-flex; align-items: center; gap: 0.4rem; transition: all 0.2s;" title="Restore state from JSON backup file">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg> Restore
                         </button>
                         <input type="file" id="admin-restore-db-file-input" accept=".json,application/json" style="display: none;">
-                        <button id="admin-logout-btn" class="btn btn-outline" style="border-color: #d1d5db; color: #4b5563; background: #fdfbf7; font-size: 0.75rem; padding: 0.5rem 0.85rem;">
-                            <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg> Lock Admin Panel
+                        <button id="admin-logout-btn" class="btn" style="border: 1px solid #111827; color: #ffffff; background: #111827; font-size: 0.75rem; font-weight: 700; padding: 0.55rem 1.05rem; border-radius: 8px; display: inline-flex; align-items: center; gap: 0.45rem; transition: all 0.2s; box-shadow: 0 2px 6px rgba(0,0,0,0.15);">
+                            <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg> Lock Panel
                         </button>
                     </div>
                 </div>
@@ -1857,68 +1861,142 @@ const UIComponents = {
                 </div>
             </div>
 
-            <!-- Sub Navigation Tabs for Admin Console -->
-            <div class="admin-tabs" style="display: flex; gap: 0.75rem; margin-bottom: 2.5rem; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 1.25rem; flex-wrap: wrap;">
-                <button class="admin-tab-btn ${activeSubTab === 'slides' ? 'active' : ''}" data-subtab="slides" style="display: flex; align-items: center; gap: 0.5rem; ${activeSubTab === 'slides' ? '' : 'border-color: rgba(212,175,55,0.45); background: rgba(212,175,55,0.08);'}">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
-                    <span>Hero Slideshow Desk</span>
-                    <span class="box-badge ${activeHeroSlidesCount > 0 ? 'status-available' : 'status-booked'}" style="font-size: 0.6rem; padding: 0.1rem 0.35rem; margin-left: 0.2rem;">${activeHeroSlidesCount} Live</span>
-                </button>
-                <button class="admin-tab-btn ${activeSubTab === 'themes' ? 'active' : ''}" data-subtab="themes" style="display: flex; align-items: center; gap: 0.5rem; ${activeSubTab === 'themes' ? '' : 'border-color: rgba(212,175,55,0.45); background: rgba(212,175,55,0.08);'}">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="m4.93 4.93 4.24 4.24"></path><path d="m14.83 9.17 4.24-4.24"></path><path d="m14.83 14.83 4.24 4.24"></path><path d="m9.17 14.83-4.24 4.24"></path><circle cx="12" cy="12" r="4"></circle></svg>
-                    <span>Seasonal Themes Desk</span>
-                    <span class="box-badge status-available" style="font-size: 0.6rem; padding: 0.15rem 0.45rem; margin-left: 0.2rem; display: inline-flex; align-items: center; gap: 0.35rem;">${window.getSeasonalThemeIconSvg(activeTheme.id, 11)} ${activeTheme.name}</span>
-                </button>
-                <button class="admin-tab-btn ${activeSubTab === 'audits' ? 'active' : ''}" data-subtab="audits" style="display: flex; align-items: center; gap: 0.5rem;">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg> Active Reservations Log
-                </button>
-                <button class="admin-tab-btn ${activeSubTab === 'orders' ? 'active' : ''}" data-subtab="orders" style="display: flex; align-items: center; gap: 0.5rem;">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg> Orders Desk
-                </button>
-                <button class="admin-tab-btn ${activeSubTab === 'giftquotes' ? 'active' : ''}" data-subtab="giftquotes" style="display: flex; align-items: center; gap: 0.5rem; ${activeSubTab === 'giftquotes' ? '' : (pendingGiftQuotesCount > 0 ? 'border-color: rgba(212,175,55,0.7); background: rgba(212,175,55,0.12);' : '')}">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
-                    <span>Gift Box Quotations &amp; Payment Links</span>
-                    ${pendingGiftQuotesCount > 0 ? `<span class="box-badge status-pending" style="font-size: 0.6rem; padding: 0.1rem 0.45rem;">${pendingGiftQuotesCount} New</span>` : ''}
-                </button>
-                <button class="admin-tab-btn ${activeSubTab === 'gallery' ? 'active' : ''}" data-subtab="gallery" style="display: flex; align-items: center; gap: 0.5rem;">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg> Gallery Desk
-                </button>
-                <button class="admin-tab-btn ${activeSubTab === 'tours' ? 'active' : ''}" data-subtab="tours" style="display: flex; align-items: center; gap: 0.5rem; ${activeSubTab === 'tours' ? '' : 'border-color: rgba(212,175,55,0.45); background: rgba(212,175,55,0.08);'}">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"></path><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"></path><line x1="6" y1="1" x2="6" y2="4"></line><line x1="10" y1="1" x2="10" y2="4"></line><line x1="14" y1="1" x2="14" y2="4"></line></svg>
-                    <span>Tour Operations &amp; Slots Desk</span>
-                    ${tourBookings.length > 0 ? `<span class="box-badge status-available" style="font-size: 0.6rem; padding: 0.1rem 0.45rem; margin-left: 0.2rem;">${tourBookings.length} Bookings</span>` : ''}
-                </button>
-                <button class="admin-tab-btn ${activeSubTab === 'boxes' ? 'active' : ''}" data-subtab="boxes" style="display: flex; align-items: center; gap: 0.5rem;">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 12 20 22 4 22 4 12"></polyline><rect x="2" y="7" width="20" height="5"></rect><line x1="12" y1="22" x2="12" y2="7"></line></svg> Gift Boxes Desk
-                </button>
-                <button class="admin-tab-btn ${activeSubTab === 'seasons' ? 'active' : ''}" data-subtab="seasons" style="display: flex; align-items: center; gap: 0.5rem;">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"></path><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"></path></svg> Season Transitions
-                </button>
-                <button class="admin-tab-btn ${activeSubTab === 'inquiries' ? 'active' : ''}" data-subtab="inquiries" style="display: flex; align-items: center; gap: 0.5rem;">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg> Private Reserve Inquiries (${(window.TeaFactoryStore.getInquiries() || []).length})
-                </button>
-                <button class="admin-tab-btn ${activeSubTab === 'announcements' ? 'active' : ''}" data-subtab="announcements" style="display: flex; align-items: center; gap: 0.5rem;">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg> Post Announcement
-                </button>
-                <button class="admin-tab-btn ${activeSubTab === 'products' ? 'active' : ''}" data-subtab="products" style="display: flex; align-items: center; gap: 0.5rem;">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg> Products Desk
-                </button>
-                <button class="admin-tab-btn ${activeSubTab === 'emails' ? 'active' : ''}" data-subtab="emails" style="display: flex; align-items: center; gap: 0.5rem;">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg> Email Dispatch Monitor
-                </button>
-                <button class="admin-tab-btn ${activeSubTab === 'reviews' ? 'active' : ''}" data-subtab="reviews" style="display: flex; align-items: center; gap: 0.5rem;">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg> Reviews & Ratings Desk
-                </button>
-                <button class="admin-tab-btn ${activeSubTab === 'users' ? 'active' : ''}" data-subtab="users" style="display: flex; align-items: center; gap: 0.5rem; ${activeSubTab === 'users' ? '' : 'border-color: rgba(212,175,55,0.45); background: rgba(212,175,55,0.08);'}">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
-                    <span>User Accounts Desk</span>
-                    <span class="box-badge status-available" style="font-size: 0.6rem; padding: 0.1rem 0.45rem; margin-left: 0.2rem;">${usersCount} Accounts</span>
-                </button>
-                <button class="admin-tab-btn ${activeSubTab === 'coupons' ? 'active' : ''}" data-subtab="coupons" style="display: flex; align-items: center; gap: 0.5rem; ${activeSubTab === 'coupons' ? '' : 'border-color: rgba(212,175,55,0.45); background: rgba(212,175,55,0.08);'}">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
-                    <span>Coupons &amp; Promo Codes</span>
-                    <span class="box-badge status-available" style="font-size: 0.6rem; padding: 0.1rem 0.45rem; margin-left: 0.2rem;">${activeCouponsCount} Active</span>
-                </button>
+            <!-- Categorized Sub Navigation for Admin Console -->
+            <div class="admin-nav-categorized">
+                <!-- 1. Category Filter Chips (Desktop & Tablet) -->
+                <div class="admin-group-chips-bar" id="admin-group-chips">
+                    <button type="button" class="admin-group-chip active" data-group="all">
+                        <span>All Desks (16)</span>
+                    </button>
+                    <button type="button" class="admin-group-chip" data-group="commerce">
+                        <span>🛒 Commerce &amp; Bookings (4)</span>
+                    </button>
+                    <button type="button" class="admin-group-chip" data-group="catalog">
+                        <span>📦 Catalog &amp; Inventory (3)</span>
+                    </button>
+                    <button type="button" class="admin-group-chip" data-group="content">
+                        <span>✨ Content &amp; Marketing (5)</span>
+                    </button>
+                    <button type="button" class="admin-group-chip" data-group="system">
+                        <span>⚙️ System &amp; Settings (4)</span>
+                    </button>
+                </div>
+
+                <!-- 2. Mobile Quick Selector (Phone Viewports < 768px) -->
+                <div class="admin-mobile-desk-select-wrap">
+                    <label for="admin-desk-selector" style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #7a5a06; margin-bottom: 0.4rem; display: block;">
+                        Navigate Admin Operations
+                    </label>
+                    <select id="admin-desk-selector" class="form-input">
+                        <optgroup label="🛒 Commerce &amp; Bookings">
+                            <option value="orders" ${activeSubTab === 'orders' ? 'selected' : ''}>Orders Desk</option>
+                            <option value="audits" ${activeSubTab === 'audits' ? 'selected' : ''}>Active Reservations Log (${bookings.length})</option>
+                            <option value="giftquotes" ${activeSubTab === 'giftquotes' ? 'selected' : ''}>Gift Box Quotations &amp; Links</option>
+                            <option value="tours" ${activeSubTab === 'tours' ? 'selected' : ''}>Tour Operations &amp; Slots (${tourBookings.length})</option>
+                        </optgroup>
+                        <optgroup label="📦 Catalog &amp; Inventory">
+                            <option value="products" ${activeSubTab === 'products' ? 'selected' : ''}>Products Desk</option>
+                            <option value="boxes" ${activeSubTab === 'boxes' ? 'selected' : ''}>Gift Boxes Desk</option>
+                            <option value="coupons" ${activeSubTab === 'coupons' ? 'selected' : ''}>Coupons &amp; Promo Codes (${activeCouponsCount})</option>
+                        </optgroup>
+                        <optgroup label="✨ Content &amp; Marketing">
+                            <option value="slides" ${activeSubTab === 'slides' ? 'selected' : ''}>Hero Slideshow Desk (${activeHeroSlidesCount})</option>
+                            <option value="gallery" ${activeSubTab === 'gallery' ? 'selected' : ''}>Gallery Desk</option>
+                            <option value="reviews" ${activeSubTab === 'reviews' ? 'selected' : ''}>Reviews &amp; Ratings Desk</option>
+                            <option value="inquiries" ${activeSubTab === 'inquiries' ? 'selected' : ''}>Private Reserve Inquiries</option>
+                            <option value="announcements" ${activeSubTab === 'announcements' ? 'selected' : ''}>Post Announcement</option>
+                        </optgroup>
+                        <optgroup label="⚙️ System &amp; Settings">
+                            <option value="themes" ${activeSubTab === 'themes' ? 'selected' : ''}>Seasonal Themes Desk (${activeTheme.name})</option>
+                            <option value="seasons" ${activeSubTab === 'seasons' ? 'selected' : ''}>Season Transitions</option>
+                            <option value="emails" ${activeSubTab === 'emails' ? 'selected' : ''}>Email Dispatch Monitor</option>
+                            <option value="users" ${activeSubTab === 'users' ? 'selected' : ''}>User Accounts Desk (${usersCount})</option>
+                        </optgroup>
+                    </select>
+                </div>
+
+                <!-- 3. Sub-Tabs Grid (Desktop & Tablet) -->
+                <div class="admin-subtabs-grid" id="admin-subtabs-container">
+                    <!-- COMMERCE GROUP -->
+                    <button class="admin-tab-btn ${activeSubTab === 'orders' ? 'active' : ''}" data-subtab="orders" data-desk-group="commerce">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
+                        <span>Orders Desk</span>
+                    </button>
+                    <button class="admin-tab-btn ${activeSubTab === 'audits' ? 'active' : ''}" data-subtab="audits" data-desk-group="commerce">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                        <span>Reservations Log</span>
+                        <span class="box-badge status-available" style="font-size: 0.6rem; padding: 0.1rem 0.35rem;">${bookings.length}</span>
+                    </button>
+                    <button class="admin-tab-btn ${activeSubTab === 'giftquotes' ? 'active' : ''}" data-subtab="giftquotes" data-desk-group="commerce">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+                        <span>Gift Box Quotations</span>
+                        ${pendingGiftQuotesCount > 0 ? `<span class="box-badge status-pending" style="font-size: 0.6rem; padding: 0.1rem 0.45rem;">${pendingGiftQuotesCount} New</span>` : ''}
+                    </button>
+                    <button class="admin-tab-btn ${activeSubTab === 'tours' ? 'active' : ''}" data-subtab="tours" data-desk-group="commerce">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8h1a4 4 0 0 1 0 8h-1"></path><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"></path><line x1="6" y1="1" x2="6" y2="4"></line><line x1="10" y1="1" x2="10" y2="4"></line><line x1="14" y1="1" x2="14" y2="4"></line></svg>
+                        <span>Tour Operations</span>
+                        ${tourBookings.length > 0 ? `<span class="box-badge status-available" style="font-size: 0.6rem; padding: 0.1rem 0.45rem;">${tourBookings.length}</span>` : ''}
+                    </button>
+
+                    <!-- CATALOG GROUP -->
+                    <button class="admin-tab-btn ${activeSubTab === 'products' ? 'active' : ''}" data-subtab="products" data-desk-group="catalog">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+                        <span>Products Catalog</span>
+                    </button>
+                    <button class="admin-tab-btn ${activeSubTab === 'boxes' ? 'active' : ''}" data-subtab="boxes" data-desk-group="catalog">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 12 20 22 4 22 4 12"></polyline><rect x="2" y="7" width="20" height="5"></rect><line x1="12" y1="22" x2="12" y2="7"></line></svg>
+                        <span>Gift Boxes</span>
+                    </button>
+                    <button class="admin-tab-btn ${activeSubTab === 'coupons' ? 'active' : ''}" data-subtab="coupons" data-desk-group="catalog">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
+                        <span>Coupons &amp; Vouchers</span>
+                        <span class="box-badge status-available" style="font-size: 0.6rem; padding: 0.1rem 0.45rem;">${activeCouponsCount} Active</span>
+                    </button>
+
+                    <!-- CONTENT GROUP -->
+                    <button class="admin-tab-btn ${activeSubTab === 'slides' ? 'active' : ''}" data-subtab="slides" data-desk-group="content">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
+                        <span>Hero Slides</span>
+                        <span class="box-badge ${activeHeroSlidesCount > 0 ? 'status-available' : 'status-booked'}" style="font-size: 0.6rem; padding: 0.1rem 0.35rem;">${activeHeroSlidesCount} Live</span>
+                    </button>
+                    <button class="admin-tab-btn ${activeSubTab === 'gallery' ? 'active' : ''}" data-subtab="gallery" data-desk-group="content">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+                        <span>Gallery Desk</span>
+                    </button>
+                    <button class="admin-tab-btn ${activeSubTab === 'reviews' ? 'active' : ''}" data-subtab="reviews" data-desk-group="content">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                        <span>Reviews Moderation</span>
+                    </button>
+                    <button class="admin-tab-btn ${activeSubTab === 'inquiries' ? 'active' : ''}" data-subtab="inquiries" data-desk-group="content">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg>
+                        <span>Reserve Inquiries</span>
+                        <span class="box-badge status-available" style="font-size: 0.6rem; padding: 0.1rem 0.35rem;">${(window.TeaFactoryStore.getInquiries() || []).length}</span>
+                    </button>
+                    <button class="admin-tab-btn ${activeSubTab === 'announcements' ? 'active' : ''}" data-subtab="announcements" data-desk-group="content">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                        <span>Announcements</span>
+                    </button>
+
+                    <!-- SYSTEM GROUP -->
+                    <button class="admin-tab-btn ${activeSubTab === 'themes' ? 'active' : ''}" data-subtab="themes" data-desk-group="system">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="m4.93 4.93 4.24 4.24"></path><path d="m14.83 9.17 4.24-4.24"></path><path d="m14.83 14.83 4.24 4.24"></path><path d="m9.17 14.83-4.24 4.24"></path><circle cx="12" cy="12" r="4"></circle></svg>
+                        <span>Seasonal Themes</span>
+                        <span class="box-badge status-available" style="font-size: 0.6rem; padding: 0.15rem 0.45rem;">${window.getSeasonalThemeIconSvg(activeTheme.id, 11)} ${activeTheme.name}</span>
+                    </button>
+                    <button class="admin-tab-btn ${activeSubTab === 'seasons' ? 'active' : ''}" data-subtab="seasons" data-desk-group="system">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"></path><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"></path></svg>
+                        <span>Season Transitions</span>
+                    </button>
+                    <button class="admin-tab-btn ${activeSubTab === 'emails' ? 'active' : ''}" data-subtab="emails" data-desk-group="system">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+                        <span>Email Dispatch</span>
+                    </button>
+                    <button class="admin-tab-btn ${activeSubTab === 'users' ? 'active' : ''}" data-subtab="users" data-desk-group="system">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                        <span>User Accounts</span>
+                        <span class="box-badge status-available" style="font-size: 0.6rem; padding: 0.1rem 0.45rem;">${usersCount}</span>
+                    </button>
+                </div>
             </div>
 
             <!-- Tab Content Panels -->
@@ -2015,52 +2093,58 @@ const UIComponents = {
             const unifiedTransactions = [
                 ...rawOrders.map(o => {
                     const linkedBooking = rawBookings.find(b => b.id === o.bookingId);
+                    const firstItem = (o.items && o.items[0]) || {};
+                    const itemsSummary = (o.items && o.items.length > 0)
+                        ? o.items.map(it => `${it.productName || it.name || 'Tea'} × ${it.quantity || 1}`).join(', ')
+                        : (o.boxName || 'Artisanal Reserve Item');
+                    const orderAmount = Number(o.total_usd ?? o.total ?? o.price ?? o.price_usd ?? 0);
                     return {
-                        id: o.id,
+                        id: o.id || o.orderId,
                         type: 'order',
-                        category: 'gift',
-                        categoryLabel: 'Gift Chest Order',
-                        customerName: o.customerName || (linkedBooking ? linkedBooking.customerName : ''),
-                        email: o.email || (linkedBooking ? linkedBooking.email : ''),
-                        phone: o.phone || (linkedBooking ? linkedBooking.phone : ''),
-                        address: o.address || (linkedBooking ? linkedBooking.address : '') || '',
+                        category: o.category || (o.boxName ? 'gift' : 'product'),
+                        categoryLabel: o.boxName ? 'Gift Chest Order' : 'Product Order',
+                        customerName: o.customerName || o.customer_name || (linkedBooking ? linkedBooking.customerName : 'Estate Patron'),
+                        email: o.email || o.customer_email || (linkedBooking ? linkedBooking.email : ''),
+                        phone: o.phone || o.customer_phone || (linkedBooking ? linkedBooking.phone : ''),
+                        address: o.address || o.shipping_address || (linkedBooking ? linkedBooking.address : '') || '',
                         country: o.country || (linkedBooking ? linkedBooking.country : '') || '',
-                        itemName: o.boxName,
-                        itemSub: o.seasonName,
-                        amount: o.price,
-                        paymentMethod: o.paymentMethod,
-                        paymentLink: o.paymentLink,
-                        slipImage: o.slipImage,
-                        status: o.status,
-                        createdAt: o.createdAt,
+                        itemName: o.boxName || firstItem.productName || itemsSummary || 'Artisanal Tea Order',
+                        itemSub: o.seasonName || (o.items && o.items.length > 1 ? `${o.items.length} Items Ordered` : (firstItem.quantity ? `Qty: ${firstItem.quantity}` : 'Standard Order')),
+                        amount: orderAmount,
+                        paymentMethod: o.paymentMethod || o.payment_method || 'bank',
+                        paymentLink: o.paymentLink || '',
+                        slipImage: o.slipImage || o.slip_image || '',
+                        status: o.status || o.fulfillmentStatus || 'processing',
+                        createdAt: o.createdAt || o.date || 'Recent',
                         validatedAt: o.validatedAt,
                         validationNote: o.validationNote,
-                        ownerNote: o.ownerNote || (linkedBooking ? linkedBooking.message : ''),
+                        ownerNote: o.ownerNote || o.bespokeNotes || (linkedBooking ? linkedBooking.message : ''),
                         bookingId: o.bookingId,
-                        waxSealColor: o.waxSealColor || (linkedBooking ? linkedBooking.waxSealColor : '') || 'Imperial Gold',
+                        waxSealColor: o.waxSealColor || (linkedBooking ? linkedBooking.waxSealColor : '') || '',
                         monogramInitials: o.monogramInitials || (linkedBooking ? linkedBooking.monogramInitials : '') || '',
-                        giftPackaging: o.giftPackaging || (linkedBooking ? linkedBooking.giftPackaging : true)
+                        giftPackaging: o.giftPackaging || (linkedBooking ? linkedBooking.giftPackaging : false),
+                        items: o.items || []
                     };
                 }),
                 ...bookingsWithSlips
-                    .filter(b => !rawOrders.some(o => o.bookingId === b.id)) // Avoid duplicates
+                    .filter(b => !rawOrders.some(o => o.bookingId === b.id || o.id === b.id))
                     .map(b => ({
                         id: b.id,
                         type: 'booking',
                         category: b.type || 'product',
                         categoryLabel: b.type === 'tour' ? 'Tour Slot Deposit' : (b.type === 'product' ? 'Product Bank Order' : 'Collector Chest Order'),
-                        customerName: b.customerName,
-                        email: b.email,
-                        phone: b.phone,
+                        customerName: b.customerName || 'Estate Guest',
+                        email: b.email || '',
+                        phone: b.phone || '',
                         address: b.address || '',
                         country: b.country || '',
-                        itemName: b.packageName || b.productName || b.boxName,
-                        itemSub: b.type === 'tour' ? `Slot: ${b.timeSlot} • ${b.guests || 1} Guests • Date: ${b.tourDate || 'Scheduled'}` : `${b.weight || '100g'} Tin`,
-                        amount: b.price || b.depositPaid || 0,
+                        itemName: b.packageName || b.productName || b.boxName || 'Estate Booking',
+                        itemSub: b.type === 'tour' ? `Slot: ${b.timeSlot || 'Scheduled'} • ${b.guests || 1} Guests • Date: ${b.tourDate || 'Scheduled'}` : `${b.weight || '100g'} Tin`,
+                        amount: Number(b.price || b.depositPaid || 0),
                         paymentMethod: b.paymentMethod || 'bank',
-                        slipImage: b.slipImage,
-                        status: b.status,
-                        createdAt: b.bookingDate,
+                        slipImage: b.slipImage || '',
+                        status: b.status || 'Pending Verification',
+                        createdAt: b.bookingDate || b.createdAt || 'Recent',
                         validatedAt: b.validatedAt,
                         validationNote: b.validationNote,
                         ownerNote: b.message || b.dietaryNotes || '',
@@ -2153,7 +2237,7 @@ const UIComponents = {
 
                                             <div>
                                                 <div style="font-size: 0.65rem; text-transform: uppercase; letter-spacing: 1px; color: var(--color-text-muted); margin-bottom: 0.3rem;">Transaction Amount</div>
-                                                <div style="font-weight: 700; font-size: 1.2rem; color: var(--color-gold);">$${item.amount.toFixed(2)} USD</div>
+                                                <div style="font-weight: 700; font-size: 1.2rem; color: var(--color-gold);">$${Number(item.amount || 0).toFixed(2)} USD</div>
                                                 <div style="font-size: 0.7rem; color: var(--color-text-muted);">Method: ${item.paymentMethod === 'online' ? 'Gateway' : item.paymentMethod === 'slip' ? 'Cash Slip' : 'Bank Transfer'}</div>
                                             </div>
                                         </div>
@@ -4760,27 +4844,27 @@ const UIComponents = {
                 <div class="panel-card users-desk-wrapper" style="margin-bottom: 0; background: #ffffff; border: 1px solid #e8e4df; box-shadow: 0 4px 20px rgba(0,0,0,0.04); border-radius: 12px; padding: 1.75rem;">
                     
                     <!-- Header Section -->
-                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1.25rem; border-bottom: 1px solid rgba(212,175,55,0.18); padding-bottom: 1.25rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1.25rem; border-bottom: 1px solid #e8e4df; padding-bottom: 1.25rem;">
                         <div>
                             <div style="display: flex; align-items: center; gap: 0.65rem; margin-bottom: 0.35rem;">
-                                <span style="color: var(--color-gold); display: flex; align-items: center;">
-                                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <span style="color: #b8860b; display: flex; align-items: center;">
+                                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                         <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
                                         <circle cx="9" cy="7" r="4"></circle>
                                         <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
                                         <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
                                     </svg>
                                 </span>
-                                <h3 class="panel-title" style="margin-bottom: 0; font-family: var(--font-serif, 'Playfair Display', serif); font-size: 1.45rem; color: var(--color-gold); letter-spacing: 0.5px;">
+                                <h3 class="panel-title" style="margin-bottom: 0; font-family: var(--font-serif, 'Playfair Display', serif); font-size: 1.45rem; color: #111827; letter-spacing: 0.5px;">
                                     Web Registered Patrons &amp; User Accounts Desk
                                 </h3>
                             </div>
-                            <p class="panel-desc" style="margin-bottom: 0; color: #94a3b8; font-size: 0.88rem;">
+                            <p class="panel-desc" style="margin-bottom: 0; color: #6b7280; font-size: 0.88rem;">
                                 Real-time registry of all patrons and users registered via Web Email ID &amp; Password or Google Sign-In with Turso Cloud database synchronization.
                             </p>
                         </div>
                         <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
-                            <button id="btn-open-create-user-modal" class="btn btn-primary" style="font-size: 0.82rem; padding: 0.65rem 1.25rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.45rem; box-shadow: 0 4px 15px rgba(212,175,55,0.25);">
+                            <button id="btn-open-create-user-modal" class="btn btn-primary" style="font-size: 0.82rem; padding: 0.65rem 1.25rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.45rem; box-shadow: 0 4px 15px rgba(184,134,11,0.25);">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                     <line x1="12" y1="5" x2="12" y2="19"></line>
                                     <line x1="5" y1="12" x2="19" y2="12"></line>
@@ -4792,50 +4876,50 @@ const UIComponents = {
 
                     <!-- KPI Statistics Row -->
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 1rem; margin-bottom: 1.75rem;">
-                        <div style="background: rgba(0,0,0,0.35); border: 1px solid rgba(212,175,55,0.22); border-radius: 8px; padding: 1rem 1.2rem;">
-                            <span style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.8px; color: var(--color-text-muted); display: block; margin-bottom: 0.35rem;">Total Accounts</span>
-                            <div style="font-family: var(--font-serif); font-size: 1.75rem; font-weight: 700; color: var(--color-gold); line-height: 1;">${totalUsers}</div>
-                            <span style="font-size: 0.72rem; color: #94a3b8; margin-top: 0.35rem; display: block;">Active in Turso Cloud</span>
+                        <div style="background: #fdfbf7; border: 1px solid #e8e4df; border-radius: 10px; padding: 1.1rem; box-shadow: 0 1px 4px rgba(0,0,0,0.02);">
+                            <span style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.8px; color: #64748b; font-weight: 700; display: block; margin-bottom: 0.35rem;">Total Accounts</span>
+                            <div style="font-family: var(--font-serif); font-size: 1.85rem; font-weight: 700; color: #111827; line-height: 1;">${totalUsers}</div>
+                            <span style="font-size: 0.72rem; color: #b8860b; font-weight: 500; margin-top: 0.35rem; display: block;">Active in Turso Cloud</span>
                         </div>
-                        <div style="background: rgba(0,0,0,0.35); border: 1px solid rgba(34,197,94,0.3); border-radius: 8px; padding: 1rem 1.2rem;">
-                            <span style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.8px; color: #86efac; display: block; margin-bottom: 0.35rem;">Web Email Registered</span>
-                            <div style="font-family: var(--font-serif); font-size: 1.75rem; font-weight: 700; color: #4ade80; line-height: 1;">${emailUsersCount}</div>
-                            <span style="font-size: 0.72rem; color: #94a3b8; margin-top: 0.35rem; display: block;">Email &amp; Password signups</span>
+                        <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 1.1rem;">
+                            <span style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.8px; color: #15803d; font-weight: 700; display: block; margin-bottom: 0.35rem;">Web Email Registered</span>
+                            <div style="font-family: var(--font-serif); font-size: 1.85rem; font-weight: 700; color: #16a34a; line-height: 1;">${emailUsersCount}</div>
+                            <span style="font-size: 0.72rem; color: #15803d; font-weight: 500; margin-top: 0.35rem; display: block;">Email &amp; Password signups</span>
                         </div>
-                        <div style="background: rgba(0,0,0,0.35); border: 1px solid rgba(66,133,244,0.3); border-radius: 8px; padding: 1rem 1.2rem;">
-                            <span style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.8px; color: #93c5fd; display: block; margin-bottom: 0.35rem;">Google Sign-In Patrons</span>
-                            <div style="font-family: var(--font-serif); font-size: 1.75rem; font-weight: 700; color: #60a5fa; line-height: 1;">${googleUsersCount}</div>
-                            <span style="font-size: 0.72rem; color: #94a3b8; margin-top: 0.35rem; display: block;">One-Click Google OAuth</span>
+                        <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 1.1rem;">
+                            <span style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.8px; color: #1d4ed8; font-weight: 700; display: block; margin-bottom: 0.35rem;">Google Sign-In Patrons</span>
+                            <div style="font-family: var(--font-serif); font-size: 1.85rem; font-weight: 700; color: #2563eb; line-height: 1;">${googleUsersCount}</div>
+                            <span style="font-size: 0.72rem; color: #1e40af; font-weight: 500; margin-top: 0.35rem; display: block;">One-Click Google OAuth</span>
                         </div>
-                        <div style="background: rgba(0,0,0,0.35); border: 1px solid rgba(212,175,55,0.22); border-radius: 8px; padding: 1rem 1.2rem;">
-                            <span style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.8px; color: var(--color-text-muted); display: block; margin-bottom: 0.35rem;">Admins &amp; Staff</span>
-                            <div style="font-family: var(--font-serif); font-size: 1.75rem; font-weight: 700; color: #ffd875; line-height: 1;">${adminStaffCount}</div>
-                            <span style="font-size: 0.72rem; color: #94a3b8; margin-top: 0.35rem; display: block;">Console &amp; estate access</span>
+                        <div style="background: #fdfbf7; border: 1px solid #e8e4df; border-radius: 10px; padding: 1.1rem; box-shadow: 0 1px 4px rgba(0,0,0,0.02);">
+                            <span style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.8px; color: #64748b; font-weight: 700; display: block; margin-bottom: 0.35rem;">Admins &amp; Staff</span>
+                            <div style="font-family: var(--font-serif); font-size: 1.85rem; font-weight: 700; color: #b8860b; line-height: 1;">${adminStaffCount}</div>
+                            <span style="font-size: 0.72rem; color: #7a5a06; font-weight: 500; margin-top: 0.35rem; display: block;">Console &amp; estate access</span>
                         </div>
                     </div>
 
                     <!-- Filter Toolbar -->
-                    <div style="display: flex; gap: 1rem; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; flex-wrap: wrap; background: rgba(0,0,0,0.3); padding: 0.85rem 1rem; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
+                    <div style="display: flex; gap: 1rem; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; flex-wrap: wrap; background: #f8f6f0; padding: 0.85rem 1rem; border-radius: 10px; border: 1px solid #e5e0d8;">
                         <div style="display: flex; gap: 0.75rem; align-items: center; flex: 1; min-width: 260px;">
                             <div style="position: relative; flex: 1;">
-                                <span style="position: absolute; left: 0.85rem; top: 50%; transform: translateY(-50%); color: var(--color-gold); display: flex; align-items: center; pointer-events: none;">
+                                <span style="position: absolute; left: 0.85rem; top: 50%; transform: translateY(-50%); color: #b8860b; display: flex; align-items: center; pointer-events: none;">
                                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                                 </span>
-                                <input type="text" id="users-search-input" placeholder="Search by Email ID, Name, Phone, Login Method, or Role..." style="width: 100%; box-sizing: border-box; background: rgba(0,0,0,0.55); border: 1px solid rgba(212,175,55,0.3); border-radius: 6px; padding: 0.55rem 0.85rem 0.55rem 2.3rem; color: #fff; font-size: 0.85rem; outline: none;">
+                                <input type="text" id="users-search-input" placeholder="Search by Email ID, Name, Phone, Login Method, or Role..." style="width: 100%; box-sizing: border-box; background: #ffffff; border: 1px solid #d1d5db; border-radius: 8px; padding: 0.6rem 0.85rem 0.6rem 2.3rem; color: #111827; font-size: 0.85rem; outline: none;">
                             </div>
                         </div>
                         <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
                             <div style="display: flex; align-items: center; gap: 0.4rem;">
-                                <label style="font-size: 0.75rem; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.6px;">Login Method:</label>
-                                <select id="users-auth-filter" class="form-input" style="font-size: 0.8rem; padding: 0.45rem 0.75rem; border-radius: 6px; background: rgba(0,0,0,0.6); color: #fff; border: 1px solid rgba(212,175,55,0.3); cursor: pointer;">
+                                <label style="font-size: 0.75rem; color: #4b5563; text-transform: uppercase; letter-spacing: 0.6px; font-weight: 600;">Login Method:</label>
+                                <select id="users-auth-filter" class="form-input" style="font-size: 0.8rem; padding: 0.45rem 0.75rem; border-radius: 6px; background: #ffffff; color: #111827; border: 1px solid #d1d5db; cursor: pointer;">
                                     <option value="all">All Methods</option>
                                     <option value="email">Web Email ID</option>
                                     <option value="google">Google Sign-In</option>
                                 </select>
                             </div>
                             <div style="display: flex; align-items: center; gap: 0.4rem;">
-                                <label style="font-size: 0.75rem; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.6px;">Role:</label>
-                                <select id="users-role-filter" class="form-input" style="font-size: 0.8rem; padding: 0.45rem 0.75rem; border-radius: 6px; background: rgba(0,0,0,0.6); color: #fff; border: 1px solid rgba(212,175,55,0.3); cursor: pointer;">
+                                <label style="font-size: 0.75rem; color: #4b5563; text-transform: uppercase; letter-spacing: 0.6px; font-weight: 600;">Role:</label>
+                                <select id="users-role-filter" class="form-input" style="font-size: 0.8rem; padding: 0.45rem 0.75rem; border-radius: 6px; background: #ffffff; color: #111827; border: 1px solid #d1d5db; cursor: pointer;">
                                     <option value="all">All Roles</option>
                                     <option value="patron">Connoisseur Patron</option>
                                     <option value="admin">Administrator</option>
@@ -4846,8 +4930,8 @@ const UIComponents = {
                                 </select>
                             </div>
                             <div style="display: flex; align-items: center; gap: 0.4rem;">
-                                <label style="font-size: 0.75rem; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.6px;">Status:</label>
-                                <select id="users-status-filter" class="form-input" style="font-size: 0.8rem; padding: 0.45rem 0.75rem; border-radius: 6px; background: rgba(0,0,0,0.6); color: #fff; border: 1px solid rgba(212,175,55,0.3); cursor: pointer;">
+                                <label style="font-size: 0.75rem; color: #4b5563; text-transform: uppercase; letter-spacing: 0.6px; font-weight: 600;">Status:</label>
+                                <select id="users-status-filter" class="form-input" style="font-size: 0.8rem; padding: 0.45rem 0.75rem; border-radius: 6px; background: #ffffff; color: #111827; border: 1px solid #d1d5db; cursor: pointer;">
                                     <option value="all">All Statuses</option>
                                     <option value="active">Active</option>
                                     <option value="pending">Pending</option>
@@ -4858,24 +4942,24 @@ const UIComponents = {
                     </div>
 
                     <!-- Accounts Table View -->
-                    <div style="overflow-x: auto; border: 1px solid rgba(212,175,55,0.2); border-radius: 8px; background: rgba(5,15,10,0.6);">
-                        <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.85rem;">
+                    <div class="admin-table-container">
+                        <table class="admin-table">
                             <thead>
-                                <tr style="background: rgba(212,175,55,0.08); border-bottom: 1px solid rgba(212,175,55,0.25); color: var(--color-gold); text-transform: uppercase; font-size: 0.7rem; letter-spacing: 0.8px;">
-                                    <th style="padding: 0.85rem 1rem;">User / Patron</th>
-                                    <th style="padding: 0.85rem 1rem;">Email ID (Identity)</th>
-                                    <th style="padding: 0.85rem 1rem;">Web Login Method</th>
-                                    <th style="padding: 0.85rem 1rem;">Role</th>
-                                    <th style="padding: 0.85rem 1rem;">Status</th>
-                                    <th style="padding: 0.85rem 1rem;">Phone / WhatsApp</th>
-                                    <th style="padding: 0.85rem 1rem;">Registered</th>
-                                    <th style="padding: 0.85rem 1rem; text-align: right;">Actions</th>
+                                <tr>
+                                    <th>User / Patron</th>
+                                    <th>Email ID (Identity)</th>
+                                    <th>Web Login Method</th>
+                                    <th>Role</th>
+                                    <th>Status</th>
+                                    <th>Phone / WhatsApp</th>
+                                    <th>Registered</th>
+                                    <th style="text-align: right;">Actions</th>
                                 </tr>
                             </thead>
                             <tbody id="users-table-tbody">
                                 ${users.length === 0 ? `
                                     <tr>
-                                        <td colspan="8" style="text-align: center; padding: 2.5rem 1rem; color: var(--color-text-muted);">
+                                        <td colspan="8" style="text-align: center; padding: 2.5rem 1rem; color: #6b7280;">
                                             No user accounts registered yet. Click "+ Add User Account" to add the first user.
                                         </td>
                                     </tr>
