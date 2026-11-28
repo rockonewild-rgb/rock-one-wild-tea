@@ -10972,6 +10972,93 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
+        // ─── Theme Live Celebratory Greeting Editing & Presets ───────────────
+        // 1. Edit Greeting on Theme Card
+        const editGreetingBtns = document.querySelectorAll('.btn-edit-theme-greeting');
+        editGreetingBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const themeId = btn.getAttribute('data-theme-id');
+                const viewEl = document.getElementById(`theme-greeting-view-${themeId}`);
+                const editEl = document.getElementById(`theme-greeting-edit-${themeId}`);
+                const inputEl = document.getElementById(`theme-greeting-input-${themeId}`);
+                if (viewEl && editEl) {
+                    viewEl.style.display = 'none';
+                    editEl.style.display = 'block';
+                    if (inputEl) inputEl.focus();
+                }
+            });
+        });
+
+        // 2. Cancel Greeting Edit
+        const cancelGreetingBtns = document.querySelectorAll('.btn-cancel-theme-greeting');
+        cancelGreetingBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const themeId = btn.getAttribute('data-theme-id');
+                const viewEl = document.getElementById(`theme-greeting-view-${themeId}`);
+                const editEl = document.getElementById(`theme-greeting-edit-${themeId}`);
+                if (viewEl && editEl) {
+                    editEl.style.display = 'none';
+                    viewEl.style.display = 'block';
+                }
+            });
+        });
+
+        // 3. Save Greeting from Theme Card
+        const saveGreetingBtns = document.querySelectorAll('.btn-save-theme-greeting');
+        saveGreetingBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const themeId = btn.getAttribute('data-theme-id');
+                const themeName = btn.getAttribute('data-theme-name') || 'Seasonal Theme';
+                const inputEl = document.getElementById(`theme-greeting-input-${themeId}`);
+                const newGreeting = inputEl ? inputEl.value.trim() : '';
+
+                if (!newGreeting) {
+                    showToast("Greeting Required", "Please enter a valid celebratory greeting message.", "error");
+                    return;
+                }
+
+                window.TeaFactoryStore.setThemeGreeting(themeId, newGreeting);
+                showToast("Celebratory Greeting Updated", `Updated live greeting for "${themeName}".`, "success");
+                renderTabContent('admin');
+            });
+        });
+
+        // 4. Reset Greeting to Default
+        const resetGreetingBtns = document.querySelectorAll('.btn-reset-theme-greeting');
+        resetGreetingBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const themeId = btn.getAttribute('data-theme-id');
+                const themeName = btn.getAttribute('data-theme-name') || 'Seasonal Theme';
+                window.TeaFactoryStore.resetThemeGreeting(themeId);
+                showToast("Greeting Reverted", `Reverted "${themeName}" to original estate default greeting.`, "info");
+                renderTabContent('admin');
+            });
+        });
+
+        // 5. Quick Greeting Presets in Top Control Bar
+        const quickPresetBtns = document.querySelectorAll('.btn-quick-greeting-preset');
+        quickPresetBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const text = btn.getAttribute('data-text');
+                const bannerInput = document.getElementById('theme-custom-banner-input');
+                const counter = document.getElementById('theme-banner-char-counter');
+                if (bannerInput && text) {
+                    bannerInput.value = text;
+                    if (counter) counter.textContent = `${text.length} characters`;
+                    bannerInput.focus();
+                }
+            });
+        });
+
+        // 6. Character counter on banner input
+        const themeBannerInput = document.getElementById('theme-custom-banner-input');
+        if (themeBannerInput) {
+            themeBannerInput.addEventListener('input', (e) => {
+                const counter = document.getElementById('theme-banner-char-counter');
+                if (counter) counter.textContent = `${e.target.value.length} characters`;
+            });
+        }
+
         // Reset Tour Slots
         const resetToursBtn = document.getElementById('admin-reset-tours-btn');
         if (resetToursBtn) {

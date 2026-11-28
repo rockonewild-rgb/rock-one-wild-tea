@@ -1200,7 +1200,88 @@ class TeaFactoryStore {
 
     // ─── Seasonal Themes & International Occasions Engine ─────────────────────
     getSeasonalThemes() {
-        return DEFAULT_SEASONAL_THEMES;
+        const customGreetings = this.getThemeGreetings();
+        return DEFAULT_SEASONAL_THEMES.map(t => {
+            const customText = customGreetings[t.id];
+            const isCustom = customText !== undefined && customText !== null && customText.trim() !== '' && customText.trim() !== t.bannerText;
+            return {
+                ...t,
+                bannerText: isCustom ? customText.trim() : t.bannerText,
+                isCustomGreeting: isCustom,
+                defaultBannerText: t.bannerText
+            };
+        });
+    }
+
+    getThemeGreetings() {
+        if (!this.state.themeGreetings) {
+            try {
+                const saved = localStorage.getItem('tea_factory_theme_greetings');
+                this.state.themeGreetings = saved ? JSON.parse(saved) : {};
+            } catch(e) {
+                this.state.themeGreetings = {};
+            }
+        }
+        return this.state.themeGreetings || {};
+    }
+
+    getThemeGreeting(themeId) {
+        const greetings = this.getThemeGreetings();
+        if (greetings && greetings[themeId] !== undefined && greetings[themeId] !== null && greetings[themeId].trim() !== '') {
+            return greetings[themeId].trim();
+        }
+        const found = DEFAULT_SEASONAL_THEMES.find(t => t.id === themeId);
+        return found ? found.bannerText : '';
+    }
+
+    setThemeGreeting(themeId, newGreeting) {
+        const greetings = this.getThemeGreetings();
+        const trimmed = (newGreeting || '').trim();
+        greetings[themeId] = trimmed;
+        this.state.themeGreetings = greetings;
+        try {
+            localStorage.setItem('tea_factory_theme_greetings', JSON.stringify(greetings));
+        } catch(e) {}
+
+        const activeId = this.getActiveThemeId();
+        if (activeId === themeId) {
+            this.updateThemeSettings({
+                activeThemeId: themeId,
+                customBannerText: trimmed
+            });
+            try { sessionStorage.removeItem(`tea_banner_dismissed_${themeId}`); } catch(e){}
+            if (typeof window !== 'undefined' && window.appApplyTheme) {
+                window.appApplyTheme(themeId);
+            }
+        }
+        this.saveState();
+        return true;
+    }
+
+    resetThemeGreeting(themeId) {
+        const greetings = this.getThemeGreetings();
+        delete greetings[themeId];
+        this.state.themeGreetings = greetings;
+        try {
+            localStorage.setItem('tea_factory_theme_greetings', JSON.stringify(greetings));
+        } catch(e) {}
+
+        const targetTheme = DEFAULT_SEASONAL_THEMES.find(t => t.id === themeId);
+        const defaultText = targetTheme ? targetTheme.bannerText : '';
+
+        const activeId = this.getActiveThemeId();
+        if (activeId === themeId) {
+            this.updateThemeSettings({
+                activeThemeId: themeId,
+                customBannerText: defaultText
+            });
+            try { sessionStorage.removeItem(`tea_banner_dismissed_${themeId}`); } catch(e){}
+            if (typeof window !== 'undefined' && window.appApplyTheme) {
+                window.appApplyTheme(themeId);
+            }
+        }
+        this.saveState();
+        return defaultText;
     }
 
     getActiveThemeId() {
@@ -1211,7 +1292,8 @@ class TeaFactoryStore {
 
     getActiveTheme() {
         const themeId = this.getActiveThemeId();
-        return DEFAULT_SEASONAL_THEMES.find(t => t.id === themeId) || DEFAULT_SEASONAL_THEMES[0];
+        const themes = this.getSeasonalThemes();
+        return themes.find(t => t.id === themeId) || themes[0];
     }
 
     getThemeSettings() {

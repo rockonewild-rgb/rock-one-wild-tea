@@ -4507,36 +4507,57 @@ const UIComponents = {
                     </div>
 
                     <!-- Theme Banner & Atmosphere Configuration Bar -->
-                    <div style="background: rgba(4,14,8,0.7); border: 1px solid rgba(212,175,55,0.25); border-radius: 14px; padding: 1.5rem; margin-bottom: 2rem;">
-                        <h4 style="font-size: 0.95rem; color: #fff; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--color-gold)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
-                            Live Festive Banner & Atmosphere Controls
-                        </h4>
-                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.25rem; align-items: flex-end;">
-                            <div style="flex: 1;">
-                                <label style="display: block; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.8px; color: var(--color-text-muted); margin-bottom: 0.4rem;">
-                                    Custom Festive Greeting / Announcement Bar Message:
+                    <div style="background: #ffffff; border: 1px solid #e8e4df; border-top: 3px solid #b8860b; border-radius: 14px; padding: 1.5rem; margin-bottom: 2rem; box-shadow: 0 4px 16px rgba(0,0,0,0.03);">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.75rem;">
+                            <h4 style="font-size: 1.05rem; color: #111827; margin: 0; display: flex; align-items: center; gap: 0.5rem; font-family: var(--font-serif, serif);">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#b8860b" stroke-width="2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                                <span>Live Festive Banner &amp; Atmospheric Controls</span>
+                            </h4>
+                            <span class="box-badge status-available" style="font-size: 0.72rem; padding: 0.2rem 0.6rem;">
+                                Live on Storefront
+                            </span>
+                        </div>
+
+                        <div style="margin-bottom: 1.25rem;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
+                                <label for="theme-custom-banner-input" style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.8px; color: #7a5a06; font-weight: 700;">
+                                    Active Celebratory Greeting / Announcement Bar Text:
                                 </label>
-                                <input type="text" id="theme-custom-banner-input" class="form-input" value="${themeSettings.customBannerText || activeTheme.bannerText || ''}" placeholder="Enter custom greeting for visitors..." style="width: 100%; font-size: 0.85rem;">
+                                <span id="theme-banner-char-counter" style="font-size: 0.7rem; color: #6b7280;">${(themeSettings.customBannerText || activeTheme.bannerText || '').length} characters</span>
                             </div>
+                            <input type="text" id="theme-custom-banner-input" class="form-input" value="${themeSettings.customBannerText || activeTheme.bannerText || ''}" placeholder="Enter celebratory greeting for website visitors..." style="width: 100%; font-size: 0.9rem; font-weight: 500; margin-bottom: 0.75rem;">
+
+                            <!-- Quick Preset Celebratory Greetings -->
+                            <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
+                                <span style="font-size: 0.72rem; color: #6b7280; font-weight: 600;">Quick Presets:</span>
+                                <button type="button" class="btn-quick-greeting-preset" data-text="Welcome to Rock One Wild Tea • Artisanal Ceylon Harvest from Our Mountain Rock Terroir" style="background: #faf8f5; border: 1px solid #e5e0d8; border-radius: 14px; padding: 0.2rem 0.65rem; font-size: 0.72rem; color: #5a4a25; cursor: pointer; transition: all 0.15s;">Heritage Terroir</button>
+                                <button type="button" class="btn-quick-greeting-preset" data-text="Merry Christmas &amp; Happy Holidays from Rock One Wild Tea • Limited Reserve Festive Vouchers Live" style="background: #faf8f5; border: 1px solid #e5e0d8; border-radius: 14px; padding: 0.2rem 0.65rem; font-size: 0.72rem; color: #5a4a25; cursor: pointer; transition: all 0.15s;">Christmas &amp; Holidays</button>
+                                <button type="button" class="btn-quick-greeting-preset" data-text="Happy New Year! Celebrate Fresh Single-Estate Montane Harvests with Limited Edition Collector Chests" style="background: #faf8f5; border: 1px solid #e5e0d8; border-radius: 14px; padding: 0.2rem 0.65rem; font-size: 0.72rem; color: #5a4a25; cursor: pointer; transition: all 0.15s;">New Year Season</button>
+                                <button type="button" class="btn-quick-greeting-preset" data-text="Subha Aluth Avuruddak Wewa! Traditional Ceylon Sinhala &amp; Tamil New Year Harvest Special" style="background: #faf8f5; border: 1px solid #e5e0d8; border-radius: 14px; padding: 0.2rem 0.65rem; font-size: 0.72rem; color: #5a4a25; cursor: pointer; transition: all 0.15s;">Sinhala &amp; Tamil New Year</button>
+                                <button type="button" class="btn-quick-greeting-preset" data-text="Ramadan Kareem &amp; Eid Mubarak • Pure Single-Origin Gongfu Offerings for Blessed Gatherings" style="background: #faf8f5; border: 1px solid #e5e0d8; border-radius: 14px; padding: 0.2rem 0.65rem; font-size: 0.72rem; color: #5a4a25; cursor: pointer; transition: all 0.15s;">Ramadan &amp; Eid</button>
+                            </div>
+                        </div>
+
+                        <div style="display: flex; gap: 1.5rem; align-items: center; justify-content: space-between; flex-wrap: wrap; border-top: 1px solid #f0ece1; padding-top: 1rem;">
                             <div style="display: flex; gap: 1.25rem; align-items: center; flex-wrap: wrap;">
-                                <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.82rem; color: #e2e8f0; cursor: pointer;">
-                                    <input type="checkbox" id="theme-banner-toggle" ${themeSettings.bannerEnabled !== false ? 'checked' : ''} style="accent-color: var(--color-gold); width: 16px; height: 16px;">
-                                    Show Top Banner
+                                <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.84rem; color: #374151; font-weight: 600; cursor: pointer;">
+                                    <input type="checkbox" id="theme-banner-toggle" ${themeSettings.bannerEnabled !== false ? 'checked' : ''} style="accent-color: #b8860b; width: 16px; height: 16px;">
+                                    Show Top Festive Banner
                                 </label>
-                                <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.82rem; color: #e2e8f0; cursor: pointer;">
-                                    <input type="checkbox" id="theme-effects-toggle" ${themeSettings.effectsEnabled !== false ? 'checked' : ''} style="accent-color: var(--color-gold); width: 16px; height: 16px;">
+                                <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.84rem; color: #374151; font-weight: 600; cursor: pointer;">
+                                    <input type="checkbox" id="theme-effects-toggle" ${themeSettings.effectsEnabled !== false ? 'checked' : ''} style="accent-color: #b8860b; width: 16px; height: 16px;">
                                     Ambient Particle Atmosphere
                                 </label>
-                                <button type="button" id="btn-save-theme-banner" class="btn btn-primary" style="padding: 0.6rem 1.2rem; font-size: 0.82rem; font-weight: 700;">
-                                    Save Settings
-                                </button>
                             </div>
+                            <button type="button" id="btn-save-theme-banner" class="btn btn-primary" style="padding: 0.65rem 1.4rem; font-size: 0.85rem; font-weight: 700; background: #b8860b; border: 1px solid #966d09; box-shadow: 0 4px 12px rgba(184,134,11,0.25); display: inline-flex; align-items: center; gap: 0.45rem;">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                                <span>Save Active Greeting &amp; Controls</span>
+                            </button>
                         </div>
                     </div>
 
                     <!-- Available Themes Grid -->
-                    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 1.5rem;">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1.5rem;">
                         ${seasonalThemes.map(t => {
                             const isCurrent = t.id === activeTheme.id;
                             return `
@@ -4549,7 +4570,7 @@ const UIComponents = {
                                                 </div>
                                                 <div>
                                                     <h4 style="font-size: 1.05rem; font-weight: 700; color: #111827; margin: 0;">${t.name}</h4>
-                                                    <span style="font-size: 0.7rem; color: var(--color-gold); font-weight: 600;">${t.occasion}</span>
+                                                    <span style="font-size: 0.7rem; color: #b8860b; font-weight: 600;">${t.occasion}</span>
                                                 </div>
                                             </div>
                                             <span class="box-badge ${isCurrent ? 'status-available' : 'status-pending'}" style="font-size: 0.65rem; padding: 0.15rem 0.5rem;">
@@ -4557,7 +4578,7 @@ const UIComponents = {
                                             </span>
                                         </div>
 
-                                        <p style="font-size: 0.8rem; color: #cbd5e1; line-height: 1.45; margin-bottom: 0.85rem;">${t.tagline}</p>
+                                        <p style="font-size: 0.82rem; color: #4b5563; line-height: 1.45; margin-bottom: 0.85rem;">${t.tagline}</p>
 
                                         ${t.previewImage ? `
                                             <div style="width: 100%; height: 95px; border-radius: 8px; overflow: hidden; margin-bottom: 0.85rem; border: 1px solid rgba(212,175,55,0.3); position: relative; background: #000;">
@@ -4569,19 +4590,61 @@ const UIComponents = {
                                         ` : ''}
 
                                         <!-- Palette Swatch Circles -->
-                                        <div style="display: flex; align-items: center; justify-content: space-between; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.55rem 0.85rem; margin-bottom: 1.15rem;">
-                                            <span style="font-size: 0.7rem; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.8px;">Palette:</span>
+                                        <div style="display: flex; align-items: center; justify-content: space-between; background: #f8f6f0; border: 1px solid #e8e4df; border-radius: 8px; padding: 0.55rem 0.85rem; margin-bottom: 1.15rem;">
+                                            <span style="font-size: 0.7rem; color: #64748b; font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px;">Palette:</span>
                                             <div style="display: flex; gap: 0.4rem;">
-                                                <span title="Primary Accent" style="width: 18px; height: 18px; border-radius: 50%; background: ${t.primaryColor}; display: inline-block; border: 1px solid rgba(255,255,255,0.3);"></span>
-                                                <span title="Light Gold" style="width: 18px; height: 18px; border-radius: 50%; background: ${t.goldLight}; display: inline-block; border: 1px solid rgba(255,255,255,0.3);"></span>
-                                                <span title="Secondary Accent" style="width: 18px; height: 18px; border-radius: 50%; background: ${t.accentColor}; display: inline-block; border: 1px solid rgba(255,255,255,0.3);"></span>
-                                                <span title="Deep Tint" style="width: 18px; height: 18px; border-radius: 50%; background: ${t.bgDeep}; display: inline-block; border: 1px solid rgba(255,255,255,0.3);"></span>
+                                                <span title="Primary Accent" style="width: 18px; height: 18px; border-radius: 50%; background: ${t.primaryColor}; display: inline-block; border: 1px solid rgba(0,0,0,0.15);"></span>
+                                                <span title="Light Gold" style="width: 18px; height: 18px; border-radius: 50%; background: ${t.goldLight}; display: inline-block; border: 1px solid rgba(0,0,0,0.15);"></span>
+                                                <span title="Secondary Accent" style="width: 18px; height: 18px; border-radius: 50%; background: ${t.accentColor}; display: inline-block; border: 1px solid rgba(0,0,0,0.15);"></span>
+                                                <span title="Deep Tint" style="width: 18px; height: 18px; border-radius: 50%; background: ${t.bgDeep}; display: inline-block; border: 1px solid rgba(0,0,0,0.15);"></span>
                                             </div>
                                         </div>
-                                        <!-- Theme Celebratory Greeting / Banner Preview -->
-                                        <div style="background: rgba(0,0,0,0.35); border-left: 3px solid var(--color-gold); padding: 0.55rem 0.8rem; border-radius: 6px; margin-bottom: 1.15rem; font-size: 0.78rem; color: #fef08a; line-height: 1.45;">
-                                            <span style="color: var(--color-text-muted); display: block; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.7px; margin-bottom: 0.25rem; font-weight: 700;">Live Celebratory Greeting:</span>
-                                            ${t.bannerText}
+
+                                        <!-- Theme Celebratory Greeting / Banner Preview & Inline Editor -->
+                                        <div class="theme-greeting-box" style="background: #faf8f5; border: 1px solid #e8e4df; border-left: 3.5px solid #b8860b; border-radius: 8px; padding: 0.85rem 0.95rem; margin-bottom: 1.15rem; transition: all 0.2s ease;">
+                                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.45rem;">
+                                                <div style="display: flex; align-items: center; gap: 0.45rem;">
+                                                    <span style="color: #7a5a06; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 700;">
+                                                        Live Celebratory Greeting:
+                                                    </span>
+                                                    ${t.isCustomGreeting ? `
+                                                        <span class="box-badge status-available" style="font-size: 0.58rem; padding: 0.1rem 0.4rem;">Customized</span>
+                                                    ` : ''}
+                                                </div>
+                                                <div style="display: flex; gap: 0.35rem; align-items: center;">
+                                                    <button type="button" class="btn-edit-theme-greeting" data-theme-id="${t.id}" data-theme-name="${t.name}" title="Edit celebratory greeting for this theme" style="background: #ffffff; border: 1px solid #d1d5db; color: #7a5a06; font-size: 0.72rem; font-weight: 600; padding: 0.25rem 0.55rem; border-radius: 4px; cursor: pointer; display: inline-flex; align-items: center; gap: 0.3rem; transition: all 0.15s;">
+                                                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                                                        <span>Edit</span>
+                                                    </button>
+                                                    ${t.isCustomGreeting ? `
+                                                        <button type="button" class="btn-reset-theme-greeting" data-theme-id="${t.id}" data-theme-name="${t.name}" title="Reset to original estate default greeting" style="background: #fff5f5; border: 1px solid #fecaca; color: #dc2626; font-size: 0.7rem; font-weight: 600; padding: 0.25rem 0.45rem; border-radius: 4px; cursor: pointer;">
+                                                            🔄 Reset
+                                                        </button>
+                                                    ` : ''}
+                                                </div>
+                                            </div>
+
+                                            <!-- Greeting Display View -->
+                                            <div id="theme-greeting-view-${t.id}" style="font-size: 0.82rem; color: #111827; line-height: 1.45; font-weight: 500;">
+                                                ${t.bannerText}
+                                            </div>
+
+                                            <!-- Greeting Inline Editor Form (Hidden by default) -->
+                                            <div id="theme-greeting-edit-${t.id}" style="display: none; margin-top: 0.65rem; border-top: 1px dashed #d1d5db; padding-top: 0.65rem;">
+                                                <label for="theme-greeting-input-${t.id}" style="display: block; font-size: 0.7rem; font-weight: 700; color: #4b5563; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.3rem;">
+                                                    Edit Greeting Message:
+                                                </label>
+                                                <textarea id="theme-greeting-input-${t.id}" rows="2" class="form-input" style="width: 100%; box-sizing: border-box; font-size: 0.82rem; padding: 0.5rem 0.65rem; border-radius: 6px; border: 1.5px solid #b8860b; background: #ffffff; color: #111827; resize: vertical; margin-bottom: 0.45rem; font-weight: 500;">${t.bannerText}</textarea>
+                                                <div style="display: flex; gap: 0.4rem; justify-content: flex-end; align-items: center;">
+                                                    <button type="button" class="btn-cancel-theme-greeting" data-theme-id="${t.id}" style="background: #f3f4f6; border: 1px solid #d1d5db; color: #4b5563; font-size: 0.72rem; padding: 0.3rem 0.6rem; border-radius: 4px; cursor: pointer; font-weight: 600;">
+                                                        Cancel
+                                                    </button>
+                                                    <button type="button" class="btn-save-theme-greeting" data-theme-id="${t.id}" data-theme-name="${t.name}" style="background: #b8860b; border: 1px solid #966d09; color: #ffffff; font-size: 0.72rem; font-weight: 700; padding: 0.3rem 0.75rem; border-radius: 4px; cursor: pointer; display: inline-flex; align-items: center; gap: 0.3rem;">
+                                                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                                                        <span>Save Greeting</span>
+                                                    </button>
+                                                </div>
+                                            </div>
                                         </div>
                                     </div>
 
