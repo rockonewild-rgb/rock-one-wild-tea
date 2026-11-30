@@ -1046,8 +1046,11 @@ class TeaFactoryStore {
                 steepTime: '3 - 4 mins',
                 steepSeconds: 180,
                 flavorProfile: 'Brisk & Aromatic, Delicate Floral, Sweet Malty Undertones, Wild Mountain Honey',
-                tastingNotes: ['Brisk & Aromatic', 'Floral & Malty', 'Wild Mountain Honey', 'Smooth Amber Finish'],
-                flavor_notes: ['Brisk & Aromatic', 'Floral & Malty', 'Wild Mountain Honey', 'Smooth Amber Finish'],
+                headline: 'Smooth & Naturally Sweet • Delicate Floral Notes • Gentle Honey-Like Aroma • Distinctive Citrus Finish.',
+                tagline: 'Smooth & Naturally Sweet • Delicate Floral Notes • Gentle Honey-Like Aroma • Distinctive Citrus Finish.',
+                flavorProfile: 'Smooth & Naturally Sweet • Delicate Floral Notes • Gentle Honey-Like Aroma • Distinctive Citrus Finish.',
+                tastingNotes: ['Smooth & Naturally Sweet', 'Delicate Floral Notes', 'Gentle Honey-Like Aroma', 'Distinctive Citrus Finish'],
+                flavor_notes: ['Smooth & Naturally Sweet', 'Delicate Floral Notes', 'Gentle Honey-Like Aroma', 'Distinctive Citrus Finish'],
                 sensoryRadar: { floral: 92, malty: 78, sweetness: 88, astringency: 32, body: 82, aroma: 94 },
                 rating: 0,
                 reviewsCount: 0,
@@ -1058,7 +1061,7 @@ class TeaFactoryStore {
                 production: 'Artisan Small-Batch Production',
                 teaGarden: 'Family-Owned Tea Garden',
                 processing: 'Traditional Hand-Rolled Black Tea Processing',
-                philosophy: 'Small Batches. Personal Care. Exceptional Ceylon Tea. We believe that exceptional tea begins with nature and is perfected through craftsmanship. Every batch reflects our family’s dedication, respect for our natural surroundings and passion for sharing the distinctive character of Ceylon tea with the world. From Our Wild Forest Tea Garden to Your Cup.',
+                philosophy: 'Small Batches. Personal Care. Exceptional Ceylon Tea. We believe exceptional tea begins with nature and is perfected through craftsmanship. Our family personally cares for our own tea garden and handcrafts every small batch with dedication and attention to detail. Surrounded by natural forest landscapes in Sri Lanka’s Uva region, our tea reflects our connection to the land and our passion for sharing authentic Ceylon tea with the world. From Our Wild Forest Tea Garden to Your Cup.',
                 about: 'Handcrafted Ceylon black tea from our family-owned tea garden surrounded by natural high-montane forest in Sri Lanka\'s Uva Medium region (3,000–5,000 ft elevation). Carefully produced in limited artisan quantities using traditional hand-rolled orthodox processing techniques and elite cultivar TRI 2025. Every batch yields a clear, amber-golden liquor celebrated for its brisk aroma, subtle mountain honey sweetness, and smooth, refined finish.',
                 variants: [
                     { id: 'v1', label: '1x 50g Pack ($17.00)', multiplier: 1.0, stock: 50, default: true },
@@ -1469,8 +1472,12 @@ class TeaFactoryStore {
                 p.shippingCharge_lkr = 500;
                 p.weight = '50g Pack';
                 p.image = 'images/products/rock_one_black_tea_4.jpg';
-                p.flavorProfile = 'Brisk & Aromatic, Delicate Floral, Sweet Malty Undertones, Wild Mountain Honey';
-                p.tastingNotes = ['Brisk & Aromatic', 'Delicate Floral', 'Sweet Malty Undertones', 'Wild Mountain Honey'];
+                p.headline = 'Smooth & Naturally Sweet • Delicate Floral Notes • Gentle Honey-Like Aroma • Distinctive Citrus Finish.';
+                p.tagline = 'Smooth & Naturally Sweet • Delicate Floral Notes • Gentle Honey-Like Aroma • Distinctive Citrus Finish.';
+                p.flavorProfile = 'Smooth & Naturally Sweet • Delicate Floral Notes • Gentle Honey-Like Aroma • Distinctive Citrus Finish.';
+                p.tastingNotes = ['Smooth & Naturally Sweet', 'Delicate Floral Notes', 'Gentle Honey-Like Aroma', 'Distinctive Citrus Finish'];
+                p.flavor_notes = ['Smooth & Naturally Sweet', 'Delicate Floral Notes', 'Gentle Honey-Like Aroma', 'Distinctive Citrus Finish'];
+                p.philosophy = 'Small Batches. Personal Care. Exceptional Ceylon Tea. We believe exceptional tea begins with nature and is perfected through craftsmanship. Our family personally cares for our own tea garden and handcrafts every small batch with dedication and attention to detail. Surrounded by natural forest landscapes in Sri Lanka’s Uva region, our tea reflects our connection to the land and our passion for sharing authentic Ceylon tea with the world. From Our Wild Forest Tea Garden to Your Cup.';
                 p.leafGrade = 'TRI 2025 Hand-Rolled Whole Leaf';
                 p.elevation = 'Uva Region (3,000–5,000 ft)';
             }
@@ -1495,7 +1502,7 @@ class TeaFactoryStore {
                 const bg = (typeof p.brewing_guide === 'string' ? JSON.parse(p.brewing_guide) : p.brewing_guide) || {};
                 p.steepSeconds = bg.steepSeconds || (parseInt(p.steepTime, 10) ? parseInt(p.steepTime, 10) * 60 : 180);
             }
-            if (!p.headline) p.headline = p.tagline || 'Tender spring buds, roasted chestnut aroma, and fresh natural sweetness';
+            if (!p.headline) p.headline = p.tagline || 'Smooth & Naturally Sweet • Delicate Floral Notes • Gentle Honey-Like Aroma • Distinctive Citrus Finish.';
             if (!p.about) p.about = p.desc || p.description || 'Golden Sprout delivers a delicate, naturally sweet taste with a smooth, silky finish. Made from young tea buds and crafted through traditional artisanal processing, this rare tea offers a gentle yet layered flavor and a beautiful golden liquor—perfect for anyone who enjoys a clean, comforting cup.';
             if (!p.origin) p.origin = 'Passara & Wellawela Sanctuary, Badulla District, Uva Highlands, Sri Lanka (Elevation: ' + (p.elevation || '1,240m – 1,320m') + '). High montane cloud forest enriched by natural granite springs and dry August katabatic winds.';
             if (!p.caffeine) p.caffeine = 'Medium (approx. 38mg – 45mg per 250ml brewed cup). Naturally balanced by exceptionally high concentrations of calming L-theanine, promoting alert tranquility and steady cognitive focus.';
@@ -2509,7 +2516,7 @@ class TeaFactoryStore {
                 flavorProfile: flavorProfile,
                 tastingNotes: tastingNotes
             },
-            headline: productData.headline || 'Tender spring buds, roasted chestnut aroma, and fresh natural sweetness',
+            headline: productData.headline || 'Smooth & Naturally Sweet • Delicate Floral Notes • Gentle Honey-Like Aroma • Distinctive Citrus Finish.',
             about: productData.about || productData.desc || productData.description || '',
             origin: productData.origin || '',
             caffeine: productData.caffeine || '',
@@ -2551,7 +2558,7 @@ class TeaFactoryStore {
             price: priceVal,
             price_usd: priceVal,
             elevation: elevation,
-            headline: updatedData.headline !== undefined ? updatedData.headline : (current.headline || 'Tender spring buds, roasted chestnut aroma, and fresh natural sweetness'),
+            headline: updatedData.headline !== undefined ? updatedData.headline : (current.headline || 'Smooth & Naturally Sweet • Delicate Floral Notes • Gentle Honey-Like Aroma • Distinctive Citrus Finish.'),
             about: updatedData.about !== undefined ? updatedData.about : (current.about || current.desc || current.description || ''),
             origin: updatedData.origin !== undefined ? updatedData.origin : (current.origin || ''),
             caffeine: updatedData.caffeine !== undefined ? updatedData.caffeine : (current.caffeine || ''),

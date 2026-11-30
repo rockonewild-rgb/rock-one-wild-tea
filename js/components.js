@@ -568,18 +568,26 @@ const UIComponents = {
                 </div>
             </div>
 
-            <!-- 08. Our Family Craftsmanship Section -->
+            <!-- 08. Our Philosophy Section -->
             <div class="shop-section shop-craftsmanship-section" style="max-width: 1100px; margin: 0 auto 5rem auto; background: radial-gradient(circle at center, rgba(212, 175, 55, 0.12) 0%, rgba(4, 14, 8, 0.95) 100%); border: 1.5px solid rgba(212,175,55,0.4); border-radius: 20px; padding: 3.5rem 2.5rem; text-align: center; box-shadow: 0 16px 45px rgba(0,0,0,0.7);">
-                <span class="section-tag" style="font-size: 0.78rem; letter-spacing: 2.5px; color: #d4af37;">ESTATE PHILOSOPHY &amp; COMMITMENT</span>
-                <h2 style="font-family: var(--font-serif); font-size: clamp(1.8rem, 3.2vw, 2.4rem); color: #ffffff; margin: 0.75rem 0 1.25rem 0;">
-                    Our Family Craftsmanship: Time, Attention &amp; a Human Touch
+                <span class="section-tag" style="font-size: 0.82rem; letter-spacing: 2.5px; color: #d4af37; text-transform: uppercase;">OUR PHILOSOPHY</span>
+                <h2 style="font-family: var(--font-serif); font-size: clamp(1.8rem, 3.2vw, 2.4rem); color: #ffffff; margin: 0.75rem 0 1.25rem 0; font-style: italic;">
+                    &ldquo;Small Batches. Personal Care. Exceptional Ceylon Tea.&rdquo;
                 </h2>
-                <p style="color: rgba(255, 255, 255, 0.95); font-size: 1.02rem; line-height: 1.85; max-width: 780px; margin: 0 auto 1.25rem auto;">
-                    At <strong>Rock One Wild Tea</strong>, we believe that exceptional tea begins with nature and is perfected through craftsmanship. We produce no mass-market tea. Every package represents our family’s direct dedication, respect for our natural forest surroundings, and passion for sharing the distinctive character of Ceylon tea with the world.
-                </p>
-                <p style="color: rgba(255, 255, 255, 0.82); font-size: 0.92rem; line-height: 1.8; max-width: 740px; margin: 0 auto 2.25rem auto;">
-                    From caring for our tea plants to selecting leaves, processing, and tasting every batch, every step is personally handled by our family in our small boutique factory in Sri Lanka’s Uva Medium region.
-                </p>
+                <div style="max-width: 800px; margin: 0 auto 2.25rem auto; display: flex; flex-direction: column; gap: 1rem;">
+                    <p style="color: rgba(255, 255, 255, 0.95); font-size: 1.05rem; line-height: 1.85; margin: 0;">
+                        We believe exceptional tea begins with nature and is perfected through craftsmanship.
+                    </p>
+                    <p style="color: rgba(255, 255, 255, 0.9); font-size: 1.02rem; line-height: 1.85; margin: 0;">
+                        Our family personally cares for our own tea garden and handcrafts every small batch with dedication and attention to detail.
+                    </p>
+                    <p style="color: rgba(255, 255, 255, 0.85); font-size: 0.98rem; line-height: 1.8; margin: 0;">
+                        Surrounded by natural forest landscapes in Sri Lanka’s Uva region, our tea reflects our connection to the land and our passion for sharing authentic Ceylon tea with the world.
+                    </p>
+                    <p style="font-weight: 700; color: #4ade80; font-size: 1.05rem; margin: 0.5rem 0 0 0;">
+                        From Our Wild Forest Tea Garden to Your Cup.
+                    </p>
+                </div>
                 <div style="display: flex; gap: 1.25rem; justify-content: center; flex-wrap: wrap;">
                     <button type="button" class="btn btn-primary" onclick="window.UIComponents.quickOrderProduct ? window.UIComponents.quickOrderProduct('prod-rock-one-black-tea') : (document.querySelector('.btn-book-prod') &amp;&amp; document.querySelector('.btn-book-prod').click());" style="padding: 0.85rem 1.85rem; font-size: 0.92rem; font-weight: 700;">
                         Order Premium Black Tea ($17.00) &rarr;
@@ -607,7 +615,7 @@ const UIComponents = {
         const product = (window.TeaFactoryStore.getProducts() || [])[0] || {};
         const radar = product.sensoryRadar || { floral: 92, malty: 78, sweetness: 88, astringency: 32, body: 82, aroma: 94 };
         const radarSvg = this.generateFlavorRadarSVG(radar, 270);
-        const tastingTags = (product.tastingNotes || ['Brisk & Aromatic', 'Floral & Malty', 'Wild Mountain Honey', 'Smooth Amber Finish']).map(t => 
+        const tastingTags = (product.tastingNotes || ['Smooth & Naturally Sweet', 'Delicate Floral Notes', 'Gentle Honey-Like Aroma', 'Distinctive Citrus Finish']).map(t => 
             `<span class="dossier-tasting-tag" style="background: rgba(184, 134, 11, 0.12); border: 1px solid rgba(184, 134, 11, 0.3); color: #fef08a; padding: 0.3rem 0.8rem; border-radius: 20px; font-size: 0.78rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.35rem;">
                 <span style="color: #d4af37;">&bull;</span> ${t}
             </span>`
@@ -4306,7 +4314,7 @@ const UIComponents = {
 
                                 <div class="form-group" style="margin-bottom: 1.15rem;">
                                     <label class="form-label" for="prod-headline">Poetic Headline Banner</label>
-                                    <input class="form-input" type="text" id="prod-headline" placeholder="e.g. Tender spring buds, roasted chestnut aroma, and fresh natural sweetness" style="font-weight: 500;">
+                                    <input class="form-input" type="text" id="prod-headline" placeholder="e.g. Smooth & Naturally Sweet • Delicate Floral Notes • Gentle Honey-Like Aroma • Distinctive Citrus Finish." style="font-weight: 500;">
                                     <span class="field-hint">Centered serif headline displayed above the accordions.</span>
                                 </div>
 
@@ -5784,13 +5792,24 @@ const UIComponents = {
                 <!-- 3. Why Rock One Wild Tea Is Different (13 Core Distinction Pillars) -->
                 <div style="margin-bottom: 4.5rem; background: #ffffff; border: 1.5px solid #ebd9b8; border-radius: 20px; padding: 3rem 2.25rem; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);">
                     <div style="text-align: center; max-width: 860px; margin: 0 auto 3rem auto;">
-                        <span class="section-tag" style="font-size: 0.82rem; letter-spacing: 2px;">OUR PHILOSOPHY</span>
-                        <h2 style="font-family: var(--font-serif); font-size: 2.3rem; color: #111827; margin-bottom: 0.75rem; line-height: 1.25;">
-                            Why Rock One Wild Tea Is Different
+                        <span class="section-tag" style="font-size: 0.82rem; letter-spacing: 2.5px; color: #b8860b; text-transform: uppercase;">OUR PHILOSOPHY</span>
+                        <h2 style="font-family: var(--font-serif); font-size: 2.3rem; color: #111827; margin-bottom: 1.25rem; line-height: 1.25; font-style: italic;">
+                            &ldquo;Small Batches. Personal Care. Exceptional Ceylon Tea.&rdquo;
                         </h2>
-                        <p style="color: #374151; font-size: 1.05rem; line-height: 1.85; margin: 0;">
-                            At <strong>Rock One Wild Tea</strong>, our difference is not simply in the tea. It is in the place where it grows, the way we care for our garden, the way we make our tea, and the personal attention we give to every small batch.
-                        </p>
+                        <div style="max-width: 800px; margin: 0 auto 1.5rem auto; display: flex; flex-direction: column; gap: 0.85rem;">
+                            <p style="color: #1f2937; font-size: 1.05rem; line-height: 1.85; margin: 0; font-weight: 500;">
+                                We believe exceptional tea begins with nature and is perfected through craftsmanship.
+                            </p>
+                            <p style="color: #374151; font-size: 1.02rem; line-height: 1.85; margin: 0;">
+                                Our family personally cares for our own tea garden and handcrafts every small batch with dedication and attention to detail.
+                            </p>
+                            <p style="color: #4b5563; font-size: 0.98rem; line-height: 1.8; margin: 0;">
+                                Surrounded by natural forest landscapes in Sri Lanka’s Uva region, our tea reflects our connection to the land and our passion for sharing authentic Ceylon tea with the world.
+                            </p>
+                            <p style="font-weight: 700; color: #15803d; font-size: 1.05rem; margin: 0.35rem 0 0 0;">
+                                From Our Wild Forest Tea Garden to Your Cup.
+                            </p>
+                        </div>
                     </div>
 
                     <div class="why-different-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 1.5rem; margin-bottom: 2.5rem;">
@@ -9167,13 +9186,16 @@ const UIComponents = {
                         </p>
                     </div>
                     <p style="line-height: 1.7; color: #cbd5e1; margin-bottom: 0.6rem;">
-                        We believe that exceptional tea begins with nature and is perfected through craftsmanship.
+                        We believe exceptional tea begins with nature and is perfected through craftsmanship.
                     </p>
                     <p style="line-height: 1.7; color: #cbd5e1; margin-bottom: 0.6rem;">
-                        Every batch reflects our family’s dedication, respect for our natural surroundings and passion for sharing the distinctive character of Ceylon tea with the world.
+                        Our family personally cares for our own tea garden and handcrafts every small batch with dedication and attention to detail.
+                    </p>
+                    <p style="line-height: 1.7; color: #cbd5e1; margin-bottom: 0.6rem;">
+                        Surrounded by natural forest landscapes in Sri Lanka’s Uva region, our tea reflects our connection to the land and our passion for sharing authentic Ceylon tea with the world.
                     </p>
                     <p style="font-weight: 600; color: #4ade80; margin: 0; font-size: 0.95rem;">
-                        &mdash; From Our Wild Forest Tea Garden to Your Cup.
+                        From Our Wild Forest Tea Garden to Your Cup.
                     </p>
                 `
             });
