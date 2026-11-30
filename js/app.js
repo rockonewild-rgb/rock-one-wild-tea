@@ -6744,6 +6744,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (modal) {
             modal.classList.remove('active', 'open');
             modal.setAttribute('aria-hidden', 'true');
+            modal.scrollTop = 0;
+            const modalDialog = modal.querySelector('.product-detail-dialog');
+            if (modalDialog) modalDialog.scrollTop = 0;
         }
         const cartOverlay = document.getElementById('cart-drawer-overlay');
         if (!cartOverlay || (!cartOverlay.classList.contains('active') && !cartOverlay.classList.contains('open'))) {
@@ -6783,6 +6786,13 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (!item) return;
+
+        const modalEl = document.getElementById('product-detail-modal');
+        if (modalEl) {
+            modalEl.scrollTop = 0;
+            const modalDialog = modalEl.querySelector('.product-detail-dialog');
+            if (modalDialog) modalDialog.scrollTop = 0;
+        }
 
         if (window.UIComponents && window.UIComponents.renderSevenTeahouseDetailModal) {
             window.UIComponents.renderSevenTeahouseDetailModal(item, type, options);

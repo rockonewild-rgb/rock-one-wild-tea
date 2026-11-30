@@ -406,45 +406,6 @@ const UIComponents = {
             sectionSubheading: ""
         }) + `
 
-            <!-- 02. Our Family Tea Story Section -->
-            <div class="shop-section shop-family-story-section" style="max-width: 1100px; margin: 3rem auto 3.5rem auto; padding: 3rem 2.25rem; background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(4, 20, 10, 0.9) 100%); border: 1.5px solid rgba(212,175,55,0.35); border-radius: 20px; box-shadow: 0 16px 45px rgba(0,0,0,0.5);">
-                <div style="text-align: center; max-width: 860px; margin: 0 auto;">
-                    <span class="section-tag" style="color: #d4af37; font-weight: 700; letter-spacing: 2.5px; font-size: 0.78rem; text-transform: uppercase;">ROCK ONE WILD TEA • OUR FAMILY STORY</span>
-                    <h2 style="font-family: var(--font-serif); font-size: clamp(1.8rem, 3.2vw, 2.5rem); color: #ffffff; margin: 0.75rem 0 1.25rem 0; line-height: 1.25;">
-                        Small Estate. Personal Craftsmanship.
-                    </h2>
-                    <p style="color: rgba(255, 255, 255, 0.95); font-size: 1.05rem; line-height: 1.85; margin-bottom: 1.25rem;">
-                        Our story begins with a small family tea garden nestled beside the forests of Sri Lanka’s Uva region. Today, we continue our family tradition, personally caring for our tea and crafting every batch with passion.
-                    </p>
-                    <p style="color: rgba(255, 255, 255, 0.82); font-size: 0.95rem; line-height: 1.8; margin-bottom: 2.25rem;">
-                        From caring for our tea plants to selecting and processing the leaves, every step is personally handled by our family. We produce limited small batches, focusing on quality, care and the authentic character of Ceylon tea.
-                    </p>
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.25rem; text-align: left;">
-                        <div style="background: rgba(0,0,0,0.4); border: 1px solid rgba(212,175,55,0.25); border-radius: 14px; padding: 1.4rem;">
-                            <div style="color: var(--color-gold); font-size: 1.15rem; font-weight: 700; margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.5rem;">
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2C6.5 2 2 6.5 2 12c0 3.5 1.8 6.6 4.6 8.4C6.2 19 6 17.5 6 16c0-5 4-9 9-9 1.5 0 3 .2 4.4.6C17.6 3.8 14.5 2 12 2z"/></svg>
-                                Family-Owned Estate
-                            </div>
-                            <div style="color: #cbd5e1; font-size: 0.88rem; line-height: 1.65;">Cultivated in our own small mountain garden at 1,240m elevation in Sri Lanka's Uva Medium region.</div>
-                        </div>
-                        <div style="background: rgba(0,0,0,0.4); border: 1px solid rgba(212,175,55,0.25); border-radius: 14px; padding: 1.4rem;">
-                            <div style="color: var(--color-gold); font-size: 1.15rem; font-weight: 700; margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.5rem;">
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                                Limited Small Batches
-                            </div>
-                            <div style="color: #cbd5e1; font-size: 0.88rem; line-height: 1.65;">Limited batches personally processed in our boutique factory. Focused strictly on purity, never mass-marketed.</div>
-                        </div>
-                        <div style="background: rgba(0,0,0,0.4); border: 1px solid rgba(212,175,55,0.25); border-radius: 14px; padding: 1.4rem;">
-                            <div style="color: var(--color-gold); font-size: 1.15rem; font-weight: 700; margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.5rem;">
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></svg>
-                                Personal Craftsmanship
-                            </div>
-                            <div style="color: #cbd5e1; font-size: 0.88rem; line-height: 1.65;">Traditional orthodox hand-rolling and wood-fired curing honoring genuine Ceylon tea heritage.</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
             <!-- 03. Our Available Tea Collection Section -->
             <div class="shop-section shop-collection-header-section" style="max-width: 1100px; margin: 0 auto 2.5rem auto; text-align: center;">
                 <span class="section-tag" style="color: #d4af37; font-weight: 700; letter-spacing: 2px;">HANDCRAFTED CELEBRATION • UVA TERROIR</span>
@@ -568,6 +529,46 @@ const UIComponents = {
                 </div>
             </div>
 
+            <!-- 06. Our Family Tea Story Section -->
+            <div class="shop-section shop-family-story-section" style="max-width: 1100px; margin: 3rem auto 3.5rem auto; padding: 3rem 2.25rem; background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(4, 20, 10, 0.9) 100%); border: 1.5px solid rgba(212,175,55,0.35); border-radius: 20px; box-shadow: 0 16px 45px rgba(0,0,0,0.5);">
+                <div style="text-align: center; max-width: 860px; margin: 0 auto;">
+                    <span class="section-tag" style="color: #d4af37; font-weight: 700; letter-spacing: 2.5px; font-size: 0.78rem; text-transform: uppercase;">ROCK ONE WILD TEA • OUR FAMILY STORY</span>
+                    <h2 style="font-family: var(--font-serif); font-size: clamp(1.8rem, 3.2vw, 2.5rem); color: #ffffff; margin: 0.75rem 0 1.25rem 0; line-height: 1.25;">
+                        Small Estate. Personal Craftsmanship.
+                    </h2>
+                    <p style="color: rgba(255, 255, 255, 0.95); font-size: 1.05rem; line-height: 1.85; margin-bottom: 1.25rem;">
+                        Our story begins with a small family tea garden nestled beside the forests of Sri Lanka’s Uva region. Today, we continue our family tradition, personally caring for our tea and crafting every batch with passion.
+                    </p>
+                    <p style="color: rgba(255, 255, 255, 0.82); font-size: 0.95rem; line-height: 1.8; margin-bottom: 2.25rem;">
+                        From caring for our tea plants to selecting and processing the leaves, every step is personally handled by our family. We produce limited small batches, focusing on quality, care and the authentic character of Ceylon tea.
+                    </p>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.25rem; text-align: left;">
+                        <div style="background: rgba(0,0,0,0.4); border: 1px solid rgba(212,175,55,0.25); border-radius: 14px; padding: 1.4rem;">
+                            <div style="color: var(--color-gold); font-size: 1.15rem; font-weight: 700; margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.5rem;">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2C6.5 2 2 6.5 2 12c0 3.5 1.8 6.6 4.6 8.4C6.2 19 6 17.5 6 16c0-5 4-9 9-9 1.5 0 3 .2 4.4.6C17.6 3.8 14.5 2 12 2z"/></svg>
+                                Family-Owned Estate
+                            </div>
+                            <div style="color: #cbd5e1; font-size: 0.88rem; line-height: 1.65;">Cultivated in our own small mountain garden at 1,240m elevation in Sri Lanka's Uva Medium region.</div>
+                        </div>
+                        <div style="background: rgba(0,0,0,0.4); border: 1px solid rgba(212,175,55,0.25); border-radius: 14px; padding: 1.4rem;">
+                            <div style="color: var(--color-gold); font-size: 1.15rem; font-weight: 700; margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.5rem;">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                                Limited Small Batches
+                            </div>
+                            <div style="color: #cbd5e1; font-size: 0.88rem; line-height: 1.65;">Limited batches personally processed in our boutique factory. Focused strictly on purity, never mass-marketed.</div>
+                        </div>
+                        <div style="background: rgba(0,0,0,0.4); border: 1px solid rgba(212,175,55,0.25); border-radius: 14px; padding: 1.4rem;">
+                            <div style="color: var(--color-gold); font-size: 1.15rem; font-weight: 700; margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.5rem;">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></svg>
+                                Personal Craftsmanship
+                            </div>
+                            <div style="color: #cbd5e1; font-size: 0.88rem; line-height: 1.65;">Traditional orthodox hand-rolling and wood-fired curing honoring genuine Ceylon tea heritage.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            
             <!-- 08. Our Philosophy Section -->
             <div class="shop-section shop-craftsmanship-section" style="max-width: 1100px; margin: 0 auto 5rem auto; background: radial-gradient(circle at center, rgba(212, 175, 55, 0.12) 0%, rgba(4, 14, 8, 0.95) 100%); border: 1.5px solid rgba(212,175,55,0.4); border-radius: 20px; padding: 3.5rem 2.5rem; text-align: center; box-shadow: 0 16px 45px rgba(0,0,0,0.7);">
                 <span class="section-tag" style="font-size: 0.82rem; letter-spacing: 2.5px; color: #d4af37; text-transform: uppercase;">OUR PHILOSOPHY</span>
@@ -825,14 +826,15 @@ const UIComponents = {
             const displayGrade = this.highlightText(p.leafGrade || p.grade || 'TRI 2025 Hand-Rolled Whole Leaf', searchFilter);
             const shipVal = Number(p.shippingCharge !== undefined ? p.shippingCharge : (p.shippingFee || p.shipping_fee_usd || 19.0)) || 0;
             const tastingNotesText = isPrimary 
-                ? 'Brisk & Aromatic, Delicate Floral, Sweet Malty Undertones, Wild Mountain Honey' 
+                ? 'Smooth & Naturally Sweet • Delicate Floral Notes • Gentle Honey-Like Aroma • Distinctive Citrus Finish.' 
                 : (p.flavorProfile || (p.tastingNotes && p.tastingNotes.length > 0 ? p.tastingNotes.join(' • ') : 'Single-Estate Ceylon Harvest'));
             const displayNotes = this.highlightText(tastingNotesText, searchFilter);
             const displayWeight = '50g Pack';
             const storeReviews = (window.TeaFactoryStore && window.TeaFactoryStore.getReviews ? window.TeaFactoryStore.getReviews() : []) || [];
             const itemReviews = storeReviews.filter(r => !r.experienceType || r.experienceType === 'general' || r.experienceType === p.name || (r.experienceType && p.name && (r.experienceType.toLowerCase().includes(p.name.toLowerCase()) || p.name.toLowerCase().includes(r.experienceType.toLowerCase()))));
-            const reviewCount = itemReviews.length;
-            const ratingVal = reviewCount > 0 ? (itemReviews.reduce((sum, r) => sum + (Number(r.rating) || 5), 0) / reviewCount) : 0;
+            const activeReviews = itemReviews.length > 0 ? itemReviews : (isPrimary ? storeReviews : []);
+            const reviewCount = activeReviews.length;
+            const ratingVal = reviewCount > 0 ? (activeReviews.reduce((sum, r) => sum + (Number(r.rating) || 5), 0) / reviewCount) : 5.0;
             const basePrice = Number(p.price !== undefined ? p.price : 17.00);
             const origPriceVal = 20.00;
             const discountPct = 15;
@@ -7100,11 +7102,11 @@ const UIComponents = {
                 </div>
 
                 <!-- 2-Column Sensory & Radar Showcase -->
-                <div style="display:grid; grid-template-columns:1fr 1fr; gap:2.25rem; margin-bottom:2.25rem; align-items:center;" class="connoisseur-grid-layout">
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:2.25rem; margin-bottom:2.25rem; align-items:start;" class="connoisseur-grid-layout">
                     <!-- Left: Terroir & Sensory Spectrum Bars -->
                     <div>
-                        <div style="position:relative; border-radius:12px; overflow:hidden; border:1px solid #ebd9b8; margin-bottom:1.25rem; aspect-ratio:16/9; background:#fdfbf7;">
-                            <img src="${product.image || 'images/Product.jpeg'}" alt="${product.name}" style="width:100%; height:100%; object-fit:contain;" onerror="window.handleImageError && window.handleImageError(this, 'product')" loading="lazy" decoding="async">
+                        <div style="position:relative; border-radius:12px; overflow:hidden; border:1px solid #ebd9b8; margin-bottom:1.25rem; aspect-ratio:16/9; background:#04140a;">
+                            <img src="${product.image || 'images/Product.jpeg'}" alt="${product.name}" style="width:100%; height:100%; object-fit:cover;" onerror="window.handleImageError && window.handleImageError(this, 'product')" loading="lazy" decoding="async">
                             <span style="position:absolute; bottom:0.6rem; left:0.6rem; background:rgba(255,255,255,0.92); border:1px solid #ebd9b8; color:#7a5a06; font-size:0.7rem; padding:0.25rem 0.65rem; border-radius:12px; font-weight:600;">
                                 Batch Ref: ROW-${(product.id || 'P1').toUpperCase()}
                             </span>
@@ -8279,7 +8281,9 @@ const UIComponents = {
         const totalCount = window.TeaFactoryStore.getCartTotalCount();
         const subtotalUSD = window.TeaFactoryStore.getCartSubtotal();
         
-        const selectedCountry = window.lastSelectedCheckoutCountry || 'Sri Lanka';
+        const activeStoreCurr = (window.TeaFactoryStore && window.TeaFactoryStore.getCurrency ? window.TeaFactoryStore.getCurrency() : 'USD');
+        const defaultCountry = activeStoreCurr === 'USD' ? 'United States' : 'Sri Lanka';
+        const selectedCountry = window.lastSelectedCheckoutCountry || defaultCountry;
         const isSriLanka = selectedCountry === 'Sri Lanka';
         const currInfo = window.getCountryCurrency ? window.getCountryCurrency(selectedCountry) : (isSriLanka ? { code: 'LKR', symbol: 'Rs ', rate: 305, decimals: 0 } : { code: 'USD', symbol: '$', rate: 1.0, decimals: 2 });
         
@@ -9067,7 +9071,7 @@ const UIComponents = {
         const title = item.name || (isTour ? 'Gongfu-Style Black Tea Brewing Experience' : (isBox ? 'Collector Chest Reserve' : 'Single-Estate Artisanal Tea'));
         const basePrice = Number(item.price !== undefined ? item.price : (item.price_usd !== undefined ? item.price_usd : (item.quotedPrice || 28.00))) || 28.00;
         const baseLKR = Number(item.price_lkr || Math.round(basePrice * 305));
-        const originalPrice = (basePrice * 1.176).toFixed(2);
+        const originalPrice = (basePrice === 17.00 ? 20.00 : (basePrice * 1.176)).toFixed(2);
         const shipFee = Number(item.shipping_fee_usd !== undefined ? item.shipping_fee_usd : (item.shippingCharge !== undefined ? item.shippingCharge : (item.shippingFee !== undefined ? item.shippingFee : (item.id === 'prod-rock-one-black-tea' ? 19.0 : 0)))) || 0;
         const shipLkr = Number(item.shipping_lkr !== undefined ? item.shipping_lkr : (item.shippingCharge_lkr !== undefined ? item.shippingCharge_lkr : 500)) || 500;
         const netWt = item.weight || item.netWeight || (isProd ? '50g Pack' : '');
@@ -9340,7 +9344,7 @@ const UIComponents = {
             <div class="seventea-container">
                 <!-- TOP BREADCRUMB / BRAND EYEBROW -->
                 <div class="seventea-brand-eyebrow">
-                    <span>SEVEN TEAHOUSE &bull; ROCK ONE WILD ESTATE</span>
+                    <span>ROCK ONE WILD TEA &bull; FAMILY ESTATE</span>
                 </div>
 
                 <!-- MAIN TWO-COLUMN SPLIT GRID -->
@@ -9431,11 +9435,10 @@ const UIComponents = {
                         </div>
                         ` : ''}
 
-                        <!-- Buy Over Time Financing Note -->
-                        <div class="seventea-financing-note">
-                            <span class="seventea-fin-icon">&#9889;</span>
-                            <span>0% APR Pay over time for orders over $35.00 with <strong>shop</strong></span>
-                            <span class="seventea-info-circle">&#9432;</span>
+                        <!-- Single-Estate Guarantee Note -->
+                        <div class="seventea-financing-note" style="color: #15803d; background: rgba(34,197,94,0.08); border-color: rgba(34,197,94,0.3); font-weight: 600;">
+                            <span class="seventea-fin-icon" style="color: #15803d;">🌿</span>
+                            <span>Handcrafted Small-Batch Harvest &bull; 100% Single-Estate Ceylon Purity &bull; Direct From Our Garden</span>
                         </div>
 
                         <!-- Sensory Short Description -->
@@ -9658,7 +9661,7 @@ const UIComponents = {
 
         const updatePriceAndStockDisplay = () => {
             const calculatedPrice = (basePrice * selectedVariant.multiplier * currentQty).toFixed(2);
-            const calculatedOrig = (basePrice * selectedVariant.multiplier * 1.176 * currentQty).toFixed(2);
+            const calculatedOrig = (selectedVariant.multiplier === 1.0 && basePrice === 17.00 ? (20.00 * currentQty) : (basePrice * selectedVariant.multiplier * 1.176 * currentQty)).toFixed(2);
             const priceEl = document.getElementById('seventea-calc-price');
             const origEl = document.getElementById('seventea-orig-price');
             const stockTextEl = document.getElementById('seventea-stock-text');
@@ -9817,7 +9820,7 @@ const UIComponents = {
                 if (window.TeaFactoryStore && window.TeaFactoryStore.addToCart) {
                     window.TeaFactoryStore.addToCart({
                         id: cartItemId,
-                        name: `${title} (${selectedVariant.label})`,
+                        name: `${title} (${selectedVariant.label.replace(/\s*\([\$\d.]+\)/, '')})`,
                         price: finalUnitPrice,
                         shippingCharge: shipFee,
                         shipping_fee_usd: shipFee,
@@ -9825,7 +9828,7 @@ const UIComponents = {
                         shippingCharge_lkr: shipLkr,
                         image: heroImg ? heroImg.src : primaryImg,
                         type: type,
-                        weight: selectedVariant.label,
+                        weight: selectedVariant.label.replace(/\s*\([\$\d.]+\)/, ''),
                         category: isTour ? 'Experience' : (isBox ? 'Collector Chest' : 'Single-Estate Tea')
                     }, currentQty);
                 }
@@ -9990,6 +9993,16 @@ const UIComponents = {
         // 7. Reveal Modal
         modal.classList.add('active', 'open');
         modal.setAttribute('aria-hidden', 'false');
+        modal.scrollTop = 0;
+        const modalDialog = modal.querySelector('.product-detail-dialog');
+        if (modalDialog) modalDialog.scrollTop = 0;
+        if (container) container.scrollTop = 0;
+        window.scrollTo(0, 0);
+        setTimeout(() => {
+            modal.scrollTop = 0;
+            if (modalDialog) modalDialog.scrollTop = 0;
+            if (container) container.scrollTop = 0;
+        }, 50);
         document.body.style.overflow = 'hidden';
     },
 
