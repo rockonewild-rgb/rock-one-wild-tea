@@ -641,7 +641,7 @@ class TeaFactoryStore {
                 }
                 const sampleProductIds = ['prod-01', 'prod-02', 'prod-03', 'prod-04'];
                 if (Array.isArray(this.state.products)) {
-                    this.state.products = this.state.products.filter(p => p && !sampleProductIds.includes(p.id));
+                    this.state.products = this.state.products.filter(p => p && (p.id === 'prod-rock-one-black-tea' || p.category === 'Black Tea') && !sampleProductIds.includes(p.id));
                 }
                 if (!this.state.products || !Array.isArray(this.state.products) || this.state.products.length === 0) {
                     this.state.products = this.getDefaultProducts();
@@ -650,11 +650,20 @@ class TeaFactoryStore {
                     const premierProd = this.getDefaultProducts()[0];
                     const existingIdx = this.state.products.findIndex(p => p && p.id === 'prod-rock-one-black-tea');
                     if (existingIdx >= 0) {
-                        this.state.products[existingIdx] = Object.assign({}, premierProd, this.state.products[existingIdx], {
+                        this.state.products[existingIdx] = Object.assign({}, this.state.products[existingIdx], premierProd, {
+                            name: premierProd.name,
+                            subtitle: premierProd.subtitle,
+                            specs: premierProd.specs,
+                            image: premierProd.image,
                             images: premierProd.images,
                             gallery: premierProd.gallery,
                             philosophy: premierProd.philosophy,
                             about: premierProd.about,
+                            desc: premierProd.desc,
+                            description: premierProd.description,
+                            flavorProfile: premierProd.flavorProfile,
+                            tastingNotes: premierProd.tastingNotes,
+                            flavor_notes: premierProd.flavor_notes,
                             price: 17.0,
                             price_usd: 17.0,
                             shipping_fee_usd: 19.0,
@@ -997,7 +1006,9 @@ class TeaFactoryStore {
         return [
             {
                 id: 'prod-rock-one-black-tea',
-                name: 'Rock One Wild Tea – Premium Black Tea',
+                name: 'ROCK ONE WILD – PREMIUM BLACK TEA',
+                subtitle: '50g | Handcrafted | Uva Medium',
+                specs: '50g | Handcrafted | Uva Medium',
                 category: 'Black Tea',
                 type: 'Black Tea',
                 price: 17.0,
@@ -1011,36 +1022,32 @@ class TeaFactoryStore {
                 netWeight: '50g per Pack',
                 stock: 'In Stock',
                 stock_quantity: 50,
-                image: 'images/products/rock_one_black_tea_7.jpg',
+                image: 'images/products/rock_one_black_tea_4.jpg',
                 images: [
-                    'images/products/rock_one_black_tea_7.jpg',
                     'images/products/rock_one_black_tea_4.jpg',
-                    'images/products/rock_one_black_tea_1.jpg',
-                    'images/products/rock_one_black_tea_2.jpg',
                     'images/products/rock_one_black_tea_3.jpg',
                     'images/products/rock_one_black_tea_5.jpg',
-                    'images/products/rock_one_black_tea_6.jpg'
+                    'images/products/rock_one_black_tea_6.jpg',
+                    'images/products/rock_one_black_tea_1.jpg'
                 ],
                 gallery: [
-                    'images/products/rock_one_black_tea_7.jpg',
                     'images/products/rock_one_black_tea_4.jpg',
-                    'images/products/rock_one_black_tea_1.jpg',
-                    'images/products/rock_one_black_tea_2.jpg',
                     'images/products/rock_one_black_tea_3.jpg',
                     'images/products/rock_one_black_tea_5.jpg',
-                    'images/products/rock_one_black_tea_6.jpg'
+                    'images/products/rock_one_black_tea_6.jpg',
+                    'images/products/rock_one_black_tea_1.jpg'
                 ],
-                desc: 'Artisan small-batch Ceylon black tea from our family-owned wild forest tea garden in Sri Lanka\'s Uva Medium region. Handcrafted from clone TRI 2025 to create a smooth, naturally sweet cup with delicate floral notes and gentle honey-like character.',
-                description: 'Artisan small-batch Ceylon black tea from our family-owned wild forest tea garden in Sri Lanka\'s Uva Medium region. Handcrafted from clone TRI 2025 to create a smooth, naturally sweet cup with delicate floral notes and gentle honey-like character.',
+                desc: 'Handcrafted single-estate Ceylon black tea from our family-owned wild forest tea garden in Sri Lanka\'s Uva Medium region. Hand-rolled in small batches, producing a brisk, aromatic cup with floral sweetness, rich malty undertones, and a smooth, lingering finish.',
+                description: 'Handcrafted single-estate Ceylon black tea from our family-owned wild forest tea garden in Sri Lanka\'s Uva Medium region. Hand-rolled in small batches, producing a brisk, aromatic cup with floral sweetness, rich malty undertones, and a smooth, lingering finish.',
                 leafGrade: 'TRI 2025 Hand-Rolled Whole Leaf',
                 elevation: 'Uva Region (3,000–5,000 ft)',
                 harvestSeason: 'Uva Seasonal Flush 2026',
                 steepTemp: '95°C - 100°C',
                 steepTime: '3 - 4 mins',
                 steepSeconds: 180,
-                flavorProfile: 'Smooth & Sweet, Delicate Floral, Honey-Like Character, Wild Forest Terroir',
-                tastingNotes: ['Smooth Sweetness', 'Delicate Floral', 'Honey-Like Character', 'Uva Seasonal Notes'],
-                flavor_notes: ['Smooth Sweetness', 'Delicate Floral', 'Honey-Like Character', 'Uva Seasonal Notes'],
+                flavorProfile: 'Brisk & Aromatic, Delicate Floral, Sweet Malty Undertones, Wild Mountain Honey',
+                tastingNotes: ['Brisk & Aromatic', 'Floral & Malty', 'Wild Mountain Honey', 'Smooth Amber Finish'],
+                flavor_notes: ['Brisk & Aromatic', 'Floral & Malty', 'Wild Mountain Honey', 'Smooth Amber Finish'],
                 sensoryRadar: { floral: 92, malty: 78, sweetness: 88, astringency: 32, body: 82, aroma: 94 },
                 rating: 0,
                 reviewsCount: 0,
@@ -1052,7 +1059,7 @@ class TeaFactoryStore {
                 teaGarden: 'Family-Owned Tea Garden',
                 processing: 'Traditional Hand-Rolled Black Tea Processing',
                 philosophy: 'Small Batches. Personal Care. Exceptional Ceylon Tea. We believe that exceptional tea begins with nature and is perfected through craftsmanship. Every batch reflects our family’s dedication, respect for our natural surroundings and passion for sharing the distinctive character of Ceylon tea with the world. From Our Wild Forest Tea Garden to Your Cup.',
-                about: 'Handcrafted Ceylon black tea from our family-owned tea garden surrounded by natural high-montane forest in Sri Lanka\'s Uva Medium region (3,000–5,000 ft elevation). Carefully produced in limited artisan quantities using traditional hand-rolled orthodox processing techniques and elite cultivar TRI 2025. Every batch yields a clear, amber-golden liquor celebrated for its silky smooth mouthfeel, subtle honey sweetness, and fresh floral aroma.',
+                about: 'Handcrafted Ceylon black tea from our family-owned tea garden surrounded by natural high-montane forest in Sri Lanka\'s Uva Medium region (3,000–5,000 ft elevation). Carefully produced in limited artisan quantities using traditional hand-rolled orthodox processing techniques and elite cultivar TRI 2025. Every batch yields a clear, amber-golden liquor celebrated for its brisk aroma, subtle mountain honey sweetness, and smooth, refined finish.',
                 variants: [
                     { id: 'v1', label: '1x 50g Pack ($17.00)', multiplier: 1.0, stock: 50, default: true },
                     { id: 'v2', label: '2x 50g Packs (100g) ($32.00)', multiplier: 1.882, stock: 25 },
@@ -1449,6 +1456,24 @@ class TeaFactoryStore {
         }
         return this.state.products.map(p => {
             if (!p) return p;
+            if (p.id === 'prod-rock-one-black-tea' || p.category === 'Black Tea') {
+                p.name = 'ROCK ONE WILD – PREMIUM BLACK TEA';
+                p.subtitle = '50g | Handcrafted | Uva Medium';
+                p.specs = '50g | Handcrafted | Uva Medium';
+                p.price = 17.0;
+                p.price_usd = 17.0;
+                p.shipping_fee_usd = 19.0;
+                p.shippingCharge = 19.0;
+                p.shippingFee = 19.0;
+                p.shipping_lkr = 500;
+                p.shippingCharge_lkr = 500;
+                p.weight = '50g Pack';
+                p.image = 'images/products/rock_one_black_tea_4.jpg';
+                p.flavorProfile = 'Brisk & Aromatic, Delicate Floral, Sweet Malty Undertones, Wild Mountain Honey';
+                p.tastingNotes = ['Brisk & Aromatic', 'Delicate Floral', 'Sweet Malty Undertones', 'Wild Mountain Honey'];
+                p.leafGrade = 'TRI 2025 Hand-Rolled Whole Leaf';
+                p.elevation = 'Uva Region (3,000–5,000 ft)';
+            }
             const priceNum = Number(p.price !== undefined ? p.price : (p.price_usd !== undefined ? p.price_usd : 0)) || 0;
             p.price = priceNum;
             p.price_usd = priceNum;

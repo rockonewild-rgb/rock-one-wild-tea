@@ -14597,6 +14597,16 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
         const startBtn = document.getElementById('btn-home-timer-start');
         const resetBtn = document.getElementById('btn-home-timer-reset');
 
+        homeTotalSeconds = 180;
+        homeRemainingSeconds = 180;
+        if (digitsEl) digitsEl.innerText = "03:00";
+        if (statusEl) {
+            statusEl.innerText = _t('timer_standby', 'STANDBY');
+            statusEl.style.color = "var(--color-gold)";
+        }
+        if (ringEl) ringEl.style.strokeDashoffset = 0;
+        if (startBtn) startBtn.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" stroke="none" style="vertical-align:middle;margin-right:3px"><polygon points="5,3 19,12 5,21"/></svg> ${_t('btn_start_steep', 'Start Steeping Timer')}`;
+
         const statTemp = document.getElementById('home-brew-stat-temp');
         const statDuration = document.getElementById('home-brew-stat-duration');
         const statRatio = document.getElementById('home-brew-stat-ratio');
@@ -15117,7 +15127,7 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                 </div>
                 <div class="hero-stat-card">
                     <div class="hero-stat-val">100%</div>
-                    <div class="hero-stat-label">Organic Homemade Tea</div>
+                    <div class="hero-stat-label">Natural Homemade Tea</div>
                 </div>
                 <div class="hero-stat-card">
                     <div class="hero-stat-val">Artisanal</div>

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Tea Factory Luxury Portal - Reusable UI Components
  */
 
@@ -247,11 +247,11 @@ const UIComponents = {
      * Renders a full-bleed luxury page hero banner matching the Ella Organic Tea Garden reference style.
      */
     renderPageHeroBanner({
-        pretitle = "Rock One's Organic",
+        pretitle = "Rock One's Family",
         title = "Tea Heritage",
         tagline = "Where Virgin Nature Meets Generational Ceylon Tradition",
         image = "images/hero_banner_about.jpg",
-        badge = "Authentic Ceylon Organic Estate",
+        badge = "Authentic Ceylon Family Estate",
         pillTag = "Our Story",
         sectionHeading = "Rooted in Ceylon's Tea Heritage",
         sectionSubheading = ""
@@ -388,100 +388,349 @@ const UIComponents = {
         container.innerHTML = html;
     },
 
-    // 2. Render Full Product Catalog with search/filter controls
+    // 2. Render Full Product Catalog with search/filter controls & 8-part sequence
     renderProductCatalog(containerId) {
         const container = document.getElementById(containerId);
         if (!container) return;
 
         const products = window.TeaFactoryStore.getProducts() || [];
 
-        const allCount = products.length;
-        const blackCount = products.filter(p => p.category === 'Black Tea').length;
-        const whiteCount = products.filter(p => p.category === 'White Tea').length;
-        const greenCount = products.filter(p => p.category === 'Green Tea').length;
-
         let html = UIComponents.renderPageHeroBanner({
-            pretitle: "Single-Estate Artisanal",
-            title: "Rare Tea Collection",
-            tagline: "Hand-Harvested Whole Leaf & Silver Tips from High Montane Slopes",
+            pretitle: "Rock One Wild Tea • Uva Highlands",
+            title: "FROM OUR WILD FOREST TEA GARDEN TO YOUR CUP",
+            tagline: "Handcrafted Premium Ceylon Black Tea from Our Family-Owned Tea Estate in Uva, Sri Lanka.",
             image: "images/hero_banner_shop.jpg",
-            badge: "100% Organic Ceylon Wild Harvest",
-            pillTag: "Pure Ceylon",
-            sectionHeading: "Artisanal Tea Collection & Standard Tins",
-            sectionSubheading: "Select from our generational artisanal standard tins, hand-plucked at dawn and orthodox wood-fired in our family factory."
+            badge: "Family-Owned Ceylon Tea Estate • Small-Batch Harvest",
+            pillTag: "",
+            sectionHeading: "",
+            sectionSubheading: ""
         }) + `
 
-            <!-- Search, Filter & B2B Lookbook Controls Bar -->
-            <div class="catalog-controls-bar">
-                <div class="filter-tabs-group">
-                    <button class="btn btn-outline filter-tab-btn active" data-category="all">
-                        <span>${_t('filter_all', 'All Reserves')}</span>
-                        <span class="filter-tab-count">${allCount}</span>
-                    </button>
-                    <button class="btn btn-outline filter-tab-btn" data-category="Black Tea">
-                        <span>${_t('filter_black', 'Black Tea')}</span>
-                        <span class="filter-tab-count">${blackCount}</span>
-                    </button>
-                    <button class="btn btn-outline filter-tab-btn" data-category="White Tea">
-                        <span>${_t('filter_white', 'White Tea')}</span>
-                        <span class="filter-tab-count">${whiteCount}</span>
-                    </button>
-                    <button class="btn btn-outline filter-tab-btn" data-category="Green Tea">
-                        <span>${_t('filter_green', 'Green Tea')}</span>
-                        <span class="filter-tab-count">${greenCount}</span>
-                    </button>
-                </div>
-                
-                <div class="catalog-utility-controls">
-                    <!-- Sort Dropdown -->
-                    <select id="catalog-sort-select" class="catalog-sort-select" aria-label="${_t('label_sort_catalog', 'Sort tea reserves')}">
-                        <option value="featured">${_t('sort_featured', 'Featured Selection')}</option>
-                        <option value="price-asc">${_t('sort_price_asc', 'Price: Low to High')}</option>
-                        <option value="price-desc">${_t('sort_price_desc', 'Price: High to Low')}</option>
-                        <option value="aroma-desc">${_t('sort_aroma', 'Highest Aroma Score')}</option>
-                        <option value="grade">${_t('sort_grade', 'Leaf Grade (A-Z)')}</option>
-                    </select>
-
-                    <!-- Lookbook CTA Button -->
-                    <button type="button" id="btn-catalog-open-lookbook" class="btn btn-primary btn-lookbook-cta">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                            <polyline points="14 2 14 8 20 8"></polyline>
-                            <line x1="12" y1="18" x2="12" y2="12"></line>
-                            <line x1="9" y1="15" x2="15" y2="15"></line>
-                        </svg>
-                        <span>${_t('btn_estate_lookbook', 'Estate Lookbook')}</span>
-                        <span class="lookbook-year-tag">2026</span>
-                    </button>
-
-                    <!-- Search Input with Instant Clear Button -->
-                    <div class="search-input-wrapper">
-                        <span class="search-input-icon">
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                        </span>
-                        <input type="text" id="catalog-search-input" placeholder="${_t('placeholder_search_reserves', 'Search reserves, leaf grades...')}" autocomplete="off">
-                        <button type="button" id="catalog-search-clear" class="search-clear-btn" aria-label="Clear Search" style="display: none;">&times;</button>
+            <!-- 02. Our Family Tea Story Section -->
+            <div class="shop-section shop-family-story-section" style="max-width: 1100px; margin: 3rem auto 3.5rem auto; padding: 3rem 2.25rem; background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(4, 20, 10, 0.9) 100%); border: 1.5px solid rgba(212,175,55,0.35); border-radius: 20px; box-shadow: 0 16px 45px rgba(0,0,0,0.5);">
+                <div style="text-align: center; max-width: 860px; margin: 0 auto;">
+                    <span class="section-tag" style="color: #d4af37; font-weight: 700; letter-spacing: 2.5px; font-size: 0.78rem; text-transform: uppercase;">ROCK ONE WILD TEA • OUR FAMILY STORY</span>
+                    <h2 style="font-family: var(--font-serif); font-size: clamp(1.8rem, 3.2vw, 2.5rem); color: #ffffff; margin: 0.75rem 0 1.25rem 0; line-height: 1.25;">
+                        Small Estate. Personal Craftsmanship.
+                    </h2>
+                    <p style="color: rgba(255, 255, 255, 0.95); font-size: 1.05rem; line-height: 1.85; margin-bottom: 1.25rem;">
+                        Our story begins with a small family tea garden nestled beside the forests of Sri Lanka’s Uva region. Today, we continue our family tradition, personally caring for our tea and crafting every batch with passion.
+                    </p>
+                    <p style="color: rgba(255, 255, 255, 0.82); font-size: 0.95rem; line-height: 1.8; margin-bottom: 2.25rem;">
+                        From caring for our tea plants to selecting and processing the leaves, every step is personally handled by our family. We produce limited small batches, focusing on quality, care and the authentic character of Ceylon tea.
+                    </p>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.25rem; text-align: left;">
+                        <div style="background: rgba(0,0,0,0.4); border: 1px solid rgba(212,175,55,0.25); border-radius: 14px; padding: 1.4rem;">
+                            <div style="color: var(--color-gold); font-size: 1.15rem; font-weight: 700; margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.5rem;">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2C6.5 2 2 6.5 2 12c0 3.5 1.8 6.6 4.6 8.4C6.2 19 6 17.5 6 16c0-5 4-9 9-9 1.5 0 3 .2 4.4.6C17.6 3.8 14.5 2 12 2z"/></svg>
+                                Family-Owned Estate
+                            </div>
+                            <div style="color: #cbd5e1; font-size: 0.88rem; line-height: 1.65;">Cultivated in our own small mountain garden at 1,240m elevation in Sri Lanka's Uva Medium region.</div>
+                        </div>
+                        <div style="background: rgba(0,0,0,0.4); border: 1px solid rgba(212,175,55,0.25); border-radius: 14px; padding: 1.4rem;">
+                            <div style="color: var(--color-gold); font-size: 1.15rem; font-weight: 700; margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.5rem;">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                                Limited Small Batches
+                            </div>
+                            <div style="color: #cbd5e1; font-size: 0.88rem; line-height: 1.65;">Limited batches personally processed in our boutique factory. Focused strictly on purity, never mass-marketed.</div>
+                        </div>
+                        <div style="background: rgba(0,0,0,0.4); border: 1px solid rgba(212,175,55,0.25); border-radius: 14px; padding: 1.4rem;">
+                            <div style="color: var(--color-gold); font-size: 1.15rem; font-weight: 700; margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.5rem;">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></svg>
+                                Personal Craftsmanship
+                            </div>
+                            <div style="color: #cbd5e1; font-size: 0.88rem; line-height: 1.65;">Traditional orthodox hand-rolling and wood-fired curing honoring genuine Ceylon tea heritage.</div>
+                        </div>
                     </div>
                 </div>
             </div>
 
-            <!-- Live Results Feedback Bar -->
-            <div id="catalog-results-summary" class="catalog-results-summary" style="display: none;"></div>
+            <!-- 03. Our Available Tea Collection Section -->
+            <div class="shop-section shop-collection-header-section" style="max-width: 1100px; margin: 0 auto 2.5rem auto; text-align: center;">
+                <span class="section-tag" style="color: #d4af37; font-weight: 700; letter-spacing: 2px;">HANDCRAFTED CELEBRATION • UVA TERROIR</span>
+                <h2 style="font-family: var(--font-serif); font-size: clamp(1.8rem, 3.2vw, 2.5rem); color: #ffffff; margin: 0.6rem 0 1rem 0;">
+                    A FAMILY CRAFTED TEA EXPERIENCE
+                </h2>
+                <p style="color: rgba(255, 255, 255, 0.9); font-size: 1.05rem; line-height: 1.75; max-width: 760px; margin: 0 auto 2rem auto;">
+                    Discover our handcrafted premium Ceylon black tea, carefully produced in small batches by our family, from our own tea garden to your cup.
+                </p>
 
-            <!-- Dynamic Catalog Grid Containers -->
-            <div id="catalog-items-grid-container">
-                <!-- Renders either standard products grid or the collector series grid -->
+                <!-- Minimalist Bar (Category tabs removed as black tea is sole primary product) -->
+                <div class="catalog-controls-bar" style="margin-bottom: 2rem; background: rgba(4, 14, 8, 0.6); border: 1px solid rgba(212,175,55,0.25); border-radius: 14px; padding: 0.85rem 1.25rem;">
+                    <div class="catalog-utility-controls" style="width: 100%; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                        <div style="color: var(--color-gold); font-size: 0.92rem; font-weight: 600; display: flex; align-items: center; gap: 0.5rem;">
+                            <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 8px #22c55e;"></span>
+                            <span>Sole Primary Allocation: <strong>ROCK ONE WILD – PREMIUM BLACK TEA</strong></span>
+                        </div>
+                        <div style="display: flex; gap: 0.85rem; align-items: center; flex-wrap: wrap;">
+                            <button type="button" id="btn-catalog-open-lookbook" class="btn btn-primary btn-lookbook-cta">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                    <polyline points="14 2 14 8 20 8"></polyline>
+                                    <line x1="12" y1="18" x2="12" y2="12"></line>
+                                    <line x1="9" y1="15" x2="15" y2="15"></line>
+                                </svg>
+                                <span>Estate Lookbook</span>
+                                <span class="lookbook-year-tag">2026</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
             </div>
 
-            <!-- Sommelier's Brewing Ritual Guide -->
-            <div id="catalog-brewing-container"></div>
+            <!-- 04. Premium Black Tea Product Card Section -->
+            <div id="catalog-items-grid-container" style="max-width: 1100px; margin: 0 auto 4.5rem auto; display: flex; justify-content: center; width: 100%;">
+                <!-- Renders the Product Card -->
+            </div>
+
+            <!-- 05. Product Details & Sensory Profile Section -->
+            <div id="catalog-sensory-profile-container" style="max-width: 1100px; margin: 0 auto 4.5rem auto;">
+                <!-- Renders the Sensory Dossier & Calibrated Spectrum -->
+            </div>
+
+            <!-- 06. Sommelier’s Brewing Ritual & Live Timer Section -->
+            <div id="catalog-brewing-container" style="max-width: 1100px; margin: 0 auto 4.5rem auto;">
+                <!-- Renders Precision Steeping Guide with Black Tea Live Timer -->
+            </div>
+
+            <!-- 07. From Our Garden to Your Cup Section -->
+            <div class="shop-section shop-journey-section" style="max-width: 1100px; margin: 0 auto 4.5rem auto;">
+                <div style="text-align: center; margin-bottom: 2.5rem;">
+                    <span class="section-tag" style="color: #d4af37; font-weight: 700; letter-spacing: 2px;">AUTHENTIC ARTISANAL PROCESS</span>
+                    <h2 style="font-family: var(--font-serif); font-size: clamp(1.8rem, 3.2vw, 2.4rem); color: #ffffff; margin: 0.6rem 0 0.8rem 0;">
+                        From Our Garden to Your Cup
+                    </h2>
+                    <p style="color: rgba(255, 255, 255, 0.85); font-size: 0.98rem; max-width: 680px; margin: 0 auto; line-height: 1.75;">
+                        Every single batch follows a gentle, unhurried traditional path — personally cared for by our family from our mountain slopes to your cup.
+                    </p>
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.25rem;">
+                    <!-- Step 1 -->
+                    <div style="background: rgba(0,0,0,0.4); border: 1px solid rgba(212,175,55,0.25); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column;">
+                        <div style="height: 150px; position: relative; overflow: hidden;">
+                            <img src="images/1 (5).jpeg" alt="Tender Leaf Hand-Selection" style="width: 100%; height: 100%; object-fit: cover;">
+                            <span style="position: absolute; top: 0.5rem; left: 0.5rem; background: rgba(0,0,0,0.75); border: 1px solid rgba(212,175,55,0.4); color: var(--color-gold); font-size: 0.72rem; font-weight: 700; padding: 0.2rem 0.5rem; border-radius: 4px;">01. HARVEST</span>
+                        </div>
+                        <div style="padding: 1.2rem; flex-grow: 1; display: flex; flex-direction: column;">
+                            <h4 style="font-family: var(--font-serif); color: #ffffff; font-size: 1.05rem; margin-bottom: 0.4rem;">Tender Leaf Selection</h4>
+                            <p style="color: #cbd5e1; font-size: 0.82rem; line-height: 1.6; margin: 0;">Carefully hand-plucking tender green leaves at dawn in our wild forest garden.</p>
+                        </div>
+                    </div>
+
+                    <!-- Step 2 -->
+                    <div style="background: rgba(0,0,0,0.4); border: 1px solid rgba(212,175,55,0.25); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column;">
+                        <div style="height: 150px; position: relative; overflow: hidden;">
+                            <img src="images/1 (9).jpeg" alt="Cedar Trough Withering" style="width: 100%; height: 100%; object-fit: cover;">
+                            <span style="position: absolute; top: 0.5rem; left: 0.5rem; background: rgba(0,0,0,0.75); border: 1px solid rgba(212,175,55,0.4); color: var(--color-gold); font-size: 0.72rem; font-weight: 700; padding: 0.2rem 0.5rem; border-radius: 4px;">02. WITHERING</span>
+                        </div>
+                        <div style="padding: 1.2rem; flex-grow: 1; display: flex; flex-direction: column;">
+                            <h4 style="font-family: var(--font-serif); color: #ffffff; font-size: 1.05rem; margin-bottom: 0.4rem;">Mountain Air Withering</h4>
+                            <p style="color: #cbd5e1; font-size: 0.82rem; line-height: 1.6; margin: 0;">Slow natural withering in fragrant cedar troughs with mountain air circulation.</p>
+                        </div>
+                    </div>
+
+                    <!-- Step 3 -->
+                    <div style="background: rgba(0,0,0,0.4); border: 1px solid rgba(212,175,55,0.25); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column;">
+                        <div style="height: 150px; position: relative; overflow: hidden;">
+                            <img src="images/1 (10).jpeg" alt="Orthodox Hand-Rolling" style="width: 100%; height: 100%; object-fit: cover;">
+                            <span style="position: absolute; top: 0.5rem; left: 0.5rem; background: rgba(0,0,0,0.75); border: 1px solid rgba(212,175,55,0.4); color: var(--color-gold); font-size: 0.72rem; font-weight: 700; padding: 0.2rem 0.5rem; border-radius: 4px;">03. ROLLING</span>
+                        </div>
+                        <div style="padding: 1.2rem; flex-grow: 1; display: flex; flex-direction: column;">
+                            <h4 style="font-family: var(--font-serif); color: #ffffff; font-size: 1.05rem; margin-bottom: 0.4rem;">Orthodox Rolling</h4>
+                            <p style="color: #cbd5e1; font-size: 0.82rem; line-height: 1.6; margin: 0;">Traditional brass table hand-rolling to gently twist leaves and activate essential oils.</p>
+                        </div>
+                    </div>
+
+                    <!-- Step 4 -->
+                    <div style="background: rgba(0,0,0,0.4); border: 1px solid rgba(212,175,55,0.25); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column;">
+                        <div style="height: 150px; position: relative; overflow: hidden;">
+                            <img src="images/1 (12).jpeg" alt="Wood-Fired Curing" style="width: 100%; height: 100%; object-fit: cover;">
+                            <span style="position: absolute; top: 0.5rem; left: 0.5rem; background: rgba(0,0,0,0.75); border: 1px solid rgba(212,175,55,0.4); color: var(--color-gold); font-size: 0.72rem; font-weight: 700; padding: 0.2rem 0.5rem; border-radius: 4px;">04. CURING</span>
+                        </div>
+                        <div style="padding: 1.2rem; flex-grow: 1; display: flex; flex-direction: column;">
+                            <h4 style="font-family: var(--font-serif); color: #ffffff; font-size: 1.05rem; margin-bottom: 0.4rem;">Wood-Fired Curing</h4>
+                            <p style="color: #cbd5e1; font-size: 0.82rem; line-height: 1.6; margin: 0;">Careful orthodox wood-fired firing locking in natural sweetness and complex floral aroma.</p>
+                        </div>
+                    </div>
+
+                    <!-- Step 5 -->
+                    <div style="background: rgba(0,0,0,0.4); border: 1px solid rgba(212,175,55,0.25); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column;">
+                        <div style="height: 150px; position: relative; overflow: hidden;">
+                            <img src="images/products/rock_one_black_tea_4.jpg" alt="Sealed in Small Batches" style="width: 100%; height: 100%; object-fit: cover;">
+                            <span style="position: absolute; top: 0.5rem; left: 0.5rem; background: rgba(0,0,0,0.75); border: 1px solid rgba(212,175,55,0.4); color: var(--color-gold); font-size: 0.72rem; font-weight: 700; padding: 0.2rem 0.5rem; border-radius: 4px;">05. PACKAGING</span>
+                        </div>
+                        <div style="padding: 1.2rem; flex-grow: 1; display: flex; flex-direction: column;">
+                            <h4 style="font-family: var(--font-serif); color: #ffffff; font-size: 1.05rem; margin-bottom: 0.4rem;">Direct to Your Cup</h4>
+                            <p style="color: #cbd5e1; font-size: 0.82rem; line-height: 1.6; margin: 0;">Sealed in limited 50g packs directly at our estate, delivering pure Ceylon character to your cup.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 08. Our Family Craftsmanship Section -->
+            <div class="shop-section shop-craftsmanship-section" style="max-width: 1100px; margin: 0 auto 5rem auto; background: radial-gradient(circle at center, rgba(212, 175, 55, 0.12) 0%, rgba(4, 14, 8, 0.95) 100%); border: 1.5px solid rgba(212,175,55,0.4); border-radius: 20px; padding: 3.5rem 2.5rem; text-align: center; box-shadow: 0 16px 45px rgba(0,0,0,0.7);">
+                <span class="section-tag" style="font-size: 0.78rem; letter-spacing: 2.5px; color: #d4af37;">ESTATE PHILOSOPHY &amp; COMMITMENT</span>
+                <h2 style="font-family: var(--font-serif); font-size: clamp(1.8rem, 3.2vw, 2.4rem); color: #ffffff; margin: 0.75rem 0 1.25rem 0;">
+                    Our Family Craftsmanship: Time, Attention &amp; a Human Touch
+                </h2>
+                <p style="color: rgba(255, 255, 255, 0.95); font-size: 1.02rem; line-height: 1.85; max-width: 780px; margin: 0 auto 1.25rem auto;">
+                    At <strong>Rock One Wild Tea</strong>, we believe that exceptional tea begins with nature and is perfected through craftsmanship. We produce no mass-market tea. Every package represents our family’s direct dedication, respect for our natural forest surroundings, and passion for sharing the distinctive character of Ceylon tea with the world.
+                </p>
+                <p style="color: rgba(255, 255, 255, 0.82); font-size: 0.92rem; line-height: 1.8; max-width: 740px; margin: 0 auto 2.25rem auto;">
+                    From caring for our tea plants to selecting leaves, processing, and tasting every batch, every step is personally handled by our family in our small boutique factory in Sri Lanka’s Uva Medium region.
+                </p>
+                <div style="display: flex; gap: 1.25rem; justify-content: center; flex-wrap: wrap;">
+                    <button type="button" class="btn btn-primary" onclick="window.UIComponents.quickOrderProduct ? window.UIComponents.quickOrderProduct('prod-rock-one-black-tea') : (document.querySelector('.btn-book-prod') &amp;&amp; document.querySelector('.btn-book-prod').click());" style="padding: 0.85rem 1.85rem; font-size: 0.92rem; font-weight: 700;">
+                        Order Premium Black Tea ($17.00) &rarr;
+                    </button>
+                    <button type="button" class="btn btn-outline" onclick="window.appSwitchTab ? window.appSwitchTab('tours') : (document.getElementById('nav-tours') &amp;&amp; document.getElementById('nav-tours').click());" style="padding: 0.85rem 1.85rem; font-size: 0.92rem;">
+                        Book Estate Tour &amp; Experience
+                    </button>
+                </div>
+            </div>
         `;
 
         container.innerHTML = html;
         
-        // Render all by default
+        // Render sub-components in exact order
         this.renderCatalogItems('all', '', 'featured');
+        this.renderSensoryProfileSection('catalog-sensory-profile-container');
         this.renderBrewingGuide('catalog-brewing-container');
+    },
+
+    // 05. Product Details & Sensory Profile Subcomponent
+    renderSensoryProfileSection(containerId) {
+        const container = document.getElementById(containerId);
+        if (!container) return;
+
+        const product = (window.TeaFactoryStore.getProducts() || [])[0] || {};
+        const radar = product.sensoryRadar || { floral: 92, malty: 78, sweetness: 88, astringency: 32, body: 82, aroma: 94 };
+        const radarSvg = this.generateFlavorRadarSVG(radar, 270);
+        const tastingTags = (product.tastingNotes || ['Brisk & Aromatic', 'Floral & Malty', 'Wild Mountain Honey', 'Smooth Amber Finish']).map(t => 
+            `<span class="dossier-tasting-tag" style="background: rgba(184, 134, 11, 0.12); border: 1px solid rgba(184, 134, 11, 0.3); color: #fef08a; padding: 0.3rem 0.8rem; border-radius: 20px; font-size: 0.78rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.35rem;">
+                <span style="color: #d4af37;">&bull;</span> ${t}
+            </span>`
+        ).join('');
+
+        container.innerHTML = `
+            <div class="sensory-profile-card" style="background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(4, 20, 10, 0.9) 100%); border: 1.5px solid rgba(212,175,55,0.35); border-radius: 20px; padding: 3rem 2.25rem; box-shadow: 0 16px 45px rgba(0,0,0,0.5);">
+                <div style="text-align: center; margin-bottom: 2.25rem;">
+                    <span class="section-tag" style="color: #d4af37; font-weight: 700; letter-spacing: 2px;">AUTHENTIC UVA MOUNTAIN TERROIR</span>
+                    <h3 style="font-family: var(--font-serif); font-size: clamp(1.8rem, 3.2vw, 2.3rem); color: #ffffff; margin: 0.5rem 0 0.8rem 0;">
+                        Product Details &amp; Sensory Profile
+                    </h3>
+                    <p style="color: rgba(255, 255, 255, 0.85); font-size: 0.96rem; max-width: 680px; margin: 0 auto; line-height: 1.75;">
+                        Authentic sensory profile of our limited-batch Ceylon black tea from the Uva Medium growing region (3,000–5,000 ft). Calibrated across six distinct sommelier taste chords.
+                    </p>
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 2.5rem; align-items: center;">
+                    <!-- Left: Interactive Sensory Radar & Chords -->
+                    <div style="display: flex; flex-direction: column; align-items: center; background: rgba(0,0,0,0.35); border: 1px solid rgba(212,175,55,0.25); border-radius: 16px; padding: 2rem 1.5rem;">
+                        <h4 style="font-family: var(--font-serif); color: var(--color-gold); font-size: 1.15rem; margin-bottom: 0.5rem; text-align: center;">
+                            Sommelier Sensory Radar Chart
+                        </h4>
+                        <div style="margin: 0.5rem 0 1.25rem 0; width: 100%; display: flex; justify-content: center;">
+                            ${radarSvg}
+                        </div>
+                        <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center;">
+                            ${tastingTags}
+                        </div>
+                    </div>
+
+                    <!-- Right: Calibrated Spectrum Bars & Technical Specifications -->
+                    <div>
+                        <h4 style="font-family: var(--font-serif); color: var(--color-white); font-size: 1.25rem; margin-bottom: 1.25rem;">
+                            Calibrated Flavor Dimensions
+                        </h4>
+                        
+                        <!-- 6 Calibrated Spectrum Bars -->
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem 1.25rem; background: rgba(0,0,0,0.35); border: 1px solid rgba(212,175,55,0.25); border-radius: 14px; padding: 1.25rem 1.45rem; margin-bottom: 1.5rem;">
+                            <div>
+                                <div style="display: flex; justify-content: space-between; font-size: 0.78rem; color: #e2e8f0; margin-bottom: 0.35rem;">
+                                    <span>Floral Intensity</span>
+                                    <strong style="color: #d4af37;">${radar.floral ?? 92}%</strong>
+                                </div>
+                                <div style="height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden;">
+                                    <div style="width: ${radar.floral ?? 92}%; height: 100%; background: linear-gradient(90deg, #f59e0b, #d4af37);"></div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <div style="display: flex; justify-content: space-between; font-size: 0.78rem; color: #e2e8f0; margin-bottom: 0.35rem;">
+                                    <span>Aroma Intensity</span>
+                                    <strong style="color: #d4af37;">${radar.aroma ?? 94}%</strong>
+                                </div>
+                                <div style="height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden;">
+                                    <div style="width: ${radar.aroma ?? 94}%; height: 100%; background: linear-gradient(90deg, #f59e0b, #d4af37);"></div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <div style="display: flex; justify-content: space-between; font-size: 0.78rem; color: #e2e8f0; margin-bottom: 0.35rem;">
+                                    <span>Natural Sweetness</span>
+                                    <strong style="color: #d4af37;">${radar.sweetness ?? 88}%</strong>
+                                </div>
+                                <div style="height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden;">
+                                    <div style="width: ${radar.sweetness ?? 88}%; height: 100%; background: linear-gradient(90deg, #f59e0b, #d4af37);"></div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <div style="display: flex; justify-content: space-between; font-size: 0.78rem; color: #e2e8f0; margin-bottom: 0.35rem;">
+                                    <span>Malty / Roast</span>
+                                    <strong style="color: #d4af37;">${radar.malty ?? 78}%</strong>
+                                </div>
+                                <div style="height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden;">
+                                    <div style="width: ${radar.malty ?? 78}%; height: 100%; background: linear-gradient(90deg, #f59e0b, #d4af37);"></div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <div style="display: flex; justify-content: space-between; font-size: 0.78rem; color: #e2e8f0; margin-bottom: 0.35rem;">
+                                    <span>Body &amp; Structure</span>
+                                    <strong style="color: #d4af37;">${radar.body ?? 82}%</strong>
+                                </div>
+                                <div style="height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden;">
+                                    <div style="width: ${radar.body ?? 82}%; height: 100%; background: linear-gradient(90deg, #f59e0b, #d4af37);"></div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <div style="display: flex; justify-content: space-between; font-size: 0.78rem; color: #e2e8f0; margin-bottom: 0.35rem;">
+                                    <span>Gentle Astringency</span>
+                                    <strong style="color: #d4af37;">${radar.astringency ?? 32}%</strong>
+                                </div>
+                                <div style="height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden;">
+                                    <div style="width: ${radar.astringency ?? 32}%; height: 100%; background: linear-gradient(90deg, #f59e0b, #d4af37);"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Technical Specs Grid -->
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem;">
+                            <div style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 0.75rem 1rem;">
+                                <div style="color: var(--color-text-muted); font-size: 0.72rem; text-transform: uppercase;">Cultivar</div>
+                                <div style="color: #ffffff; font-weight: 600; font-size: 0.85rem; margin-top: 0.2rem;">TRI 2025 Hand-Rolled</div>
+                            </div>
+                            <div style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 0.75rem 1rem;">
+                                <div style="color: var(--color-text-muted); font-size: 0.72rem; text-transform: uppercase;">Elevation</div>
+                                <div style="color: #ffffff; font-weight: 600; font-size: 0.85rem; margin-top: 0.2rem;">Uva Region (3,000–5,000 ft)</div>
+                            </div>
+                            <div style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 0.75rem 1rem;">
+                                <div style="color: var(--color-text-muted); font-size: 0.72rem; text-transform: uppercase;">Harvest</div>
+                                <div style="color: #ffffff; font-weight: 600; font-size: 0.85rem; margin-top: 0.2rem;">Uva Seasonal 2026</div>
+                            </div>
+                            <div style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 0.75rem 1rem;">
+                                <div style="color: var(--color-text-muted); font-size: 0.72rem; text-transform: uppercase;">Steeping</div>
+                                <div style="color: #ffffff; font-weight: 600; font-size: 0.85rem; margin-top: 0.2rem;">95°C &bull; 3 - 4 Minutes</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
     },
 
     // Helper for subtle gold live-search keyword highlighting
@@ -557,31 +806,38 @@ const UIComponents = {
             return;
         }
 
-        let prodHtml = `<div class="products-grid">`;
+        const isSingleProduct = filteredProducts.length === 1;
+        let prodHtml = `<div class="products-grid single-product-layout" style="display: flex; justify-content: center; align-items: center; max-width: 520px; width: 100%; margin: 0 auto 3.5rem auto;">`;
         prodHtml += filteredProducts.map(p => {
-            const displayName = this.highlightText(p.name, searchFilter);
-            const displayDesc = this.highlightText(p.desc || p.description || '', searchFilter);
-            const displayGrade = this.highlightText(p.leafGrade || p.grade || _t('leaf_grade_default', 'Single-Estate Reserve'), searchFilter);
-            const shipVal = Number(p.shippingCharge !== undefined ? p.shippingCharge : (p.shippingFee || p.shipping_fee_usd || (p.id === 'prod-rock-one-black-tea' ? 19.0 : 0))) || 0;
-            const tastingNotesText = p.flavorProfile || (p.tastingNotes && p.tastingNotes.length > 0 ? p.tastingNotes.join(' • ') : 'Single-Estate Ceylon Harvest');
+            const isPrimary = p.id === 'prod-rock-one-black-tea' || p.category === 'Black Tea';
+            const displayName = isPrimary ? 'ROCK ONE WILD – PREMIUM BLACK TEA' : this.highlightText(p.name, searchFilter);
+            const displayDesc = isPrimary 
+                ? "Handcrafted single-estate Ceylon black tea from our family-owned wild forest tea garden in Sri Lanka's Uva Medium region. Hand-rolled in small batches, producing a brisk, aromatic cup with floral sweetness, rich malty undertones, and a smooth, lingering finish." 
+                : this.highlightText(p.desc || p.description || '', searchFilter);
+            const displayGrade = this.highlightText(p.leafGrade || p.grade || 'TRI 2025 Hand-Rolled Whole Leaf', searchFilter);
+            const shipVal = Number(p.shippingCharge !== undefined ? p.shippingCharge : (p.shippingFee || p.shipping_fee_usd || 19.0)) || 0;
+            const tastingNotesText = isPrimary 
+                ? 'Brisk & Aromatic, Delicate Floral, Sweet Malty Undertones, Wild Mountain Honey' 
+                : (p.flavorProfile || (p.tastingNotes && p.tastingNotes.length > 0 ? p.tastingNotes.join(' • ') : 'Single-Estate Ceylon Harvest'));
             const displayNotes = this.highlightText(tastingNotesText, searchFilter);
-            const displayWeight = p.weight || '50g Pack';
+            const displayWeight = '50g Pack';
             const storeReviews = (window.TeaFactoryStore && window.TeaFactoryStore.getReviews ? window.TeaFactoryStore.getReviews() : []) || [];
             const itemReviews = storeReviews.filter(r => !r.experienceType || r.experienceType === 'general' || r.experienceType === p.name || (r.experienceType && p.name && (r.experienceType.toLowerCase().includes(p.name.toLowerCase()) || p.name.toLowerCase().includes(r.experienceType.toLowerCase()))));
             const reviewCount = itemReviews.length;
             const ratingVal = reviewCount > 0 ? (itemReviews.reduce((sum, r) => sum + (Number(r.rating) || 5), 0) / reviewCount) : 0;
             const basePrice = Number(p.price !== undefined ? p.price : 17.00);
-            const origPriceVal = Number(p.originalPrice || p.origPrice || (basePrice * 1.176));
-            const discountPct = Math.round((1 - basePrice / origPriceVal) * 100) || 15;
+            const origPriceVal = 20.00;
+            const discountPct = 15;
             const formattedOrig = window.TeaFactoryStore.formatCurrency(origPriceVal);
             const formattedPrice = window.TeaFactoryStore.formatCurrency(basePrice);
-            const shipLkr = Number(p.shipping_lkr !== undefined ? p.shipping_lkr : (p.shippingCharge_lkr !== undefined ? p.shippingCharge_lkr : 500)) || 500;
+            const shipLkr = Number(p.shipping_lkr !== undefined ? p.shipping_lkr : 500) || 500;
             const formattedShip = `Rs ${shipLkr} LKR (Sri Lanka) • ${shipVal > 0 ? (shipVal === 19 ? '$19.00 Intl' : `+ ${window.TeaFactoryStore.formatCurrency(shipVal)} Intl`) : 'Complimentary Intl'}`;
+            const cardImg = 'images/products/rock_one_black_tea_4.jpg';
 
             return `
-                <div class="product-luxury-card status-available" data-id="${p.id}">
+                <div class="product-luxury-card status-available" data-id="${p.id}" style="width: 100%; max-width: 500px; margin: 0 auto;">
                     <div class="product-card-visual-box" title="${_t('view_product_detail', 'Click to view details &amp; sensory dossier')}">
-                        <img src="${p.image || 'images/Product.jpeg'}" class="product-card-image" alt="${p.name}" onerror="window.handleImageError && window.handleImageError(this, 'product')" loading="lazy" decoding="async">
+                        <img src="${cardImg}" class="product-card-image" alt="${displayName}" onerror="window.handleImageError && window.handleImageError(this, 'product')" loading="lazy" decoding="async">
                         <div class="product-card-overlay"></div>
                         <div class="product-card-badge-cluster">
                             <span class="product-stock-tag ${p.stock === 'Low Stock' ? 'tag-warning' : 'tag-available'}">${p.stock || _t('stock_available', 'In Stock')}</span>
@@ -599,13 +855,17 @@ const UIComponents = {
                             <span class="product-category-crumb">${p.category || 'Pure Ceylon'}</span>
                             <span class="product-eyebrow-sep">&bull;</span>
                             <span class="leaf-grade-badge">${displayGrade}</span>
-                            ${p.elevation ? `
-                                <span class="product-eyebrow-sep">&bull;</span>
-                                <span style="display:inline-flex; align-items:center; gap:0.25rem; font-size:0.72rem; color:#855b0a; font-weight:600;"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></svg>${p.elevation}</span>
-                            ` : ''}
+                            <span class="product-eyebrow-sep">&bull;</span>
+                            <span style="display:inline-flex; align-items:center; gap:0.25rem; font-size:0.72rem; color:#855b0a; font-weight:600;"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></svg>Uva Region (3,000–5,000 ft)</span>
                         </div>
 
-                        <h3 class="product-card-title" title="${p.name}">${displayName}</h3>
+                        <h3 class="product-card-title" title="${displayName}">${displayName}</h3>
+                        <div class="product-card-specs-row" style="color: #b8860b; font-size: 0.85rem; font-weight: 700; letter-spacing: 0.5px; margin: 0.25rem 0 0.55rem 0;">
+                            <span style="background: rgba(184, 134, 11, 0.12); border: 1px solid rgba(184, 134, 11, 0.28); padding: 0.2rem 0.65rem; border-radius: 6px; display: inline-flex; align-items: center; gap: 0.35rem;">
+                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2C6.5 2 2 6.5 2 12c0 3.5 1.8 6.6 4.6 8.4C6.2 19 6 17.5 6 16c0-5 4-9 9-9 1.5 0 3 .2 4.4.6C17.6 3.8 14.5 2 12 2z"/></svg>
+                                50g | Handcrafted | Uva Medium
+                            </span>
+                        </div>
 
                         <!-- Customer Rating -->
                         ${reviewCount > 0 ? `
@@ -625,7 +885,7 @@ const UIComponents = {
                         </div>
                         `}
 
-                        <!-- Strikethrough Price, Sale Price, Discount Badge & Chips (Parity with Product Detail) -->
+                        <!-- Strikethrough Price, Sale Price, Discount Badge & Chips -->
                         <div class="product-title-pricing-row" style="display: flex; flex-direction: column; align-items: stretch; gap: 0.35rem; width: 100%;">
                             <div class="product-price-block" style="width: 100%;">
                                 <div class="product-card-pricing-wrap">
@@ -633,14 +893,14 @@ const UIComponents = {
                                     <span class="product-card-current-price">${formattedPrice}</span>
                                     <span class="product-card-discount-badge">${discountPct}% OFF</span>
                                 </div>
-                                <div class="product-card-chips-row">
+                                <div class="product-card-chips-row" style="display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.4rem; width: 100%;">
                                     <span class="product-card-chip product-chip-shipping">
                                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#854d0e" stroke-width="2"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
                                         <span>Shipping: <strong>${formattedShip}</strong></span>
                                     </span>
                                     <span class="product-card-chip product-chip-weight">
                                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#166534" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>
-                                        <span>Weight: <strong>${displayWeight}</strong></span>
+                                        <span>Weight: <strong>50g Pack</strong></span>
                                     </span>
                                 </div>
                             </div>
@@ -3384,7 +3644,7 @@ const UIComponents = {
                     <form id="announcement-form" class="admin-form">
                         <div class="form-group">
                             <label for="ann-title-input">Announcement Title</label>
-                            <input type="text" id="ann-title-input" placeholder="e.g. Organic Jasmine Reserve Launch" required>
+                            <input type="text" id="ann-title-input" placeholder="e.g. Rare Jasmine Reserve Launch" required>
                         </div>
                         <div class="form-group">
                             <label for="ann-tag-input">Tag</label>
@@ -5451,7 +5711,7 @@ const UIComponents = {
         if (!container) return;
 
         const heroBannerHtml = UIComponents.renderPageHeroBanner({
-            pretitle: "Rock One's Organic",
+            pretitle: "Rock One's Family",
             title: "Tea Heritage",
             tagline: "Where Virgin Nature Meets Generational Ceylon Tradition",
             image: "images/hero_banner_about.jpg",
@@ -6976,7 +7236,7 @@ const UIComponents = {
                             <!-- Timer Action Buttons -->
                             <div style="display:flex; gap:0.6rem; align-items:center;">
                                 <button type="button" id="btn-timer-start-pause" class="btn btn-primary" style="padding:0.65rem 1.4rem; font-size:0.82rem; font-weight:700;">
-                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="5,3 19,12 5,21"/></svg> ${_t('btn_start_steep', 'Start Steep')}
+                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="5,3 19,12 5,21"/></svg> ${_t('btn_start_steep', 'Start Steeping Timer')}
                                 </button>
                                 <button type="button" id="btn-timer-plus-30" class="btn btn-outline" style="padding:0.65rem 0.9rem; font-size:0.8rem; border-color:#d1d5db; color:#1f2937; background:#fdfbf7;" title="Add 30 Seconds">
                                     +30s
@@ -7045,9 +7305,7 @@ const UIComponents = {
                 <p class="view-subtitle" style="margin-bottom: 2.25rem; max-width: 650px;">${_t('brew_section_sub', 'Unlock the pure essence of our high-altitude leaves with calibrated water temperatures, leaf ratios, and our interactive live countdown chime.')}</p>
                 
                 <div class="brewing-ritual-tabs">
-                    <button class="brewing-tab-btn active" data-type="black" data-temp="95°C" data-seconds="180" data-ratio="2.5g / 180ml" data-vessel="${_t('brew_vessel_porcelain', 'Porcelain / Clay')}">${_t('brew_tab_black', 'Black Tea Reserve')}</button>
-                    <button class="brewing-tab-btn" data-type="white" data-temp="80°C" data-seconds="240" data-ratio="3.0g / 180ml" data-vessel="${_t('brew_vessel_glass', 'Glass / White Ceramic')}">${_t('brew_tab_white', 'White Silver Tips')}</button>
-                    <button class="brewing-tab-btn" data-type="green" data-temp="82°C" data-seconds="150" data-ratio="2.0g / 180ml" data-vessel="${_t('brew_vessel_celadon', 'Glass / Celadon Cup')}">${_t('brew_tab_green', 'Organic Emerald Green')}</button>
+                    <button class="brewing-tab-btn active" data-type="black" data-temp="95°C" data-seconds="180" data-ratio="2.5g / 180ml" data-vessel="${_t('brew_vessel_porcelain', 'Porcelain / Clay')}">${_t('brew_tab_black', 'Premium Black Tea')}</button>
                 </div>
                 
                 <!-- Home Live Steep Timer & Parameter Grid -->
@@ -7094,7 +7352,7 @@ const UIComponents = {
                         <!-- Timer Controls -->
                         <div style="display:flex; gap:0.5rem; align-items:center;">
                             <button type="button" id="btn-home-timer-start" class="btn btn-primary" style="padding:0.6rem 1.25rem; font-size:0.8rem; font-weight:700;">
-                                <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="5,3 19,12 5,21"/></svg> ${_t('btn_start_steep', 'Start Steep')}
+                                <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="5,3 19,12 5,21"/></svg> ${_t('btn_start_steep', 'Start Steeping Timer')}
                             </button>
                             <button type="button" id="btn-home-timer-reset" class="btn btn-outline" style="padding:0.6rem 0.85rem; font-size:0.78rem; border-color:rgba(255,255,255,0.2); color:var(--color-text-muted);">
                                 <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3"/></svg> ${_t('btn_reset_steep', 'Reset')}
@@ -9011,7 +9269,7 @@ const UIComponents = {
             open: false,
             content: item.origin 
                 ? '<p>' + item.origin + '</p>'
-                : '<p><strong>Estate Sanctuary:</strong> Rock One Wild Tea Sanctuary, Passara, Badulla District, Uva Highlands, Sri Lanka.</p><p><strong>Elevation:</strong> 1,240m &ndash; 1,320m above sea level (High Montane Cloud Forest).</p><p><strong>Terroir Dynamics:</strong> Pristine organic soil enriched by centuries of wild montane leaf litter, natural granite springs, and the famous dry-cold August katabatic winds that produce the distinctive Uva seasonal character.</p>'
+                : '<p><strong>Estate Sanctuary:</strong> Rock One Wild Tea Sanctuary, Passara, Badulla District, Uva Highlands, Sri Lanka.</p><p><strong>Elevation:</strong> 1,240m &ndash; 1,320m above sea level (High Montane Cloud Forest).</p><p><strong>Terroir Dynamics:</strong> Pristine natural mountain soil enriched by centuries of wild forest leaf litter, natural granite springs, and the famous dry-cold August katabatic winds that produce the distinctive Uva seasonal character.</p>'
         });
 
         // 5. Caffeine Level / Duration

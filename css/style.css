@@ -5014,6 +5014,20 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
     align-items: stretch;
 }
 
+.products-grid.single-product-layout {
+    display: flex !important;
+    justify-content: center !important;
+    align-items: center !important;
+    max-width: 540px !important;
+    margin: 0 auto 4rem auto !important;
+    width: 100% !important;
+}
+
+.products-grid.single-product-layout .product-luxury-card {
+    width: 100% !important;
+    max-width: 520px !important;
+}
+
 /* Luxury Product Card Enhancement */
 .product-luxury-card {
     background: #ffffff !important;
@@ -5305,9 +5319,9 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 .product-card-chips-row {
     display: flex;
     align-items: center;
-    gap: 0.35rem;
-    flex-wrap: nowrap;
-    margin-top: 0.15rem;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+    margin-top: 0.25rem;
     width: 100%;
 }
 
@@ -5315,12 +5329,12 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
-    font-size: 0.67rem;
-    padding: 0.16rem 0.36rem;
+    font-size: 0.68rem;
+    padding: 0.2rem 0.45rem;
     border-radius: 4px;
-    line-height: 1.25;
-    white-space: nowrap;
-    flex-shrink: 0;
+    line-height: 1.3;
+    max-width: 100%;
+    box-sizing: border-box;
 }
 
 .product-chip-shipping {
