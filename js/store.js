@@ -385,73 +385,108 @@ const DEFAULT_GALLERY_IMAGES = [
 const DEFAULT_HERO_SLIDES = [
     {
         id: "slide_01",
-        image: "images/hero_slide_1.jpg?v=3.88.1",
-        subtitle: "ROCK ONE WILD TEA • Handcrafted Premium Ceylon Tea",
-        title: "<span class=\"hero-title-top\">From Our Wild Forest Tea Garden</span><span class=\"hero-title-bottom\">to Your Cup.</span>",
-        tagline: "Small Batch Handcrafted Tea",
-        description: "Discover the character of handcrafted Ceylon tea, grown in Sri Lanka’s Uva Medium Region and carefully produced by our family.",
+        image: "images/hero_slide_1.jpg?v=3.90.0",
+        subtitle: "ROCK ONE WILD TEA • A Family-Owned Ceylon Tea Estate",
+        title: "<span class=\"hero-title-top\">From Our Wild Forest</span><span class=\"hero-title-bottom\">Tea Garden</span>",
+        tagline: "Our Family Story",
+        description: "Our story begins with a small family tea garden nestled beside the forests of Sri Lanka’s Uva region. Today, we continue our family tradition, personally caring for our tea and crafting every batch with passion.",
         enabled: true,
-        isHeritage: true
+        isHeritage: true,
+        ctaPrimaryText: "Book Experience &rarr;",
+        ctaPrimaryTarget: "tours",
+        ctaSecondaryText: "Explore Tea Shop",
+        ctaSecondaryTarget: "catalog"
     },
     {
         id: "slide_02",
-        image: "images/hero_slide_2.jpg?v=3.88.1",
-        subtitle: "Small Batch Handcrafted Tea • 1,240m Elevation",
-        title: "From Our Wild Forest Tea Garden<br><span>to the World.</span>",
-        tagline: "From Our Wild Forest Tea Garden to the World",
-        description: "Discover the character of handcrafted Ceylon tea, grown in Sri Lanka’s Uva Medium Region and carefully produced by our family at the foot of our iconic rock formation.",
-        enabled: true
+        image: "images/hero_slide_2.jpg?v=3.90.0",
+        subtitle: "HANDCRAFTED • FAMILY PRODUCED • SMALL BATCH",
+        title: "Small Estate.<br><span>Personal Craftsmanship.</span>",
+        tagline: "What Makes Us Different",
+        description: "From caring for our tea plants to selecting and processing the leaves, every step is personally handled by our family. We produce limited small batches, focusing on quality, care and the authentic character of Ceylon tea.",
+        enabled: true,
+        ctaPrimaryText: "Explore Tea Shop &rarr;",
+        ctaPrimaryTarget: "catalog",
+        ctaSecondaryText: "Experience the Tour",
+        ctaSecondaryTarget: "tours"
     },
     {
         id: "slide_03",
-        image: "images/hero_slide_3.jpg?v=3.88.1",
-        subtitle: "Handcrafted Premium Black Tea • Selective Harvest",
-        title: "Handcrafted Premium Black Tea.<br><span>Artisanal Purity.</span>",
-        tagline: "Handcrafted Premium Black Tea",
-        description: "Every tender shoot is selectively hand-harvested at dawn in our wild forest garden to preserve precious silver tips, rich essential oils, and natural sweetness.",
-        enabled: true
+        image: "images/hero_slide_3.jpg?v=3.90.0",
+        subtitle: "ROCK ONE WILD TEA • TEA GARDEN & FACTORY TOURS",
+        title: "Experience the World<br><span>of Ceylon Tea</span>",
+        tagline: "Visit Our Tea Estate",
+        description: "Discover our family tea factory, explore our beautiful tea garden and learn how Ceylon tea is made. Enjoy a personal journey into the world of tea, surrounded by the natural beauty of Sri Lanka.",
+        enabled: true,
+        ctaPrimaryText: "Book Estate Tour &rarr;",
+        ctaPrimaryTarget: "tours",
+        ctaSecondaryText: "Explore Tea Shop",
+        ctaSecondaryTarget: "catalog"
     },
     {
         id: "slide_04",
-        image: "images/hero_slide_4.jpg?v=3.88.1",
-        subtitle: "A Family’s Passion for Handcrafted Ceylon Tea",
-        title: "A Family’s Passion<br><span>for Handcrafted Ceylon Tea.</span>",
-        tagline: "A Family’s Passion for Handcrafted Ceylon Tea",
-        description: "From our own tea garden to our family factory, every batch of Rock One Wild Tea is carefully crafted by hand with time-honored orthodox rolling.",
-        enabled: true
+        image: "images/hero_slide_4.jpg?v=3.90.0",
+        subtitle: "GONGFU-STYLE BREWING • A UNIQUE TEA EXPERIENCE",
+        title: "Discover the Art<br><span>of Gongfu Tea</span>",
+        tagline: "Gongfu Tea Experience",
+        description: "Experience the beauty of Gongfu-style brewing using our handcrafted premium Ceylon black tea. Discover how different brewing techniques reveal the tea’s delicate aromas, sweetness and distinctive character.",
+        enabled: true,
+        ctaPrimaryText: "Book Cupping Session &rarr;",
+        ctaPrimaryTarget: "tours",
+        ctaSecondaryText: "Shop Reserve Teas",
+        ctaSecondaryTarget: "catalog"
     },
     {
         id: "slide_05",
-        image: "images/hero_slide_5.jpg?v=3.88.1",
-        subtitle: "Carefully Crafted By Hand • Small-Batch Processing",
-        title: "From Garden to Family Factory.<br><span>Carefully Crafted by Hand.</span>",
-        tagline: "From Our Own Garden to Our Family Factory",
-        description: "From our own tea garden to our family factory, every batch of Rock One Wild Tea is carefully crafted by hand to ensure uncompromised quality in every cup.",
-        enabled: true
+        image: "images/hero_slide_5.jpg?v=3.90.0",
+        subtitle: "SRI LANKA’S UVA REGION • SEASONAL TEA CHARACTER",
+        title: "The Unique Character<br><span>of Uva Seasonal Tea</span>",
+        tagline: "Uva Seasonal Tea",
+        description: "Discover the distinctive character of Uva tea, shaped by the region’s unique climate and seasonal dry winds. Its characteristic aromatic profile makes Uva one of Sri Lanka’s most recognised tea-growing regions.",
+        enabled: true,
+        ctaPrimaryText: "Explore Seasonal Teas &rarr;",
+        ctaPrimaryTarget: "catalog",
+        ctaSecondaryText: "View Estate Terroir",
+        ctaSecondaryTarget: "gallery"
     },
     {
         id: "slide_06",
-        image: "images/hero_slide_6.jpg?v=3.88.1",
-        subtitle: "Solid Light-Wood Teak Chests • Individually Numbered (1 to 10)",
-        title: "Numbered Collector Chests.<br><span>Limited Allocations.</span>",
-        description: "Each seasonal equinox release yields strictly 10 individually numbered collector chests, hand-sealed with private estate gold bullion wax and registered with certified provenance deeds.",
-        enabled: true
+        image: "images/hero_slide_6.jpg?v=3.90.0",
+        subtitle: "TRADITIONAL TEA MAKING • SMALL-BATCH PRODUCTION",
+        title: "Crafted by Hand.<br><span>Perfected with Care.</span>",
+        tagline: "Our Handcrafted Tea",
+        description: "Our premium black tea is carefully hand-rolled and traditionally processed in our small family factory. Every limited batch reflects our personal attention to craftsmanship, quality and the natural character of the leaf.",
+        enabled: true,
+        ctaPrimaryText: "Shop Handcrafted Teas &rarr;",
+        ctaPrimaryTarget: "catalog",
+        ctaSecondaryText: "Experience the Tour",
+        ctaSecondaryTarget: "tours"
     },
     {
         id: "slide_07",
-        image: "images/hero_slide_7.jpg?v=3.88.0",
-        subtitle: "Private Tours (Mon–Sat) • Max 10 Visitors Per Session",
-        title: "Visit Our Family Factory.<br><span>Artisanal Tea Tasting.</span>",
-        description: "Discover the story of Rock One Wild Tea with guided walkthroughs, tea leaf selection, orthodox processing, and sommelier cupping (9:30 AM, 11:00 AM, 1:30 PM, 3:30 PM).",
-        enabled: true
+        image: "images/hero_slide_7.jpg?v=3.90.0",
+        subtitle: "WILD FOREST SURROUNDINGS • UVA, SRI LANKA",
+        title: "Where Tea Grows<br><span>Close to Nature</span>",
+        tagline: "Living Alongside Nature",
+        description: "Our tea garden lies alongside a beautiful forest landscape, where wildlife and nature remain part of everyday life. We care for our garden with a gentle approach, respecting the natural environment that surrounds us.",
+        enabled: true,
+        ctaPrimaryText: "Explore Our Garden &rarr;",
+        ctaPrimaryTarget: "gallery",
+        ctaSecondaryText: "Experience the Tour",
+        ctaSecondaryTarget: "tours"
     },
     {
         id: "slide_08",
-        image: "images/hero_slide_8.jpg?v=3.88.0",
-        subtitle: "Handmade With Care • Crafted From Ceylon",
-        title: "Artisanal Packaging.<br><span>The Perfect Gift.</span>",
-        description: "Presentation boxes handcrafted by local carpenters from solid Sri Lankan teak, containing our finest whole-leaf Ceylon black and green tea selections.",
-        enabled: true
+        image: "images/hero_slide_8.jpg?v=3.90.0",
+        subtitle: "ROCK ONE WILD TEA • HANDCRAFTED PREMIUM BLACK TEA",
+        title: "A Distinctive Taste<br><span>of Ceylon</span>",
+        tagline: "Premium Ceylon Black Tea",
+        description: "Discover our limited-production premium Ceylon black tea, crafted in the heart of Sri Lanka’s Uva region. Naturally sweet, smooth and aromatic, every cup tells the story of our family, our garden and our craftsmanship.",
+        enabled: true,
+        ctaPrimaryText: "Shop Premium Black Tea &rarr;",
+        ctaPrimaryTarget: "catalog",
+        ctaSecondaryText: "Visit Our Estate",
+        ctaSecondaryTarget: "tours"
     }
 ];
 
@@ -1530,24 +1565,16 @@ class TeaFactoryStore {
     }
 
     getHeroSlides() {
-        const CURRENT_SLIDES_VERSION = "v3.88.1";
+        const CURRENT_SLIDES_VERSION = "v3.90.0";
         if (!this.state.heroSlides || !Array.isArray(this.state.heroSlides) || this.state.heroSlides.length === 0 || this.state.heroSlidesVersion !== CURRENT_SLIDES_VERSION) {
-            this.state.heroSlides = [...DEFAULT_HERO_SLIDES];
+            this.state.heroSlides = JSON.parse(JSON.stringify(DEFAULT_HERO_SLIDES));
             this.state.heroSlidesVersion = CURRENT_SLIDES_VERSION;
             this.saveState();
         } else {
-            // Auto-migrate any old portrait images or unversioned slides to sharp 1080p slides
+            // Auto-resolve any image path adjustments if needed
             let updated = false;
             this.state.heroSlides.forEach(s => {
-                if (s && s.id === 'slide_01') {
-                    s.image = "images/hero_slide_1.jpg?v=3.88.1";
-                    s.subtitle = "ROCK ONE WILD TEA • Handcrafted Premium Ceylon Tea";
-                    s.title = "<span class=\"hero-title-top\">From Our Wild Forest Tea Garden</span><span class=\"hero-title-bottom\">to Your Cup.</span>";
-                    s.tagline = "Small Batch Handcrafted Tea";
-                    s.description = "Discover the character of handcrafted Ceylon tea, grown in Sri Lanka’s Uva Medium Region and carefully produced by our family.";
-                    s.isHeritage = true;
-                    updated = true;
-                } else if (s && s.image) {
+                if (s && s.image) {
                     const resolved = this._resolveHeroSlideImage(s.image);
                     if (resolved !== s.image) {
                         s.image = resolved;
@@ -1555,7 +1582,6 @@ class TeaFactoryStore {
                     }
                 }
             });
-            this.state.heroSlides = this.state.heroSlides.filter(s => s && s.image && !s.image.includes('tea_garden_hand_plucking'));
             if (updated) {
                 this.saveState();
             }
@@ -1632,7 +1658,8 @@ class TeaFactoryStore {
     }
 
     resetHeroSlides() {
-        this.state.heroSlides = [...DEFAULT_HERO_SLIDES];
+        this.state.heroSlides = JSON.parse(JSON.stringify(DEFAULT_HERO_SLIDES));
+        this.state.heroSlidesVersion = "v3.90.0";
         this.saveState();
         return this.state.heroSlides;
     }

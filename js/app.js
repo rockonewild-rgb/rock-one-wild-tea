@@ -438,6 +438,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function switchTab(tabId) {
+        if (tabId === 'booking') tabId = 'tours';
         activeTab = tabId;
         
         // Toggle view-home class on body for fullscreen hero handling
@@ -15027,15 +15028,18 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                 const isActive = idx === currentHeroIndex || (idx === 0 && currentHeroIndex >= storeHeroSlides.length);
                 const isHeritage = slideObj.isHeritage || idx === 0 || slideObj.id === 'slide_01';
                 const heritageClass = isHeritage ? ' hero-slide-heritage' : '';
-                const subtitle = slideObj.subtitle || (isHeritage ? 'ROCK ONE WILD TEA • Handcrafted Premium Ceylon Tea' : 'Handcrafted Ceylon Tea Experience');
-                const title = slideObj.title || (isHeritage ? '<span class="hero-title-top">From Our Wild Forest Tea Garden</span><span class="hero-title-bottom">to Your Cup.</span>' : 'Handcrafted Ceylon<br><span>Tea Experience</span>');
+                const subtitle = slideObj.subtitle || (isHeritage ? 'ROCK ONE WILD TEA • A Family-Owned Ceylon Tea Estate' : 'Handcrafted Ceylon Tea Experience');
+                const title = slideObj.title || (isHeritage ? '<span class="hero-title-top">From Our Wild Forest</span><span class="hero-title-bottom">Tea Garden</span>' : 'Handcrafted Ceylon<br><span>Tea Experience</span>');
                 const titleClass = isHeritage ? 'hero-title hero-title-heritage' : 'hero-title';
-                const taglineHtml = slideObj.tagline ? `<div class="hero-tagline-italic">${slideObj.tagline}</div>` : (isHeritage ? `<div class="hero-tagline-italic">Small Batch Handcrafted Tea</div>` : '');
-                const description = slideObj.description || "Discover the character of handcrafted Ceylon tea, grown in Sri Lanka’s Uva Medium Region and carefully produced by our family.";
+                const taglineHtml = slideObj.tagline ? `<div class="hero-tagline-italic">${slideObj.tagline}</div>` : (isHeritage ? `<div class="hero-tagline-italic">Our Family Story</div>` : '');
+                const description = slideObj.description || "Our story begins with a small family tea garden nestled beside the forests of Sri Lanka’s Uva region. Today, we continue our family tradition, personally caring for our tea and crafting every batch with passion.";
                 const descClass = isHeritage ? 'hero-description hero-desc-left' : 'hero-description';
-                const bookBtnText = isHeritage ? 'Book Experience &rarr;' : 'Book Tea Experience &rarr;';
+                const primaryText = slideObj.ctaPrimaryText || (isHeritage ? 'Book Experience &rarr;' : 'Explore Tea Shop &rarr;');
+                const primaryTarget = slideObj.ctaPrimaryTarget || (isHeritage ? 'tours' : 'catalog');
+                const secondaryText = slideObj.ctaSecondaryText || 'Explore Tea Shop';
+                const secondaryTarget = slideObj.ctaSecondaryTarget || (primaryTarget === 'catalog' ? 'tours' : 'catalog');
                 const rawImg = slideObj.image || 'images/hero_slide_1.jpg';
-                const imgSrc = rawImg.startsWith('data:') ? rawImg : (rawImg.includes('?v=') ? rawImg : `${rawImg}?v=3.70.0`);
+                const imgSrc = rawImg.startsWith('data:') ? rawImg : (rawImg.includes('?v=') ? rawImg : `${rawImg}?v=3.90.0`);
 
                 return `
                     <div class="hero-slide${isActive ? ' active' : ''}${heritageClass}" style="background-image: url('${imgSrc}');">
@@ -15049,11 +15053,11 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                             ${taglineHtml}
                             <p class="${descClass}">${description}</p>
                             <div class="hero-cta">
-                                <button type="button" class="btn btn-hero-primary" onclick="window.appSwitchTab ? window.appSwitchTab('booking') : (document.getElementById('nav-booking') && document.getElementById('nav-booking').click());">
-                                    ${bookBtnText}
+                                <button type="button" class="btn btn-hero-primary" onclick="window.appSwitchTab ? window.appSwitchTab('${primaryTarget}') : (document.getElementById('nav-${primaryTarget}') && document.getElementById('nav-${primaryTarget}').click());">
+                                    ${primaryText}
                                 </button>
-                                <button type="button" class="btn btn-hero-outline" onclick="window.appSwitchTab ? window.appSwitchTab('catalog') : (document.getElementById('nav-catalog') && document.getElementById('nav-catalog').click());">
-                                    Explore Tea Shop
+                                <button type="button" class="btn btn-hero-outline" onclick="window.appSwitchTab ? window.appSwitchTab('${secondaryTarget}') : (document.getElementById('nav-${secondaryTarget}') && document.getElementById('nav-${secondaryTarget}').click());">
+                                    ${secondaryText}
                                 </button>
                             </div>
                             <div class="hero-rating-badge">
