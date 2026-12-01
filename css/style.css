@@ -4526,7 +4526,7 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
     position: fixed;
     bottom: 2rem;
     left: 2rem;
-    z-index: 10000;
+    z-index: 100250;
     display: flex;
     flex-direction: column;
     gap: 1rem;
@@ -14213,7 +14213,7 @@ input, select, textarea, button {
 .patron-auth-modal {
     position: fixed;
     inset: 0;
-    z-index: 100000;
+    z-index: 100200 !important;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -17240,8 +17240,53 @@ div[style*="rgba(32, 20, 4"] strong {
 }
 
 /* Patron Auth Fields & Tabs */
+.patron-auth-context-banner {
+    background: #fffbeb !important;
+    border: 1px solid rgba(184, 134, 11, 0.4) !important;
+    color: #7a5a06 !important;
+}
+
+.patron-auth-context-banner svg {
+    color: #96700a !important;
+}
+
+.patron-google-btn {
+    background: #ffffff !important;
+    border: 1px solid #d1d5db !important;
+    color: #111827 !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05) !important;
+}
+
+.patron-google-btn:hover {
+    background: #f9fafb !important;
+    border-color: #b8860b !important;
+    box-shadow: 0 4px 12px rgba(184, 134, 11, 0.14) !important;
+}
+
+.patron-auth-divider {
+    color: #6b7280 !important;
+}
+
+.patron-auth-divider::before,
+.patron-auth-divider::after {
+    border-bottom: 1px solid #e5e7eb !important;
+}
+
+.patron-auth-tabs {
+    background: #f3f0e8 !important;
+    border: 1px solid #e5e0d5 !important;
+}
+
+.patron-auth-tab,
 .patron-tab-btn {
     color: #4b5563 !important;
+}
+
+.patron-auth-tab.active {
+    background: #ffffff !important;
+    border-color: rgba(184, 134, 11, 0.45) !important;
+    color: #96700a !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06) !important;
 }
 
 .patron-tab-btn.active {
@@ -17253,6 +17298,28 @@ div[style*="rgba(32, 20, 4"] strong {
 .patron-field label,
 .admin-login-label {
     color: #111827 !important;
+}
+
+.patron-toggle-pw {
+    color: #6b7280 !important;
+}
+
+.patron-toggle-pw:hover {
+    color: #96700a !important;
+}
+
+.patron-auth-error {
+    background: #fef2f2 !important;
+    border: 1px solid #fecaca !important;
+    color: #b91c1c !important;
+}
+
+.patron-auth-switch-hint {
+    color: #4b5563 !important;
+}
+
+.patron-link-btn {
+    color: #96700a !important;
 }
 
 .patron-field input,

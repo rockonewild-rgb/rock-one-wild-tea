@@ -16508,6 +16508,7 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                             updateCartBadges();
                             showToast("Shopping cart emptied.", "info");
                             window.UIComponents.renderCartDrawer('cart-drawer-body');
+                            bindCartDrawerEvents();
                         }
                     });
                 };
@@ -18046,7 +18047,10 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
             modal.classList.remove('active');
             modal.setAttribute('aria-hidden', 'true');
             const cartOverlay = document.getElementById('cart-drawer-overlay');
-            if (!cartOverlay || !cartOverlay.classList.contains('open')) {
+            const genericDrawerOverlay = document.getElementById('drawer-overlay');
+            const cartOpen = cartOverlay && (cartOverlay.classList.contains('open') || cartOverlay.classList.contains('active'));
+            const drawerOpen = genericDrawerOverlay && (genericDrawerOverlay.classList.contains('open') || genericDrawerOverlay.classList.contains('active'));
+            if (!cartOpen && !drawerOpen) {
                 document.body.style.overflow = '';
             }
             if (clearCallback) pendingAuthCallback = null;
