@@ -25,7 +25,7 @@
             nav_gifts: "Gifts",
             nav_products: "Shop Now",
             nav_cart: "Cart",
-            nav_tours: "Tours",
+            nav_tours: "Tea Experience",
             nav_science: "Science & Lab",
             nav_gallery: "Gallery",
             nav_order: "My Order",
@@ -98,11 +98,11 @@
             bespoke_note_label: "Hand-Calligraphed Sommelier Note",
             bespoke_preview_crest: "ROCK ONE WILD TEA • SANCTUARY",
 
-            // AI Sommelier Chatbot
+            // Rock One Assistant
             chatbot_title: "Rock One Assistant",
-            chatbot_subtitle: "Rock One Wild Tea Sanctuary",
-            chatbot_input_placeholder: "Ask about availability or your booking...",
-            chatbot_welcome: "Hello! I'm your Rock One Wild Tea Sanctuary assistant. I can help you check tour availability, explore our artisanal tea collection, or look up your orders and bookings. How can I help you today?",
+            chatbot_subtitle: "Family-Owned Tea Estate • Uva, Sri Lanka",
+            chatbot_input_placeholder: "Ask about our tea, tours, donation, or directions...",
+            chatbot_welcome: "Hello! Welcome to Rock One Wild Tea — our two-acre, family-owned tea estate in Ettampitiya, Sri Lanka (1,240m). Ask me about our Handcrafted Ceylon Black Tea, Tea Experience tours, Cancer Hospital donation, Know Before You Go tips, or directions from Ella.",
 
             // Footer
             footer_about_title: "Rock One Wild Tea (Pvt) Limited",
@@ -143,7 +143,7 @@
             btn_tasting_radar: "Tasting Radar & Steep Timer",
             btn_tasting_radar_short: "Sensory Radar",
             shipping_free: "Complimentary Worldwide Shipping",
-            btn_add_to_bag: "Add to Bag",
+            btn_add_to_bag: "Add to Cart",
             btn_quick_order: "Quick Order",
             btn_enquire_now: "Enquire Now",
             btn_inquire_again: "Inquire Again",
@@ -218,18 +218,18 @@
             tour_deposit_card_label: "Booking Deposit",
             tour_slots_card_label: "Daily Slots",
 
-            // Cart / Reserve Bag Drawer
-            cart_drawer_title: "Your Reserve Bag",
+            // Shopping Cart Drawer
+            cart_drawer_title: "Your Cart",
             cart_drawer_subtitle: "Handcrafted high-altitude allocations reserved for direct estate dispatch.",
             cart_qty: "Qty",
             cart_weight_label: "Weight",
             cart_subtotal_label: "Subtotal",
             cart_shipping_disclaimer: "Complimentary luxury estate packaging. Dispatch coordination via personal concierge.",
             btn_proceed_checkout: "Proceed to Allocation Checkout",
-            cart_empty_title: "Your Reserve Bag is Empty",
+            cart_empty_title: "Your Cart is Empty",
             cart_empty_sub: "Explore our single-estate tea catalog and select your desired artisanal loose-leaf tins or numbered gift chests.",
             btn_browse_catalog: "Browse Tea Catalog",
-            btn_clear_cart: "Clear Reserve Bag",
+            btn_clear_cart: "Clear Cart",
             cart_checkout_title: "Connoisseur Dispatch Checkout",
             cart_name_label: "Full Name *",
             cart_email_label: "Email Address *",
@@ -254,7 +254,7 @@
             nav_gifts: "තෑගි",
             nav_products: "දැන් මිලදී ගන්න",
             nav_cart: "කරත්තය",
-            nav_tours: "චාරිකා",
+            nav_tours: "තේ අත්දැකීම",
             nav_science: "විද්‍යාත්මක වාර්තා",
             nav_gallery: "ඡායාරූප",
             nav_order: "මගේ ඇණවුම",
@@ -482,7 +482,7 @@
             nav_gifts: "பரிசுகள்",
             nav_products: "இப்போதே வாங்குங்கள்",
             nav_cart: "வண்டி",
-            nav_tours: "சுற்றுலா",
+            nav_tours: "தேயிலை அனுபவம்",
             nav_science: "அறிவியல் ஆய்வு",
             nav_gallery: "படத்தொகுப்பு",
             nav_order: "எனது பதிவு",
@@ -710,7 +710,7 @@
             nav_gifts: "ギフト",
             nav_products: "今すぐ購入",
             nav_cart: "カート",
-            nav_tours: "ツアー",
+            nav_tours: "ティー体験",
             nav_science: "科学と研究",
             nav_gallery: "ギャラリー",
             nav_order: "注文照会",
@@ -938,7 +938,7 @@
             nav_gifts: "礼盒",
             nav_products: "立即选购",
             nav_cart: "购物车",
-            nav_tours: "茶园游",
+            nav_tours: "茶园体验",
             nav_science: "科学与科研",
             nav_gallery: "画廊",
             nav_order: "订单查询",
@@ -1167,7 +1167,7 @@
             nav_gifts: "الهدايا",
             nav_products: "تسوق الآن",
             nav_cart: "السلة",
-            nav_tours: "الجولات",
+            nav_tours: "تجربة الشاي",
             nav_science: "العلوم والمختبر",
             nav_gallery: "الصور",
             nav_order: "طلبي",
@@ -1388,68 +1388,70 @@
         }
     };
 
-    // ── Dedicated Multilingual AI Sommelier Chatbot Knowledge Base ──
+    // ── Dedicated Multilingual Rock One Assistant Knowledge Base ──
     const CHATBOT_I18N = {
         en: {
             config: {
                 title: "Rock One Assistant",
-                subtitle: "Rock One Wild Tea Sanctuary",
-                placeholder: "Ask about availability or your booking...",
-                greeting: "Hello! I'm your Rock One Wild Tea Sanctuary assistant. I can help you check tour availability, explore our artisanal tea collection, or look up your orders and bookings. How can I help you today?",
+                subtitle: "Family-Owned Tea Estate • Uva, Sri Lanka",
+                placeholder: "Ask about our tea, tours, donation, or directions...",
+                greeting: "Hello! Welcome to **Rock One Wild Tea** — our two-acre, family-owned forest-edge tea estate in Ettampitiya, Sri Lanka (1,240m). Ask me about our Handcrafted Ceylon Black Tea, Tea Experience tours, Cancer Hospital donation, Know Before You Go tips, or directions from Ella.",
                 menuTitle: "Select an Inquiry Topic:",
                 allTopicsTitle: "All Inquiry Topics",
                 relatedTitle: "Related Inquiries:",
                 viewAll: "View All Topics",
-                fallback: "Thank you for your inquiry! Our master tea sommelier is available to assist you with bespoke requests, vintage harvests, or private estate tours.",
-                lookbookResponse: "You can view and download our complete **2026 Estate Lookbook & Wholesale Technical Dossier (PDF)** right now, featuring terroir topography profiles, harvest grade matrices, bespoke gift chest customization, and international freight certifications.",
+                fallback: "Thank you for your inquiry! Our family estate is happy to assist you with handcrafted tea orders, Tea Experience reservations, or export inquiries.",
+                lookbookResponse: "You can view and save our **2026 Artisanal Tea Collection — Estate Lookbook & Export Specification (PDF)** right now, showcasing our two-acre family-owned forest-edge tea garden at 1,240 Metres Above Sea Level in Sri Lanka's Uva Medium-Grown Tea Region.",
                 btnOpenLookbook: "Open Estate Lookbook (PDF)",
-                btnTradeDesk: "WhatsApp Trade Desk",
-                btnWhatsappDesk: "Chat on WhatsApp Desk",
-                btnExploreCatalog: "Explore Catalog"
+                btnTradeDesk: "WhatsApp Export Desk",
+                btnWhatsappDesk: "Chat on WhatsApp",
+                btnExploreCatalog: "Explore Shop Now"
             },
             topics: [
                 {
-                    id: "gift-boxes",
-                    category: "COLLECTION",
+                    id: "cancer-hospital-donation",
+                    category: "GIVING BACK",
                     iconKey: "gift",
-                    question: "How do I reserve numbered Gift Boxes (Series 01–10)?",
-                    answer: "Our numbered **Collector Gift Boxes (Series 01–10)** are handcrafted in artisanal teak wood chests with 100g of Golden Tips wild tea. You can reserve directly from the **Gift Catalog** by selecting an available numbered box, or instantly via our direct WhatsApp concierge desk.",
+                    question: "How does my tea purchase support Cancer Hospital, Sri Lanka?",
+                    answer: "With every pack of **Rock One Wild Tea** sold, our family estate donates a dedicated share of our sales proceeds (configured directly by our estate) to **Cancer Hospital, Sri Lanka** — at **no extra cost to you**. You can see the exact live donation percentage and USD/LKR contribution directly on our **Shop Now** page and inside your **Shopping Cart**.",
                     actions: [
-                        { label: "View Gift Catalog", tab: "gifts" },
-                        { label: "Reserve on WhatsApp", href: "https://wa.me/94773209950?text=Hello%2C%20I%20would%20like%20to%20reserve%20a%20numbered%20Gift%20Box." }
+                        { label: "Shop & Support", tab: "catalog" },
+                        { label: "Ask on WhatsApp", href: "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20would%20like%20to%20learn%20more%20about%20your%20Cancer%20Hospital%2C%20Sri%20Lanka%20donation." }
                     ],
-                    followUps: [1, 2, 3]
+                    followUps: [1, 2, 6]
                 },
                 {
                     id: "terroir",
-                    category: "ORIGIN",
+                    category: "OUR ESTATE",
                     iconKey: "leaf",
-                    question: "What makes Rock One Wild Tea unique & single-estate?",
-                    answer: "Rock One Wild Tea is single-estate Ceylon tea nurtured on 1,200m+ high-elevation slopes in Wellawela, Ettampitiya. We hand-pluck tender two-leaves-and-a-bud and process in small batches using traditional orthodox techniques with zero chemical additives.",
+                    question: "What makes Rock One Wild Tea unique & family-owned?",
+                    answer: "**Rock One Wild Tea** is a small, **two-acre family-owned forest-edge tea garden** operated personally by **two family members** at **1,240 Metres Above Sea Level** in Sri Lanka’s **Uva Medium-Grown Tea Region** (Ettampitiya). Approved by the **Sri Lanka Tea Board**, we hand-roll small batches of **TRI 2025** Ceylon Black Tea with personal care.",
                     actions: [
-                        { label: "Explore Product Catalog", tab: "catalog" }
+                        { label: "Explore Shop Now", tab: "catalog" },
+                        { label: "Read About Us", tab: "about" }
                     ],
-                    followUps: [5, 6, 0]
+                    followUps: [6, 5, 0]
                 },
                 {
-                    id: "factory-tours",
-                    category: "EXPERIENCE",
+                    id: "tea-experience",
+                    category: "TEA EXPERIENCE",
                     iconKey: "compass",
-                    question: "How do I book a private estate factory tour & tasting session?",
-                    answer: "We offer private estate tours including **Morning Mist Plucking**, **Afternoon Orthodox Processing**, and **Sunset Sommelier Tasting**. Visit our **Factory Tours** page to select your preferred date and time slot.",
+                    question: "How do I book a Tea Experience & Factory Tour?",
+                    answer: "Walk through our family-owned tea garden, discover traditional handcrafted Ceylon Black Tea making, and enjoy an intimate **Gongfu-style tasting** guided personally by our family.\n\n• **Operating Days**: Monday – Saturday\n• **Group Size**: Maximum 10 Guests (private group bookings available)\n• **Duration**: Approximately 1.5–2 Hours\n• **Note**: Advance reservation required; comfortable walking shoes recommended; photography welcome.",
                     actions: [
-                        { label: "Book a Tour Slot", tab: "tours" }
+                        { label: "Book Your Tea Experience", tab: "tours" },
+                        { label: "WhatsApp Booking", href: "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20would%20like%20to%20book%20a%20Tea%20Experience%20Tour." }
                     ],
-                    followUps: [7, 3, 0]
+                    followUps: [7, 8, 9]
                 },
                 {
                     id: "payment",
-                    category: "PAYMENT",
+                    category: "ORDER & CART",
                     iconKey: "card",
-                    question: "What payment methods & bank transfer options are accepted?",
-                    answer: "For live orders and reservations, we accept **Direct Bank Transfers & Cash Deposits** (Bank of Ceylon) with instant deposit slip upload verification. Online Credit/Debit Card payments (Visa, Mastercard, AMEX) are currently **coming soon**.",
+                    question: "How do I order and what payment methods are accepted?",
+                    answer: "Select your quantity on **Shop Now**, click **Add to Cart** or **Buy Now**, and complete checkout from your **Shopping Cart**. We accept **Direct Bank Transfers** (Bank of Ceylon with deposit slip upload) and **PayPal**, or you can order directly via WhatsApp at **+94 77 320 9950**.",
                     actions: [
-                        { label: "Order Online", tab: "catalog" }
+                        { label: "Go to Shop Now", tab: "catalog" }
                     ],
                     followUps: [4, 0, 9]
                 },
@@ -1457,69 +1459,69 @@
                     id: "shipping",
                     category: "DELIVERY",
                     iconKey: "package",
-                    question: "What are the domestic & international shipping options?",
-                    answer: "We provide islandwide delivery across Sri Lanka (2–3 business days) and **Worldwide Express Courier Shipping** (DHL / FedEx) to UK, Europe, USA, UAE, Japan, and Singapore in airtight luxury tins.",
+                    question: "What are the Sri Lanka & international shipping options?",
+                    answer: "Every pack is dispatched fresh from our family estate in Ettampitiya:\n• **Sri Lanka Islandwide**: **Rs 500 LKR** via **SL Post EMS**.\n• **International Delivery**: **Worldwide Express ($19.00 USD)** / International Priority Air.",
                     actions: [
-                        { label: "Contact Shipping Desk", href: "https://wa.me/94773209950?text=Hello%2C%20I%20have%20an%20international%20shipping%20inquiry." }
+                        { label: "Contact via WhatsApp", href: "https://wa.me/94773209950?text=Hello%2C%20I%20have%20a%20shipping%20question." }
                     ],
-                    followUps: [0, 3, 9]
+                    followUps: [3, 6, 9]
                 },
                 {
                     id: "brewing",
-                    category: "RITUAL",
+                    category: "BREWING",
                     iconKey: "cup",
                     question: "What is the recommended brewing temperature & steeping time?",
-                    answer: "For **White & Green Teas**, use 80°C–85°C spring water and steep for 2–3 minutes. For **Orthodox Black Teas**, use 95°C spring water and steep for 3–4 minutes for deep golden amber liquor.",
+                    answer: "For our **Handcrafted Ceylon Black Tea (TRI 2025)**, use fresh **95°C–100°C** water and steep for **3–4 minutes** (approx. 2.5g per 200ml) for a smooth, naturally sweet cup with floral, honey, and gentle citrus notes — or enjoy multiple short infusions Gongfu-style.",
                     actions: [
-                        { label: "View Brewing Guide", tab: "home" }
+                        { label: "View Brewing Tab", tab: "catalog" }
                     ],
-                    followUps: [6, 1, 0]
+                    followUps: [6, 2, 1]
                 },
                 {
                     id: "varieties",
-                    category: "TEAS",
+                    category: "SHOP NOW",
                     iconKey: "layers",
-                    question: "What artisanal tea varieties are available to purchase?",
-                    answer: "We craft small batches of **Imperial Golden Needle**, **Cloud Mist Silver Tips**, **Wild Forest Emerald Green**, and **Smoked Amber Oolong**. Each harvest is unblended single-estate private reserve.",
+                    question: "What tea is available to purchase & what is the Estate Lookbook?",
+                    answer: "We currently craft **Rock One Wild Tea – Premium Black Tea (50g Sealed Pack, $17.00 USD)** from the **TRI 2025** cultivar in small family batches. You can also view or download our **2026 Artisanal Tea Collection — Estate Lookbook & Export Specification (PDF)** right beneath the product card on **Shop Now**.",
                     actions: [
-                        { label: "View Tea Catalog", tab: "catalog" }
+                        { label: "Shop Now", tab: "catalog" }
                     ],
-                    followUps: [0, 5, 1]
+                    followUps: [0, 5, 4]
                 },
                 {
                     id: "location",
-                    category: "ESTATE",
+                    category: "LOCATION & MAP",
                     iconKey: "pin",
-                    question: "Where is the estate located and how can I visit?",
-                    answer: "Our sanctuary is located at **Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka**, at 1,200m+ elevation. You can view our interactive estate map or contact our concierge for driving directions.",
+                    question: "Where are the Factory & Tea Garden located (and directions from Ella)?",
+                    answer: "Our **Family Factory** (**Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka**) and our **Two-Acre Forest-Edge Tea Garden** are at two separate nearby locations — both pinned clearly on our **Tea Experience** map. We are approx. **45 minutes from Ella**, **30 minutes from Bandarawela**, and **35 minutes from Badulla**, with free **on-site parking**.",
                     actions: [
-                        { label: "View Estate Map", tab: "home" },
-                        { label: "Get Directions on WhatsApp", href: "https://wa.me/94773209950?text=Hello%2C%20please%20send%20estate%20location%20directions." }
+                        { label: "View Dual-Pin Map", tab: "tours" },
+                        { label: "Get Directions on WhatsApp", href: "https://wa.me/94773209950?text=Hello%2C%20please%20send%20directions%20to%20your%20Factory%20and%20Tea%20Garden." }
                     ],
-                    followUps: [2, 9, 0]
+                    followUps: [2, 8, 9]
                 },
                 {
-                    id: "reviews",
-                    category: "COMMUNITY",
+                    id: "know-before-you-go",
+                    category: "VISITOR INFO",
                     iconKey: "star",
-                    question: "How do I submit a verified customer rating or review?",
-                    answer: "You can rate your tasting experience with 1–5 gold stars and share your connoisseur tasting notes by clicking **'Rate Your Experience'** in the Connoisseur Reviews section on our home page.",
+                    question: "What should I know before visiting (clothing, weather, drones, reviews)?",
+                    answer: "• **Footwear & Clothing**: Comfortable walking shoes/sneakers and a light jacket or sweater for cool highland mornings.\n• **Climate**: Refreshing 1,240m Uva highland climate with mountain breezes & morning mist.\n• **Photography**: Photos & videos welcome; **drones require prior approval**.\n• **Reviews**: We only publish genuine feedback from real visiting guests — no placeholder ratings.",
                     actions: [
-                        { label: "Write a Review", tab: "home" }
+                        { label: "View Tea Experience", tab: "tours" }
                     ],
-                    followUps: [0, 2, 9]
+                    followUps: [2, 7, 9]
                 },
                 {
                     id: "contact",
-                    category: "CONCIERGE",
+                    category: "CONTACT",
                     iconKey: "phone",
-                    question: "How can I speak directly with the master tea maker?",
-                    answer: "You can reach our Master Tea Concierge directly by voice call at **+94 76 789 7817**, on WhatsApp at **+94 77 320 9950**, or via email at **rockonewild@gmail.com**.",
+                    question: "How can I contact your family estate directly?",
+                    answer: "Reach our family directly by voice call at **+94 76 789 7817**, on WhatsApp at **+94 77 320 9950**, or by email at **rockonewild@gmail.com**. Tours operate **Monday – Saturday** by advance reservation.",
                     actions: [
                         { label: "Call Hotline", href: "tel:+94767897817" },
-                        { label: "Open WhatsApp Chat", href: "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%20Estate%20Concierge." }
+                        { label: "WhatsApp Booking", href: "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20would%20like%20to%20get%20in%20touch." }
                     ],
-                    followUps: [0, 2, 4]
+                    followUps: [2, 7, 0]
                 }
             ]
         },
@@ -2261,20 +2263,20 @@
             const q = (query || '').toLowerCase().trim();
             if (!q) return -1;
 
-            // 0: Gift boxes & Collector Chests
-            if (/gift|box|series|chest|wooden|wood|teak|තෑගි|පෙට්ටි|පෙට්ටිය|பரிசு|பெட்டி|木箱|ギフト|木盒|礼盒|صندوق|صناديق|هدية|هدايا/.test(q)) return 0;
-            // 2: Factory tours & tasting sessions (high specificity)
-            if (/tour|visit|slot|timing|plucking|processing|tasting|cupping|චාරිකා|නැරඹුම්|නෙලීම|රසබැලීම|சுற்றுலா|பயணம்|பறித்தல்|சுவைத்தல்|ツアー|見学|体験|茶摘み|テイスティング|旅游|参观|采茶|研学|品鉴|جولة|جولات|زيارة|زيارات|تذوق|قطف/.test(q)) return 2;
+            // 0: Cancer Hospital Donation & Giving Back
+            if (/cancer|hospital|donat|charity|giving|proceeds|cause|පිළිකා|රෝහල|පරිත්‍යාග|புற்றுநோய்|நன்கொடை|がん|寄付|癌症|捐赠|سرطان|تبرع/.test(q)) return 0;
+            // 2: Tea Experience & Factory tours (high specificity)
+            if (/tour|visit|slot|timing|plucking|processing|tasting|cupping|gongfu|experience|චාරිකා|නැරඹුම්|නෙලීම|රසබැලීම|අත්දැකීම|சுற்றுலா|பயணம்|பறித்தல்|சுவைத்தல்|அனுபவம்|ツアー|見学|体験|茶摘み|テイスティング|旅游|参观|采茶|研学|品鉴|体验|جولة|جولات|زيارة|زيارات|تذوق|قطف|تجربة/.test(q)) return 2;
             // 3: Payment & bank transfer
-            if (/pay|bank|slip|card|credit|debit|transfer|deposit|account|ගෙවීම්|බැංකු|තැන්පතු|රිසිට්|ரசீது|வங்கி|கட்டணம்|支払い|振込|決済|口座|支付|银行|转账|水单|دفع|تحويل|مصرف|إيداع|بطاقة/.test(q)) return 3;
+            if (/pay|bank|slip|card|credit|debit|transfer|deposit|account|cart|ගෙවීම්|බැංකු|තැන්පතු|රිසිට්|ரசீது|வங்கி|கட்டணம்|支払い|振込|決済|口座|支付|银行|转账|水单|دفع|تحويل|مصرف|إيداع|بطاقة/.test(q)) return 3;
             // 4: Delivery & shipping
-            if (/ship|deliver|international|courier|dhl|fedex|airtight|freight|බෙදාහැරීම්|ප්‍රවාහන|කූරියර්|විநியோகம்|அனுப்புதல்|கூரியர்|配送|送料|航空便|お届け|快递|直邮|物流|شحن|توصيل|بريد/.test(q)) return 4;
+            if (/ship|deliver|international|courier|dhl|fedex|ems|airtight|freight|බෙදාහැරීම්|ප්‍රවාහන|කූරියර්|විநியோகம்|அனுப்புதல்|கூரியர்|配送|送料|航空便|お届け|快递|直邮|物流|شحن|توصيل|بريد/.test(q)) return 4;
             // 5: Brewing & temperature
             if (/brew|temp|steep|water|ratio|vessel|infus|how to make|තැම්බීම|උෂ්ණත්වය|ජලය|කාලය|ஊறவைத்தல்|வெப்பநிலை|செய்முறை|淹れ方|温度|抽出|お湯|冲泡|水温|时间|茶具|تحضير|حرارة|درجة|غلي/.test(q)) return 5;
             // 7: Location & address
-            if (/where|location|address|map|ettampitiya|direction|drive|road|reach|කොහේද|ලිපිනය|ඇට්ටම්පිටිය|මගපෙන්වීම|එන්නේ|எங்கே|முகவரி|அமைவிடம்|எட்டம்பிட்டியை|場所|住所|行き方|アクセス|地図|地址|位置|怎么去|导航|地图|موقع|عنوان|أين|طريق|خريطة/.test(q)) return 7;
-            // 8: Reviews & feedback
-            if (/review|rating|feedback|star|rate|opinion|score|comment|ඇගයීම්|අදහස්|තරු|විචාර|மதிப்பீடு|கருத்து|நட்சத்திரம்|評価|レビュー|星|感想|评价|星级|反馈|点评|تقييم|مراجعة|نجوم|رأي/.test(q)) return 8;
+            if (/where|location|address|map|ettampitiya|wellawela|ella|bandarawela|badulla|direction|drive|road|reach|කොහේද|ලිපිනය|ඇට්ටම්පිටිය|මගපෙන්වීම|එන්නේ|எங்கே|முகவரி|அமைவிடம்|எட்டம்பிட்டியை|場所|住所|行き方|アクセス|地図|地址|位置|怎么去|导航|地图|موقع|عنوان|أين|طريق|خريطة/.test(q)) return 7;
+            // 8: Know Before You Go, Visitor Info & Reviews
+            if (/know before|shoe|cloth|jacket|weather|climate|drone|photo|park|review|rating|feedback|star|rate|opinion|score|comment|ඇගයීම්|අදහස්|තරු|විචාර|மதிப்பீடு|கருத்து|நட்சத்திரம்|評価|レビュー|星|感想|评价|星级|反馈|点评|تقييم|مراجعة|نجوم|رأي/.test(q)) return 8;
             // 9: Contact & concierge
             if (/contact|phone|email|whatsapp|call|number|talk|speak|help|assist|concierge|ඇමතුම්|දුරකථන|විද්‍යුත්|සම්බන්ධ|තොරතුරු|தொடர்பு|தொலைபேசி|மின்னஞ்சல்|உதவி|連絡|電話|メール|問い合わせ|コンシェルジュ|联系|电话|电邮|人工|客服|管家|اتصال|هاتف|ايميل|مساعدة|خدمة/.test(q)) return 9;
             // 1: Terroir / origin / single-estate

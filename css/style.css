@@ -21876,35 +21876,41 @@ body.has-drawer-open .estate-cookie-banner {
     border: 1px solid #e8e4df;
     border-top: 3px solid #b8860b;
     border-radius: 16px;
-    padding: 1.35rem 2rem;
+    padding: 1.25rem 1.5rem;
     margin: 0 auto 1.5rem auto;
-    max-width: 1200px;
+    max-width: 1240px;
     box-shadow: 0 4px 24px rgba(0, 0, 0, 0.04);
     box-sizing: border-box;
+    gap: 0.25rem;
 }
 
 .tour-overview-col {
     display: flex;
     flex-direction: column;
-    gap: 0.2rem;
+    gap: 0.25rem;
     flex: 1;
-    min-width: 140px;
+    min-width: 0;
+}
+
+.tour-overview-col-wide {
+    flex: 1.45;
 }
 
 .tour-overview-eyebrow {
-    font-size: 0.68rem;
+    font-size: 0.65rem;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 1.5px;
+    letter-spacing: 1.4px;
     color: #7a5a06;
+    white-space: nowrap;
 }
 
 .tour-overview-val {
     font-family: var(--font-serif);
-    font-size: 1.15rem;
+    font-size: 0.98rem;
     font-weight: 700;
     color: #111827;
-    line-height: 1.25;
+    line-height: 1.3;
 }
 
 .tour-overview-sub {
@@ -21915,14 +21921,14 @@ body.has-drawer-open .estate-cookie-banner {
 
 .tour-overview-divider {
     width: 1px;
-    height: 48px;
+    height: 44px;
     background: linear-gradient(to bottom, transparent, #e5e7eb 20%, #e5e7eb 80%, transparent);
-    margin: 0 1.5rem;
+    margin: 0 0.9rem;
     flex-shrink: 0;
 }
 
 .tour-overview-action {
-    margin-left: 1rem;
+    margin-left: 0.9rem;
     flex-shrink: 0;
 }
 
@@ -22774,6 +22780,492 @@ body.has-drawer-open .estate-cookie-banner {
         padding: 2rem 1.25rem;
     }
 }
+
+/* ==========================================================================
+   Editorial Boutique Lookbook v2 UI Overhaul (Two-Acre Family Estate)
+   ========================================================================== */
+
+.estate-lookbook-modal {
+    z-index: 2500 !important;
+}
+
+.lookbook-v2-container {
+    background: #f6f3ec !important;
+    border: 1.5px solid #dfd6c3 !important;
+    border-radius: 18px !important;
+    max-width: 1020px !important;
+    height: 92vh !important;
+    max-height: 920px !important;
+    box-shadow: 0 30px 90px rgba(8, 22, 14, 0.45) !important;
+}
+
+.lookbook-v2-toolbar {
+    background: #ffffff !important;
+    border-bottom: 1px solid #e6dfd1 !important;
+    padding: 0.9rem 1.4rem !important;
+}
+
+.lookbook-v2-toolbar .lookbook-brand-badge {
+    font-size: 0.64rem;
+    font-weight: 800;
+    letter-spacing: 1.8px;
+    color: #96700a !important;
+    text-transform: uppercase;
+    margin-bottom: 0.15rem;
+}
+
+.lookbook-v2-toolbar .lookbook-toolbar-title {
+    font-family: var(--font-serif);
+    font-size: 1.15rem !important;
+    font-weight: 700 !important;
+    color: #18201b !important;
+    margin: 0 !important;
+}
+
+.lookbook-v2-nav {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.55rem 1.4rem;
+    background: #faf8f3;
+    border-bottom: 1px solid #e6dfd1;
+    overflow-x: auto;
+    flex-shrink: 0;
+}
+
+.lookbook-v2-nav-pill {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    color: #4b5563;
+    text-decoration: none;
+    background: #ffffff;
+    border: 1px solid #e2dac9;
+    border-radius: 20px;
+    padding: 0.3rem 0.85rem;
+    white-space: nowrap;
+    transition: all 0.2s ease;
+}
+
+.lookbook-v2-nav-pill:hover {
+    border-color: #b8860b;
+    color: #855b05;
+    background: #fdf9ef;
+}
+
+.lookbook-v2-body {
+    background: #f6f3ec !important;
+    padding: 1.75rem 2rem 2.25rem 2rem !important;
+    gap: 2rem !important;
+}
+
+/* Cover Spread: Deep Botanical Forest Emerald & Burnished Gold */
+.lookbook-v2-cover {
+    background: radial-gradient(circle at top center, #163b28 0%, #0b2015 62%, #07140d 100%) !important;
+    border: 2px solid #d4af37 !important;
+    border-radius: 16px !important;
+    padding: 1.1rem !important;
+    box-shadow: 0 20px 50px rgba(7, 20, 13, 0.28) !important;
+    color: #ffffff !important;
+}
+
+.lookbook-v2-cover-inner {
+    border: 1px solid rgba(212, 175, 55, 0.35);
+    border-radius: 11px;
+    padding: 2.5rem 2rem 2.2rem 2rem;
+}
+
+.lookbook-v2-cover .lookbook-crest-seal {
+    margin-bottom: 1.35rem;
+}
+
+.lookbook-v2-cover .lookbook-logo-gold {
+    height: 64px;
+    margin-bottom: 0.55rem;
+}
+
+.lookbook-v2-cover .lookbook-latin-motto {
+    color: #e8c96b !important;
+    font-size: 0.72rem;
+    letter-spacing: 2.2px;
+}
+
+.lookbook-v2-family-pill {
+    display: inline-block;
+    background: rgba(212, 175, 55, 0.14);
+    border: 1px solid rgba(212, 175, 55, 0.45);
+    color: #f3d986 !important;
+    font-size: 0.66rem;
+    font-weight: 800;
+    letter-spacing: 1.8px;
+    padding: 0.28rem 0.9rem;
+    border-radius: 20px;
+    margin-bottom: 1rem;
+    text-transform: uppercase;
+}
+
+.lookbook-v2-main-title {
+    font-family: var(--font-serif) !important;
+    font-size: clamp(2rem, 3.6vw, 2.95rem) !important;
+    font-weight: 700 !important;
+    letter-spacing: 3px !important;
+    color: #ffffff !important;
+    margin: 0 !important;
+    line-height: 1.12 !important;
+}
+
+.lookbook-v2-estate-subtitle {
+    font-family: var(--font-serif);
+    font-size: 1.18rem;
+    font-style: italic;
+    font-weight: 500;
+    color: #e8c96b !important;
+    letter-spacing: 1px;
+    margin-top: 0.4rem;
+}
+
+.lookbook-v2-collection-title {
+    font-family: var(--font-sans, sans-serif);
+    font-size: clamp(0.95rem, 1.5vw, 1.18rem);
+    font-weight: 800;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: #ffffff !important;
+    margin: 0 0 0.35rem 0;
+}
+
+.lookbook-v2-collection-subtitle {
+    font-family: var(--font-serif) !important;
+    font-size: 1.12rem !important;
+    font-style: italic;
+    color: #e8c96b !important;
+    margin: 0 0 1.2rem 0 !important;
+}
+
+.lookbook-v2-highlights {
+    max-width: 740px !important;
+    margin: 0 auto 2rem auto !important;
+    font-size: 0.88rem !important;
+    line-height: 1.7 !important;
+    color: rgba(255, 255, 255, 0.9) !important;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(212, 175, 55, 0.22);
+    border-radius: 10px;
+    padding: 0.85rem 1.25rem;
+}
+
+.lookbook-v2-meta-grid {
+    display: grid !important;
+    grid-template-columns: repeat(4, 1fr) !important;
+    gap: 1rem !important;
+    border-top: 1px dashed rgba(212, 175, 55, 0.38) !important;
+    padding-top: 1.5rem !important;
+    text-align: left !important;
+}
+
+.lookbook-v2-meta-grid .meta-label {
+    color: #e8c96b !important;
+    font-size: 0.64rem !important;
+    font-weight: 800 !important;
+    letter-spacing: 1.2px !important;
+    margin-bottom: 0.3rem !important;
+}
+
+.lookbook-v2-meta-grid .meta-value {
+    color: #ffffff !important;
+    font-size: 0.78rem !important;
+    font-weight: 500 !important;
+    line-height: 1.48 !important;
+}
+
+/* Interior Editorial Paper Pages */
+.lookbook-v2-paper {
+    background: #ffffff !important;
+    border: 1px solid #e5dfd2 !important;
+    border-radius: 16px !important;
+    padding: 2.25rem 2.25rem !important;
+    box-shadow: 0 8px 28px rgba(24, 32, 27, 0.06) !important;
+    color: #18201b !important;
+}
+
+.lookbook-v2-spread-header {
+    border-bottom: 1.5px solid #ede6d6 !important;
+    padding-bottom: 0.9rem !important;
+    margin-bottom: 1.65rem !important;
+}
+
+.lookbook-v2-paper .spread-chapter {
+    color: #96700a !important;
+    font-size: 0.7rem !important;
+    font-weight: 800 !important;
+    letter-spacing: 1.8px !important;
+}
+
+.lookbook-v2-paper .spread-title {
+    color: #18201b !important;
+    font-family: var(--font-serif) !important;
+    font-size: 1.55rem !important;
+    font-weight: 700 !important;
+    margin-top: 0.25rem !important;
+}
+
+.lookbook-v2-paper .lookbook-h4 {
+    color: #855b05 !important;
+    font-size: 1.08rem !important;
+    font-weight: 700 !important;
+    margin-bottom: 0.55rem !important;
+}
+
+.lookbook-v2-paper .lookbook-p {
+    color: #374151 !important;
+    font-size: 0.87rem !important;
+    line-height: 1.72 !important;
+}
+
+.lookbook-v2-image-card {
+    background: #faf8f4 !important;
+    border: 1px solid #e5dfd2 !important;
+    border-radius: 12px !important;
+    overflow: hidden;
+    margin-bottom: 1.15rem !important;
+}
+
+.lookbook-v2-image-card .lookbook-caption {
+    background: #faf8f4 !important;
+    color: #525c56 !important;
+    border-top: 1px solid #e5dfd2 !important;
+    font-size: 0.74rem !important;
+    padding: 0.65rem 0.9rem !important;
+}
+
+.lookbook-v2-spec-box {
+    background: #faf8f4 !important;
+    border: 1px solid #e6dcc8 !important;
+    border-radius: 12px !important;
+    padding: 1.1rem 1.25rem !important;
+}
+
+.lookbook-v2-spec-box .spec-box-title {
+    color: #855b05 !important;
+    border-bottom: 1px dashed #dfd2b5 !important;
+    font-size: 0.72rem !important;
+    margin-bottom: 0.65rem !important;
+}
+
+.lookbook-v2-spec-box .spec-row {
+    border-bottom: 1px solid #eee8dc !important;
+    padding: 0.42rem 0 !important;
+    gap: 0.75rem;
+}
+
+.lookbook-v2-spec-box .spec-row span {
+    color: #64748b !important;
+    font-size: 0.78rem !important;
+}
+
+.lookbook-v2-spec-box .spec-row strong {
+    color: #18201b !important;
+    font-size: 0.8rem !important;
+    font-weight: 700 !important;
+}
+
+/* Chapter 02 Flagship Product Spotlight */
+.lookbook-v2-product-spotlight {
+    display: grid;
+    grid-template-columns: 205px 1fr;
+    gap: 1.5rem;
+    align-items: center;
+    background: #faf8f4;
+    border: 1px solid #e6dcc8;
+    border-radius: 14px;
+    padding: 1.15rem;
+    margin-bottom: 1.5rem;
+}
+
+.lookbook-v2-spotlight-media {
+    width: 100%;
+    height: 215px;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid #e5dfd2;
+    background: #ffffff;
+}
+
+.lookbook-v2-spotlight-media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.lookbook-v2-spotlight-tag {
+    display: inline-block;
+    font-size: 0.64rem;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    color: #96700a;
+    background: #fef9e7;
+    border: 1px solid #ebd79a;
+    padding: 0.18rem 0.6rem;
+    border-radius: 5px;
+    margin-bottom: 0.4rem;
+}
+
+.lookbook-v2-spotlight-info h3 {
+    font-family: var(--font-serif);
+    font-size: 1.28rem;
+    font-weight: 700;
+    color: #18201b;
+    margin: 0 0 0.2rem 0;
+}
+
+.lookbook-v2-spotlight-italic {
+    font-family: var(--font-serif);
+    font-style: italic;
+    color: #96700a;
+    font-size: 0.92rem;
+    font-weight: 600;
+    margin: 0 0 0.6rem 0;
+}
+
+.lookbook-v2-tasting-strip {
+    background: #fefce8;
+    border: 1px solid #f5e6a8;
+    border-left: 3px solid #b8860b;
+    border-radius: 7px;
+    padding: 0.55rem 0.8rem;
+    font-size: 0.79rem;
+    color: #713f12;
+    line-height: 1.45;
+}
+
+/* Chapter 02 Editorial Spec Table */
+.lookbook-v2-table-wrap {
+    border: 1px solid #e5dfd2 !important;
+    border-radius: 12px !important;
+    overflow: hidden;
+}
+
+.lookbook-v2-table th {
+    background: #132c1e !important;
+    color: #f2d57e !important;
+    border-bottom: 1px solid #d4af37 !important;
+    font-size: 0.7rem !important;
+    padding: 0.8rem 1rem !important;
+}
+
+.lookbook-v2-table td {
+    background: #ffffff !important;
+    color: #374151 !important;
+    border-bottom: 1px solid #eee8dc !important;
+    padding: 0.78rem 1rem !important;
+    font-size: 0.8rem !important;
+}
+
+.lookbook-v2-table td strong {
+    color: #18201b !important;
+}
+
+.lookbook-v2-table tr:nth-child(even) td {
+    background: #fcfaf6 !important;
+}
+
+/* Chapter 03 Pillar Cards & Contact Box */
+.lookbook-v2-pillar-card {
+    background: #faf8f4 !important;
+    border: 1px solid #e6dcc8 !important;
+    border-radius: 10px !important;
+    padding: 1rem !important;
+}
+
+.lookbook-v2-pillar-card .cert-icon-seal {
+    font-size: 1.25rem !important;
+    margin-bottom: 0.25rem !important;
+}
+
+.lookbook-v2-pillar-card strong {
+    color: #18201b !important;
+    font-size: 0.84rem !important;
+}
+
+.lookbook-v2-pillar-card small {
+    color: #4b5563 !important;
+    font-size: 0.74rem !important;
+    line-height: 1.45 !important;
+}
+
+.lookbook-v2-contact-card {
+    background: linear-gradient(135deg, #0d2418 0%, #153524 100%) !important;
+    border: 1.5px solid #d4af37 !important;
+    border-radius: 12px !important;
+    padding: 1.2rem 1.3rem !important;
+    color: #ffffff !important;
+}
+
+.lookbook-v2-contact-card h5 {
+    font-family: var(--font-serif);
+    font-size: 1.05rem;
+    color: #f2d57e;
+    margin: 0 0 0.55rem 0;
+}
+
+.lookbook-v2-contact-card p {
+    font-size: 0.8rem;
+    color: rgba(255, 255, 255, 0.9);
+    line-height: 1.65;
+    margin: 0 0 0.9rem 0;
+}
+
+.lookbook-v2-contact-card a:not(.btn) {
+    color: #f2d57e;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.lookbook-v2-footer-seal {
+    margin-top: 2rem !important;
+    padding-top: 1.15rem !important;
+    text-align: center !important;
+    border-top: 1px solid #e6dcc8 !important;
+}
+
+.lookbook-v2-footer-seal span {
+    font-family: var(--font-sans, sans-serif);
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: #96700a;
+    letter-spacing: 2px;
+}
+
+@media (max-width: 780px) {
+    .lookbook-v2-meta-grid {
+        grid-template-columns: 1fr 1fr !important;
+    }
+    .lookbook-v2-product-spotlight {
+        grid-template-columns: 1fr !important;
+    }
+    .lookbook-v2-paper {
+        padding: 1.4rem 1.15rem !important;
+    }
+    .lookbook-v2-cover-inner {
+        padding: 1.6rem 1.1rem !important;
+    }
+}
+
+/* Tours & Shop Page Hero Banners: prevent top badge or bottom description clipping */
+#tours-section .page-hero-banner,
+#catalog-section .page-hero-banner {
+    height: auto !important;
+    min-height: clamp(360px, 44vh, 450px) !important;
+    padding: clamp(5.25rem, 8.5vh, 6.5rem) 0 clamp(2.5rem, 4.2vh, 3.25rem) 0 !important;
+}
+
+#catalog-section .page-intro-header {
+    margin-top: 1.25rem !important;
+    margin-bottom: 1.35rem !important;
+}
+
+
 
 
 

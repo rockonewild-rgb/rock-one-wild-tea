@@ -20,7 +20,9 @@ function formatProductRow(r) {
     const priceVal = Number(r.price_usd !== undefined ? r.price_usd : (r.price !== undefined ? r.price : 0)) || 0;
     const shippingVal = Number(r.shipping_fee_usd !== undefined ? r.shipping_fee_usd : (r.shippingCharge !== undefined ? r.shippingCharge : (r.shippingFee || 0))) || 0;
     const bg = typeof r.brewing_guide === 'string' ? JSON.parse(r.brewing_guide) : (r.brewing_guide || {});
-    const shippingLkrVal = Number(bg.shipping_lkr !== undefined ? bg.shipping_lkr : (bg.shippingCharge_lkr !== undefined ? bg.shippingCharge_lkr : (r.shipping_lkr !== undefined ? r.shipping_lkr : 500))) || 500;
+    const rawShipLkr = bg.shipping_lkr !== undefined ? bg.shipping_lkr : (bg.shippingCharge_lkr !== undefined ? bg.shippingCharge_lkr : r.shipping_lkr);
+    const parsedShipLkr = Number(rawShipLkr);
+    const shippingLkrVal = (rawShipLkr !== undefined && rawShipLkr !== null && rawShipLkr !== '' && !isNaN(parsedShipLkr) && parsedShipLkr >= 0) ? parsedShipLkr : 500;
     const fNotes = Array.isArray(r.flavor_notes) ? r.flavor_notes : (typeof r.flavor_notes === 'string' ? JSON.parse(r.flavor_notes) : (bg.tastingNotes || []));
     const radar = bg.sensoryRadar || { floral: 80, malty: 75, sweetness: 80, astringency: 40, body: 80, aroma: 90 };
     const fProfile = bg.flavorProfile || (fNotes.length > 0 ? fNotes.join(', ') : 'Single-Estate Reserve');
@@ -30,6 +32,8 @@ function formatProductRow(r) {
     const steepSec = bg.steepSeconds || (parseInt(bg.time, 10) ? parseInt(bg.time, 10) * 60 : 180);
     const normImg = normalizeProductImage(r.image);
     const imgList = Array.isArray(r.images) && r.images.length > 0 ? r.images : (Array.isArray(bg.images) && bg.images.length > 0 ? bg.images : [normImg]);
+    const donationPercentVal = bg.donationPercent !== undefined && bg.donationPercent !== null ? Number(bg.donationPercent) : (r.donationPercent !== undefined && r.donationPercent !== null ? Number(r.donationPercent) : 5);
+    const donationCauseVal = bg.donationCause || r.donationCause || 'Cancer Hospital, Sri Lanka';
 
     return {
         ...r,
@@ -40,6 +44,8 @@ function formatProductRow(r) {
         shippingFee: shippingVal,
         shipping_lkr: shippingLkrVal,
         shippingCharge_lkr: shippingLkrVal,
+        donationPercent: isNaN(donationPercentVal) ? 5 : Math.max(0, Math.min(100, donationPercentVal)),
+        donationCause: donationCauseVal,
         leafGrade: r.grade || bg.leafGrade || 'Single-Estate Reserve',
         subcategory: bg.subcategory || r.subcategory || 'Hot Tea (Gongfu style)',
         weight: bg.weight || '100g Vintage Tin',
@@ -208,6 +214,8 @@ router.post('/', async (req, res) => {
         const finalRadar = sensoryRadar || { floral: 80, malty: 75, sweetness: 80, astringency: 40, body: 80, aroma: 90 };
         const finalSteepSeconds = parseInt(steepSeconds, 10) || 180;
         const finalSubcategory = req.body.subcategory || req.body.sub_category || (brewing_guide && brewing_guide.subcategory) || 'Hot Tea (Gongfu style)';
+        const finalDonationPercent = req.body.donationPercent !== undefined && req.body.donationPercent !== null ? Math.max(0, Math.min(100, Number(req.body.donationPercent) || 0)) : 5;
+        const finalDonationCause = (req.body.donationCause || '').trim() || 'Cancer Hospital, Sri Lanka';
         const stockStatusStr = typeof stock === 'string' ? stock : (Number(stock) <= 5 ? 'Low Stock' : 'In Stock');
         const stockInt = typeof stock === 'number' ? stock : (stock === 'Low Stock' ? 5 : (stock === 'Rare Reserve' ? 3 : 15));
 
@@ -227,6 +235,8 @@ router.post('/', async (req, res) => {
             shipping_fee_usd: finalShipping,
             shipping_lkr: finalShippingLkr,
             shippingCharge_lkr: finalShippingLkr,
+            donationPercent: finalDonationPercent,
+            donationCause: finalDonationCause,
             subcategory: finalSubcategory,
             images: Array.isArray(req.body.images) && req.body.images.length > 0 ? req.body.images : [image]
         };
@@ -323,8 +333,10 @@ router.put('/:id', async (req, res) => {
         if (grade !== undefined || leafGrade !== undefined) updates.grade = grade || leafGrade;
         if (elevation !== undefined) updates.elevation = elevation;
         if (price_usd !== undefined || price !== undefined) updates.price_usd = Number(price_usd || price);
-        if (shipping_fee_usd !== undefined || shippingCharge !== undefined || shippingFee !== undefined) {
-            updates.shipping_fee_usd = Number(shipping_fee_usd !== undefined ? shipping_fee_usd : (shippingCharge !== undefined ? shippingCharge : shippingFee)) || 0;
+        const rawShipReq = shipping_fee_usd !== undefined ? shipping_fee_usd : (shippingCharge !== undefined ? shippingCharge : shippingFee);
+        if (rawShipReq !== undefined && rawShipReq !== null && rawShipReq !== '') {
+            const parsedShip = Number(rawShipReq);
+            updates.shipping_fee_usd = (!isNaN(parsedShip) && parsedShip >= 0) ? parsedShip : 0;
         }
         if (stock !== undefined) {
             const stockInt = typeof stock === 'number' ? stock : (stock === 'Low Stock' ? 5 : (stock === 'Rare Reserve' ? 3 : 15));
@@ -337,9 +349,12 @@ router.put('/:id', async (req, res) => {
         if (finalTNotes !== undefined) updates.flavor_notes = finalTNotes;
 
         const subcategory = req.body.subcategory || req.body.sub_category;
-        const shippingLkrReq = req.body.shipping_lkr !== undefined ? req.body.shipping_lkr : req.body.shippingCharge_lkr;
+        const shippingLkrRaw = req.body.shipping_lkr !== undefined ? req.body.shipping_lkr : req.body.shippingCharge_lkr;
+        const shippingLkrReq = (shippingLkrRaw !== undefined && shippingLkrRaw !== null && shippingLkrRaw !== '' && !isNaN(Number(shippingLkrRaw))) ? Math.max(0, Number(shippingLkrRaw)) : undefined;
+        const donationPercentReq = req.body.donationPercent;
+        const donationCauseReq = req.body.donationCause;
 
-        if (brewing_guide !== undefined || sensoryRadar !== undefined || flavorProfile !== undefined || finalTNotes !== undefined || steepSeconds !== undefined || weight !== undefined || symbol !== undefined || steepTemp !== undefined || steepTime !== undefined || stock !== undefined || updates.shipping_fee_usd !== undefined || subcategory !== undefined || shippingLkrReq !== undefined) {
+        if (brewing_guide !== undefined || sensoryRadar !== undefined || flavorProfile !== undefined || finalTNotes !== undefined || steepSeconds !== undefined || weight !== undefined || symbol !== undefined || steepTemp !== undefined || steepTime !== undefined || stock !== undefined || updates.shipping_fee_usd !== undefined || subcategory !== undefined || shippingLkrReq !== undefined || donationPercentReq !== undefined || donationCauseReq !== undefined) {
             const baseBg = typeof brewing_guide === 'object' && brewing_guide !== null ? brewing_guide : {};
             updates.brewing_guide = {
                 ...baseBg,
@@ -355,6 +370,8 @@ router.put('/:id', async (req, res) => {
                 ...(subcategory ? { subcategory } : {}),
                 ...(updates.shipping_fee_usd !== undefined ? { shippingCharge: updates.shipping_fee_usd, shipping_fee: updates.shipping_fee_usd, shipping_fee_usd: updates.shipping_fee_usd } : {}),
                 ...(shippingLkrReq !== undefined ? { shipping_lkr: Number(shippingLkrReq), shippingCharge_lkr: Number(shippingLkrReq) } : {}),
+                ...(donationPercentReq !== undefined && donationPercentReq !== null ? { donationPercent: Math.max(0, Math.min(100, Number(donationPercentReq) || 0)) } : {}),
+                ...(donationCauseReq !== undefined ? { donationCause: String(donationCauseReq).trim() || 'Cancer Hospital, Sri Lanka' } : {}),
                 ...(Array.isArray(req.body.images) ? { images: req.body.images } : {})
             };
         }

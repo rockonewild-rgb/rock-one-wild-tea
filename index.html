@@ -228,7 +228,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="images/apple-touch-icon.png?v=1.26.0">
 
     <!-- Main Style Sheet -->
-    <link rel="stylesheet" href="css/style.css?v=3.90.5">
+    <link rel="stylesheet" href="css/style.css?v=3.97.6">
     
     <!-- Instant Scroll Position Reset (Ensures refresh & load always start at Top Hero Slideshow) -->
     <script>
@@ -524,7 +524,7 @@
                         <li>
                             <button class="nav-link nav-btn" data-tab="tours" id="nav-tours">
                                 <svg class="nav-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"></path><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"></path><line x1="6" y1="2" x2="6" y2="4"></line><line x1="10" y1="2" x2="10" y2="4"></line><line x1="14" y1="2" x2="14" y2="4"></line></svg>
-                                <span class="nav-text" data-i18n="nav_tours">Tours</span>
+                                <span class="nav-text" data-i18n="nav_tours">Tea Experience</span>
                             </button>
                         </li>
                         <li>
@@ -566,7 +566,7 @@
                     <div class="header-nav-divider" aria-hidden="true"></div>
 
                     <!-- Shopping Cart Icon Button (Icon Only with Live Badge Count) -->
-                    <button type="button" class="nav-link nav-btn nav-btn-cart" id="nav-cart-btn" title="Shopping Cart / Reserve Bag" aria-label="Shopping Cart">
+                    <button type="button" class="nav-link nav-btn nav-btn-cart" id="nav-cart-btn" title="Shopping Cart" aria-label="Shopping Cart">
                         <svg class="nav-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                             <circle cx="9" cy="21" r="1.5"></circle>
                             <circle cx="20" cy="21" r="1.5"></circle>
@@ -617,7 +617,7 @@
                                     </button>
                                     <button type="button" class="patron-dropdown-item" id="dropdown-reserve-bag-btn">
                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
-                                        <span>Reserve Bag (Cart)</span>
+                                        <span>Shopping Cart</span>
                                     </button>
                                 </div>
                                 <div class="patron-dropdown-divider"></div>
@@ -690,7 +690,7 @@
                         </span>
                         <div class="m-text-group">
                             <span class="m-title" data-i18n="nav_cart">Shopping Cart</span>
-                            <span class="m-desc">View reserve bag &amp; checkout</span>
+                            <span class="m-desc">View shopping cart &amp; checkout</span>
                         </div>
                         <span class="m-bulletin-badge" id="mobile-cart-badge" style="display: none;">0</span>
                     </button>
@@ -699,8 +699,8 @@
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"></path><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"></path><line x1="6" y1="2" x2="6" y2="4"></line><line x1="10" y1="2" x2="10" y2="4"></line><line x1="14" y1="2" x2="14" y2="4"></line></svg>
                         </span>
                         <div class="m-text-group">
-                            <span class="m-title" data-i18n="nav_tours">Factory Tours</span>
-                            <span class="m-desc">Experience &amp; tastings</span>
+                            <span class="m-title" data-i18n="nav_tours">Tea Experience</span>
+                            <span class="m-desc">Estate tour &amp; tastings</span>
                         </div>
                     </button>
                     <button class="nav-link mobile-nav-item" data-tab="science" id="nav-science-mobile">
@@ -1033,6 +1033,36 @@
                             </div>
                         </div>
                     </div>
+
+                    <!-- Slide 9: Giving Back — Supporting Cancer Hospital, Sri Lanka -->
+                    <div class="hero-slide" style="background-image: url('images/hero_slide_9.jpg?v=3.98.6');">
+                        <div class="hero-slide-overlay"></div>
+                        <div class="hero-slide-content">
+                            <span class="hero-pill-badge">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                                <span>ROCK ONE WILD TEA • GIVING BACK TO SRI LANKA</span>
+                            </span>
+                            <h1 class="hero-title">Every Cup Supports<br><span>Cancer Care in Sri Lanka</span></h1>
+                            <div class="hero-tagline-italic">Supporting Cancer Hospital, Sri Lanka with Every Sale</div>
+                            <p class="hero-description">
+                                With every pack of Rock One Wild Tea you enjoy, our family estate donates a dedicated share of our sales proceeds directly to support Cancer Hospital, Sri Lanka — at no extra cost to you. Together, every handcrafted cup brings warmth and hope.
+                            </p>
+                            <div class="hero-cta">
+                                <button type="button" class="btn btn-hero-primary" onclick="window.appSwitchTab ? window.appSwitchTab('catalog') : (document.getElementById('nav-catalog') && document.getElementById('nav-catalog').click());">
+                                    Shop &amp; Support &rarr;
+                                </button>
+                                <button type="button" class="btn btn-hero-outline" onclick="window.appSwitchTab ? window.appSwitchTab('about') : (document.getElementById('nav-about') && document.getElementById('nav-about').click());">
+                                    Our Story
+                                </button>
+                            </div>
+                            <div class="hero-rating-badge">
+                                <span class="hero-stars">💛</span>
+                                <span class="hero-rating-num">Giving Back</span>
+                                <span class="hero-rating-sep">&bull;</span>
+                                <span class="hero-rating-text">Cancer Hospital, Sri Lanka</span>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Bottom Floating Stat Cards -->
@@ -1161,6 +1191,32 @@
             <!-- Estate Location & Map Guide for Tour Guests -->
             <div id="tours-location-container" style="margin-top: 4rem;">
                 <!-- Loaded dynamically by UIComponents -->
+            </div>
+
+            <!-- 10. Tours Page – Final Closing Booking Section -->
+            <div id="tours-final-closing-cta" style="max-width: 1180px; margin: 3.5rem auto 4rem auto; padding: 0 1.25rem; box-sizing: border-box;">
+                <div style="background: radial-gradient(circle at top center, #163c29 0%, #0b2015 65%, #07140d 100%); border: 2px solid #d4af37; border-radius: 22px; padding: clamp(2.5rem, 5vw, 3.75rem) clamp(1.5rem, 4vw, 3rem); text-align: center; box-shadow: 0 22px 60px rgba(7, 20, 13, 0.25); position: relative; overflow: hidden;">
+                    <div style="border: 1px solid rgba(212, 175, 55, 0.28); border-radius: 14px; padding: clamp(2rem, 4vw, 3rem) clamp(1.25rem, 3vw, 2.5rem);">
+                        <span style="display: inline-block; font-size: 0.72rem; font-weight: 800; letter-spacing: 2.2px; text-transform: uppercase; color: #e8c96b; background: rgba(212, 175, 55, 0.14); border: 1px solid rgba(212, 175, 55, 0.4); padding: 0.3rem 1rem; border-radius: 20px; margin-bottom: 1.15rem;">
+                            ROCK ONE WILD TEA &bull; FAMILY-OWNED TEA ESTATE
+                        </span>
+                        <h2 style="font-family: var(--font-serif); font-size: clamp(1.85rem, 3.4vw, 2.65rem); font-weight: 700; color: #ffffff; margin: 0 0 1rem 0; line-height: 1.2;">
+                            Come Discover the World Behind Your Cup
+                        </h2>
+                        <p style="max-width: 720px; margin: 0 auto 2rem auto; font-size: clamp(0.95rem, 1.3vw, 1.08rem); line-height: 1.75; color: rgba(255, 255, 255, 0.88);">
+                            Experience the warmth of Sri Lankan hospitality, discover the art of handcrafted Ceylon Black Tea, and share a memorable moment with our family at Rock One Wild Tea.
+                        </p>
+                        <div style="display: flex; align-items: center; justify-content: center; gap: 1rem; flex-wrap: wrap;">
+                            <button type="button" id="btn-tours-closing-book" onclick="const el = document.getElementById('tour-booking'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });" style="background: linear-gradient(135deg, #e5c158 0%, #c59b27 100%); color: #07150e; border: none; border-radius: 10px; padding: 0.95rem 2.25rem; font-size: 0.92rem; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; cursor: pointer; box-shadow: 0 8px 26px rgba(212, 175, 55, 0.4); display: inline-flex; align-items: center; gap: 0.55rem;">
+                                <span>BOOK YOUR TEA EXPERIENCE</span>
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                            </button>
+                            <a href="https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20would%20like%20to%20book%20a%20Tea%20Experience%20Tour%20with%20your%20family." target="_blank" rel="noopener noreferrer" style="background: rgba(255, 255, 255, 0.08); color: #ffffff; border: 1.5px solid rgba(255, 255, 255, 0.35); border-radius: 10px; padding: 0.9rem 1.5rem; font-size: 0.86rem; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 0.45rem;">
+                                <span>Chat on WhatsApp</span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
             </div>
         </section>
 
@@ -1698,7 +1754,8 @@
                     <li><span onclick="window.appSwitchTab ? window.appSwitchTab('announcements') : (document.getElementById('nav-announcements') &amp;&amp; document.getElementById('nav-announcements').click())">Announcements</span></li>
                     <!-- [FUTURE MODULE: Uncomment to restore] <li><span onclick="window.appSwitchTab ? window.appSwitchTab('gifts') : (document.getElementById('nav-gifts') &amp;&amp; document.getElementById('nav-gifts').click())">Gift Catalog</span></li> -->
                     <li><span onclick="window.appSwitchTab ? window.appSwitchTab('catalog') : (document.getElementById('nav-catalog') &amp;&amp; document.getElementById('nav-catalog').click())">Product Catalog</span></li>
-                    <li><span onclick="window.appSwitchTab ? window.appSwitchTab('tours') : (document.getElementById('nav-tours') &amp;&amp; document.getElementById('nav-tours').click())">Factory Tours</span></li>
+                    <li><span data-action="open-lookbook" style="cursor: pointer;">2026 Estate Lookbook (PDF)</span></li>
+                    <li><span onclick="window.appSwitchTab ? window.appSwitchTab('tours') : (document.getElementById('nav-tours') &amp;&amp; document.getElementById('nav-tours').click())">Tea Experience</span></li>
                     <li><span onclick="window.appSwitchTab ? window.appSwitchTab('gallery') : (document.getElementById('nav-gallery') &amp;&amp; document.getElementById('nav-gallery').click())">Gallery</span></li>
                     <li><span onclick="window.openCookiePolicyModal ? window.openCookiePolicyModal() : null" style="cursor: pointer;">Cookie Policy &amp; Privacy</span></li>
                 </ul>
@@ -1790,7 +1847,7 @@
                     </div>
                     <div>
                         <div style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
-                            <h3 class="drawer-title" style="margin: 0; font-size: 1.25rem;">Connoisseur Reserve Bag</h3>
+                            <h3 class="drawer-title" style="margin: 0; font-size: 1.25rem;">Shopping Cart</h3>
                             <span style="font-size:0.68rem; font-weight:700; color:#86efac; background:rgba(34,197,94,0.12); border:1px solid rgba(34,197,94,0.3); border-radius:20px; padding:0.2rem 0.65rem; display:inline-flex; align-items:center; gap:0.3rem;">
                                 <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg> 256-Bit SSL Encrypted
                             </span>
@@ -1798,7 +1855,7 @@
                         <span id="cart-drawer-count-label" style="font-size: 0.75rem; color: var(--color-text-muted);">0 items selected</span>
                     </div>
                 </div>
-                <button id="cart-drawer-close-btn" class="drawer-close" aria-label="Close Reserve Bag">&times;</button>
+                <button id="cart-drawer-close-btn" class="drawer-close" aria-label="Close Cart">&times;</button>
             </div>
 
             <!-- Cart Body (Populated dynamically by UIComponents.renderCartDrawer) -->
@@ -2014,7 +2071,7 @@
                 </div>
                 <div class="chatbot-title-box">
                     <h4 class="chatbot-title" data-i18n="chatbot_title">Rock One Assistant</h4>
-                    <p class="chatbot-subtitle" data-i18n="chatbot_subtitle">Rock One Wild Tea Sanctuary</p>
+                    <p class="chatbot-subtitle" data-i18n="chatbot_subtitle">Family-Owned Tea Estate • Uva, Sri Lanka</p>
                 </div>
             </div>
             <div class="chatbot-header-actions">
@@ -2032,7 +2089,7 @@
 
         <!-- Input Area -->
         <form id="chatbot-input-form" class="chatbot-input-form">
-            <input type="text" id="chatbot-user-input" class="chatbot-input-field" placeholder="Ask about availability or your booking..." data-i18n-placeholder="chatbot_placeholder" autocomplete="off" maxlength="250" required>
+            <input type="text" id="chatbot-user-input" class="chatbot-input-field" placeholder="Ask about our tea, tours, donation, or directions..." data-i18n-placeholder="chatbot_placeholder" autocomplete="off" maxlength="250" required>
             <button type="submit" class="chatbot-send-btn" aria-label="Send message" title="Send Question" data-i18n-title="chatbot_send_btn">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"></path>
@@ -2041,372 +2098,241 @@
         </form>
     </div>
 
-    <!-- Luxury B2B Estate Lookbook & Digital Catalog Modal Viewer -->
+    <!-- Boutique Family Estate Lookbook & Export Specification Modal Viewer -->
     <div id="estate-lookbook-modal" class="estate-lookbook-modal" aria-hidden="true" role="dialog" aria-labelledby="lookbook-modal-title">
         <div class="lookbook-modal-overlay" id="lookbook-modal-overlay"></div>
-        <div class="lookbook-modal-container">
+        <div class="lookbook-modal-container lookbook-v2-container">
             <!-- Lookbook Top Toolbar -->
-            <div class="lookbook-toolbar no-print">
+            <div class="lookbook-toolbar lookbook-v2-toolbar no-print">
                 <div class="lookbook-toolbar-brand">
-                    <div class="lookbook-brand-badge">B2B &amp; CONNOISSEUR DOSSIER</div>
-                    <h3 id="lookbook-modal-title" class="lookbook-toolbar-title">2026 Estate Lookbook &amp; Spec Sheet</h3>
+                    <div class="lookbook-brand-badge">FAMILY-OWNED ESTATE DOSSIER</div>
+                    <h3 id="lookbook-modal-title" class="lookbook-toolbar-title">2026 Artisanal Tea Collection &mdash; Estate Lookbook</h3>
                 </div>
                 <div class="lookbook-toolbar-actions">
-                    <button type="button" id="lookbook-download-pdf-btn" class="lookbook-btn lookbook-btn-primary" title="Download Print-Ready PDF Catalog">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <button type="button" id="lookbook-download-pdf-btn" class="lookbook-btn lookbook-btn-primary" title="Download Print-Ready PDF Lookbook">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                             <polyline points="7 10 12 15 17 10"></polyline>
                             <line x1="12" y1="15" x2="12" y2="3"></line>
                         </svg>
-                        <span>Download PDF (4.8 MB)</span>
+                        <span>Download PDF</span>
                     </button>
                     <button type="button" id="lookbook-print-btn" class="lookbook-btn lookbook-btn-outline" title="Print Specification Sheet">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                             <polyline points="6 9 6 2 18 2 18 9"></polyline>
                             <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
                             <rect x="6" y="14" width="12" height="8"></rect>
                         </svg>
                         <span>Print</span>
                     </button>
-                    <a href="https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%20Estate%2C%20I%20am%20reviewing%20your%202026%20Digital%20Lookbook%20and%20would%20like%20to%20request%20a%20B2B%20Wholesale%20%2F%20Private%20Export%20Allocation." 
-                       target="_blank" 
-                       rel="noopener noreferrer" 
-                       class="lookbook-btn lookbook-btn-trade" 
-                       title="Direct WhatsApp Wholesale Concierge">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+                    <a href="https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20am%20reviewing%20your%202026%20Artisanal%20Tea%20Collection%20Lookbook%20and%20would%20like%20to%20inquire%20about%20a%20small-batch%20order."
+                       target="_blank"
+                       rel="noopener noreferrer"
+                       class="lookbook-btn lookbook-btn-trade"
+                       title="Direct Family Estate WhatsApp Inquiry">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
                             <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.247 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.992-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.443-4.436-9.884-9.888-9.884-5.447 0-9.885 4.437-9.889 9.885-.001 2.016.52 3.49 1.37 4.975l-.997 3.641 3.731-.978z"/>
                         </svg>
-                        <span>Request Allocation</span>
+                        <span>Estate Inquiry</span>
                     </a>
                     <button type="button" id="lookbook-close-btn" class="lookbook-close-btn" aria-label="Close Lookbook">&times;</button>
                 </div>
             </div>
 
+            <!-- Chapter Quick-Jump Strip -->
+            <div class="lookbook-v2-nav no-print">
+                <a href="#lookbook-sec-cover" class="lookbook-v2-nav-pill" onclick="event.preventDefault(); document.getElementById('lookbook-sec-cover')?.scrollIntoView({ behavior: 'smooth', block: 'start' });">Cover</a>
+                <a href="#lookbook-sec-estate" class="lookbook-v2-nav-pill" onclick="event.preventDefault(); document.getElementById('lookbook-sec-estate')?.scrollIntoView({ behavior: 'smooth', block: 'start' });">01. Two-Acre Garden</a>
+                <a href="#lookbook-sec-collection" class="lookbook-v2-nav-pill" onclick="event.preventDefault(); document.getElementById('lookbook-sec-collection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });">02. 2026 Collection</a>
+                <a href="#lookbook-sec-contact" class="lookbook-v2-nav-pill" onclick="event.preventDefault(); document.getElementById('lookbook-sec-contact')?.scrollIntoView({ behavior: 'smooth', block: 'start' });">03. Family Promise &amp; Contact</a>
+            </div>
+
             <!-- Printable Lookbook Body Document -->
-            <div class="lookbook-body-scrollable" id="lookbook-printable-area">
-                <!-- Cover Section -->
-                <div class="lookbook-page lookbook-cover-page">
-                    <div class="lookbook-cover-inner">
+            <div class="lookbook-body-scrollable lookbook-v2-body" id="lookbook-printable-area">
+                <!-- Cover Page -->
+                <div id="lookbook-sec-cover" class="lookbook-page lookbook-cover-page lookbook-v2-cover">
+                    <div class="lookbook-cover-inner lookbook-v2-cover-inner">
                         <div class="lookbook-crest-seal">
-                            <img src="images/logo-gold.png" alt="Rock One Wild Tea Estate Seal" class="lookbook-logo-gold" onerror="window.handleImageError && window.handleImageError(this, 'logo')" decoding="async">
-                            <span class="lookbook-latin-motto">FROM OUR WILD FOREST GARDEN TO YOUR CUP</span>
+                            <img src="images/logo-gold.png" alt="Rock One Wild Tea Seal" class="lookbook-logo-gold" onerror="window.handleImageError && window.handleImageError(this, 'logo')" decoding="async">
+                            <span class="lookbook-latin-motto">FROM OUR WILD FOREST TEA GARDEN TO YOUR CUP</span>
                         </div>
+
                         <div class="lookbook-cover-title-box">
-                            <span class="lookbook-eyebrow">ROCK ONE WILD TEA (PVT) LIMITED • OFFICIAL DOSSIER</span>
-                            <h1 class="lookbook-main-title">ROCK ONE WILD TEA ESTATE</h1>
-                            <h2 class="lookbook-sub-title">2026 Artisanal Reserve &amp; Wholesale Export Lookbook</h2>
+                            <span class="lookbook-v2-family-pill">TWO-ACRE FAMILY GARDEN &bull; HANDCRAFTED BY TWO FAMILY MEMBERS</span>
+                            <h1 class="lookbook-main-title lookbook-v2-main-title">ROCK ONE WILD TEA</h1>
+                            <div class="lookbook-v2-estate-subtitle">Family-Owned Tea Estate</div>
+
                             <div class="lookbook-divider-line"></div>
-                            <p class="lookbook-cover-descriptor">
-                                Single-Origin Forest Garden Harvests • Uva Medium Foothills (1,240m Elevation) • Handcrafted Solid Teak Collector Chests (Box 1–10) • Hand Made with Care, Crafted from Ceylon
+
+                            <h2 class="lookbook-v2-collection-title">2026 ARTISANAL TEA COLLECTION</h2>
+                            <div class="lookbook-sub-title lookbook-v2-collection-subtitle">Estate Lookbook &amp; Export Specification</div>
+
+                            <p class="lookbook-cover-descriptor lookbook-v2-highlights">
+                                Single-Origin Ceylon Tea &bull; Forest-Edge Tea Garden &bull; Uva Medium-Grown Region (1,240m Above Sea Level) &bull; Small-Batch Handcrafted Production &bull; Proudly Crafted in Sri Lanka
                             </p>
                         </div>
-                        <div class="lookbook-meta-grid">
+
+                        <div class="lookbook-meta-grid lookbook-v2-meta-grid">
                             <div class="meta-item">
                                 <span class="meta-label">Estate Geolocation</span>
                                 <span class="meta-value">Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka</span>
                             </div>
                             <div class="meta-item">
                                 <span class="meta-label">Elevation &amp; Region</span>
-                                <span class="meta-value">1,240m MSL • Uva Medium Region</span>
+                                <span class="meta-value">1,240 Metres Above Sea Level<br>Uva Medium-Grown Tea Region, Sri Lanka.</span>
                             </div>
                             <div class="meta-item">
-                                <span class="meta-label">Document Series</span>
-                                <span class="meta-value">ROW-LOOKBOOK-2026-V1</span>
+                                <span class="meta-label">Estate Scale &amp; Craft</span>
+                                <span class="meta-value">Two-Acre Forest-Edge Garden &bull; Operated by Two Family Members</span>
                             </div>
                             <div class="meta-item">
-                                <span class="meta-label">Direct Trade Concierge</span>
-                                <span class="meta-value">Call: +94 76 789 7817 · WhatsApp: +94 77 320 9950 · rockonewild@gmail.com</span>
+                                <span class="meta-label">Direct Estate Contact</span>
+                                <span class="meta-value">Call: +94 76 789 7817 &middot; WhatsApp: +94 77 320 9950 &middot; rockonewild@gmail.com</span>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Page 2: Terroir, Soil Mineralogy & Hand-Harvesting Philosophy -->
-                <div class="lookbook-page lookbook-spread">
-                    <div class="spread-header">
-                        <span class="spread-chapter">CHAPTER 01 / TERROIR &amp; BOTANICAL SCIENCE</span>
-                        <h2 class="spread-title">The Forest Garden Microclimate of Ettampitiya</h2>
+                <!-- Page 2: Chapter 01 — Our Two-Acre Forest-Edge Tea Garden -->
+                <div id="lookbook-sec-estate" class="lookbook-page lookbook-spread lookbook-v2-paper">
+                    <div class="spread-header lookbook-v2-spread-header">
+                        <span class="spread-chapter">CHAPTER 01 / OUR FAMILY ESTATE &amp; TERROIR</span>
+                        <h2 class="spread-title">A Two-Acre Forest-Edge Tea Garden in Uva</h2>
                     </div>
                     <div class="spread-columns">
                         <div class="spread-col">
-                            <div class="lookbook-image-card">
-                                <img src="images/1 (1).jpeg" alt="Ettampitiya Forest Garden Landscape" class="lookbook-img" onerror="window.handleImageError && window.handleImageError(this, 'gallery')" loading="lazy" decoding="async">
-                                <span class="lookbook-caption">Figure 1.1: Wild arbor tea garden nestled at the foot of our iconic rock formation in Ettampitiya (1,240m).</span>
+                            <div class="lookbook-image-card lookbook-v2-image-card">
+                                <img src="images/1 (1).jpeg" alt="Rock One Wild Tea Two-Acre Forest-Edge Garden in Ettampitiya" class="lookbook-img" onerror="window.handleImageError && window.handleImageError(this, 'gallery')" loading="lazy" decoding="async">
+                                <span class="lookbook-caption">Figure 1.1: A family-owned tea garden nestled beside the natural forest at the foothills of Ettampitiya, Uva, Sri Lanka.</span>
                             </div>
-                            <h4 class="lookbook-h4">Rock Formation Foothill Geology</h4>
+                            <h4 class="lookbook-h4">Two Family Members. Two Acres. Personal Care.</h4>
                             <p class="lookbook-p">
-                                Rock One Wild Tea is born from our own tea garden in Sri Lanka’s Uva Medium region, nestled in a forested mountain environment at the foot of a prominent natural rock formation. The iron-rich, humus-abundant soil and deep root systems draw pure mineral hydration, giving our small-batch orthodox teas their distinctive sweet aroma and smooth body.
+                                Rock One Wild Tea is not a commercial plantation. Our entire tea garden spans just <strong>two acres</strong> at the edge of natural forest land in Sri Lanka’s <strong>Uva Medium-Grown Tea Region</strong>, personally tended and operated by <strong>two family members</strong>. From nurturing every tea bush to hand-plucking, rolling, and packing each small batch, every step remains in our family’s hands.
                             </p>
                         </div>
                         <div class="spread-col">
-                            <h4 class="lookbook-h4">Uva Winds, Cool Nights &amp; Mist Corridors</h4>
+                            <h4 class="lookbook-h4">Forest-Edge Microclimate &amp; Uva Character</h4>
                             <p class="lookbook-p">
-                                Daytime tropical sunshine transitions to cool mountain breezes and evening mist blankets. This unique diurnal cycle slows vegetative growth, concentrating precious polyphenols, essential aromatics, and natural theanine sweetness in every tender shoot before dawn harvesting.
+                                Bordering undisturbed forest land at <strong>1,240 metres above sea level</strong>, our garden benefits from cool highland nights, sunlit mornings, and the signature seasonal breezes of the Uva region. Slow natural leaf growth concentrates delicate floral aromatics, gentle honey-like warmth, and bright citrus clarity in every tender shoot.
                             </p>
-                            
-                            <div class="lookbook-spec-box">
-                                <h5 class="spec-box-title">Terroir Scientific Metrics</h5>
+
+                            <div class="lookbook-spec-box lookbook-v2-spec-box">
+                                <h5 class="spec-box-title">Verified Estate Profile</h5>
                                 <div class="spec-row">
-                                    <span>Estate Elevation:</span>
-                                    <strong>1,240m MSL (Uva Medium Slopes)</strong>
+                                    <span>Estate Size:</span>
+                                    <strong>2 Acres (Single Family Plot)</strong>
                                 </div>
                                 <div class="spec-row">
-                                    <span>Botanical Setting:</span>
-                                    <strong>Forest Canopy Garden at Foot of Rock Formation</strong>
+                                    <span>Family Stewards:</span>
+                                    <strong>2 Family Members (Garden to Pack)</strong>
                                 </div>
                                 <div class="spec-row">
-                                    <span>Soil Classification:</span>
-                                    <strong>Humus-rich Red-Yellow Podzolic Forest Loam</strong>
+                                    <span>Elevation:</span>
+                                    <strong>1,240 Metres Above Sea Level</strong>
                                 </div>
                                 <div class="spec-row">
-                                    <span>Plucking Standard:</span>
-                                    <strong>Strict Dawn Selection of 2 Leaves &amp; 1 Bud</strong>
+                                    <span>Growing Region:</span>
+                                    <strong>Uva Medium-Grown Tea Region, Sri Lanka</strong>
                                 </div>
                                 <div class="spec-row">
-                                    <span>Processing Craft:</span>
-                                    <strong>Small-Batch Family Factory Orthodox Rolling</strong>
+                                    <span>Landscape Setting:</span>
+                                    <strong>Forest-Edge Tea Garden</strong>
                                 </div>
                                 <div class="spec-row">
-                                    <span>Agrochemicals:</span>
-                                    <strong>0.0% Synthetic Pesticides / Chemical Fertilizers</strong>
+                                    <span>Primary Cultivar:</span>
+                                    <strong>TRI 2025 (Hand-Plucked)</strong>
+                                </div>
+                                <div class="spec-row">
+                                    <span>Craft Method:</span>
+                                    <strong>Small-Batch Orthodox Hand-Rolled</strong>
                                 </div>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Page 3: Artisanal Tea Reserve Export Specification Matrix -->
-                <div class="lookbook-page lookbook-spread">
-                    <div class="spread-header">
-                        <span class="spread-chapter">CHAPTER 02 / HARVEST SPECIFICATIONS &amp; GRADES</span>
-                        <h2 class="spread-title">2026 Master Reserve Catalog &amp; Technical Specs</h2>
-                    </div>
-                    
-                    <div class="lookbook-table-wrapper">
-                        <table class="lookbook-spec-table">
-                            <thead>
-                                <tr>
-                                    <th>Tea Grade / Cultivar</th>
-                                    <th>Leaf Classification</th>
-                                    <th>Oxidation</th>
-                                    <th>Sensory Profile</th>
-                                    <th>Steeping Protocol</th>
-                                    <th>Bulk / Export Pack</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr>
-                                    <td>
-                                        <strong>Imperial Silver Tips</strong><br>
-                                        <small style="color:var(--color-gold);">Sanctuary White Peak</small>
-                                    </td>
-                                    <td>100% Velvety Silver Down Buds (FBOPF Ex. Sp)</td>
-                                    <td>0% (Sun-Dried &amp; Air Cured)</td>
-                                    <td>Wild mountain honey, white orchid, delicate sweet melon notes</td>
-                                    <td>80°C • 4–5 Mins • 2.5g / 200ml</td>
-                                    <td>250g Foil Tin / 5kg Nitrogen Canister</td>
-                                </tr>
-                                <tr>
-                                    <td>
-                                        <strong>Uva Medium Artisan Pekoe</strong><br>
-                                        <small style="color:var(--color-gold);">Single-Garden Orthodox Black</small>
-                                    </td>
-                                    <td>Tightly curled whole leaf orthodox pekoe</td>
-                                    <td>100% Fully Oxidized (Family Factory)</td>
-                                    <td>Bright amber liquor, eucalyptus freshness, honeyed raisin finish</td>
-                                    <td>95°C • 3 Mins • 3.0g / 200ml</td>
-                                    <td>500g Tin / 10kg Vacuum Master Box</td>
-                                </tr>
-                                <tr>
-                                    <td>
-                                        <strong>Wild Mountain Emerald Green</strong><br>
-                                        <small style="color:var(--color-gold);">Artisanal Pan-Fired &amp; Steamed</small>
-                                    </td>
-                                    <td>Hand-twisted tender young forest shoots</td>
-                                    <td>0% (Pan-Fired &amp; Cedar Steamed)</td>
-                                    <td>Sweet grassy meadow, toasted pine nut, crisp floral finish</td>
-                                    <td>75°C • 2.5 Mins • 2.5g / 200ml</td>
-                                    <td>250g Foil Tin / 5kg Nitrogen Canister</td>
-                                </tr>
-                                <tr>
-                                    <td>
-                                        <strong>Golden Flowery Orange Pekoe (GFOP)</strong><br>
-                                        <small style="color:var(--color-gold);">Artisanal Gold Tip Harvest</small>
-                                    </td>
-                                    <td>Long wiry leaves with generous golden tips</td>
-                                    <td>100% Orthodox Fermented</td>
-                                    <td>Rich malt, dark cacao, baked stone-fruit sweetness</td>
-                                    <td>95°C • 3.5 Mins • 3.0g / 200ml</td>
-                                    <td>500g Tin / 20kg Wood Tea Chest</td>
-                                </tr>
-                            </tbody>
-                        </table>
+                <!-- Page 3: Chapter 02 — 2026 Artisanal Tea Collection -->
+                <div id="lookbook-sec-collection" class="lookbook-page lookbook-spread lookbook-v2-paper">
+                    <div class="spread-header lookbook-v2-spread-header">
+                        <span class="spread-chapter">CHAPTER 02 / 2026 ARTISANAL TEA COLLECTION</span>
+                        <h2 class="spread-title">Signature Small-Batch Harvest</h2>
                     </div>
 
-                    <div class="spread-columns" style="margin-top: 2rem;">
-                        <div class="spread-col">
-                            <h4 class="lookbook-h4">Quality Assurance &amp; Batch Traceability</h4>
-                            <p class="lookbook-p">
-                                Every harvest lot is assigned an irrevocable estate chest serial number (e.g. <code>ROW-2026-X</code>) stamped with harvest date, garden plot elevation (1,240m), and master teamaker cupping index approval.
-                            </p>
+                    <div class="lookbook-v2-product-spotlight" style="margin-bottom: 0;">
+                        <div class="lookbook-v2-spotlight-media">
+                            <img src="images/products/rock_one_black_tea_7.jpg" alt="Rock One Wild Tea – Premium Black Tea 50g Pack" onerror="window.handleImageError && window.handleImageError(this, 'product')" loading="lazy" decoding="async">
                         </div>
-                        <div class="spread-col">
-                            <h4 class="lookbook-h4">Micro-Lot Allocation Requests</h4>
-                            <p class="lookbook-p">
-                                For private label hoteliers, bespoke culinary programs, and private collector houses, custom small-batch cupping runs and seasonal exclusive lot allocations are available upon concierge request.
+                        <div class="lookbook-v2-spotlight-info">
+                            <span class="lookbook-v2-spotlight-tag">FLAGSHIP SMALL-BATCH RELEASE</span>
+                            <h3>ROCK ONE WILD TEA &ndash; PREMIUM BLACK TEA</h3>
+                            <p class="lookbook-v2-spotlight-italic">A Distinctive Expression of Sri Lanka’s Uva Region.</p>
+                            <p class="lookbook-p" style="margin-bottom: 0.75rem;">
+                                Discover our handcrafted premium Ceylon black tea, grown in our family-owned tea garden surrounded by natural forest landscapes in Sri Lanka’s Uva Medium Growing Region. Made from the <strong>TRI 2025</strong> tea cultivar, each small batch is carefully hand-rolled and traditionally crafted by our family.
                             </p>
+                            <div class="lookbook-v2-tasting-strip">
+                                <strong>Tasting Profile:</strong> Smooth, naturally sweet cup with delicate floral notes, a gentle honey-like aroma, and distinctive citrus character.
+                            </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Page 4: Bespoke Presentation Chests & Collector Packaging -->
-                <div class="lookbook-page lookbook-spread">
-                    <div class="spread-header">
-                        <span class="spread-chapter">CHAPTER 03 / BESPOKE PRESENTATION &amp; LUXURY CHESTS</span>
-                        <h2 class="spread-title">Handcrafted Solid Teak Chests &amp; Monogram Wax Seals</h2>
+                <!-- Page 4: Chapter 03 — Our Boutique Family Promise & Direct Contact -->
+                <div id="lookbook-sec-contact" class="lookbook-page lookbook-spread lookbook-v2-paper">
+                    <div class="spread-header lookbook-v2-spread-header">
+                        <span class="spread-chapter">CHAPTER 03 / FAMILY PROMISE &amp; DIRECT CONTACT</span>
+                        <h2 class="spread-title">From Our Wild Forest Tea Garden to Your Cup</h2>
                     </div>
 
                     <div class="spread-columns">
                         <div class="spread-col">
-                            <div class="lookbook-image-card">
-                                <img src="images/Gift box 2.jpeg" alt="Handcrafted Solid Teak Gift Chest" class="lookbook-img" onerror="window.handleImageError && window.handleImageError(this, 'box')" loading="lazy" decoding="async">
-                                <span class="lookbook-caption">Figure 3.1: Numbered Solid Teak Wood Collector Gift Chest (Series 1 to 10) with custom brass hardware.</span>
-                            </div>
-                        </div>
-                        <div class="spread-col">
-                            <h4 class="lookbook-h4">Bespoke Engraving &amp; Presentation Suite</h4>
-                            <p class="lookbook-p">
-                                We offer bespoke customisation for corporate gifting, VIP hospitality, and private diplomatic presentations:
-                            </p>
-                            <ul class="lookbook-bullet-list">
-                                <li><strong>Hand-Poured Wax Seals:</strong> Available in Royal Gold, Deep Forest Green, Crimson Amber, or Obsidian Black.</li>
-                                <li><strong>Laser Monogram Engraving:</strong> Custom patron initials, crests, or corporate heraldry.</li>
-                                <li><strong>Calligraphy Provenance Certificate:</strong> Hand-inscribed cotton parchment with estate origin seal.</li>
-                                <li><strong>Airtight Freshness Barrier:</strong> High-barrier nitrogen-sealed foil pouch ensuring 36-month cellar freshness.</li>
-                            </ul>
-                            <div class="lookbook-spec-box" style="margin-top: 1.5rem;">
-                                <h5 class="spec-box-title">Collector Chest Specifications (Box 1–10)</h5>
-                                <div class="spec-row">
-                                    <span>Chest Dimensions:</span>
-                                    <strong>280mm x 180mm x 95mm</strong>
+                            <h4 class="lookbook-h4">Our Boutique Family Promise</h4>
+                            <div class="certifications-grid-lookbook lookbook-v2-pillars">
+                                <div class="cert-card lookbook-v2-pillar-card">
+                                    <div class="cert-icon-seal">🌿</div>
+                                    <strong>Two-Acre Single Origin</strong>
+                                    <small>100% single-garden Ceylon tea harvested exclusively from our own forest-edge plot — never blended.</small>
                                 </div>
-                                <div class="spec-row">
-                                    <span>Wood Material:</span>
-                                    <strong>Solid Ceylon Teak Wood (Hand-Rubbed Natural Finish)</strong>
+                                <div class="cert-card lookbook-v2-pillar-card">
+                                    <div class="cert-icon-seal">🤲</div>
+                                    <strong>Two-Member Family Craft</strong>
+                                    <small>Every batch is personally tended, hand-rolled, and quality-checked by our two family tea makers.</small>
                                 </div>
-                                <div class="spec-row">
-                                    <span>Net Tea Contents:</span>
-                                    <strong>200g – 400g Artisanal Loose Leaf Selection</strong>
+                                <div class="cert-card lookbook-v2-pillar-card">
+                                    <div class="cert-icon-seal">✨</div>
+                                    <strong>Limited Small Batches</strong>
+                                    <small>Crafted in limited seasonal quantities to preserve peak freshness, floral sweetness, and whole-leaf integrity.</small>
                                 </div>
-                                <div class="spec-row">
-                                    <span>Export Packaging:</span>
-                                    <strong>Shockproof Double-Walled Master Shipping Carton</strong>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Page 5: Export Compliance, Certifications & Wholesale Ordering -->
-                <div class="lookbook-page lookbook-spread">
-                    <div class="spread-header">
-                        <span class="spread-chapter">CHAPTER 04 / EXPORT LOGISTICS &amp; CERTIFICATIONS</span>
-                        <h2 class="spread-title">International Freight &amp; Trade Compliance</h2>
-                    </div>
-
-                    <div class="spread-columns">
-                        <div class="spread-col">
-                            <h4 class="lookbook-h4">Official Accreditations &amp; Quality Seals</h4>
-                            <div class="certifications-grid-lookbook">
-                                <div class="cert-card">
-                                    <div class="cert-icon-seal">
-                                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--color-gold)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-                                        </svg>
-                                    </div>
-                                    <strong>Pure Ceylon Tea Lion Logo</strong>
-                                    <small>Sri Lanka Tea Board Authentic Single-Origin Certification</small>
-                                </div>
-                                <div class="cert-card">
-                                    <div class="cert-icon-seal">
-                                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--color-gold)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                                            <path d="M12 8v8"></path>
-                                            <path d="M8 12h8"></path>
-                                        </svg>
-                                    </div>
-                                    <strong>Rainforest &amp; Biodiversity Alliance</strong>
-                                    <small>Zero Deforestation &amp; Wild Canopy Preservation</small>
-                                </div>
-                                <div class="cert-card">
-                                    <div class="cert-icon-seal">
-                                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--color-gold)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-                                            <circle cx="9" cy="7" r="4"></circle>
-                                            <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-                                            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-                                        </svg>
-                                    </div>
-                                    <strong>Ethical Tea Partnership (ETP)</strong>
-                                    <small>Fair Living Wages &amp; Generational Worker Healthcare</small>
-                                </div>
-                                <div class="cert-card">
-                                    <div class="cert-icon-seal">
-                                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--color-gold)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                                            <polyline points="9 12 11 14 15 10"></polyline>
-                                        </svg>
-                                    </div>
-                                    <strong>ISO 22000 / HACCP Food Safety</strong>
-                                    <small>Cleanroom Processing &amp; Heavy Metal Tested (0.0 PPM)</small>
+                                <div class="cert-card lookbook-v2-pillar-card">
+                                    <div class="cert-icon-seal">🇱🇰</div>
+                                    <strong>Proudly Crafted in Sri Lanka</strong>
+                                    <small>Grown, processed, and packed directly at our family estate in Ettampitiya, Uva Province.</small>
                                 </div>
                             </div>
                         </div>
 
                         <div class="spread-col">
-                            <h4 class="lookbook-h4">Wholesale Logistics Summary</h4>
-                            <div class="lookbook-spec-box">
-                                <div class="spec-row">
-                                    <span>Air Freight Dispatch:</span>
-                                    <strong>Colombo CMB Airport (3–5 Days Worldwide via Emirates / Qatar Cargo)</strong>
-                                </div>
-                                <div class="spec-row">
-                                    <span>Ocean Freight:</span>
-                                    <strong>Refrigerated 20ft / 40ft FCL from Port of Colombo</strong>
-                                </div>
-                                <div class="spec-row">
-                                    <span>Minimum Order Quantity:</span>
-                                    <strong>Samples: 1 Chest • Wholesale: 50kg Minimum</strong>
-                                </div>
-                                <div class="spec-row">
-                                    <span>Payment Terms:</span>
-                                    <strong>LC at Sight / Telegraphic Transfer (TT) / Escrow</strong>
-                                </div>
-                            </div>
-
-                            <div class="lookbook-contact-card" style="margin-top: 1.5rem;">
-                                <h5 style="color:var(--color-gold); margin-bottom: 0.5rem; font-family:var(--font-serif); font-size:1.1rem;">B2B Private Trade Allocation Desk</h5>
-                                <p style="font-size:0.85rem; color:#fff; line-height:1.5; margin-bottom: 0.75rem;">
-                                    <strong>Direct Calling Hotline:</strong> <a href="tel:+94767897817" style="color:#ffd875; text-decoration:none;">+94 76 789 7817</a><br>
-                                    <strong>WhatsApp Priority Desk:</strong> <a href="https://wa.me/94773209950" target="_blank" rel="noopener noreferrer" style="color:#25d366; text-decoration:none;">+94 77 320 9950</a><br>
-                                    <strong>Official Email:</strong> rockonewild@gmail.com<br>
-                                    <strong>Estate Address:</strong> Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
+                            <div class="lookbook-contact-card lookbook-v2-contact-card">
+                                <h5>Connect Directly With Our Family Estate</h5>
+                                <p>
+                                    <strong>Estate Geolocation:</strong> Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka<br>
+                                    <strong>Elevation &amp; Region:</strong> 1,240 Metres Above Sea Level &bull; Uva Medium-Grown Tea Region, Sri Lanka.<br>
+                                    <strong>Voice Hotline:</strong> <a href="tel:+94767897817">+94 76 789 7817</a> &bull; <strong>WhatsApp:</strong> <a href="https://wa.me/94773209950" target="_blank" rel="noopener noreferrer">+94 77 320 9950</a><br>
+                                    <strong>Email:</strong> <a href="mailto:rockonewild@gmail.com">rockonewild@gmail.com</a>
                                 </p>
-                                <a href="https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%20Estate%20Concierge%2C%20I%20would%20like%20to%20place%20a%20B2B%20Wholesale%20Order%20based%20on%20the%202026%20Lookbook." 
-                                   target="_blank" 
-                                   class="btn btn-primary" 
-                                   style="font-size:0.75rem; padding:0.6rem 1rem; width:100%; justify-content:center;">
-                                    Direct WhatsApp Allocation Desk
+                                <a href="https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20am%20contacting%20you%20regarding%20your%202026%20Artisanal%20Tea%20Collection%20Lookbook."
+                                   target="_blank"
+                                   rel="noopener noreferrer"
+                                   class="btn btn-primary"
+                                   style="font-size:0.78rem; padding:0.62rem 1rem; width:100%; justify-content:center;">
+                                    Message Our Family Estate on WhatsApp
                                 </a>
                             </div>
                         </div>
                     </div>
 
                     <!-- Footer seal of document -->
-                    <div class="lookbook-footer-seal" style="margin-top: 3rem; text-align: center; border-top: 1px solid rgba(212,175,55,0.3); padding-top: 1.5rem;">
-                        <span style="font-family: monospace; font-size: 0.72rem; color: var(--color-gold); letter-spacing: 2px;">
-                            DOCUMENT CODE: ROW-LOOKBOOK-2026-EN • VERIFIED AUTHENTIC ESTATE COPY
-                        </span>
+                    <div class="lookbook-footer-seal lookbook-v2-footer-seal">
+                        <span>ROCK ONE WILD TEA &bull; FAMILY-OWNED TEA ESTATE &bull; 2026 ARTISANAL TEA COLLECTION</span>
                     </div>
                 </div>
             </div>
@@ -2689,7 +2615,7 @@
                         </div>
                         <p class="cookie-cat-desc">Required for core functionality, transaction safety, and navigation. These cannot be disabled.</p>
                         <ul class="cookie-item-list">
-                            <li><strong>Reserve Bag &amp; Cart (<code>tea_factory_cart</code>):</strong> Preserves your selected artisanal teas, tasting flights, and wooden gift chests across sessions.</li>
+                            <li><strong>Shopping Cart (<code>tea_factory_cart</code>):</strong> Preserves your selected artisanal teas, tasting flights, and wooden gift chests across sessions.</li>
                             <li><strong>Global Currency (<code>tea_currency_preference</code>):</strong> Retains your selected valuation currency (USD, EUR, GBP, LKR, AUD, etc.) for live pricing.</li>
                             <li><strong>Privacy Consent (<code>rockone_cookie_consent</code>):</strong> Remembers your privacy decisions so this banner does not interrupt your visits.</li>
                             <li><strong>Concierge Security (<code>sessionStorage</code>):</strong> Protects authenticated estate administrative and reservations workflows.</li>
@@ -2806,11 +2732,11 @@
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 
     <!-- Script Loads (Execution dependency order: i18n -> store -> components -> paypal -> app) -->
-    <script defer charset="utf-8" src="js/i18n.js?v=3.88.2"></script>
-    <script defer charset="utf-8" src="js/store.js?v=3.92.0"></script>
-    <script defer charset="utf-8" src="js/components.js?v=3.92.0"></script>
+    <script defer charset="utf-8" src="js/i18n.js?v=3.98.3"></script>
+    <script defer charset="utf-8" src="js/store.js?v=3.98.8"></script>
+    <script defer charset="utf-8" src="js/components.js?v=3.98.8"></script>
     <script defer charset="utf-8" src="js/paypal.js?v=3.88.2"></script>
-    <script defer charset="utf-8" src="js/app.js?v=3.92.0"></script>
+    <script defer charset="utf-8" src="js/app.js?v=3.98.8"></script>
     <script defer charset="utf-8" src="js/contrast-guard.js?v=3.88.2"></script>
 </body>
 </html>

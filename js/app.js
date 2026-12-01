@@ -785,7 +785,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const modal = document.createElement('div');
         modal.id = 'change-passcode-modal';
         modal.style.cssText = `
-            position: fixed; inset: 0; z-index: 10000;
+            position: fixed; inset: 0; z-index: 100050;
             background: rgba(0, 0, 0, 0.88); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
             display: flex; align-items: center; justify-content: center; padding: 1rem;
             animation: fadeInModal 0.25s ease-out; box-sizing: border-box;
@@ -916,7 +916,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const modal = document.createElement('div');
         modal.id = 'create-user-modal';
         modal.style.cssText = `
-            position: fixed; inset: 0; z-index: 10000;
+            position: fixed; inset: 0; z-index: 100050;
             background: rgba(0, 0, 0, 0.88); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
             display: flex; align-items: center; justify-content: center; padding: 1rem;
             animation: fadeInModal 0.25s ease-out; box-sizing: border-box;
@@ -1168,7 +1168,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const modal = document.createElement('div');
         modal.id = 'edit-user-modal';
         modal.style.cssText = `
-            position: fixed; inset: 0; z-index: 10000;
+            position: fixed; inset: 0; z-index: 100050;
             background: rgba(0, 0, 0, 0.88); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
             display: flex; align-items: center; justify-content: center; padding: 1rem;
             animation: fadeInModal 0.25s ease-out; box-sizing: border-box;
@@ -1320,7 +1320,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const modal = document.createElement('div');
         modal.id = 'reset-user-password-modal';
         modal.style.cssText = `
-            position: fixed; inset: 0; z-index: 10000;
+            position: fixed; inset: 0; z-index: 100050;
             background: rgba(0, 0, 0, 0.88); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
             display: flex; align-items: center; justify-content: center; padding: 1rem;
             animation: fadeInModal 0.25s ease-out; box-sizing: border-box;
@@ -1452,7 +1452,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const modal = document.createElement('div');
         modal.id = 'edit-hero-slide-modal';
         modal.style.cssText = `
-            position: fixed; inset: 0; z-index: 10000;
+            position: fixed; inset: 0; z-index: 100050;
             background: rgba(0, 0, 0, 0.88); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
             display: flex; align-items: center; justify-content: center; padding: 1rem;
             animation: fadeInModal 0.25s ease-out; box-sizing: border-box;
@@ -1599,17 +1599,44 @@ document.addEventListener('DOMContentLoaded', () => {
             editFileInput.addEventListener('change', () => {
                 if (editFileInput.files && editFileInput.files[0]) {
                     const file = editFileInput.files[0];
-                    if (file.size > 5 * 1024 * 1024) {
-                        showToast('File Too Large', 'Please upload a photo under 5MB.', 'error');
+                    if (file.size > 10 * 1024 * 1024) {
+                        showToast('File Too Large', 'Please upload a photo under 10MB.', 'error');
                         return;
                     }
+                    const applyOptimized = (dataUrl) => {
+                        editHiddenSrc.value = dataUrl;
+                        editPreview.src = dataUrl;
+                        if (editPicker) editPicker.value = '';
+                        showToast('Photo Loaded', 'New image optimized and ready to save.', 'info');
+                    };
                     const reader = new FileReader();
                     reader.onload = (e) => {
-                        const base64 = e.target.result;
-                        editHiddenSrc.value = base64;
-                        editPreview.src = base64;
-                        if (editPicker) editPicker.value = '';
-                        showToast('Photo Loaded', 'New image ready to save.', 'info');
+                        const rawDataUrl = e.target.result;
+                        const img = new Image();
+                        img.onload = () => {
+                            try {
+                                const maxW = 1600;
+                                const maxH = 1000;
+                                let w = img.naturalWidth || img.width;
+                                let h = img.naturalHeight || img.height;
+                                if (w > maxW || h > maxH) {
+                                    const scale = Math.min(maxW / w, maxH / h);
+                                    w = Math.round(w * scale);
+                                    h = Math.round(h * scale);
+                                }
+                                const canvas = document.createElement('canvas');
+                                canvas.width = w;
+                                canvas.height = h;
+                                const ctx = canvas.getContext('2d');
+                                ctx.drawImage(img, 0, 0, w, h);
+                                const compressed = canvas.toDataURL('image/jpeg', 0.82);
+                                applyOptimized(compressed && compressed.length < rawDataUrl.length ? compressed : rawDataUrl);
+                            } catch (err) {
+                                applyOptimized(rawDataUrl);
+                            }
+                        };
+                        img.onerror = () => applyOptimized(rawDataUrl);
+                        img.src = rawDataUrl;
                     };
                     reader.readAsDataURL(file);
                 }
@@ -1660,7 +1687,7 @@ document.addEventListener('DOMContentLoaded', () => {
         modal.id = 'universal-delete-modal';
         modal.className = 'delete-confirm-modal-overlay';
         modal.style.cssText = `
-            position: fixed; inset: 0; z-index: 10000;
+            position: fixed; inset: 0; z-index: 100050;
             background: rgba(0, 0, 0, 0.88); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
             display: flex; align-items: center; justify-content: center; padding: 1.5rem;
             animation: fadeInModal 0.25s ease-out;
@@ -2719,11 +2746,18 @@ document.addEventListener('DOMContentLoaded', () => {
                                         <span>&bull;</span>
                                         <span>Solid Teak Chest</span>
                                     </div>
-                                    <a href="#checkout-customer-reviews" id="quick-summary-reviews-link" style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.73rem; color: #b8860b; text-decoration: none; margin-top: 0.25rem; cursor: pointer;">
-                                        <span style="color: #eab308; letter-spacing: 1px;">★★★★★</span>
-                                        <span style="font-weight: 700; color: #111827;">5.0</span>
-                                        <span style="color: #64748b;">(Verified Reviews)</span>
-                                    </a>
+                                    ${(() => {
+                                        const rStats = (window.TeaFactoryStore && window.TeaFactoryStore.getReviewStats) ? window.TeaFactoryStore.getReviewStats() : { count: 0, average: '0.0' };
+                                        if (rStats.count > 0) {
+                                            return `
+                                            <a href="#checkout-customer-reviews" id="quick-summary-reviews-link" style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.73rem; color: #b8860b; text-decoration: none; margin-top: 0.25rem; cursor: pointer;">
+                                                <span style="color: #eab308; letter-spacing: 1px;">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
+                                                <span style="font-weight: 700; color: #111827;">${rStats.average}</span>
+                                                <span style="color: #64748b;">(${rStats.count} Review${rStats.count === 1 ? '' : 's'})</span>
+                                            </a>`;
+                                        }
+                                        return '';
+                                    })()}
                                     <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.45rem;">
                                         ${!isQuotedPay ? `
                                             <div class="cart-qty-stepper" style="display: inline-flex; align-items: center; border: 1px solid rgba(212,175,55,0.35); border-radius: 6px; overflow: hidden; background: rgba(0,0,0,0.5);">
@@ -2841,7 +2875,11 @@ document.addEventListener('DOMContentLoaded', () => {
                             <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.5rem; margin-bottom: 0.5rem;">
                                 <span style="font-size: 0.8rem; color: var(--color-text-muted);">Courier Method</span>
                                 <span style="color: #86efac; font-size: 0.82rem; font-weight: 600;">
-                                    ${order.shippingMethod === 'cod' ? 'SL Post EMS (Cash on Delivery • Rs 500 LKR)' : (order.country === 'Sri Lanka' ? 'SL Post EMS Express (Local • Rs 500 LKR)' : 'SL Post EMS International Priority Air')}
+                                    ${order.shippingMethod === 'cod'
+                                        ? `SL Post EMS (Cash on Delivery &bull; ${order.formattedShipping || (order.shippingFee > 0 ? `Rs ${Math.round((order.shippingFee || 0) * 305).toLocaleString()} LKR` : 'Free')})`
+                                        : (order.country === 'Sri Lanka'
+                                            ? `SL Post EMS Express (Local &bull; ${order.formattedShipping || (order.shippingFee > 0 ? `Rs ${Math.round((order.shippingFee || 0) * 305).toLocaleString()} LKR` : 'Free')})`
+                                            : 'SL Post EMS International Priority Air')}
                                 </span>
                             </div>
                             <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.5rem; margin-bottom: 0.5rem;">
@@ -4745,8 +4783,12 @@ document.addEventListener('DOMContentLoaded', () => {
             const product = products.find(p => p.id === id) || { id, name: 'Single-Estate Tea', price: 28.00, weight: '100g', category: 'Single-Estate Tea', leafGrade: 'Silver Tips', flavorProfile: 'Honey, Orchid, Velvet Wood' };
             const prodMinDate = new Date(Date.now() + 2 * 86400000).toISOString().split('T')[0];
             const unitPriceUSD = Number(data && data.price) || Number(product.price) || 17.00;
-            const itemDefinedShipping = Number(data && data.shippingCharge !== undefined ? data.shippingCharge : (product.shippingCharge !== undefined ? product.shippingCharge : (product.shippingFee || 0))) || 0;
-            const itemDefinedShippingLkr = Number(data && (data.shipping_lkr !== undefined ? data.shipping_lkr : data.shippingCharge_lkr)) || Number(product.shipping_lkr !== undefined ? product.shipping_lkr : product.shippingCharge_lkr) || 500;
+            const rawQuickShipUsd = data && data.shippingCharge !== undefined ? data.shippingCharge : (product.shippingCharge !== undefined ? product.shippingCharge : (product.shippingFee !== undefined ? product.shippingFee : product.shipping_fee_usd));
+            const itemDefinedShipping = (rawQuickShipUsd !== undefined && rawQuickShipUsd !== null && !isNaN(Number(rawQuickShipUsd))) ? Math.max(0, Number(rawQuickShipUsd)) : 19.0;
+            const rawQuickShipLkr = data && (data.shipping_lkr !== undefined ? data.shipping_lkr : data.shippingCharge_lkr) !== undefined
+                ? (data.shipping_lkr !== undefined ? data.shipping_lkr : data.shippingCharge_lkr)
+                : (product.shipping_lkr !== undefined ? product.shipping_lkr : product.shippingCharge_lkr);
+            const itemDefinedShippingLkr = (rawQuickShipLkr !== undefined && rawQuickShipLkr !== null && !isNaN(Number(rawQuickShipLkr))) ? Math.max(0, Math.round(Number(rawQuickShipLkr))) : 500;
             
             const selectedCountry = window.lastSelectedCheckoutCountry || 'Sri Lanka';
             const isSriLanka = selectedCountry === 'Sri Lanka';
@@ -4758,13 +4800,19 @@ document.addEventListener('DOMContentLoaded', () => {
             let subtotalUSD = unitPriceUSD * currentQuickQty;
             let discountUSD = 0;
             let discountedSubtotalUSD = subtotalUSD;
-            let shippingUSD = window.calculateShippingFee ? window.calculateShippingFee(discountedSubtotalUSD, selectedCountry, itemDefinedShipping, itemDefinedShippingLkr) : (isSriLanka ? Number((itemDefinedShippingLkr / 305).toFixed(2)) : 15.0);
+            let shippingUSD = window.calculateShippingFee ? window.calculateShippingFee(discountedSubtotalUSD, selectedCountry, itemDefinedShipping, itemDefinedShippingLkr) : (isSriLanka ? Number((itemDefinedShippingLkr / 305).toFixed(4)) : itemDefinedShipping);
             let grandTotalUSD = discountedSubtotalUSD + shippingUSD;
 
             let formattedSubtotal = window.formatAmountInCurrency ? window.formatAmountInCurrency(subtotalUSD, currInfo) : `$${subtotalUSD.toFixed(2)}`;
-            let formattedShipping = shippingUSD > 0 ? (window.formatAmountInCurrency ? window.formatAmountInCurrency(shippingUSD, currInfo) : `$${shippingUSD.toFixed(2)}`) : 'Complimentary';
-            let formattedGrandTotal = window.formatAmountInCurrency ? window.formatAmountInCurrency(grandTotalUSD, currInfo) : `$${grandTotalUSD.toFixed(2)}`;
-            let grandTotalLKR = Math.round(grandTotalUSD * 305);
+            let formattedShipping = isSriLanka
+                ? (itemDefinedShippingLkr > 0 ? `Rs ${itemDefinedShippingLkr.toLocaleString()} LKR` : 'Complimentary')
+                : (shippingUSD > 0 ? (window.formatAmountInCurrency ? window.formatAmountInCurrency(shippingUSD, currInfo) : `$${shippingUSD.toFixed(2)}`) : 'Complimentary');
+            let grandTotalLKR = isSriLanka
+                ? (Math.round(discountedSubtotalUSD * 305) + itemDefinedShippingLkr)
+                : Math.round(grandTotalUSD * 305);
+            let formattedGrandTotal = isSriLanka
+                ? `Rs ${grandTotalLKR.toLocaleString()} LKR`
+                : (window.formatAmountInCurrency ? window.formatAmountInCurrency(grandTotalUSD, currInfo) : `$${grandTotalUSD.toFixed(2)}`);
 
             drawerTitle.innerHTML = `<div style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;"><span>Order: ${product.name}</span><span style="font-size:0.68rem; font-weight:700; color:#15803d; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:20px; padding:0.2rem 0.65rem; display:inline-flex; align-items:center; gap:0.3rem;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg> 256-Bit SSL Encrypted</span></div>`;
             selectedProdSlipBase64 = '';
@@ -5477,7 +5525,11 @@ document.addEventListener('DOMContentLoaded', () => {
                             <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.5rem; margin-bottom: 0.5rem;">
                                 <span style="font-size: 0.8rem; color: var(--color-text-muted);">Courier Method</span>
                                 <span style="color: #86efac; font-size: 0.82rem; font-weight: 600;">
-                                    ${order.shippingMethod === 'cod' ? 'SL Post EMS (Cash on Delivery • Rs 500 LKR)' : (order.country === 'Sri Lanka' ? 'SL Post EMS Express (Local • Rs 500 LKR)' : 'SL Post EMS International Priority Air')}
+                                    ${order.shippingMethod === 'cod'
+                                        ? `SL Post EMS (Cash on Delivery &bull; ${order.formattedShipping || (order.shippingFee > 0 ? `Rs ${Math.round((order.shippingFee || 0) * 305).toLocaleString()} LKR` : 'Free')})`
+                                        : (order.country === 'Sri Lanka'
+                                            ? `SL Post EMS Express (Local &bull; ${order.formattedShipping || (order.shippingFee > 0 ? `Rs ${Math.round((order.shippingFee || 0) * 305).toLocaleString()} LKR` : 'Free')})`
+                                            : 'SL Post EMS International Priority Air')}
                                 </span>
                             </div>
                             <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.5rem; margin-bottom: 0.5rem;">
@@ -5656,14 +5708,20 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 discountedSubtotalUSD = Math.max(0, subtotalUSD - discountUSD);
 
-                shippingUSD = window.calculateShippingFee ? window.calculateShippingFee(discountedSubtotalUSD, country, itemDefinedShipping, itemDefinedShippingLkr) : (isLK ? Number((itemDefinedShippingLkr / 305).toFixed(2)) : 15.0);
+                shippingUSD = window.calculateShippingFee ? window.calculateShippingFee(discountedSubtotalUSD, country, itemDefinedShipping, itemDefinedShippingLkr) : (isLK ? Number((itemDefinedShippingLkr / 305).toFixed(4)) : itemDefinedShipping);
                 grandTotalUSD = discountedSubtotalUSD + shippingUSD;
 
                 formattedSubtotal = window.formatAmountInCurrency ? window.formatAmountInCurrency(subtotalUSD, cur) : `$${subtotalUSD.toFixed(2)}`;
                 const formattedDiscount = discountUSD > 0 ? (window.formatAmountInCurrency ? window.formatAmountInCurrency(discountUSD, cur) : `$${discountUSD.toFixed(2)}`) : '';
-                formattedShipping = shippingUSD > 0 ? (window.formatAmountInCurrency ? window.formatAmountInCurrency(shippingUSD, cur) : `$${shippingUSD.toFixed(2)}`) : 'Complimentary';
-                formattedGrandTotal = window.formatAmountInCurrency ? window.formatAmountInCurrency(grandTotalUSD, cur) : `$${grandTotalUSD.toFixed(2)}`;
-                grandTotalLKR = Math.round(grandTotalUSD * 305);
+                formattedShipping = isLK
+                    ? (itemDefinedShippingLkr > 0 ? `Rs ${itemDefinedShippingLkr.toLocaleString()} LKR` : 'Complimentary')
+                    : (shippingUSD > 0 ? (window.formatAmountInCurrency ? window.formatAmountInCurrency(shippingUSD, cur) : `$${shippingUSD.toFixed(2)}`) : 'Complimentary');
+                grandTotalLKR = isLK
+                    ? (Math.round(discountedSubtotalUSD * 305) + itemDefinedShippingLkr)
+                    : Math.round(grandTotalUSD * 305);
+                formattedGrandTotal = isLK
+                    ? `Rs ${grandTotalLKR.toLocaleString()} LKR`
+                    : (window.formatAmountInCurrency ? window.formatAmountInCurrency(grandTotalUSD, cur) : `$${grandTotalUSD.toFixed(2)}`);
 
                 const unitPriceEl = document.getElementById('quick-order-unit-price');
                 if (unitPriceEl && window.formatAmountInCurrency) {
@@ -8951,7 +9009,7 @@ document.addEventListener('DOMContentLoaded', () => {
         modal.id = 'payment-approval-modal';
         modal.className = 'payment-approval-modal-overlay';
         modal.style.cssText = `
-            position: fixed; inset: 0; z-index: 10000;
+            position: fixed; inset: 0; z-index: 100050;
             background: rgba(0, 0, 0, 0.88); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
             display: flex; align-items: center; justify-content: center; padding: 1.5rem;
         `;
@@ -9096,7 +9154,7 @@ document.addEventListener('DOMContentLoaded', () => {
         modal.id = 'payment-rejection-modal';
         modal.className = 'payment-rejection-modal-overlay';
         modal.style.cssText = `
-            position: fixed; inset: 0; z-index: 10000;
+            position: fixed; inset: 0; z-index: 100050;
             background: rgba(0, 0, 0, 0.88); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
             display: flex; align-items: center; justify-content: center; padding: 1.5rem;
         `;
@@ -11378,17 +11436,44 @@ document.addEventListener('DOMContentLoaded', () => {
             slideFileInput.addEventListener('change', () => {
                 if (slideFileInput.files && slideFileInput.files.length > 0) {
                     const file = slideFileInput.files[0];
-                    if (file.size > 5 * 1024 * 1024) {
-                        showToast('File Too Large', 'Please upload a photo under 5MB.', 'error');
+                    if (file.size > 10 * 1024 * 1024) {
+                        showToast('File Too Large', 'Please upload a photo under 10MB.', 'error');
                         return;
                     }
+                    const applyOptimized = (dataUrl) => {
+                        if (slideHiddenSrc) slideHiddenSrc.value = dataUrl;
+                        if (slidePreviewImg) slidePreviewImg.src = dataUrl;
+                        if (slideGalleryPicker) slideGalleryPicker.value = '';
+                        showToast('Photo Loaded', `${file.name} optimized and ready to add to slideshow.`, 'info');
+                    };
                     const reader = new FileReader();
                     reader.onload = (e) => {
-                        const base64 = e.target.result;
-                        if (slideHiddenSrc) slideHiddenSrc.value = base64;
-                        if (slidePreviewImg) slidePreviewImg.src = base64;
-                        if (slideGalleryPicker) slideGalleryPicker.value = '';
-                        showToast('Photo Loaded', `${file.name} ready to add to slideshow.`, 'info');
+                        const rawDataUrl = e.target.result;
+                        const img = new Image();
+                        img.onload = () => {
+                            try {
+                                const maxW = 1600;
+                                const maxH = 1000;
+                                let w = img.naturalWidth || img.width;
+                                let h = img.naturalHeight || img.height;
+                                if (w > maxW || h > maxH) {
+                                    const scale = Math.min(maxW / w, maxH / h);
+                                    w = Math.round(w * scale);
+                                    h = Math.round(h * scale);
+                                }
+                                const canvas = document.createElement('canvas');
+                                canvas.width = w;
+                                canvas.height = h;
+                                const ctx = canvas.getContext('2d');
+                                ctx.drawImage(img, 0, 0, w, h);
+                                const compressed = canvas.toDataURL('image/jpeg', 0.82);
+                                applyOptimized(compressed && compressed.length < rawDataUrl.length ? compressed : rawDataUrl);
+                            } catch (err) {
+                                applyOptimized(rawDataUrl);
+                            }
+                        };
+                        img.onerror = () => applyOptimized(rawDataUrl);
+                        img.src = rawDataUrl;
                     };
                     reader.readAsDataURL(file);
                 }
@@ -11896,6 +11981,13 @@ document.addEventListener('DOMContentLoaded', () => {
             const prodPriceLkr = document.getElementById('prod-price-lkr');
             const prodShip = document.getElementById('prod-shipping');
             const prodShipLkr = document.getElementById('prod-shipping-lkr');
+            const prodDonationPercentInput = document.getElementById('prod-donation-percent');
+            const prodDonationCauseInput = document.getElementById('prod-donation-cause');
+            const prodDonationAmtUsd = document.getElementById('prod-donation-amt-usd');
+            const prodDonationAmtLkr = document.getElementById('prod-donation-amt-lkr');
+            const prodDonationNetUsd = document.getElementById('prod-donation-net-usd');
+            const prodDonationNetLkr = document.getElementById('prod-donation-net-lkr');
+            const prodDonationMsgPreview = document.getElementById('prod-donation-msg-preview');
 
             const syncProductPricing = () => {
                 const curr = prodCurrency?.value || 'USD';
@@ -11919,6 +12011,26 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (prodPrice) prodPrice.value = pUsd.toFixed(2);
                 if (prodPriceLkr) prodPriceLkr.value = pLkr;
 
+                // Live Charitable Donation Percentage Calculation
+                const rawDonPct = parseFloat(prodDonationPercentInput?.value);
+                const donPct = (!isNaN(rawDonPct) && rawDonPct >= 0) ? Math.min(100, rawDonPct) : 0;
+                const donCause = (prodDonationCauseInput?.value || '').trim() || 'Cancer Hospital, Sri Lanka';
+                const donUsd = Number((pUsd * (donPct / 100)).toFixed(2));
+                const donLkr = Math.round(donUsd * 305);
+                const netUsd = Math.max(0, Number((pUsd - donUsd).toFixed(2)));
+                const netLkr = Math.round(netUsd * 305);
+
+                if (prodDonationAmtUsd) prodDonationAmtUsd.innerText = `$${donUsd.toFixed(2)} USD`;
+                if (prodDonationAmtLkr) prodDonationAmtLkr.innerText = `≈ Rs ${donLkr.toLocaleString()} LKR`;
+                if (prodDonationNetUsd) prodDonationNetUsd.innerText = `$${netUsd.toFixed(2)} USD`;
+                if (prodDonationNetLkr) prodDonationNetLkr.innerText = `≈ Rs ${netLkr.toLocaleString()} LKR`;
+                if (prodDonationMsgPreview) {
+                    const cleanPctStr = parseFloat(Number(donPct).toFixed(2));
+                    prodDonationMsgPreview.innerText = donPct > 0
+                        ? `${cleanPctStr}% ($${donUsd.toFixed(2)}) donated to ${donCause} at no extra cost.`
+                        : 'Donation disabled (0%) — banner & Slide 09 hidden on storefront.';
+                }
+
                 const sVal = parseFloat(prodShippingAmountInput?.value);
                 let sUsd = 0;
                 if (!isNaN(sVal) && sVal > 0) {
@@ -11937,6 +12049,39 @@ document.addEventListener('DOMContentLoaded', () => {
             prodAmountInput?.addEventListener('input', syncProductPricing);
             prodShippingAmountInput?.addEventListener('input', syncProductPricing);
             prodShippingLkrInput?.addEventListener('input', syncProductPricing);
+            prodDonationPercentInput?.addEventListener('input', syncProductPricing);
+            prodDonationCauseInput?.addEventListener('input', syncProductPricing);
+
+            // One-click Save Donation % inside Composer Section 02 (when editing an existing product)
+            const composerQuickSaveDonBtn = document.getElementById('btn-composer-quick-save-donation');
+            if (composerQuickSaveDonBtn) {
+                composerQuickSaveDonBtn.addEventListener('click', () => {
+                    const editId = document.getElementById('prod-edit-id')?.value;
+                    if (!editId) return;
+                    const rawPct = parseFloat(prodDonationPercentInput?.value);
+                    if (isNaN(rawPct) || rawPct < 0 || rawPct > 100) {
+                        showToast('Invalid Percentage', 'Please enter a donation percentage between 0 and 100.', 'error');
+                        return;
+                    }
+                    const cleanPct = Math.min(100, Math.max(0, rawPct));
+                    const cleanCause = (prodDonationCauseInput?.value || '').trim() || 'Cancer Hospital, Sri Lanka';
+                    const updated = window.TeaFactoryStore.updateProductDonation
+                        ? window.TeaFactoryStore.updateProductDonation(editId, cleanPct, cleanCause)
+                        : window.TeaFactoryStore.updateProduct(editId, { donationPercent: cleanPct, donationCause: cleanCause });
+                    const unitUsd = Number(updated?.price || document.getElementById('prod-price')?.value || 17);
+                    const perPackUsd = Number((unitUsd * (cleanPct / 100)).toFixed(2));
+                    const perPackLkr = Math.round(perPackUsd * 305);
+                    const pctLabel = `${parseFloat(Number(cleanPct).toFixed(2))}%`;
+                    showToast(
+                        'Donation Percentage Saved',
+                        cleanPct > 0
+                            ? `Updated to ${pctLabel} ($${perPackUsd.toFixed(2)} / ≈ Rs ${perPackLkr.toLocaleString()} LKR per pack) for ${cleanCause}. Synced live across the website.`
+                            : 'Donation set to 0% — donation notices are now hidden on the website.',
+                        'success'
+                    );
+                    renderTabContent('admin');
+                });
+            }
 
             prodCurrency?.addEventListener('change', () => {
                 const curP = parseFloat(prodAmountInput?.value);
@@ -11966,8 +12111,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 const subcategory = document.getElementById('prod-subcategory')?.value || 'Hot Tea (Gongfu style)';
                 const price = parseFloat(document.getElementById('prod-price').value) || 0;
                 const priceLkr = parseFloat(document.getElementById('prod-price-lkr')?.value) || Math.round(price * 305);
-                const shippingCharge = parseFloat(document.getElementById('prod-shipping')?.value) || 0;
-                const shippingLkr = parseFloat(document.getElementById('prod-shipping-lkr-input')?.value) || parseFloat(document.getElementById('prod-shipping-lkr')?.value) || 500;
+                const rawShippingUsdVal = parseFloat(document.getElementById('prod-shipping-amount-input')?.value ?? document.getElementById('prod-shipping')?.value);
+                const shippingCharge = (!isNaN(rawShippingUsdVal) && rawShippingUsdVal >= 0) ? rawShippingUsdVal : 0;
+                const rawShippingLkrInputVal = parseFloat(document.getElementById('prod-shipping-lkr-input')?.value);
+                const rawShippingLkrHiddenVal = parseFloat(document.getElementById('prod-shipping-lkr')?.value);
+                const shippingLkr = (!isNaN(rawShippingLkrInputVal) && rawShippingLkrInputVal >= 0)
+                    ? Math.round(rawShippingLkrInputVal)
+                    : ((!isNaN(rawShippingLkrHiddenVal) && rawShippingLkrHiddenVal >= 0) ? Math.round(rawShippingLkrHiddenVal) : 500);
+                const rawDonationPctSubmit = parseFloat(document.getElementById('prod-donation-percent')?.value);
+                const donationPercent = (!isNaN(rawDonationPctSubmit) && rawDonationPctSubmit >= 0) ? Math.min(100, rawDonationPctSubmit) : 0;
+                const donationCause = document.getElementById('prod-donation-cause')?.value?.trim() || 'Cancer Hospital, Sri Lanka';
                 const weight = document.getElementById('prod-weight').value.trim();
                 const symbol = document.getElementById('prod-symbol').value;
                 const stock = document.getElementById('prod-stock').value;
@@ -12011,7 +12164,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 const productPayload = {
                     name, category, subcategory, sub_category: subcategory, price, price_lkr: priceLkr,
                     shippingCharge, shippingCharge_lkr: shippingLkr, shipping_lkr: shippingLkr,
-                    shippingFee: shippingCharge, shipping_fee_usd: shippingCharge, weight, symbol, stock, desc, leafGrade, steepTemp, steepTime,
+                    shippingFee: shippingCharge, shipping_fee_usd: shippingCharge,
+                    donationPercent, donationCause,
+                    weight, symbol, stock, desc, leafGrade, steepTemp, steepTime,
                     flavorProfile: flavorProfile || (tastingNotes.length > 0 ? tastingNotes.join(', ') : 'Single-Estate Reserve'),
                     tastingNotes,
                     flavor_notes: tastingNotes,
@@ -12062,6 +12217,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (pShipAmt) pShipAmt.value = '';
                 const pShipLkrInput = document.getElementById('prod-shipping-lkr-input');
                 if (pShipLkrInput) pShipLkrInput.value = '500';
+                const pDonPctReset = document.getElementById('prod-donation-percent');
+                if (pDonPctReset) pDonPctReset.value = '5';
+                const pDonCauseReset = document.getElementById('prod-donation-cause');
+                if (pDonCauseReset) pDonCauseReset.value = 'Cancer Hospital, Sri Lanka';
                 if (document.getElementById('prod-headline')) document.getElementById('prod-headline').value = '';
                 if (document.getElementById('prod-about')) document.getElementById('prod-about').value = '';
                 if (document.getElementById('prod-origin')) document.getElementById('prod-origin').value = '';
@@ -12069,8 +12228,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (document.getElementById('prod-preparation')) document.getElementById('prod-preparation').value = '';
                 if (document.getElementById('prod-benefits')) document.getElementById('prod-benefits').value = '';
                 syncProductPricing();
-                if (prodImageZone) prodImageZone.classList.remove('has-file');
-                if (prodImagePreview) prodImagePreview.style.display = 'none';
+                const prodImageZoneEl = document.getElementById('prod-image-zone');
+                const prodImagePreviewEl = document.getElementById('prod-image-preview');
+                if (prodImageZoneEl) prodImageZoneEl.classList.remove('has-file');
+                if (prodImagePreviewEl) prodImagePreviewEl.style.display = 'none';
 
                 // Reset radar badges to defaults
                 const defaultRadar = { floral: 80, malty: 75, sweetness: 80, astringency: 40, body: 80, aroma: 90 };
@@ -12085,6 +12246,92 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
+        // Quick Inline Save Donation % directly inside Active Products Catalog table
+        const quickSaveDonationBtns = document.querySelectorAll('.btn-quick-save-donation');
+        quickSaveDonationBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const prodId = btn.getAttribute('data-id');
+                const inputEl = document.querySelector(`.quick-donation-pct-input[data-id="${prodId}"]`);
+                if (!inputEl) return;
+                const rawVal = parseFloat(inputEl.value);
+                if (isNaN(rawVal) || rawVal < 0 || rawVal > 100) {
+                    showToast('Invalid Percentage', 'Enter a valid donation percentage between 0 and 100.', 'error');
+                    inputEl.focus();
+                    return;
+                }
+                const cleanPct = Math.min(100, Math.max(0, rawVal));
+                const causeStr = inputEl.getAttribute('data-cause') || 'Cancer Hospital, Sri Lanka';
+                const updated = window.TeaFactoryStore.updateProductDonation
+                    ? window.TeaFactoryStore.updateProductDonation(prodId, cleanPct, causeStr)
+                    : window.TeaFactoryStore.updateProduct(prodId, { donationPercent: cleanPct, donationCause: causeStr });
+                const unitUsd = Number(updated?.price || inputEl.getAttribute('data-price') || 17);
+                const perPackUsd = Number((unitUsd * (cleanPct / 100)).toFixed(2));
+                const perPackLkr = Math.round(perPackUsd * 305);
+                const pctLabel = `${parseFloat(Number(cleanPct).toFixed(2))}%`;
+                showToast(
+                    'Donation Updated',
+                    cleanPct > 0
+                        ? `Set to ${pctLabel} ($${perPackUsd.toFixed(2)} / ≈ Rs ${perPackLkr.toLocaleString()} LKR per pack) to ${causeStr}. Live across Home Slide 09, Shop Now & Cart.`
+                        : 'Donation set to 0% — hidden across storefront and hero slideshow.',
+                    'success'
+                );
+                renderTabContent('admin');
+            });
+        });
+        document.querySelectorAll('.quick-donation-pct-input').forEach(inp => {
+            inp.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const prodId = inp.getAttribute('data-id');
+                    const saveBtn = document.querySelector(`.btn-quick-save-donation[data-id="${prodId}"]`);
+                    if (saveBtn) saveBtn.click();
+                }
+            });
+        });
+
+        // Inline Quick-Save Shipping Fee (Sri Lanka LKR + International USD) in Products Catalog table
+        document.querySelectorAll('.btn-quick-save-shipping').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const prodId = btn.getAttribute('data-id');
+                const lkrInput = document.querySelector(`.quick-ship-lkr-input[data-id="${prodId}"]`);
+                const usdInput = document.querySelector(`.quick-ship-usd-input[data-id="${prodId}"]`);
+                if (!prodId || !lkrInput) return;
+                const rawLkr = parseFloat(lkrInput.value);
+                const rawUsd = usdInput ? parseFloat(usdInput.value) : parseFloat(lkrInput.getAttribute('data-intl'));
+                if (isNaN(rawLkr) || rawLkr < 0 || (usdInput && (isNaN(rawUsd) || rawUsd < 0))) {
+                    showToast('Invalid Shipping Fee', 'Please enter a valid non-negative shipping amount.', 'error');
+                    return;
+                }
+                const cleanLkr = Math.round(rawLkr);
+                const cleanUsd = (!isNaN(rawUsd) && rawUsd >= 0) ? rawUsd : 19.0;
+                if (window.TeaFactoryStore.updateProductShipping) {
+                    window.TeaFactoryStore.updateProductShipping(prodId, cleanUsd, cleanLkr);
+                } else {
+                    if (window.TeaFactoryStore.saveShippingConfig) window.TeaFactoryStore.saveShippingConfig(prodId, cleanUsd, cleanLkr);
+                    window.TeaFactoryStore.updateProduct(prodId, {
+                        shippingCharge: cleanUsd, shippingFee: cleanUsd, shipping_fee_usd: cleanUsd,
+                        shippingCharge_lkr: cleanLkr, shipping_lkr: cleanLkr
+                    });
+                }
+                showToast(
+                    'Shipping Updated',
+                    `Sri Lanka: ${cleanLkr > 0 ? `Rs ${cleanLkr.toLocaleString()} LKR` : 'Free'} • International: ${cleanUsd > 0 ? `$${cleanUsd.toFixed(2)} USD` : 'Free'}. Synced live across Shop Now & Checkout.`,
+                    'success'
+                );
+                renderTabContent('admin');
+            });
+        });
+        document.querySelectorAll('.quick-ship-lkr-input, .quick-ship-usd-input').forEach(inp => {
+            inp.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const prodId = inp.getAttribute('data-id');
+                    const saveBtn = document.querySelector(`.btn-quick-save-shipping[data-id="${prodId}"]`);
+                    if (saveBtn) saveBtn.click();
+                }
+            });
+        });
+
         // Edit Product click binding
         const editProdBtns = document.querySelectorAll('.btn-edit-prod');
         editProdBtns.forEach(btn => {
@@ -12095,8 +12342,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 const subcategory = btn.getAttribute('data-subcategory') || 'Hot Tea (Gongfu style)';
                 const price = btn.getAttribute('data-price');
                 const priceLkr = btn.getAttribute('data-price-lkr') || Math.round((parseFloat(price) || 0) * 305);
-                const shipping = btn.getAttribute('data-shipping') || '0';
-                const shippingLkr = btn.getAttribute('data-shipping-lkr') || Math.round((parseFloat(shipping) || 0) * 305);
+                const rawShippingAttr = btn.getAttribute('data-shipping');
+                const shipping = (rawShippingAttr !== null && rawShippingAttr !== '') ? rawShippingAttr : '0';
+                const rawShippingLkrAttr = btn.getAttribute('data-shipping-lkr');
+                const shippingLkr = (rawShippingLkrAttr !== null && rawShippingLkrAttr !== '') ? rawShippingLkrAttr : '500';
+                const donationPercent = btn.getAttribute('data-donation-percent') !== null ? btn.getAttribute('data-donation-percent') : '5';
+                const donationCause = btn.getAttribute('data-donation-cause') || 'Cancer Hospital, Sri Lanka';
                 const weight = btn.getAttribute('data-weight');
                 const symbol = btn.getAttribute('data-symbol');
                 const stock = btn.getAttribute('data-stock');
@@ -12154,17 +12405,24 @@ document.addEventListener('DOMContentLoaded', () => {
                 const pAmt = document.getElementById('prod-amount-input');
                 if (pAmt) pAmt.value = parseFloat(price).toFixed(2);
                 const pShipAmt = document.getElementById('prod-shipping-amount-input');
-                if (pShipAmt) pShipAmt.value = parseFloat(shipping) > 0 ? parseFloat(shipping).toFixed(2) : '';
+                if (pShipAmt) pShipAmt.value = parseFloat(shipping) > 0 ? parseFloat(shipping).toFixed(2) : '0';
                 const pShipLkrInput = document.getElementById('prod-shipping-lkr-input');
-                if (pShipLkrInput) pShipLkrInput.value = shippingLkr || '500';
+                if (pShipLkrInput) pShipLkrInput.value = shippingLkr !== '' ? shippingLkr : '500';
                 if (priceInput) priceInput.value = parseFloat(price).toFixed(2);
                 if (priceLkrInput) priceLkrInput.value = priceLkr;
-                if (shippingInput) shippingInput.value = parseFloat(shipping) > 0 ? parseFloat(shipping).toFixed(2) : '';
-                if (shippingLkrInput) shippingLkrInput.value = shippingLkr || '500';
+                if (shippingInput) shippingInput.value = parseFloat(shipping) > 0 ? parseFloat(shipping).toFixed(2) : '0';
+                if (shippingLkrInput) shippingLkrInput.value = shippingLkr !== '' ? shippingLkr : '500';
                 const pCounterpart = document.getElementById('prod-counterpart-price');
                 if (pCounterpart) pCounterpart.innerText = `≈ Rs ${parseInt(priceLkr).toLocaleString()} LKR`;
                 const sCounterpart = document.getElementById('prod-counterpart-shipping');
                 if (sCounterpart) sCounterpart.innerText = parseFloat(shipping) > 0 ? `Flat worldwide air courier fee for orders outside Sri Lanka ($${parseFloat(shipping).toFixed(2)} USD).` : 'Free / Complimentary International Shipping';
+                const pDonPctInput = document.getElementById('prod-donation-percent');
+                const pDonCauseInput = document.getElementById('prod-donation-cause');
+                const quickDonSaveBtn = document.getElementById('btn-composer-quick-save-donation');
+                if (pDonPctInput) pDonPctInput.value = donationPercent;
+                if (pDonCauseInput) pDonCauseInput.value = donationCause;
+                if (quickDonSaveBtn) quickDonSaveBtn.style.display = 'inline-flex';
+                if (pDonPctInput) pDonPctInput.dispatchEvent(new Event('input'));
                 if (weightInput) weightInput.value = weight;
                 if (symbolInput) symbolInput.value = symbol;
                 if (stockInput) stockInput.value = stock;
@@ -12268,6 +12526,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (pShipAmt) pShipAmt.value = '';
                 const pShipLkrInput = document.getElementById('prod-shipping-lkr-input');
                 if (pShipLkrInput) pShipLkrInput.value = '500';
+                const pDonPctReset = document.getElementById('prod-donation-percent');
+                if (pDonPctReset) pDonPctReset.value = '5';
+                const pDonCauseReset = document.getElementById('prod-donation-cause');
+                if (pDonCauseReset) pDonCauseReset.value = 'Cancer Hospital, Sri Lanka';
                 if (document.getElementById('prod-headline')) document.getElementById('prod-headline').value = '';
                 if (document.getElementById('prod-about')) document.getElementById('prod-about').value = '';
                 if (document.getElementById('prod-origin')) document.getElementById('prod-origin').value = '';
@@ -12314,7 +12576,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     title: 'Remove Product from Catalog',
                     subtitle: 'Products & Inventory Desk',
                     itemName: prodName,
-                    message: 'Are you sure you want to delete this product? It will be permanently removed from the active catalog and customer shopping bag.',
+                    message: 'Are you sure you want to delete this product? It will be permanently removed from the active catalog and customer shopping cart.',
                     confirmText: 'Delete Product',
                     onConfirm: () => {
                         window.TeaFactoryStore.deleteProduct(prodId);
@@ -12860,8 +13122,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 const transferLkr = parseFloat(tLkrIn?.value) || 7625;
                 const opDays = document.getElementById('tour-cfg-operating-days')?.value.trim() || 'Monday – Saturday';
                 const opHours = document.getElementById('tour-cfg-operating-hours')?.value.trim() || '9:00 AM – 5:00 PM';
-                const duration = document.getElementById('tour-cfg-duration')?.value.trim() || '~1.5 – 2.0 Hours';
+                const duration = document.getElementById('tour-cfg-duration')?.value.trim() || 'Approximately 1.5–2 Hours';
                 const maxCap = parseInt(document.getElementById('tour-cfg-max-capacity')?.value) || 10;
+                const highlandTerroir = document.getElementById('tour-cfg-terroir')?.value.trim() || '1,240m Elevation';
+                const locationSummary = document.getElementById('tour-cfg-location')?.value.trim() || 'Ettampitiya • Approx. 45-minute drive from Ella';
                 const bocAcc = document.getElementById('tour-cfg-boc-acc')?.value.trim() || '94945708';
                 const bocName = document.getElementById('tour-cfg-boc-name')?.value.trim() || 'P.G.P.B.S. Thilakarathna';
                 const bocBranch = document.getElementById('tour-cfg-boc-branch')?.value.trim() || 'Ettampitiya';
@@ -12882,6 +13146,8 @@ document.addEventListener('DOMContentLoaded', () => {
                         operatingHours: opHours,
                         sessionDuration: duration,
                         maxCapacity: maxCap,
+                        highlandTerroir: highlandTerroir,
+                        locationSummary: locationSummary,
                         bocAccount: bocAcc,
                         bocBeneficiary: bocName,
                         bocBranch: bocBranch,
@@ -12892,7 +13158,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     });
                 }
 
-                showToast("Tour Configuration Saved", "Tour experience rates, transport fees, and settlement settings updated successfully.", "success");
+                showToast("Tour Configuration Saved", "Tour Information Bar, experience rates, transport fees, and settlement settings updated live.", "success");
                 renderTabContent('admin');
             });
         }
@@ -15044,29 +15310,57 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
 
         // Dynamically build slides from store hero slides (or fallback to gallery)
         if (slidesWrapper && storeHeroSlides.length > 0) {
-            slidesWrapper.innerHTML = storeHeroSlides.map((slideObj, idx) => {
-                const isActive = idx === currentHeroIndex || (idx === 0 && currentHeroIndex >= storeHeroSlides.length);
+            const flagshipProd = (window.TeaFactoryStore && window.TeaFactoryStore.getProducts) ? window.TeaFactoryStore.getProducts()[0] : null;
+            const liveDonationPct = flagshipProd && flagshipProd.donationPercent !== undefined && flagshipProd.donationPercent !== null
+                ? Math.max(0, Math.min(100, Number(flagshipProd.donationPercent) || 0))
+                : 0;
+            const liveDonationCause = (flagshipProd && flagshipProd.donationCause) ? flagshipProd.donationCause : 'Cancer Hospital, Sri Lanka';
+            const liveDonationPctLabel = `${parseFloat(Number(liveDonationPct).toFixed(2))}%`;
+            const activeStoreSlides = storeHeroSlides.filter(s => !(s && s.id === 'slide_09' && liveDonationPct <= 0));
+
+            slidesWrapper.innerHTML = activeStoreSlides.map((slideObj, idx) => {
+                const isActive = idx === currentHeroIndex || (idx === 0 && currentHeroIndex >= activeStoreSlides.length);
                 const isHeritage = slideObj.isHeritage || idx === 0 || slideObj.id === 'slide_01';
+                const isDonationSlide = slideObj.id === 'slide_09';
                 const heritageClass = isHeritage ? ' hero-slide-heritage' : '';
                 const subtitle = slideObj.subtitle || (isHeritage ? 'ROCK ONE WILD TEA • A Family-Owned Ceylon Tea Estate' : 'Handcrafted Ceylon Tea Experience');
                 const title = slideObj.title || (isHeritage ? '<span class="hero-title-top">From Our Wild Forest</span><span class="hero-title-bottom">Tea Garden</span>' : 'Handcrafted Ceylon<br><span>Tea Experience</span>');
                 const titleClass = isHeritage ? 'hero-title hero-title-heritage' : 'hero-title';
-                const taglineHtml = slideObj.tagline ? `<div class="hero-tagline-italic">${slideObj.tagline}</div>` : (isHeritage ? `<div class="hero-tagline-italic">Our Family Story</div>` : '');
-                const description = slideObj.description || "Our story begins with a small family tea garden nestled beside the forests of Sri Lanka’s Uva region. Today, we continue our family tradition, personally caring for our tea and crafting every batch with passion.";
+                const dynamicTagline = isDonationSlide && liveDonationPct > 0
+                    ? `${liveDonationPctLabel} of Every Sale Donated to ${liveDonationCause}`
+                    : slideObj.tagline;
+                const taglineHtml = dynamicTagline ? `<div class="hero-tagline-italic">${dynamicTagline}</div>` : (isHeritage ? `<div class="hero-tagline-italic">Our Family Story</div>` : '');
+                const description = isDonationSlide && liveDonationPct > 0
+                    ? `With every pack of Rock One Wild Tea you enjoy, our family estate donates ${liveDonationPctLabel} of our sales proceeds directly to support ${liveDonationCause} — at no extra cost to you. Together, every handcrafted cup brings warmth and hope.`
+                    : (slideObj.description || "Our story begins with a small family tea garden nestled beside the forests of Sri Lanka’s Uva region. Today, we continue our family tradition, personally caring for our tea and crafting every batch with passion.");
                 const descClass = isHeritage ? 'hero-description hero-desc-left' : 'hero-description';
                 const primaryText = slideObj.ctaPrimaryText || (isHeritage ? 'Book Experience &rarr;' : 'Explore Tea Shop &rarr;');
                 const primaryTarget = slideObj.ctaPrimaryTarget || (isHeritage ? 'tours' : 'catalog');
                 const secondaryText = slideObj.ctaSecondaryText || 'Explore Tea Shop';
                 const secondaryTarget = slideObj.ctaSecondaryTarget || (primaryTarget === 'catalog' ? 'tours' : 'catalog');
                 const rawImg = slideObj.image || 'images/hero_slide_1.jpg';
-                const imgSrc = rawImg.startsWith('data:') ? rawImg : (rawImg.includes('?v=') ? rawImg : `${rawImg}?v=3.90.0`);
+                const imgSrc = rawImg.startsWith('data:')
+                    ? rawImg
+                    : encodeURI(rawImg.includes('?v=') ? rawImg : `${rawImg}?v=3.98.6`);
+                const pillIcon = isDonationSlide
+                    ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>'
+                    : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2C6.5 2 2 6.5 2 12c0 3.5 1.8 6.6 4.6 8.4C6.2 19 6 17.5 6 16c0-5 4-9 9-9 1.5 0 3 .2 4.4.6C17.6 3.8 14.5 2 12 2z"/></svg>';
+                const bottomBadgeHtml = isDonationSlide && liveDonationPct > 0
+                    ? `<span class="hero-stars">💛</span>
+                       <span class="hero-rating-num">${liveDonationPctLabel} Donated</span>
+                       <span class="hero-rating-sep">&bull;</span>
+                       <span class="hero-rating-text">${liveDonationCause}</span>`
+                    : `<span class="hero-stars">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
+                       <span class="hero-rating-num">100%</span>
+                       <span class="hero-rating-sep">&bull;</span>
+                       <span class="hero-rating-text">Single-Estate Pure Ceylon</span>`;
 
                 return `
                     <div class="hero-slide${isActive ? ' active' : ''}${heritageClass}" style="background-image: url('${imgSrc}');">
                         <div class="hero-slide-overlay"></div>
                         <div class="hero-slide-content">
                             <span class="hero-pill-badge">
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2C6.5 2 2 6.5 2 12c0 3.5 1.8 6.6 4.6 8.4C6.2 19 6 17.5 6 16c0-5 4-9 9-9 1.5 0 3 .2 4.4.6C17.6 3.8 14.5 2 12 2z"/></svg>
+                                ${pillIcon}
                                 <span>${subtitle}</span>
                             </span>
                             <h1 class="${titleClass}">${title}</h1>
@@ -15081,10 +15375,7 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                                 </button>
                             </div>
                             <div class="hero-rating-badge">
-                                <span class="hero-stars">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
-                                <span class="hero-rating-num">100%</span>
-                                <span class="hero-rating-sep">&bull;</span>
-                                <span class="hero-rating-text">Single-Estate Pure Ceylon</span>
+                                ${bottomBadgeHtml}
                             </div>
                         </div>
                     </div>
@@ -15498,15 +15789,54 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
             }
         });
 
+        // Live Estate Data Helpers (always synchronized with Admin Panel & Store)
+        function getLiveEstateSnapshot() {
+            const store = window.TeaFactoryStore;
+            const prods = (store && store.getProducts) ? (store.getProducts() || []) : [];
+            const prod = prods.find(p => p && (p.id === 'prod-rock-one-black-tea' || p.category === 'Black Tea')) || prods[0] || {};
+            const priceUsd = Number(prod.price) > 0 ? Number(prod.price) : 17.00;
+            const origPriceUsd = priceUsd > 17 ? Number((priceUsd * 1.15).toFixed(2)) : 20.00;
+            const rawDon = prod.donationPercent !== undefined && prod.donationPercent !== null ? Number(prod.donationPercent) : 5;
+            const donationPct = Number.isFinite(rawDon) ? Math.max(0, Math.min(100, rawDon)) : 5;
+            const donationPctDisplay = (Number.isInteger(donationPct) ? String(donationPct) : Number(donationPct.toFixed(2)).toString()) + '%';
+            const donationCause = (prod.donationCause || 'Cancer Hospital, Sri Lanka').trim();
+            const donationUsd = Number((priceUsd * (donationPct / 100)).toFixed(2));
+            const donationLkr = Math.round(donationUsd * 305);
+
+            const tourCfg = (store && store.getTourSettings) ? (store.getTourSettings() || {}) : {};
+            const tourOperatingDays = tourCfg.operatingDays || 'Monday – Saturday';
+            const tourMaxGuests = tourCfg.maxCapacity || 10;
+            const tourDuration = tourCfg.sessionDuration || 'Approximately 1.5–2 Hours';
+            const tourTerroir = tourCfg.highlandTerroir || '1,240m Elevation';
+            const tourLocationSummary = tourCfg.locationSummary || 'Ettampitiya • Approx. 45-minute drive from Ella';
+            const tourPriceUsd = Number(tourCfg.priceUsd || tourCfg.pricePerGuestUsd) > 0 ? Number(tourCfg.priceUsd || tourCfg.pricePerGuestUsd) : 4.75;
+            const tourPriceLkr = Number(tourCfg.priceLkr || tourCfg.pricePerGuestLkr) > 0 ? Number(tourCfg.priceLkr || tourCfg.pricePerGuestLkr) : 1450;
+
+            const blockedDemoAuthors = new Set(['sophia h.', 'lord julian sterling', 'elena rostova', 'kenji takahashi', 'eleanor vance']);
+            const allReviews = (store && store.getReviews) ? (store.getReviews() || []) : [];
+            const realReviews = allReviews.filter(r => r && !blockedDemoAuthors.has(String(r.author || r.name || '').trim().toLowerCase()));
+
+            return {
+                prodName: prod.name || 'Rock One Wild Tea – Premium Black Tea',
+                priceUsd, origPriceUsd, donationPct, donationPctDisplay, donationCause, donationUsd, donationLkr,
+                tourOperatingDays, tourMaxGuests, tourDuration, tourTerroir, tourLocationSummary, tourPriceUsd, tourPriceLkr,
+                realReviews
+            };
+        }
+
         // Render initial conversational welcome message
         function renderWelcomeMessage() {
             const cfg = getConfig();
             const currentLang = getActiveLang();
-            let welcomeGreeting = "Hello! I'm your Rock One Wild Tea Sanctuary assistant. I can help you check tour availability, explore our artisanal tea collection, or look up your orders and bookings. How can I help you today?";
+            let welcomeGreeting = "Hello! Welcome to **Rock One Wild Tea** — our two-acre, family-owned forest-edge tea estate in Ettampitiya, Sri Lanka (1,240m).\n\nI can help you with:\n• **Handcrafted Ceylon Black Tea** (50g Pack) & **Cancer Hospital Donation**\n• **Tea Experience & Factory Tours** (Monday – Saturday, max 10 guests)\n• **Know Before You Go** (clothing, climate, photography, parking)\n• **Factory & Tea Garden Locations** & directions from Ella\n• **2026 Estate Lookbook (PDF)**, shipping, and ordering\n\nWhat would you like to know today?";
             if (currentLang !== 'en' && cfg.greeting) {
                 welcomeGreeting = cfg.greeting;
             }
-            addBotMessage(welcomeGreeting);
+            addBotMessage(welcomeGreeting, [
+                { label: "Shop Black Tea", tab: "catalog" },
+                { label: "Tea Experience", tab: "tours" },
+                { label: "Estate Lookbook (PDF)", onclick: "if(window.appOpenLookbook){window.appOpenLookbook()}" }
+            ]);
         }
 
         // Render Interactive In-Chat FAQ Menu Card
@@ -15587,6 +15917,7 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
             
             let html = markdownText
                 .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                .replace(/~~(.*?)~~/g, '<del style="opacity:0.65;">$1</del>')
                 .replace(/\n/g, '<br>');
 
             if (actions && actions.length > 0) {
@@ -15731,165 +16062,148 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
             const topics = getTopics();
             const currentLang = getActiveLang();
             const lower = query.toLowerCase().trim();
+            const live = getLiveEstateSnapshot();
 
             // 1. Natural Language Greetings
-            if (/^(hi|hello|hey|greetings|good\s*(morning|afternoon|evening|day)|howdy|sup|hi\s*there|hello\s*there)$/i.test(lower) || /^(hi|hello|hey)\b/i.test(lower)) {
-                addBotMessage("Hello! How can I assist you today? Feel free to ask about our single-estate wild tea collection, estate factory tours, brewing recommendations, or international orders.");
+            if (/^(hi|hello|hey|greetings|good\s*(morning|afternoon|evening|day)|howdy|sup|hi\s*there|hello\s*there|ayubowan)$/i.test(lower) || /^(hi|hello|hey)\b/i.test(lower)) {
+                addBotMessage("Hello! Welcome to **Rock One Wild Tea** — our family-owned tea estate in Ettampitiya, Uva, Sri Lanka. Feel free to ask about our **Handcrafted Ceylon Black Tea**, **Tea Experience & Factory Tours**, **Cancer Hospital, Sri Lanka donation**, **Know Before You Go** tips, **directions from Ella**, or our **2026 Estate Lookbook**.");
                 return;
             }
 
-            // 1.5 Science & Biochemical Lab Certification (NSF & TRI Research)
-            if (/science|lab|laboratory|chemist|biochem|polyphenol|catechin|egcg|nsf|tri\b|wt26|test\s*(result|report)|health\s*benefit|antioxidant|proven/i.test(lower)) {
-                addBotMessage("Rock One Wild Tea (Cultivar **WT26**, Wellawela) has been scientifically validated in research published in the **Journal of the National Science Foundation (JNSF)** by the **Tea Research Institute of Sri Lanka (TRI)**:\n\n• **Total Polyphenols**: **216.79 mg/g** (higher than national average) — intense cellular antioxidant protection.\n• **Total Catechins**: **194.02 mg/g** — rich in bio-active EGCG and health-promoting flavanols.\n• **Fast Fermentation**: **37 minutes** — rapid enzymatic oxidation into golden theaflavins (TF).\n• **Elite Classification**: Categorized in **Cluster II** alongside Sri Lanka's greatest cultivars (DT1, PK2, N2).\n\nYou can explore our dedicated **Science & Lab screen** or download the complete 11-page research publication.", [
-                    { label: "🔬 View Science & Lab Screen", tab: "science" },
-                    { label: "📄 Download NSF Research PDF", href: "files/NSF_Biochem_tea.pdf" }
+            // 1.2 Charity / Cancer Hospital, Sri Lanka Donation Program (Dynamic from Admin Panel)
+            if (/cancer|hospital|donat|charity|giving|proceeds|cause|maharagama|apeksha|percent|%/.test(lower)) {
+                if (live.donationPct > 0) {
+                    addBotMessage(`**Giving Back to ${live.donationCause}:**\n\nWith every pack of **${live.prodName}** sold, our family estate currently donates **${live.donationPctDisplay}** of our sales proceeds directly to **${live.donationCause}** — at **no extra cost to you**.\n\n• **Current Contribution per 50g Pack**: **$${live.donationUsd.toFixed(2)} USD** (approx. **Rs ${live.donationLkr.toLocaleString()} LKR**)\n• **How it works**: The donation share is taken directly from our estate's sales proceeds and updates live whenever our estate updates the allocation.\n• **Why**: As a small Sri Lankan family tea garden, we believe every cup of tea should carry care for our community.`, [
+                        { label: "Shop & Support", tab: "catalog" },
+                        { label: "Ask on WhatsApp", href: "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20would%20like%20to%20know%20more%20about%20your%20Cancer%20Hospital%2C%20Sri%20Lanka%20donation%20initiative." }
+                    ]);
+                } else {
+                    addBotMessage(`Our family estate is deeply committed to supporting community welfare in Sri Lanka, including **${live.donationCause}**. Please reach out to us directly on WhatsApp for details on our current community initiatives.`, [
+                        { label: "Shop Now", tab: "catalog" },
+                        { label: "Chat on WhatsApp", href: "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20would%20like%20to%20inquire%20about%20your%20community%20support%20initiatives." }
+                    ]);
+                }
+                return;
+            }
+
+            // 1.4 Know Before You Go / Visitor Practical Info (Footwear, Weather, Photography/Drone, Parking, Advance Booking)
+            if (/know\s*before|what\s*to\s*(wear|bring|pack)|footwear|shoe|sneaker|cloth|jacket|sweater|weather|climate|mist|rain|cold|cool|photo|video|camera|drone|park|parking|advance\s*(book|reserv)/i.test(lower)) {
+                addBotMessage("**Know Before You Go — Practical Visitor Information:**\n\n• **01. Footwear & Clothing**: Comfortable walking shoes or sneakers are recommended for exploring our sloping tea garden and natural surroundings. Bring a light jacket or sweater for cool mornings and misty mountain weather.\n• **02. Weather & Highland Climate**: Situated at **1,240 metres above sea level** in Sri Lanka’s Uva Medium-Grown region, our estate enjoys refreshing mountain breezes and occasional morning mist.\n• **03. Photography & Nature**: Photography and videos are welcome throughout our tea garden and factory. **Drone photography requires prior approval** and must comply with applicable regulations.\n• **04. Location & Parking**: Gannilawaththa, Wellawela, Ettampitiya, Sri Lanka — approx. **45 mins from Ella**, **30 mins from Bandarawela**, and **35 mins from Badulla**. **Free on-site parking** is available.\n• **Advance Booking**: We welcome visitors by **advance reservation** — please book ahead or message us to arrange your preferred session.", [
+                    { label: "View Tea Experience", tab: "tours" },
+                    { label: "Reserve on WhatsApp", href: "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20would%20like%20to%20arrange%20an%20advance%20reservation%20for%20the%20Tea%20Experience." }
                 ]);
                 return;
             }
 
-            // 2. Specific Tea Varieties (Handled prior to general tea lists)
-            // Golden Ceylon Wild Flush
-            if (/golden(\s*ceylon)?(\s*wild)?\s*flush|gold\s*tip|golden\s*tea|honey\s*tea/i.test(lower)) {
-                addBotMessage("Our **Golden Ceylon Wild Flush** ($220 / 100g) is our crowning reserve. Hand-plucked by master pluckers at dawn, only the topmost tender tips are selected. It yields a luminous liquor with distinct notes of wild mountain honey, golden orchid, and dried apricot.\n\n• **Elevation**: 4,800 ft (Ettampitiya Monolith)\n• **Steeping**: 90°C – 95°C for 3–4 minutes\n• **Format**: 100g airtight collector caddy", [
-                    { label: "🛍️ View in Shop", tab: "catalog" },
-                    { label: "⚡ Order via WhatsApp", href: "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20would%20like%20to%20order%20the%20Golden%20Ceylon%20Wild%20Flush." }
+            // 1.5 Science & Lab Information
+            if (/science|lab|laboratory|chemist|biochem|polyphenol|catechin|egcg|nsf|wt26|test\s*(result|report)|health\s*benefit|antioxidant/i.test(lower)) {
+                addBotMessage("You can explore our **Science & Lab** section for Sri Lankan tea biochemistry benchmarks (polyphenols, catechins, and oxidation profiles) alongside our **Sri Lanka Tea Board** approved small-batch processing of our **TRI 2025** cultivar.", [
+                    { label: "View Science & Lab", tab: "science" },
+                    { label: "Explore Black Tea", tab: "catalog" }
                 ]);
                 return;
             }
 
-            // Silver Needle Reserve
-            if (/silver\s*needle|white\s*tea|silver\s*tip|white\s*bud/i.test(lower)) {
-                addBotMessage("Our **Silver Needle Reserve** ($145 / 100g) is harvested exclusively from velvety, unopened virgin buds dried under high-altitude morning sun. Extremely rich in polyphenols and delicate in flavour, it offers ethereal aromas of sweet mountain mist and wild jasmine blossoms.\n\n• **Elevation**: 4,800 ft High Slopes\n• **Steeping**: 75°C – 80°C for 2–3 minutes\n• **Format**: 100g airtight collector caddy", [
-                    { label: "🛍️ View in Shop", tab: "catalog" },
-                    { label: "⚡ Order via WhatsApp", href: "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20would%20like%20to%20order%20the%20Silver%20Needle%20Reserve." }
+            // 2. Rock One Wild Tea Product / Varieties / Price (Live Store Data)
+            if (/product|what\s*(tea|teas)|tea\s*(list|variet|item|collect|reserve|type)|show\s*(me\s*)?(tea|product)|need\s*to\s*know\s*tea|tell\s*me\s*about\s*(tea|product)|available\s*tea|catalogue|catalog|our\s*tea|loose\s*leaf|black\s*tea|tri\s*2025|price|cost|how\s*much|rate|rates|pricing|dollar|usd|\$|euro|lkr|^tea$|^teas$/i.test(lower)) {
+                const donationNote = live.donationPct > 0
+                    ? `\n• **Giving Back**: **${live.donationPctDisplay}** ($${live.donationUsd.toFixed(2)} / Rs ${live.donationLkr.toLocaleString()} LKR per pack) donated to **${live.donationCause}** at no extra cost.`
+                    : '';
+                addBotMessage(`Here is our handcrafted single-estate collection:\n\n• **${live.prodName}** — **$${live.priceUsd.toFixed(2)} USD** ~~$${live.origPriceUsd.toFixed(2)}~~ (15% OFF) | **50g Sealed Pack**\n• **Cultivar & Style**: **TRI 2025** • Orthodox Hand-Rolled Black Tea\n• **Origin**: Two-acre forest-edge tea garden, Uva Medium-Grown Region (**1,240m Above Sea Level**)\n• **Tasting Notes**: Smooth, naturally sweet cup with delicate floral notes, gentle honey-like aroma, and distinctive citrus character.${donationNote}\n• **Tea Experience Tour**: **$${live.tourPriceUsd.toFixed(2)} USD** (LKR ${live.tourPriceLkr.toLocaleString()}) per guest.`, [
+                    { label: "Shop Now", tab: "catalog" },
+                    { label: "Order via WhatsApp", href: "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20would%20like%20to%20order%20your%20Handcrafted%20Ceylon%20Black%20Tea%20(50g%20Pack)." }
                 ]);
                 return;
             }
 
-            // Wild Highland Emerald (Green)
-            if (/highland\s*emerald|emerald|green\s*tea/i.test(lower)) {
-                addBotMessage("Our **Wild Highland Emerald** ($95 / 100g) is an artisanal pan-fired whole-leaf green tea. Gently fired in micro-batch woks to halt oxidation, it preserves crisp alpine vegetal sweetness with roasted chestnut undertones.\n\n• **Elevation**: 4,800 ft High Slopes\n• **Steeping**: 75°C – 80°C for 2 minutes\n• **Format**: 100g airtight collector caddy", [
-                    { label: "🛍️ View in Shop", tab: "catalog" },
-                    { label: "⚡ Order via WhatsApp", href: "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20would%20like%20to%20order%20the%20Wild%20Highland%20Emerald." }
+            // 3. Tea Experience & Factory Tours (Live Admin-Synced Tour Settings)
+            if (/tour|visit|factory\s*tour|tasting|cupping|gongfu|slot|timing|hours|days|experience|plucking|walk|private\s*group|group\s*book|availability|booking|book\s*tour/i.test(lower)) {
+                addBotMessage(`**Handcrafted Tea Factory Tours & Sensory Tastings (Tea Experience):**\n\nWalk through our two-acre family-owned tea garden, discover the traditional art of handcrafted Ceylon Black Tea, and enjoy an intimate **Gongfu-style tea tasting** guided personally by our family.\n\n• **Operating Days**: ${live.tourOperatingDays}\n• **Intimate Access**: Maximum ${live.tourMaxGuests} Guests per session\n• **Duration**: ${live.tourDuration}\n• **Highland Terroir**: ${live.tourTerroir}\n• **Location**: ${live.tourLocationSummary}\n• **Experience Fee**: **$${live.tourPriceUsd.toFixed(2)} USD** (LKR ${live.tourPriceLkr.toLocaleString()}) per guest\n\n**Important Notes:**\n• Comfortable walking shoes recommended\n• Advance reservation required\n• Private group bookings available\n• Photography opportunities available (drones require prior approval)`, [
+                    { label: "Book Your Tea Experience", tab: "tours" },
+                    { label: "WhatsApp Booking", href: "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20would%20like%20to%20book%20a%20Tea%20Experience%20Tour%20with%20your%20family." }
                 ]);
                 return;
             }
 
-            // Artisanal BOP1 Black Tea
-            if (/bop|bop1|black\s*tea|pekoe|orthodox\s*black|orange\s*pekoe/i.test(lower)) {
-                addBotMessage("Our **Artisanal Broken Orange Pekoe (BOP1)** ($85 / 100g) is a full-bodied traditional orthodox black tea. Gently rolled on heritage brass tables and naturally oxidized in cool Uva mountain air, it yields a deep amber liquor with warm notes of wild honey, rich malt, and Ceylon mountain spice.\n\n• **Elevation**: 4,800 ft High Slopes\n• **Steeping**: 90°C – 95°C for 3–4 minutes\n• **Format**: 100g airtight collector caddy", [
-                    { label: "🛍️ View in Shop", tab: "catalog" },
-                    { label: "⚡ Order via WhatsApp", href: "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20would%20like%20to%20order%20the%20Artisanal%20BOP1%20Black%20Tea." }
+            // 4. Location, Separate Factory & Tea Garden Pins, and Directions from Ella
+            if (/where|location|address|map|direction|ettampitiya|wellawela|gannilawaththa|bandarawela|badulla|ella|how\s*to\s*(reach|get|find|go)|drive|road|route|garden\s*location|factory\s*location/i.test(lower)) {
+                addBotMessage("**Rock One Wild Tea — Two Separate Estate Locations:**\n\nPlease note that our **Family Factory** and our **Tea Garden** are at two separate nearby locations in Ettampitiya (our Tea Experience map shows both pins clearly):\n\n• **Pin 01 — Family Factory & Tasting Room**: **Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka**\n• **Pin 02 — Two-Acre Forest-Edge Tea Garden**: Wellawela Foothills, Ettampitiya 90140 (**1,240 Metres Above Sea Level**, Uva Medium-Grown Tea Region)\n\n**Driving Times & Directions from Ella:**\n• **From Ella**: Approx. **45-minute** scenic highland drive via Bandarawela / Ettampitiya Road\n• **From Bandarawela**: Approx. **30 minutes** | **From Badulla**: Approx. **35 minutes**\n• **On-site parking** is available for visitors.", [
+                    { label: "View Interactive Map", tab: "tours" },
+                    { label: "Get Directions on WhatsApp", href: "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20please%20share%20Google%20Maps%20directions%20to%20your%20Factory%20and%20Tea%20Garden." }
                 ]);
                 return;
             }
 
-            // 3. General Tea Products / Collection / "i need to know tea product"
-            if (/product|what\s*(tea|teas)|tea\s*(list|variet|item|collect|reserve|type)|show\s*(me\s*)?(tea|product)|need\s*to\s*know\s*tea|tell\s*me\s*about\s*(tea|product)|available\s*tea|catalogue|catalog|our\s*tea|loose\s*leaf|^tea$|^teas$/i.test(lower)) {
-                addBotMessage("We offer 100% handcrafted artisanal Ceylon tea harvested from our single estate in Ettampitiya:\n\n• **Golden Ceylon Wild Flush** ($220 / 100g) — Rare sun-warmed tender tips with notes of wild forest honey and sweet apricot.\n• **Silver Needle Reserve** ($145 / 100g) — Virgin white bud pluck, offering delicate jasmine aromas and sweet mountain mist.\n• **Wild Highland Emerald** ($95 / 100g) — Artisan pan-fired whole-leaf green tea with sweet alpine vegetal freshness.\n• **Artisanal Broken Orange Pekoe (BOP1)** ($85 / 100g) — Whole-leaf orthodox black tea with deep amber liquor, rich malt, and wild spice.\n\nAll teas are single-estate, hand-plucked, and 100% chemical-free.", [
-                    { label: "🛍️ Shop Now", tab: "catalog" },
-                    { label: "⚡ Quick Order on WhatsApp", href: "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20would%20like%20to%20order%20artisanal%20tea." }
-                ]);
-                return;
-            }
-
-            // 4. Factory Tours, Visits, Tastings & Availability
-            if (/tour|visit|factory\s*tour|tasting|cupping|slot|timing|hours|experience|plucking|walk|sanctuary|masterclass|availability|booking|book\s*tour/i.test(lower)) {
-                addBotMessage("We welcome guests for immersive private estate experiences at our mountain sanctuary in Ettampitiya:\n\n• **Sunrise Artisan Plucking Tour** ($50 / guest) — 7:00 AM – 10:30 AM. Pluck two leaves and a bud across misty slopes and visit the withering lofts.\n• **Full Factory & Orthodox Craft Masterclass** ($80 / guest) — 10:00 AM – 2:00 PM. Hands-on rolling, oxidation, and wood-fired drying with Master Bandara.\n• **Signature High-Mountain Tasting Flight** ($25 / guest) — 3:00 PM – 5:00 PM. Guided sensory cupping of 6 rare reserve flushes overlooking the valley.\n\nAll tours include complimentary fresh artisanal infusions and estate refreshments.", [
-                    { label: "🍵 Book Estate Tour", tab: "tours" },
-                    { label: "📱 Reserve via WhatsApp", href: "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20would%20like%20to%20check%20availability%20and%20book%20an%20estate%20tour." }
-                ]);
-                return;
-            }
-
-            // 5. Prices & Rates
-            if (/price|cost|how\s*much|rate|rates|pricing|dollar|usd|\$|euro|lkr/i.test(lower)) {
-                addBotMessage("Here are our current single-estate prices:\n\n• **Artisanal BOP1 Black**: **$85** / 100g\n• **Highland Emerald Green**: **$95** / 100g\n• **Silver Needle White**: **$145** / 100g\n• **Golden Ceylon Wild Flush**: **$220** / 100g\n• **Estate Tours & Tastings**: **$25 – $80** per guest\n• **Teakwood Collector Chests**: Custom quotations available\n\nComplimentary worldwide express shipping (DHL/FedEx) is provided on all tea orders of $150 or more.", [
-                    { label: "🛍️ Shop Now", tab: "catalog" },
-                    { label: "⚡ Quick Order on WhatsApp", href: "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20would%20like%20to%20inquire%20about%20prices%20and%20orders." }
-                ]);
-                return;
-            }
-
-            // 6. Location, Address & Directions
-            if (/where|location|address|map|direction|ettampitiya|bandarawela|ella|how\s*to\s*(reach|get|find|go)|drive|road|route/i.test(lower)) {
-                addBotMessage("**Rock One Wild Tea Estate & Family Factory** is located at:\n📍 **Gannilawaththa, Wellawela, Ettampitiya 90140, Badulla District, Sri Lanka**\n\nPerched at 4,800 ft elevation in the Uva mountain range, we are approximately 35 minutes scenic drive from Bandarawela and Ella. Estate visits and tastings are open daily by reservation.", [
-                    { label: "🚗 Get Directions on WhatsApp", href: "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20please%20send%20directions%20to%20the%20estate." }
-                ]);
-                return;
-            }
-
-            // 7. Shipping, Delivery & International Transit
-            if (/ship|deliver|international|courier|dhl|fedex|airtight|freight|how\s*long|arrival|transit|uk|usa|united\s*states|canada|australia|germany|france|europe|uae|dubai|japan/i.test(lower)) {
-                addBotMessage("We deliver fresh single-estate harvests directly to connoisseurs across 50+ countries worldwide:\n\n• **Express Couriers**: Dispatched via **DHL Express & FedEx International Priority** (3–6 business days).\n• **Freshness Sealed**: Packed in nitrogen-flushed, airtight UV-barrier metal caddies sealed at the estate.\n• **Complimentary Shipping**: Free international express shipping on orders of $150 or more.\n• **Live Tracking**: Tracking number provided via SMS, WhatsApp & email upon dispatch.", [
-                    { label: "🛍️ Shop Now", tab: "catalog" },
-                    { label: "📦 Inquire on WhatsApp", href: "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20have%20a%20question%20about%20international%20shipping." }
-                ]);
-                return;
-            }
-
-            // 8. Brewing & Steeping Ritual
-            if (/brew|steep|how\s*to\s*(make|prepare|brew)|temp|temperature|water|ratio|infus/i.test(lower)) {
-                addBotMessage("Master Sommelier Steeping Ritual:\n\n• **Water**: Fresh mountain spring water or soft filtered water.\n• **White & Green Teas** (Silver Needle, Emerald Green): 75°C – 80°C (167°F – 176°F), steep for 2 to 3 minutes.\n• **Black & Golden Flush**: 90°C – 95°C (194°F – 203°F), steep for 3 to 4 minutes.\n• **Ratio**: 2.5g whole leaf per 200ml (7 oz) water.\n• **Re-steeping**: Our whole wild leaves can be infused up to 3 times, revealing different aroma layers each steep.", [
-                    { label: "⏳ Live Brewing Timer", tab: "brewing" }
-                ]);
-                return;
-            }
-
-            // 9. How to Order, Cart, Quick Order & Payment
-            if (/how\s*to\s*order|how\s*to\s*buy|buy|order|purchase|cart|bag|pay|payment|card|credit|bank|transfer|paypal|checkout/i.test(lower)) {
-                addBotMessage("You can easily place an order in two convenient ways:\n\n1. **Online via Shop Now**: Browse our collection, click **Quick Order** or **Add to Bag**, and complete checkout securely with PayPal, Credit/Debit Card, or Bank Wire.\n2. **Direct WhatsApp Concierge**: Message our estate desk at **+94 77 320 9950** for customized invoices, corporate gifting, or special harvest reserves.", [
-                    { label: "🛍️ Go to Shop Now", tab: "catalog" },
-                    { label: "⚡ WhatsApp Order Desk", href: "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20would%20like%20to%20place%20an%20order." }
-                ]);
-                return;
-            }
-
-            // 10. Heritage, Founder & Story
-            if (/who|story|bandara|history|about|founder|family|heritage|origin|wild\s*tea|pesticide|organic/i.test(lower)) {
-                addBotMessage("**Rock One Wild Tea Sanctuary** is a small-batch family tea garden founded by **Master Bandara**. Our wild tea trees grow naturally around a towering granite monolith in Ettampitiya at 4,800 ft. We harvest without synthetic agrochemicals and craft every leaf using ancestral orthodox methods to preserve the authentic terroir of Ceylon.", [
-                    { label: "📖 View Estate Story", tab: "home" }
-                ]);
-                return;
-            }
-
-            // 11. Lookbook / Technical Dossier (PDF)
-            if (/lookbook|brochure|pdf|dossier|wholesale|b2b|export|bulk/i.test(lower)) {
-                addBotMessage("You can view and download our complete **2026 Estate Lookbook & Wholesale Technical Dossier (PDF)** right now, featuring terroir profiles, harvest grade matrices, bespoke gift chest customization, and international freight certifications.", [
+            // 5. Lookbook / Export Specification (PDF) — Updated Authentic Specification
+            if (/lookbook|brochure|pdf|dossier|wholesale|b2b|export|bulk|specification/i.test(lower)) {
+                addBotMessage("**ROCK ONE WILD TEA — 2026 Artisanal Tea Collection (Estate Lookbook & Export Specification):**\n\nOur updated Estate Lookbook reflects our authentic **two-acre, family-owned forest-edge tea garden** operated by two family members at **1,240 Metres Above Sea Level** in Sri Lanka’s **Uva Medium-Grown Tea Region**.\n\nYou can view or print/save the Lookbook as a PDF directly from here or beneath the product card on the **Shop Now** screen.", [
                     { label: "Open Estate Lookbook (PDF)", onclick: "if(window.appOpenLookbook){window.appOpenLookbook()}" },
-                    { label: "WhatsApp Trade Desk", href: "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%20Estate%2C%20I%20would%20like%20to%20receive%20the%202026%20B2B%20Wholesale%20Lookbook%20and%20Price%20List." }
+                    { label: "WhatsApp Export Inquiry", href: "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20am%20reviewing%20your%202026%20Artisanal%20Tea%20Collection%20Estate%20Lookbook%20and%20would%20like%20to%20connect." }
                 ]);
                 return;
             }
 
-            // 12. Gift Boxes / Teakwood Chests
-            if (/gift|box|chest|wooden|wood|teak|present|hamper/i.test(lower)) {
-                addBotMessage("Our limited-edition **Collector Teakwood Gift Chests (Series 01–10)** are individually hand-carved by local artisans from aged Ceylon teakwood and sealed with molten wax. Each chest houses 100g of rare Golden Tips or Silver Needle wild tea.", [
-                    { label: "🎁 View Gift Catalog", tab: "gifts" },
-                    { label: "📱 Inquire on WhatsApp", href: "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20would%20like%20to%20inquire%20about%20teakwood%20gift%20chests." }
+            // 6. Shipping, Delivery & International Dispatch
+            if (/ship|deliver|international|courier|dhl|fedex|ems|post|freight|how\s*long|arrival|transit|uk|usa|united\s*states|canada|australia|germany|france|europe|uae|dubai|japan/i.test(lower)) {
+                addBotMessage("**Shipping & Fresh Dispatch from Ettampitiya:**\n\n• **Sri Lanka Islandwide**: **Rs 500 LKR** via **SL Post EMS** (fast domestic delivery).\n• **International Delivery**: **Worldwide Express ($19.00 USD)** / International Priority Air, freshly packed and sealed at our family estate in Ettampitiya.\n• **Direct Support**: Need bulk or custom shipping? Message us directly on WhatsApp.", [
+                    { label: "Shop Now", tab: "catalog" },
+                    { label: "Shipping Help on WhatsApp", href: "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20have%20a%20question%20about%20shipping." }
                 ]);
                 return;
             }
 
-            // 13. Contact, Phone & WhatsApp
-            if (/contact|phone|call|whatsapp|email|support|help|number|manager|talk|speak|concierge/i.test(lower)) {
-                addBotMessage("Our estate concierge is ready to assist you directly:\n\n• **Phone & WhatsApp**: [+94 77 320 9950](https://wa.me/94773209950)\n• **Location**: Gannilawaththa, Wellawela, Ettampitiya, Sri Lanka\n• **Operating Hours**: 8:00 AM – 6:30 PM (IST) Daily\n\nTap below to chat instantly with our concierge on WhatsApp!", [
-                    { label: "📱 Chat on WhatsApp", href: "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20need%20assistance." },
-                    { label: "🛍️ Browse Shop", tab: "catalog" }
+            // 7. Brewing & Steeping Guide
+            if (/brew|steep|how\s*to\s*(make|prepare|brew)|temp|temperature|water|ratio|infus/i.test(lower)) {
+                addBotMessage("**Brewing Guide — Rock One Wild Tea (Handcrafted Ceylon Black Tea):**\n\n• **Water Temperature**: **95°C – 100°C** fresh spring or filtered water\n• **Steeping Time**: **3 – 4 minutes** for a smooth, aromatic Western brew (or shorter multiple infusions for **Gongfu-style brewing**)\n• **Leaf Ratio**: Approx. **2.5g** whole hand-rolled leaf per **200ml** water\n• **Cup Profile**: Smooth, naturally sweet with delicate floral notes, gentle honey aroma, and a subtle Uva citrus finish.", [
+                    { label: "View Brewing Tab in Shop", tab: "catalog" },
+                    { label: "Book Gongfu Tasting", tab: "tours" }
                 ]);
                 return;
             }
 
-            // 14. Reviews & Ratings
-            if (/review|rating|feedback|star|opinion|experience|testimoni/i.test(lower)) {
-                addBotMessage("Our single-estate harvests maintain an average **5.0 / 5.0 rating (★★★★★)** from tea connoisseurs and visitors worldwide. Guests consistently commend the natural floral complexity of our wild leaves and the warm hospitality of our estate masterclass.", [
-                    { label: "🛍️ Shop Now", tab: "catalog" },
-                    { label: "🍵 Estate Tours", tab: "tours" }
+            // 8. How to Order, Shopping Cart & Payment
+            if (/how\s*to\s*order|how\s*to\s*buy|buy|order|purchase|cart|bag|pay|payment|card|credit|bank|transfer|paypal|checkout/i.test(lower)) {
+                addBotMessage("**How to Order Rock One Wild Tea:**\n\n1. **Online via Shop Now & Shopping Cart**: Select your quantity on the **Shop Now** screen, click **Add to Cart** or **Buy Now**, and review everything inside your **Shopping Cart**.\n2. **Direct WhatsApp Order**: Message our family directly at **+94 77 320 9950** for personal assistance, private group Tea Experiences, or export inquiries.\n\nWe accept **Direct Bank Transfers / Deposit Slip Verification** and **PayPal** checkout.", [
+                    { label: "Go to Shop Now", tab: "catalog" },
+                    { label: "Order on WhatsApp", href: "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20would%20like%20to%20place%20an%20order." }
                 ]);
                 return;
             }
 
-            // 15. Multilingual Matcher for Non-English
+            // 9. Family Story, Identity & Certifications
+            if (/who|story|history|about|founder|family|heritage|origin|wild\s*tea|two\s*acre|acre|tea\s*board|certif/i.test(lower)) {
+                addBotMessage("**About Rock One Wild Tea:**\n\n**Rock One Wild Tea** is a small, **two-acre family-owned forest-edge tea garden** operated personally by **two family members** in **Gannilawaththa, Wellawela, Ettampitiya** (**1,240 Metres Above Sea Level**, Uva Medium-Grown Tea Region, Sri Lanka).\n\nEvery step — from tending our tea plants beside the natural forest to hand-rolling small batches of **TRI 2025** Ceylon Black Tea — is done by hand with care. **Rock One Wild Tea (Pvt) Ltd** is officially approved and certified by the **Sri Lanka Tea Board**.", [
+                    { label: "Read About Us", tab: "about" },
+                    { label: "Open Estate Lookbook", onclick: "if(window.appOpenLookbook){window.appOpenLookbook()}" }
+                ]);
+                return;
+            }
+
+            // 10. Contact, Phone & WhatsApp
+            if (/contact|phone|call|whatsapp|email|support|help|number|talk|speak|concierge/i.test(lower)) {
+                addBotMessage("**Contact Our Family Estate Directly:**\n\n• **Voice Call**: **+94 76 789 7817**\n• **WhatsApp Booking & Orders**: **+94 77 320 9950**\n• **Email**: **rockonewild@gmail.com**\n• **Address**: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka\n• **Tour Operating Days**: **Monday – Saturday** (by advance reservation)", [
+                    { label: "Call +94 76 789 7817", href: "tel:+94767897817" },
+                    { label: "Chat on WhatsApp", href: "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20would%20like%20to%20get%20in%20touch." }
+                ]);
+                return;
+            }
+
+            // 11. Authentic Guest Reviews (No Fake Stars / Live Store Sync)
+            if (/review|rating|feedback|star|opinion|testimoni/i.test(lower)) {
+                if (live.realReviews.length > 0) {
+                    const avg = (live.realReviews.reduce((s, r) => s + (Number(r.rating) || 5), 0) / live.realReviews.length).toFixed(1);
+                    addBotMessage(`We currently have **${live.realReviews.length}** authentic guest review${live.realReviews.length === 1 ? '' : 's'} with an average rating of **${avg} / 5.0**. We only publish genuine feedback from real visitors and tea drinkers — feel free to share your own experience after visiting our estate!`, [
+                        { label: "View Guest Reviews", tab: "tours" }
+                    ]);
+                } else {
+                    addBotMessage("**Authentic Guest Reviews:**\n\nWe do **not** display placeholder or dummy ratings. We only publish genuine feedback collected from real visitors who have walked our tea garden and shared a cup with our family. If you have visited us or tasted our tea, we warmly invite you to be among the first guests to share your honest review!", [
+                        { label: "Share Your Visit Experience", tab: "tours" }
+                    ]);
+                }
+                return;
+            }
+
+            // 12. Multilingual Matcher for Non-English
             if (currentLang !== 'en') {
                 const topicIdx = window.TeaFactoryI18n ? window.TeaFactoryI18n.matchChatbotTopicIndex(query) : -1;
                 if (topicIdx >= 0 && topics[topicIdx]) {
@@ -15898,11 +16212,11 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                 }
             }
 
-            // 16. Helpful Conversational Fallback
-            addBotMessage("Thank you for your question! I'm here to assist you with everything regarding **Rock One Wild Tea Sanctuary**.\n\nYou can ask me anything about:\n• Our 4 single-estate **tea varieties & pricing**\n• **Factory tour packages** & tasting flights\n• **International express delivery** (DHL / FedEx)\n• **Brewing guides** & steeping temperatures\n• **Estate location** & driving directions\n• **Placing an order** or custom gift chests\n\nHow may I help you today?", [
-                { label: "🛍️ Shop Now", tab: "catalog" },
-                { label: "🍵 Estate Tours", tab: "tours" },
-                { label: "📱 WhatsApp Concierge", href: "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20have%20an%20inquiry%3A%20" + encodeURIComponent(query) }
+            // 13. Helpful Conversational Fallback
+            addBotMessage("Thank you for reaching out to **Rock One Wild Tea**! I can help you with:\n\n• **Handcrafted Ceylon Black Tea** (50g pack, TRI 2025, pricing & brewing)\n• **Cancer Hospital, Sri Lanka Donation** details\n• **Tea Experience & Factory Tours** (Mon–Sat, max 10 guests, Gongfu tasting)\n• **Know Before You Go** (footwear, weather, photography, drones & parking)\n• **Factory & Tea Garden Locations** + directions from Ella\n• **2026 Estate Lookbook (PDF)** & direct WhatsApp booking\n\nHow may I help you today?", [
+                { label: "Shop Now", tab: "catalog" },
+                { label: "Tea Experience", tab: "tours" },
+                { label: "Chat on WhatsApp", href: "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20have%20an%20inquiry%3A%20" + encodeURIComponent(query) }
             ]);
         }
 
@@ -16070,7 +16384,7 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
             const result = window.TeaFactoryStore.addToCart(product, 1);
             if (result.success) {
                 updateCartBadges();
-                showToast(`Added 1x ${product.name} to Reserve Bag.`, "success");
+                showToast(`Added 1x ${product.name} to Cart.`, "success");
                 
                 // If clicked inside Connoisseur modal, close it cleanly
                 const modal = addBtn.closest('.connoisseur-modal-overlay');
@@ -16173,7 +16487,7 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                     const key = btn.getAttribute('data-cart-key');
                     window.TeaFactoryStore.removeFromCart(key);
                     updateCartBadges();
-                    showToast("Item removed from reserve bag.", "info");
+                    showToast("Item removed from cart.", "info");
                     window.UIComponents.renderCartDrawer('cart-drawer-body');
                     bindCartDrawerEvents();
                 };
@@ -16184,15 +16498,15 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
             if (clearBtn) {
                 clearBtn.onclick = () => {
                     showDeleteConfirmModal({
-                        title: 'Empty Reserve Bag',
-                        subtitle: 'Shopping Bag',
+                        title: 'Empty Shopping Cart',
+                        subtitle: 'Shopping Cart',
                         itemName: 'All Selected Teas & Gift Boxes',
-                        message: 'Are you sure you want to empty your entire reserve bag? All added products will be cleared.',
-                        confirmText: 'Empty Bag',
+                        message: 'Are you sure you want to empty your entire shopping cart? All added products will be cleared.',
+                        confirmText: 'Empty Cart',
                         onConfirm: () => {
                             window.TeaFactoryStore.clearCart();
                             updateCartBadges();
-                            showToast("Reserve bag emptied.", "info");
+                            showToast("Shopping cart emptied.", "info");
                             window.UIComponents.renderCartDrawer('cart-drawer-body');
                         }
                     });
@@ -16226,13 +16540,25 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                 const currInfo = window.getCountryCurrency ? window.getCountryCurrency(country) : (isSriLanka ? { code: 'LKR', symbol: 'Rs ', rate: 305, decimals: 0 } : { code: 'USD', symbol: '$', rate: 1.0, decimals: 2 });
                 
                 const subtotalUSD = window.TeaFactoryStore.getCartSubtotal();
-                const shippingUSD = window.TeaFactoryStore.getCartShippingTotal ? window.TeaFactoryStore.getCartShippingTotal(country) : 0;
-                const grandTotalUSD = window.TeaFactoryStore.getCartGrandTotal ? window.TeaFactoryStore.getCartGrandTotal(country) : (subtotalUSD + shippingUSD);
+                const shippingInfo = window.TeaFactoryStore.getCartShippingInfo
+                    ? window.TeaFactoryStore.getCartShippingInfo(country)
+                    : (() => {
+                        const usd = window.TeaFactoryStore.getCartShippingTotal ? window.TeaFactoryStore.getCartShippingTotal(country) : 0;
+                        return { isDomestic: isSriLanka, lkr: Math.round(usd * 305), usd };
+                    })();
+                const shippingUSD = shippingInfo.usd;
+                const grandTotalUSD = subtotalUSD + shippingUSD;
+                const grandTotalLKR = isSriLanka
+                    ? (Math.round(subtotalUSD * 305) + shippingInfo.lkr)
+                    : Math.round(grandTotalUSD * 305);
                 
                 const formattedSubtotal = window.formatAmountInCurrency ? window.formatAmountInCurrency(subtotalUSD, currInfo) : `$${subtotalUSD.toFixed(2)}`;
-                const formattedShipping = shippingUSD > 0 ? (window.formatAmountInCurrency ? window.formatAmountInCurrency(shippingUSD, currInfo) : `$${shippingUSD.toFixed(2)}`) : 'Complimentary';
-                const formattedGrandTotal = window.formatAmountInCurrency ? window.formatAmountInCurrency(grandTotalUSD, currInfo) : `$${grandTotalUSD.toFixed(2)}`;
-                const grandTotalLKR = Math.round(grandTotalUSD * 305);
+                const formattedShipping = isSriLanka
+                    ? (shippingInfo.lkr > 0 ? `Rs ${shippingInfo.lkr.toLocaleString()} LKR` : 'Complimentary')
+                    : (shippingUSD > 0 ? (window.formatAmountInCurrency ? window.formatAmountInCurrency(shippingUSD, currInfo) : `$${shippingUSD.toFixed(2)}`) : 'Complimentary');
+                const formattedGrandTotal = isSriLanka
+                    ? `Rs ${grandTotalLKR.toLocaleString()} LKR`
+                    : (window.formatAmountInCurrency ? window.formatAmountInCurrency(grandTotalUSD, currInfo) : `$${grandTotalUSD.toFixed(2)}`);
 
                 // 1. Update all cart item rows to the selected currency
                 body.querySelectorAll('.cart-item-row').forEach(row => {
@@ -16256,7 +16582,7 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                 const shippingEl = document.getElementById('cart-summary-shipping');
                 if (shippingEl) {
                     shippingEl.textContent = formattedShipping;
-                    shippingEl.style.color = shippingUSD > 0 ? '#86efac' : 'var(--color-gold)';
+                    shippingEl.style.color = shippingUSD > 0 ? '#15803d' : 'var(--color-gold)';
                 }
                 const shippingLabelEl = document.getElementById('cart-summary-shipping-label');
                 if (shippingLabelEl) {
@@ -16265,6 +16591,10 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                 const totalEl = document.getElementById('cart-summary-total');
                 if (totalEl) {
                     totalEl.textContent = formattedGrandTotal;
+                }
+                const lkrApproxEl = document.getElementById('cart-lkr-approx');
+                if (lkrApproxEl) {
+                    lkrApproxEl.textContent = `(≈ Rs ${grandTotalLKR.toLocaleString()} LKR)`;
                 }
                 const totalTitleEl = document.getElementById('cart-summary-total-title');
                 if (totalTitleEl) {
@@ -16283,16 +16613,18 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                 const emsPricePill = document.getElementById('cart-shipping-ems-price-pill');
                 if (emsPricePill) {
                     emsPricePill.textContent = formattedShipping;
+                    emsPricePill.style.color = shippingUSD > 0 ? '#15803d' : 'var(--color-gold)';
                 }
                 const codPricePill = document.getElementById('cart-shipping-cod-price-pill');
                 if (codPricePill) {
                     codPricePill.textContent = formattedShipping;
+                    codPricePill.style.color = shippingUSD > 0 ? '#15803d' : 'var(--color-gold)';
                 }
                 const rateNote = document.getElementById('cart-shipping-rate-note');
                 if (rateNote) {
                     rateNote.textContent = isSriLanka 
-                        ? 'Rs 650 LKR (Complimentary over $80)' 
-                        : (window.formatAmountInCurrency ? window.formatAmountInCurrency(15, currInfo) : '$15.00') + ' International EMS (Complimentary over $150)';
+                        ? `${shippingInfo.lkr > 0 ? `Rs ${shippingInfo.lkr.toLocaleString()} LKR` : 'Free'} SL Post EMS Domestic Courier` 
+                        : (shippingUSD > 0 ? `${formattedShipping} International EMS Priority Air` : 'Complimentary International EMS Priority Air');
                 }
 
                 // 3. Update COD Panel (Sri Lanka Only)
@@ -16514,7 +16846,11 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                             <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.5rem; margin-bottom: 0.5rem;">
                                 <span style="font-size: 0.8rem; color: var(--color-text-muted);">Courier Method</span>
                                 <span style="color: #86efac; font-size: 0.82rem; font-weight: 600;">
-                                    ${order.shippingMethod === 'cod' ? 'SL Post EMS (Cash on Delivery • Rs 500 LKR)' : (order.country === 'Sri Lanka' ? 'SL Post EMS Express (Local • Rs 500 LKR)' : 'SL Post EMS International Priority Air')}
+                                    ${order.shippingMethod === 'cod'
+                                        ? `SL Post EMS (Cash on Delivery &bull; ${order.formattedShipping || (order.shippingFee > 0 ? `Rs ${Math.round((order.shippingFee || 0) * 305).toLocaleString()} LKR` : 'Free')})`
+                                        : (order.country === 'Sri Lanka'
+                                            ? `SL Post EMS Express (Local &bull; ${order.formattedShipping || (order.shippingFee > 0 ? `Rs ${Math.round((order.shippingFee || 0) * 305).toLocaleString()} LKR` : 'Free')})`
+                                            : 'SL Post EMS International Priority Air')}
                                 </span>
                             </div>
                             <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.5rem; margin-bottom: 0.5rem;">
@@ -16580,7 +16916,7 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                         orderId: `CART-${Date.now()}`,
                         amount: cartTotal,
                         currency: 'USD',
-                        description: `Reserve Bag Allocation (${cartItems.length} items)`,
+                        description: `Shopping Cart Order (${cartItems.length} items)`,
                         items: cartItems.map(i => ({ name: i.name, quantity: i.quantity, price: i.price })),
                         onValidate: () => {
                             const firstName = document.getElementById('cart-cust-firstname')?.value?.trim();
@@ -16824,9 +17160,14 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                     const fullAddress = [suite, street, city, region, postal, country].filter(Boolean).join(', ');
                     const currInfo = window.getCountryCurrency ? window.getCountryCurrency(country) : (country === 'Sri Lanka' ? { code: 'LKR', rate: 305 } : { code: 'USD', rate: 1.0 });
                     const subtotalUSD = window.TeaFactoryStore.getCartSubtotal();
-                    const shippingUSD = window.TeaFactoryStore.getCartShippingTotal ? window.TeaFactoryStore.getCartShippingTotal() : 0;
+                    const shipInfo = window.TeaFactoryStore.getCartShippingInfo
+                        ? window.TeaFactoryStore.getCartShippingInfo(country)
+                        : { isDomestic: country === 'Sri Lanka', lkr: 0, usd: window.TeaFactoryStore.getCartShippingTotal ? window.TeaFactoryStore.getCartShippingTotal(country) : 0 };
+                    const shippingUSD = shipInfo.usd;
                     const grandTotalUSD = subtotalUSD + shippingUSD;
-                    const convertedTotal = Math.round(grandTotalUSD * currInfo.rate * 100) / 100;
+                    const convertedTotal = country === 'Sri Lanka'
+                        ? (Math.round(subtotalUSD * 305) + shipInfo.lkr)
+                        : Math.round(grandTotalUSD * currInfo.rate * 100) / 100;
 
                     const custData = {
                         firstName,
@@ -16980,7 +17321,7 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                             window.UIComponents.renderCartDrawer('cart-drawer-body');
                             bindCartDrawerEvents();
                         }
-                        showToast("Voucher Removed", "Promotional voucher removed from reserve bag.", "info");
+                        showToast("Voucher Removed", "Promotional voucher removed from cart.", "info");
                         return;
                     }
                     const val = cartPromoInput.value.trim();

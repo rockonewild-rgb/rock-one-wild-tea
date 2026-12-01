@@ -487,6 +487,19 @@ const DEFAULT_HERO_SLIDES = [
         ctaPrimaryTarget: "catalog",
         ctaSecondaryText: "Visit Our Estate",
         ctaSecondaryTarget: "tours"
+    },
+    {
+        id: "slide_09",
+        image: "images/hero_slide_9.jpg?v=3.98.6",
+        subtitle: "ROCK ONE WILD TEA • GIVING BACK TO SRI LANKA",
+        title: "Every Cup Supports<br><span>Cancer Care in Sri Lanka</span>",
+        tagline: "Supporting Cancer Hospital, Sri Lanka with Every Sale",
+        description: "With every pack of Rock One Wild Tea you enjoy, our family estate donates a dedicated share of our sales proceeds directly to support Cancer Hospital, Sri Lanka — at no extra cost to you. Together, every handcrafted cup brings warmth and hope.",
+        enabled: true,
+        ctaPrimaryText: "Shop &amp; Support &rarr;",
+        ctaPrimaryTarget: "catalog",
+        ctaSecondaryText: "Our Story",
+        ctaSecondaryTarget: "about"
     }
 ];
 
@@ -500,7 +513,9 @@ const DEFAULT_TOUR_SETTINGS = {
     maxCapacity: 10,
     operatingDays: "Monday – Saturday",
     operatingHours: "9:00 AM – 5:00 PM",
-    sessionDuration: "~1.5 – 2.0 Hours",
+    sessionDuration: "Approximately 1.5–2 Hours",
+    highlandTerroir: "1,240m Elevation",
+    locationSummary: "Ettampitiya • Approx. 45-minute drive from Ella",
     bocAccount: "94945708",
     bocBeneficiary: "P.G.P.B.S. Thilakarathna",
     bocBranch: "Ettampitiya",
@@ -580,34 +595,143 @@ if (typeof window !== 'undefined') {
         subtotalUSD = Number(subtotalUSD || 0);
 
         if (isDomestic) {
-            // Domestic Sri Lanka Local Delivery: 500 LKR (~$1.64 USD)
-            const lkrFee = Number(itemDefinedShippingLkr !== null && itemDefinedShippingLkr !== undefined ? itemDefinedShippingLkr : 500) || 500;
-            return Number((lkrFee / 305).toFixed(2));
+            // Domestic Sri Lanka Local Delivery (LKR -> USD exact ratio)
+            const hasCustomLkr = itemDefinedShippingLkr !== null && itemDefinedShippingLkr !== undefined && itemDefinedShippingLkr !== '' && !isNaN(Number(itemDefinedShippingLkr));
+            const lkrFee = hasCustomLkr ? Math.max(0, Number(itemDefinedShippingLkr)) : 500;
+            return Number((lkrFee / 305).toFixed(4));
         } else {
             // International SL Post EMS Priority Air Courier
-            if (itemDefinedShipping !== null && itemDefinedShipping !== undefined && Number(itemDefinedShipping) > 0) {
-                return Number(itemDefinedShipping);
+            if (itemDefinedShipping !== null && itemDefinedShipping !== undefined && itemDefinedShipping !== '' && !isNaN(Number(itemDefinedShipping))) {
+                return Math.max(0, Number(itemDefinedShipping));
             }
-            return subtotalUSD >= 150 ? 0 : 15.0;
+            return subtotalUSD >= 150 ? 0 : 19.0;
         }
     };
 
-    window.calculateShippingFeeLkr = function(country, itemDefinedShippingLkr = null) {
+    window.calculateShippingFeeLkr = function(country, itemDefinedShippingLkr = null, itemDefinedShippingUsd = null) {
         const isDomestic = !country || country === 'Sri Lanka' || country.toLowerCase().includes('sri lanka');
         if (isDomestic) {
-            return Number(itemDefinedShippingLkr !== null && itemDefinedShippingLkr !== undefined ? itemDefinedShippingLkr : 500) || 500;
+            const hasCustomLkr = itemDefinedShippingLkr !== null && itemDefinedShippingLkr !== undefined && itemDefinedShippingLkr !== '' && !isNaN(Number(itemDefinedShippingLkr));
+            return hasCustomLkr ? Math.max(0, Number(itemDefinedShippingLkr)) : 500;
         }
-        return Math.round(15.0 * 305);
+        const usdFee = (itemDefinedShippingUsd !== null && itemDefinedShippingUsd !== undefined && itemDefinedShippingUsd !== '' && !isNaN(Number(itemDefinedShippingUsd)))
+            ? Math.max(0, Number(itemDefinedShippingUsd))
+            : 19.0;
+        return Math.round(usdFee * 305);
     };
 }
 
 class TeaFactoryStore {
     constructor() {
         this.storageKey = 'tea_factory_store_state';
+        this.donationConfigKey = 'tea_factory_donation_config_v1';
+        this.shippingConfigKey = 'tea_factory_shipping_config_v1';
         this.loadState();
         if (typeof window !== 'undefined') {
             setTimeout(() => this.syncWithBackend(), 150);
         }
+    }
+
+    _getAllShippingOverrides() {
+        try {
+            if (typeof localStorage === 'undefined') return {};
+            const raw = localStorage.getItem(this.shippingConfigKey);
+            return raw ? JSON.parse(raw) : {};
+        } catch (e) {
+            return {};
+        }
+    }
+
+    getSavedShippingConfig(productId) {
+        if (!productId) return null;
+        const map = this._getAllShippingOverrides();
+        return map[String(productId)] || null;
+    }
+
+    saveShippingConfig(productId, shippingUsd, shippingLkr) {
+        if (!productId) return;
+        try {
+            if (typeof localStorage === 'undefined') return;
+            const map = this._getAllShippingOverrides();
+            const parsedUsd = parseFloat(shippingUsd);
+            const parsedLkr = parseFloat(shippingLkr);
+            const prev = map[String(productId)] || {};
+            const cleanUsd = (!isNaN(parsedUsd) && parsedUsd >= 0) ? parsedUsd : (prev.shippingUsd !== undefined ? prev.shippingUsd : 19.0);
+            const cleanLkr = (!isNaN(parsedLkr) && parsedLkr >= 0) ? Math.round(parsedLkr) : (prev.shippingLkr !== undefined ? prev.shippingLkr : 500);
+            map[String(productId)] = {
+                shippingUsd: cleanUsd,
+                shippingLkr: cleanLkr,
+                updatedAt: Date.now()
+            };
+            localStorage.setItem(this.shippingConfigKey, JSON.stringify(map));
+        } catch (e) {}
+    }
+
+    updateProductShipping(productId, shippingUsd, shippingLkr) {
+        const parsedUsd = parseFloat(shippingUsd);
+        const parsedLkr = parseFloat(shippingLkr);
+        const existing = (this.state.products || []).find(p => p && String(p.id) === String(productId)) || {};
+        const fallbackUsd = existing.shipping_fee_usd !== undefined ? Number(existing.shipping_fee_usd) : 19.0;
+        const fallbackLkr = existing.shipping_lkr !== undefined ? Number(existing.shipping_lkr) : 500;
+        const cleanUsd = (!isNaN(parsedUsd) && parsedUsd >= 0) ? parsedUsd : fallbackUsd;
+        const cleanLkr = (!isNaN(parsedLkr) && parsedLkr >= 0) ? Math.round(parsedLkr) : fallbackLkr;
+        this.saveShippingConfig(productId, cleanUsd, cleanLkr);
+        const updated = this.updateProduct(productId, {
+            shippingCharge: cleanUsd,
+            shippingFee: cleanUsd,
+            shipping_fee_usd: cleanUsd,
+            shippingCharge_lkr: cleanLkr,
+            shipping_lkr: cleanLkr
+        });
+        this.getCart();
+        return updated;
+    }
+
+    _getAllDonationOverrides() {
+        try {
+            if (typeof localStorage === 'undefined') return {};
+            const raw = localStorage.getItem(this.donationConfigKey);
+            return raw ? JSON.parse(raw) : {};
+        } catch (e) {
+            return {};
+        }
+    }
+
+    getSavedDonationConfig(productId) {
+        if (!productId) return null;
+        const map = this._getAllDonationOverrides();
+        return map[String(productId)] || null;
+    }
+
+    saveDonationConfig(productId, donationPercent, donationCause) {
+        if (!productId) return;
+        try {
+            if (typeof localStorage === 'undefined') return;
+            const map = this._getAllDonationOverrides();
+            const parsedPct = parseFloat(donationPercent);
+            const cleanPct = (!isNaN(parsedPct) && parsedPct >= 0) ? Math.min(100, parsedPct) : 0;
+            const cleanCause = (donationCause || '').trim() || 'Cancer Hospital, Sri Lanka';
+            map[String(productId)] = {
+                donationPercent: cleanPct,
+                donationCause: cleanCause,
+                updatedAt: Date.now()
+            };
+            localStorage.setItem(this.donationConfigKey, JSON.stringify(map));
+        } catch (e) {}
+    }
+
+    updateProductDonation(productId, donationPercent, donationCause) {
+        const parsedPct = parseFloat(donationPercent);
+        const cleanPct = (!isNaN(parsedPct) && parsedPct >= 0) ? Math.min(100, parsedPct) : 0;
+        const cleanCause = (donationCause || '').trim() || 'Cancer Hospital, Sri Lanka';
+        this.saveDonationConfig(productId, cleanPct, cleanCause);
+        const updated = this.updateProduct(productId, {
+            donationPercent: cleanPct,
+            donationCause: cleanCause
+        });
+        // Also refresh cart items immediately so Reserve Bag reflects the new %
+        this.getCart();
+        return updated;
     }
 
     // Load state from localStorage or initialize with defaults
@@ -641,7 +765,7 @@ class TeaFactoryStore {
                 }
                 const sampleProductIds = ['prod-01', 'prod-02', 'prod-03', 'prod-04'];
                 if (Array.isArray(this.state.products)) {
-                    this.state.products = this.state.products.filter(p => p && (p.id === 'prod-rock-one-black-tea' || p.category === 'Black Tea') && !sampleProductIds.includes(p.id));
+                    this.state.products = this.state.products.filter(p => p && !sampleProductIds.includes(p.id));
                 }
                 if (!this.state.products || !Array.isArray(this.state.products) || this.state.products.length === 0) {
                     this.state.products = this.getDefaultProducts();
@@ -650,10 +774,31 @@ class TeaFactoryStore {
                     const premierProd = this.getDefaultProducts()[0];
                     const existingIdx = this.state.products.findIndex(p => p && p.id === 'prod-rock-one-black-tea');
                     if (existingIdx >= 0) {
-                        this.state.products[existingIdx] = Object.assign({}, this.state.products[existingIdx], premierProd, {
+                        const prevProd = this.state.products[existingIdx] || {};
+                        const overrideCfg = this.getSavedDonationConfig('prod-rock-one-black-tea');
+                        const savedDonationPct = overrideCfg
+                            ? Number(overrideCfg.donationPercent)
+                            : (prevProd.donationPercent !== undefined && prevProd.donationPercent !== null ? Number(prevProd.donationPercent) : premierProd.donationPercent);
+                        const savedDonationCause = (overrideCfg && overrideCfg.donationCause) || prevProd.donationCause || premierProd.donationCause;
+                        const overrideShipCfg = this.getSavedShippingConfig('prod-rock-one-black-tea');
+                        const prevShipUsdRaw = prevProd.shipping_fee_usd !== undefined ? prevProd.shipping_fee_usd : (prevProd.shippingCharge !== undefined ? prevProd.shippingCharge : prevProd.shippingFee);
+                        const prevShipLkrRaw = prevProd.shipping_lkr !== undefined ? prevProd.shipping_lkr : prevProd.shippingCharge_lkr;
+                        const savedShipUsd = overrideShipCfg && overrideShipCfg.shippingUsd !== undefined
+                            ? Number(overrideShipCfg.shippingUsd)
+                            : ((prevShipUsdRaw !== undefined && prevShipUsdRaw !== null && !isNaN(Number(prevShipUsdRaw))) ? Number(prevShipUsdRaw) : 19.0);
+                        const savedShipLkr = overrideShipCfg && overrideShipCfg.shippingLkr !== undefined
+                            ? Number(overrideShipCfg.shippingLkr)
+                            : ((prevShipLkrRaw !== undefined && prevShipLkrRaw !== null && !isNaN(Number(prevShipLkrRaw))) ? Number(prevShipLkrRaw) : 500);
+                        this.state.products[existingIdx] = Object.assign({}, prevProd, premierProd, {
                             name: premierProd.name,
                             subtitle: premierProd.subtitle,
                             specs: premierProd.specs,
+                            origin: premierProd.origin,
+                            cultivar: premierProd.cultivar,
+                            teaType: premierProd.teaType,
+                            production: premierProd.production,
+                            packSize: premierProd.packSize,
+                            closingLine: premierProd.closingLine,
                             image: premierProd.image,
                             images: premierProd.images,
                             gallery: premierProd.gallery,
@@ -664,15 +809,17 @@ class TeaFactoryStore {
                             flavorProfile: premierProd.flavorProfile,
                             tastingNotes: premierProd.tastingNotes,
                             flavor_notes: premierProd.flavor_notes,
-                            price: 17.0,
-                            price_usd: 17.0,
-                            shipping_fee_usd: 19.0,
-                            shippingCharge: 19.0,
-                            shippingFee: 19.0,
-                            shipping_lkr: 500,
-                            shippingCharge_lkr: 500,
-                            weight: '50g Pack',
-                            netWeight: '50g per Pack'
+                            price: prevProd.price !== undefined && Number(prevProd.price) > 0 ? Number(prevProd.price) : 17.0,
+                            price_usd: prevProd.price !== undefined && Number(prevProd.price) > 0 ? Number(prevProd.price) : 17.0,
+                            shipping_fee_usd: savedShipUsd,
+                            shippingCharge: savedShipUsd,
+                            shippingFee: savedShipUsd,
+                            shipping_lkr: savedShipLkr,
+                            shippingCharge_lkr: savedShipLkr,
+                            weight: '50g',
+                            netWeight: '50g Pack',
+                            donationPercent: isNaN(savedDonationPct) ? 5 : savedDonationPct,
+                            donationCause: savedDonationCause
                         });
                         if (existingIdx > 0) {
                             const [pItem] = this.state.products.splice(existingIdx, 1);
@@ -681,11 +828,28 @@ class TeaFactoryStore {
                     } else {
                         this.state.products.unshift(premierProd);
                     }
-                    // Ensure all already added products include 500 LKR local Sri Lanka shipping
+                    // Ensure all already added products include Sri Lanka shipping & charity donation overrides
                     this.state.products.forEach(p => {
                         if (p) {
-                            if (p.shipping_lkr === undefined) p.shipping_lkr = 500;
-                            if (p.shippingCharge_lkr === undefined) p.shippingCharge_lkr = 500;
+                            const shipCfg = this.getSavedShippingConfig(p.id);
+                            if (shipCfg) {
+                                p.shipping_fee_usd = Number(shipCfg.shippingUsd);
+                                p.shippingCharge = Number(shipCfg.shippingUsd);
+                                p.shippingFee = Number(shipCfg.shippingUsd);
+                                p.shipping_lkr = Number(shipCfg.shippingLkr);
+                                p.shippingCharge_lkr = Number(shipCfg.shippingLkr);
+                            } else {
+                                if (p.shipping_lkr === undefined || p.shipping_lkr === null) p.shipping_lkr = 500;
+                                if (p.shippingCharge_lkr === undefined || p.shippingCharge_lkr === null) p.shippingCharge_lkr = p.shipping_lkr;
+                            }
+                            const cfg = this.getSavedDonationConfig(p.id);
+                            if (cfg) {
+                                p.donationPercent = Number(cfg.donationPercent);
+                                p.donationCause = cfg.donationCause;
+                            } else {
+                                if (p.donationPercent === undefined || p.donationPercent === null) p.donationPercent = 5;
+                                if (!p.donationCause) p.donationCause = 'Cancer Hospital, Sri Lanka';
+                            }
                         }
                     });
                     needsSave = true;
@@ -857,7 +1021,12 @@ class TeaFactoryStore {
     }
 
     getReviews() {
-        return (this.state.reviews || []).filter(r => r && r.id !== 'REV-MWZ6761R' && r.author !== 'Sophia H.' && r.name !== 'Sophia H.');
+        const blockedDemoAuthors = new Set(['sophia h.', 'lord julian sterling', 'elena rostova', 'kenji takahashi', 'eleanor vance']);
+        return (this.state.reviews || []).filter(r => {
+            if (!r || r.id === 'REV-MWZ6761R') return false;
+            const authorLower = String(r.author || r.name || '').trim().toLowerCase();
+            return !blockedDemoAuthors.has(authorLower);
+        });
     }
 
     addReview(reviewData) {
@@ -1006,11 +1175,12 @@ class TeaFactoryStore {
         return [
             {
                 id: 'prod-rock-one-black-tea',
-                name: 'ROCK ONE WILD – PREMIUM BLACK TEA',
-                subtitle: '50g | Handcrafted | Uva Medium',
-                specs: '50g | Handcrafted | Uva Medium',
+                name: 'ROCK ONE WILD TEA – PREMIUM BLACK TEA',
+                subtitle: 'A Distinctive Expression of Sri Lanka’s Uva Region.',
+                specs: '50g | Orthodox Hand-Rolled Black Tea | Uva Medium, Sri Lanka',
                 category: 'Black Tea',
-                type: 'Black Tea',
+                type: 'Orthodox Hand-Rolled Black Tea',
+                teaType: 'Orthodox Hand-Rolled Black Tea',
                 price: 17.0,
                 price_usd: 17.0,
                 shipping_fee_usd: 19.0,
@@ -1018,51 +1188,54 @@ class TeaFactoryStore {
                 shippingFee: 19.0,
                 shipping_lkr: 500,
                 shippingCharge_lkr: 500,
-                weight: '50g Pack',
-                netWeight: '50g per Pack',
+                donationPercent: 5,
+                donationCause: 'Cancer Hospital, Sri Lanka',
+                weight: '50g',
+                packSize: '50g',
+                netWeight: '50g Pack',
                 stock: 'In Stock',
                 stock_quantity: 50,
-                image: 'images/products/rock_one_black_tea_4.jpg',
+                image: 'images/products/rock_one_black_tea_7.jpg',
                 images: [
-                    'images/products/rock_one_black_tea_4.jpg',
+                    'images/products/rock_one_black_tea_7.jpg',
+                    'images/products/rock_one_black_tea_1.jpg',
                     'images/products/rock_one_black_tea_3.jpg',
                     'images/products/rock_one_black_tea_5.jpg',
-                    'images/products/rock_one_black_tea_6.jpg',
-                    'images/products/rock_one_black_tea_1.jpg'
+                    'images/1 (5).jpeg'
                 ],
                 gallery: [
-                    'images/products/rock_one_black_tea_4.jpg',
+                    'images/products/rock_one_black_tea_7.jpg',
+                    'images/products/rock_one_black_tea_1.jpg',
                     'images/products/rock_one_black_tea_3.jpg',
                     'images/products/rock_one_black_tea_5.jpg',
-                    'images/products/rock_one_black_tea_6.jpg',
-                    'images/products/rock_one_black_tea_1.jpg'
+                    'images/1 (5).jpeg'
                 ],
-                desc: 'Handcrafted single-estate Ceylon black tea from our family-owned wild forest tea garden in Sri Lanka\'s Uva Medium region. Hand-rolled in small batches, producing a brisk, aromatic cup with floral sweetness, rich malty undertones, and a smooth, lingering finish.',
-                description: 'Handcrafted single-estate Ceylon black tea from our family-owned wild forest tea garden in Sri Lanka\'s Uva Medium region. Hand-rolled in small batches, producing a brisk, aromatic cup with floral sweetness, rich malty undertones, and a smooth, lingering finish.',
-                leafGrade: 'TRI 2025 Hand-Rolled Whole Leaf',
-                elevation: 'Uva Region (3,000–5,000 ft)',
+                desc: 'Discover our handcrafted premium Ceylon black tea, grown in our family-owned tea garden surrounded by natural forest landscapes in Sri Lanka’s Uva Medium Growing Region. Made from TRI 2025 tea cultivar, each small batch is carefully hand-rolled and traditionally crafted by our family. Experience a smooth, naturally sweet cup with delicate floral notes, a gentle honey-like aroma and distinctive citrus character.',
+                description: 'Discover our handcrafted premium Ceylon black tea, grown in our family-owned tea garden surrounded by natural forest landscapes in Sri Lanka’s Uva Medium Growing Region. Made from TRI 2025 tea cultivar, each small batch is carefully hand-rolled and traditionally crafted by our family. Experience a smooth, naturally sweet cup with delicate floral notes, a gentle honey-like aroma and distinctive citrus character.',
+                leafGrade: 'Orthodox Hand-Rolled Black Tea (TRI 2025)',
+                elevation: 'Uva Medium, Sri Lanka (3,000–5,000 ft)',
                 harvestSeason: 'Uva Seasonal Flush 2026',
                 steepTemp: '95°C - 100°C',
                 steepTime: '3 - 4 mins',
                 steepSeconds: 180,
-                flavorProfile: 'Brisk & Aromatic, Delicate Floral, Sweet Malty Undertones, Wild Mountain Honey',
-                headline: 'Smooth & Naturally Sweet • Delicate Floral Notes • Gentle Honey-Like Aroma • Distinctive Citrus Finish.',
-                tagline: 'Smooth & Naturally Sweet • Delicate Floral Notes • Gentle Honey-Like Aroma • Distinctive Citrus Finish.',
-                flavorProfile: 'Smooth & Naturally Sweet • Delicate Floral Notes • Gentle Honey-Like Aroma • Distinctive Citrus Finish.',
-                tastingNotes: ['Smooth & Naturally Sweet', 'Delicate Floral Notes', 'Gentle Honey-Like Aroma', 'Distinctive Citrus Finish'],
-                flavor_notes: ['Smooth & Naturally Sweet', 'Delicate Floral Notes', 'Gentle Honey-Like Aroma', 'Distinctive Citrus Finish'],
+                headline: 'A Distinctive Expression of Sri Lanka’s Uva Region.',
+                tagline: 'A Distinctive Expression of Sri Lanka’s Uva Region.',
+                closingLine: 'From Our Wild Forest Tea Garden to Your Cup.',
+                flavorProfile: 'Smooth & Naturally Sweet • Delicate Floral Notes • Gentle Honey-Like Aroma • Distinctive Citrus Character.',
+                tastingNotes: ['Smooth & Naturally Sweet', 'Delicate Floral Notes', 'Gentle Honey-Like Aroma', 'Distinctive Citrus Character'],
+                flavor_notes: ['Smooth & Naturally Sweet', 'Delicate Floral Notes', 'Gentle Honey-Like Aroma', 'Distinctive Citrus Character'],
                 sensoryRadar: { floral: 92, malty: 78, sweetness: 88, astringency: 32, body: 82, aroma: 94 },
                 rating: 0,
                 reviewsCount: 0,
                 cultivar: 'TRI 2025',
-                origin: 'Uva Medium Growing Region, Sri Lanka (3,000–5,000 ft)',
+                origin: 'Uva Medium, Sri Lanka',
                 caffeine: 'Naturally Contains Caffeine',
                 serving: 'Morning and Afternoon',
-                production: 'Artisan Small-Batch Production',
+                production: 'Small-Batch Family Craftsmanship',
                 teaGarden: 'Family-Owned Tea Garden',
-                processing: 'Traditional Hand-Rolled Black Tea Processing',
+                processing: 'Orthodox Hand-Rolled Black Tea',
                 philosophy: 'Small Batches. Personal Care. Exceptional Ceylon Tea. We believe exceptional tea begins with nature and is perfected through craftsmanship. Our family personally cares for our own tea garden and handcrafts every small batch with dedication and attention to detail. Surrounded by natural forest landscapes in Sri Lanka’s Uva region, our tea reflects our connection to the land and our passion for sharing authentic Ceylon tea with the world. From Our Wild Forest Tea Garden to Your Cup.',
-                about: 'Handcrafted Ceylon black tea from our family-owned tea garden surrounded by natural high-montane forest in Sri Lanka\'s Uva Medium region (3,000–5,000 ft elevation). Carefully produced in limited artisan quantities using traditional hand-rolled orthodox processing techniques and elite cultivar TRI 2025. Every batch yields a clear, amber-golden liquor celebrated for its brisk aroma, subtle mountain honey sweetness, and smooth, refined finish.',
+                about: 'Discover our handcrafted premium Ceylon black tea, grown in our family-owned tea garden surrounded by natural forest landscapes in Sri Lanka’s Uva Medium Growing Region. Made from TRI 2025 tea cultivar, each small batch is carefully hand-rolled and traditionally crafted by our family. Experience a smooth, naturally sweet cup with delicate floral notes, a gentle honey-like aroma and distinctive citrus character.',
                 variants: [
                     { id: 'v1', label: '1x 50g Pack ($17.00)', multiplier: 1.0, stock: 50, default: true },
                     { id: 'v2', label: '2x 50g Packs (100g) ($32.00)', multiplier: 1.882, stock: 25 },
@@ -1085,6 +1258,8 @@ class TeaFactoryStore {
             shipping_fee_usd: productData.shipping_fee_usd !== undefined ? parseFloat(productData.shipping_fee_usd) : 19.00,
             shippingCharge_lkr: productData.shippingCharge_lkr !== undefined ? parseFloat(productData.shippingCharge_lkr) : (productData.shipping_lkr !== undefined ? parseFloat(productData.shipping_lkr) : 500),
             shipping_lkr: productData.shipping_lkr !== undefined ? parseFloat(productData.shipping_lkr) : 500,
+            donationPercent: productData.donationPercent !== undefined && productData.donationPercent !== null ? Math.max(0, Math.min(100, parseFloat(productData.donationPercent) || 0)) : 5,
+            donationCause: (productData.donationCause || '').trim() || 'Cancer Hospital, Sri Lanka',
             weight: productData.weight || "100g",
             image: productData.image || "images/Product.jpeg",
             images: Array.isArray(productData.images) && productData.images.length > 0 ? productData.images : [productData.image || "images/Product.jpeg"],
@@ -1127,6 +1302,14 @@ class TeaFactoryStore {
         if (prodIndex === -1) return null;
 
         const current = this.state.products[prodIndex];
+        const rawShipUsd = updatedData.shippingCharge !== undefined ? updatedData.shippingCharge : (updatedData.shippingFee !== undefined ? updatedData.shippingFee : updatedData.shipping_fee_usd);
+        const curShipUsd = current.shippingCharge !== undefined ? current.shippingCharge : (current.shippingFee !== undefined ? current.shippingFee : (current.shipping_fee_usd !== undefined ? current.shipping_fee_usd : 19.00));
+        const finalShipUsd = (rawShipUsd !== undefined && rawShipUsd !== null && !isNaN(parseFloat(rawShipUsd))) ? Math.max(0, parseFloat(rawShipUsd)) : curShipUsd;
+
+        const rawShipLkr = updatedData.shipping_lkr !== undefined ? updatedData.shipping_lkr : updatedData.shippingCharge_lkr;
+        const curShipLkr = current.shipping_lkr !== undefined ? current.shipping_lkr : (current.shippingCharge_lkr !== undefined ? current.shippingCharge_lkr : 500);
+        const finalShipLkr = (rawShipLkr !== undefined && rawShipLkr !== null && !isNaN(parseFloat(rawShipLkr))) ? Math.max(0, Math.round(parseFloat(rawShipLkr))) : curShipLkr;
+
         this.state.products[prodIndex] = {
             ...current,
             name: updatedData.name !== undefined ? updatedData.name : current.name,
@@ -1134,11 +1317,13 @@ class TeaFactoryStore {
             price: updatedData.price !== undefined ? parseFloat(updatedData.price) : current.price,
             price_usd: updatedData.price !== undefined ? parseFloat(updatedData.price) : (current.price_usd || current.price),
             price_lkr: updatedData.price_lkr !== undefined ? parseFloat(updatedData.price_lkr) : (current.price_lkr || Math.round((current.price || 0) * 305)),
-            shippingCharge: updatedData.shippingCharge !== undefined ? parseFloat(updatedData.shippingCharge) : (current.shippingCharge !== undefined ? current.shippingCharge : 19.00),
-            shippingFee: updatedData.shippingFee !== undefined ? parseFloat(updatedData.shippingFee) : (current.shippingFee !== undefined ? current.shippingFee : 19.00),
-            shipping_fee_usd: updatedData.shipping_fee_usd !== undefined ? parseFloat(updatedData.shipping_fee_usd) : (current.shipping_fee_usd !== undefined ? current.shipping_fee_usd : 19.00),
-            shippingCharge_lkr: updatedData.shippingCharge_lkr !== undefined ? parseFloat(updatedData.shippingCharge_lkr) : (current.shippingCharge_lkr !== undefined ? current.shippingCharge_lkr : 500),
-            shipping_lkr: updatedData.shipping_lkr !== undefined ? parseFloat(updatedData.shipping_lkr) : (current.shipping_lkr !== undefined ? current.shipping_lkr : 500),
+            shippingCharge: finalShipUsd,
+            shippingFee: finalShipUsd,
+            shipping_fee_usd: finalShipUsd,
+            shippingCharge_lkr: finalShipLkr,
+            shipping_lkr: finalShipLkr,
+            donationPercent: updatedData.donationPercent !== undefined && updatedData.donationPercent !== null ? Math.max(0, Math.min(100, parseFloat(updatedData.donationPercent) || 0)) : (current.donationPercent !== undefined ? current.donationPercent : 5),
+            donationCause: updatedData.donationCause !== undefined ? ((updatedData.donationCause || '').trim() || 'Cancer Hospital, Sri Lanka') : (current.donationCause || 'Cancer Hospital, Sri Lanka'),
             weight: updatedData.weight !== undefined ? updatedData.weight : current.weight,
             image: updatedData.image !== undefined ? updatedData.image : current.image,
             images: updatedData.images !== undefined ? updatedData.images : (current.images || [current.image || "images/Product.jpeg"]),
@@ -1159,7 +1344,12 @@ class TeaFactoryStore {
             sensoryRadar: updatedData.sensoryRadar !== undefined ? updatedData.sensoryRadar : current.sensoryRadar
         };
 
+        this.saveShippingConfig(productId, finalShipUsd, finalShipLkr);
         this.saveState();
+        this.getCart();
+        if (typeof TeaFactoryAPI !== 'undefined' && typeof TeaFactoryAPI.updateProduct === 'function') {
+            TeaFactoryAPI.updateProduct(productId, this.state.products[prodIndex]).catch(() => {});
+        }
         return this.state.products[prodIndex];
     }
 
@@ -1201,7 +1391,13 @@ class TeaFactoryStore {
     }
 
     saveState() {
-        localStorage.setItem(this.storageKey, JSON.stringify(this.state));
+        try {
+            localStorage.setItem(this.storageKey, JSON.stringify(this.state));
+            return true;
+        } catch (err) {
+            console.error('[Store] Failed to save state to localStorage (quota or storage error):', err);
+            return false;
+        }
     }
 
     // ─── Multi-Currency Engine ────────────────────────────────────────────────
@@ -1404,18 +1600,30 @@ class TeaFactoryStore {
         return this.state.themeSettings;
     }
 
+    _normalizeTourSettings(rawObj) {
+        const merged = { ...DEFAULT_TOUR_SETTINGS, ...(rawObj || {}) };
+        if (!merged.sessionDuration || merged.sessionDuration === '~1.5 – 2.0 Hours' || merged.sessionDuration === '~1.5 – 2 Hours') {
+            merged.sessionDuration = DEFAULT_TOUR_SETTINGS.sessionDuration;
+        }
+        if (!merged.highlandTerroir) merged.highlandTerroir = DEFAULT_TOUR_SETTINGS.highlandTerroir;
+        if (!merged.locationSummary) merged.locationSummary = DEFAULT_TOUR_SETTINGS.locationSummary;
+        return merged;
+    }
+
     getTourSettings() {
         if (!this.state.tourSettings) {
             try {
                 const saved = localStorage.getItem('tea_factory_tour_settings');
                 if (saved) {
-                    this.state.tourSettings = { ...DEFAULT_TOUR_SETTINGS, ...JSON.parse(saved) };
+                    this.state.tourSettings = this._normalizeTourSettings(JSON.parse(saved));
                 } else {
                     this.state.tourSettings = { ...DEFAULT_TOUR_SETTINGS };
                 }
             } catch (e) {
                 this.state.tourSettings = { ...DEFAULT_TOUR_SETTINGS };
             }
+        } else {
+            this.state.tourSettings = this._normalizeTourSettings(this.state.tourSettings);
         }
         return this.state.tourSettings;
     }
@@ -1459,31 +1667,68 @@ class TeaFactoryStore {
         }
         return this.state.products.map(p => {
             if (!p) return p;
-            if (p.id === 'prod-rock-one-black-tea' || p.category === 'Black Tea') {
-                p.name = 'ROCK ONE WILD – PREMIUM BLACK TEA';
-                p.subtitle = '50g | Handcrafted | Uva Medium';
-                p.specs = '50g | Handcrafted | Uva Medium';
-                p.price = 17.0;
-                p.price_usd = 17.0;
-                p.shipping_fee_usd = 19.0;
-                p.shippingCharge = 19.0;
-                p.shippingFee = 19.0;
-                p.shipping_lkr = 500;
-                p.shippingCharge_lkr = 500;
-                p.weight = '50g Pack';
-                p.image = 'images/products/rock_one_black_tea_4.jpg';
-                p.headline = 'Smooth & Naturally Sweet • Delicate Floral Notes • Gentle Honey-Like Aroma • Distinctive Citrus Finish.';
-                p.tagline = 'Smooth & Naturally Sweet • Delicate Floral Notes • Gentle Honey-Like Aroma • Distinctive Citrus Finish.';
-                p.flavorProfile = 'Smooth & Naturally Sweet • Delicate Floral Notes • Gentle Honey-Like Aroma • Distinctive Citrus Finish.';
-                p.tastingNotes = ['Smooth & Naturally Sweet', 'Delicate Floral Notes', 'Gentle Honey-Like Aroma', 'Distinctive Citrus Finish'];
-                p.flavor_notes = ['Smooth & Naturally Sweet', 'Delicate Floral Notes', 'Gentle Honey-Like Aroma', 'Distinctive Citrus Finish'];
+            if (p.id === 'prod-rock-one-black-tea') {
+                p.name = 'ROCK ONE WILD TEA – PREMIUM BLACK TEA';
+                p.subtitle = 'A Distinctive Expression of Sri Lanka’s Uva Region.';
+                p.specs = '50g | Orthodox Hand-Rolled Black Tea | Uva Medium, Sri Lanka';
+                p.origin = 'Uva Medium, Sri Lanka';
+                p.cultivar = 'TRI 2025';
+                p.teaType = 'Orthodox Hand-Rolled Black Tea';
+                p.production = 'Small-Batch Family Craftsmanship';
+                p.packSize = '50g';
+                p.closingLine = 'From Our Wild Forest Tea Garden to Your Cup.';
+                if (!p.price || isNaN(Number(p.price))) p.price = 17.0;
+                p.price_usd = Number(p.price);
+                const savedShipCfg = this.getSavedShippingConfig(p.id);
+                const rawSU = savedShipCfg ? savedShipCfg.shippingUsd : (p.shipping_fee_usd !== undefined ? p.shipping_fee_usd : (p.shippingCharge !== undefined ? p.shippingCharge : p.shippingFee));
+                const rawSL = savedShipCfg ? savedShipCfg.shippingLkr : (p.shipping_lkr !== undefined ? p.shipping_lkr : p.shippingCharge_lkr);
+                const finalSU = (rawSU !== undefined && rawSU !== null && !isNaN(Number(rawSU))) ? Math.max(0, Number(rawSU)) : 19.0;
+                const finalSL = (rawSL !== undefined && rawSL !== null && !isNaN(Number(rawSL))) ? Math.max(0, Math.round(Number(rawSL))) : 500;
+                p.shipping_fee_usd = finalSU;
+                p.shippingCharge = finalSU;
+                p.shippingFee = finalSU;
+                p.shipping_lkr = finalSL;
+                p.shippingCharge_lkr = finalSL;
+                p.weight = '50g';
+                p.image = 'images/products/rock_one_black_tea_7.jpg';
+                p.desc = 'Discover our handcrafted premium Ceylon black tea, grown in our family-owned tea garden surrounded by natural forest landscapes in Sri Lanka’s Uva Medium Growing Region. Made from TRI 2025 tea cultivar, each small batch is carefully hand-rolled and traditionally crafted by our family. Experience a smooth, naturally sweet cup with delicate floral notes, a gentle honey-like aroma and distinctive citrus character.';
+                p.description = p.desc;
+                p.about = p.desc;
+                p.headline = 'A Distinctive Expression of Sri Lanka’s Uva Region.';
+                p.tagline = 'A Distinctive Expression of Sri Lanka’s Uva Region.';
+                p.flavorProfile = 'Smooth & Naturally Sweet • Delicate Floral Notes • Gentle Honey-Like Aroma • Distinctive Citrus Character.';
+                p.tastingNotes = ['Smooth & Naturally Sweet', 'Delicate Floral Notes', 'Gentle Honey-Like Aroma', 'Distinctive Citrus Character'];
+                p.flavor_notes = ['Smooth & Naturally Sweet', 'Delicate Floral Notes', 'Gentle Honey-Like Aroma', 'Distinctive Citrus Character'];
                 p.philosophy = 'Small Batches. Personal Care. Exceptional Ceylon Tea. We believe exceptional tea begins with nature and is perfected through craftsmanship. Our family personally cares for our own tea garden and handcrafts every small batch with dedication and attention to detail. Surrounded by natural forest landscapes in Sri Lanka’s Uva region, our tea reflects our connection to the land and our passion for sharing authentic Ceylon tea with the world. From Our Wild Forest Tea Garden to Your Cup.';
-                p.leafGrade = 'TRI 2025 Hand-Rolled Whole Leaf';
-                p.elevation = 'Uva Region (3,000–5,000 ft)';
+                p.leafGrade = 'Orthodox Hand-Rolled Black Tea (TRI 2025)';
+                p.elevation = 'Uva Medium, Sri Lanka (3,000–5,000 ft)';
             }
             const priceNum = Number(p.price !== undefined ? p.price : (p.price_usd !== undefined ? p.price_usd : 0)) || 0;
             p.price = priceNum;
             p.price_usd = priceNum;
+            const bgObj = (typeof p.brewing_guide === 'string' ? (() => { try { return JSON.parse(p.brewing_guide); } catch(e) { return {}; } })() : p.brewing_guide) || {};
+            const savedCfg = this.getSavedDonationConfig(p.id);
+            const rawDonationPct = savedCfg
+                ? Number(savedCfg.donationPercent)
+                : (p.donationPercent !== undefined && p.donationPercent !== null
+                    ? Number(p.donationPercent)
+                    : (bgObj.donationPercent !== undefined && bgObj.donationPercent !== null ? Number(bgObj.donationPercent) : 5));
+            p.donationPercent = isNaN(rawDonationPct) ? 5 : Math.max(0, Math.min(100, rawDonationPct));
+            p.donationCause = ((savedCfg && savedCfg.donationCause) || p.donationCause || bgObj.donationCause || 'Cancer Hospital, Sri Lanka').trim();
+            const savedProdShipCfg = this.getSavedShippingConfig(p.id);
+            const rawProdShipUsd = savedProdShipCfg
+                ? savedProdShipCfg.shippingUsd
+                : (p.shipping_fee_usd !== undefined ? p.shipping_fee_usd : (p.shippingCharge !== undefined ? p.shippingCharge : (p.shippingFee !== undefined ? p.shippingFee : bgObj.shipping_fee_usd)));
+            const rawProdShipLkr = savedProdShipCfg
+                ? savedProdShipCfg.shippingLkr
+                : (p.shipping_lkr !== undefined ? p.shipping_lkr : (p.shippingCharge_lkr !== undefined ? p.shippingCharge_lkr : bgObj.shipping_lkr));
+            const finalProdShipUsd = (rawProdShipUsd !== undefined && rawProdShipUsd !== null && !isNaN(Number(rawProdShipUsd))) ? Math.max(0, Number(rawProdShipUsd)) : 19.0;
+            const finalProdShipLkr = (rawProdShipLkr !== undefined && rawProdShipLkr !== null && !isNaN(Number(rawProdShipLkr))) ? Math.max(0, Math.round(Number(rawProdShipLkr))) : 500;
+            p.shipping_fee_usd = finalProdShipUsd;
+            p.shippingCharge = finalProdShipUsd;
+            p.shippingFee = finalProdShipUsd;
+            p.shipping_lkr = finalProdShipLkr;
+            p.shippingCharge_lkr = finalProdShipLkr;
             if (!p.leafGrade && p.leaf_grade) p.leafGrade = p.leaf_grade;
             if (!p.desc && p.description) p.desc = p.description;
             if (!p.image && p.image_url) p.image = p.image_url;
@@ -1582,41 +1827,54 @@ class TeaFactoryStore {
     }
 
     _resolveHeroSlideImage(imgStr) {
-        if (!imgStr) return 'images/hero_slide_1.jpg?v=3.70.0';
-        const trimmed = imgStr.trim();
-        const base = trimmed.split('?')[0];
-        const map = this._getHeroImageMap();
-        if (map[base]) return map[base];
-        if (map[trimmed]) return map[trimmed];
-        if (trimmed.startsWith('data:')) return trimmed;
-        // If it's a hero slide image without current cache buster, ensure v=3.69.0
-        if (base.startsWith('images/hero_slide_')) {
-            return `${base}?v=3.70.0`;
+        if (!imgStr) return 'images/hero_slide_1.jpg?v=3.90.0';
+        const trimmed = String(imgStr).trim();
+        if (trimmed.startsWith('data:') || trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+            return trimmed;
         }
+        const base = trimmed.split('?')[0];
+        // Always serve the latest Cancer Care hero image for Slide 9 unless admin picked a different image
+        if (base === 'images/hero_slide_9.jpg') {
+            return 'images/hero_slide_9.jpg?v=3.98.6';
+        }
+        // Preserve user-selected gallery photos (e.g. images/1 (5).jpeg) and all other custom paths untouched!
         return trimmed;
     }
 
     getHeroSlides() {
-        const CURRENT_SLIDES_VERSION = "v3.90.0";
-        if (!this.state.heroSlides || !Array.isArray(this.state.heroSlides) || this.state.heroSlides.length === 0 || this.state.heroSlidesVersion !== CURRENT_SLIDES_VERSION) {
+        const CURRENT_SLIDES_VERSION = "v3.98.6";
+        if (!this.state.heroSlides || !Array.isArray(this.state.heroSlides) || this.state.heroSlides.length === 0) {
             this.state.heroSlides = JSON.parse(JSON.stringify(DEFAULT_HERO_SLIDES));
             this.state.heroSlidesVersion = CURRENT_SLIDES_VERSION;
             this.saveState();
-        } else {
-            // Auto-resolve any image path adjustments if needed
-            let updated = false;
-            this.state.heroSlides.forEach(s => {
-                if (s && s.image) {
-                    const resolved = this._resolveHeroSlideImage(s.image);
-                    if (resolved !== s.image) {
-                        s.image = resolved;
-                        updated = true;
-                    }
-                }
-            });
-            if (updated) {
-                this.saveState();
+            return this.state.heroSlides;
+        }
+
+        // Non-destructive migration: preserve all admin-edited slides while ensuring Slide 9 exists and uses latest Cancer Care photo
+        let updated = false;
+        const hasSlide9 = this.state.heroSlides.some(s => s && s.id === 'slide_09');
+        if (!hasSlide9) {
+            const defaultSlide9 = DEFAULT_HERO_SLIDES.find(s => s.id === 'slide_09');
+            if (defaultSlide9) {
+                this.state.heroSlides.push(JSON.parse(JSON.stringify(defaultSlide9)));
+                updated = true;
             }
+        }
+        this.state.heroSlides.forEach(s => {
+            if (s && s.image) {
+                const resolved = this._resolveHeroSlideImage(s.image);
+                if (resolved !== s.image) {
+                    s.image = resolved;
+                    updated = true;
+                }
+            }
+        });
+        if (this.state.heroSlidesVersion !== CURRENT_SLIDES_VERSION) {
+            this.state.heroSlidesVersion = CURRENT_SLIDES_VERSION;
+            updated = true;
+        }
+        if (updated) {
+            this.saveState();
         }
         return this.state.heroSlides;
     }
@@ -1691,7 +1949,7 @@ class TeaFactoryStore {
 
     resetHeroSlides() {
         this.state.heroSlides = JSON.parse(JSON.stringify(DEFAULT_HERO_SLIDES));
-        this.state.heroSlidesVersion = "v3.90.0";
+        this.state.heroSlidesVersion = "v3.98.6";
         this.saveState();
         return this.state.heroSlides;
     }
@@ -2475,6 +2733,10 @@ class TeaFactoryStore {
         const flavorProfile = productData.flavorProfile || (tastingNotes.length > 0 ? tastingNotes.join(', ') : 'Single-Estate Reserve');
         const steepSeconds = parseInt(productData.steepSeconds, 10) || 180;
         const elevation = productData.elevation || '1,200m Wellawela Slopes';
+        const donationPercent = productData.donationPercent !== undefined && productData.donationPercent !== null
+            ? Math.max(0, Math.min(100, Number(productData.donationPercent) || 0))
+            : 5;
+        const donationCause = (productData.donationCause || '').trim() || 'Cancer Hospital, Sri Lanka';
 
         const newProduct = {
             id,
@@ -2487,6 +2749,8 @@ class TeaFactoryStore {
             harvestSeason: productData.harvestSeason || 'Single-Estate Seasonal',
             price: priceVal,
             price_usd: priceVal,
+            donationPercent: donationPercent,
+            donationCause: donationCause,
             weight: productData.weight || '100g Vintage Tin',
             stock: productData.stock !== undefined ? productData.stock : 'In Stock',
             stock_quantity: typeof productData.stock === 'number' ? productData.stock : 10,
@@ -2514,7 +2778,9 @@ class TeaFactoryStore {
                 steepSeconds: steepSeconds,
                 sensoryRadar: sensoryRadar,
                 flavorProfile: flavorProfile,
-                tastingNotes: tastingNotes
+                tastingNotes: tastingNotes,
+                donationPercent: donationPercent,
+                donationCause: donationCause
             },
             headline: productData.headline || 'Smooth & Naturally Sweet • Delicate Floral Notes • Gentle Honey-Like Aroma • Distinctive Citrus Finish.',
             about: productData.about || productData.desc || productData.description || '',
@@ -2526,6 +2792,7 @@ class TeaFactoryStore {
         };
 
         this.state.products.unshift(newProduct);
+        this.saveDonationConfig(id, donationPercent, donationCause);
         this.saveState();
 
         if (typeof TeaFactoryAPI !== 'undefined' && typeof TeaFactoryAPI.createProduct === 'function') {
@@ -2547,6 +2814,12 @@ class TeaFactoryStore {
         const sensoryRadar = updatedData.sensoryRadar !== undefined ? updatedData.sensoryRadar : (current.sensoryRadar || { floral: 80, malty: 75, sweetness: 80, astringency: 40, body: 80, aroma: 90 });
         const steepSeconds = updatedData.steepSeconds !== undefined ? parseInt(updatedData.steepSeconds, 10) : (current.steepSeconds || 180);
         const elevation = updatedData.elevation !== undefined ? updatedData.elevation : (current.elevation || '1,200m Highlands');
+        const donationPercent = updatedData.donationPercent !== undefined && updatedData.donationPercent !== null
+            ? Math.max(0, Math.min(100, Number(updatedData.donationPercent) || 0))
+            : (current.donationPercent !== undefined && current.donationPercent !== null ? Number(current.donationPercent) : 5);
+        const donationCause = updatedData.donationCause !== undefined
+            ? ((updatedData.donationCause || '').trim() || 'Cancer Hospital, Sri Lanka')
+            : (current.donationCause || 'Cancer Hospital, Sri Lanka');
 
         const updatedImages = updatedData.images !== undefined ? updatedData.images : (current.images || [current.image || 'images/Product.jpeg']);
         const updated = {
@@ -2557,6 +2830,8 @@ class TeaFactoryStore {
             gallery: updatedImages,
             price: priceVal,
             price_usd: priceVal,
+            donationPercent: donationPercent,
+            donationCause: donationCause,
             elevation: elevation,
             headline: updatedData.headline !== undefined ? updatedData.headline : (current.headline || 'Smooth & Naturally Sweet • Delicate Floral Notes • Gentle Honey-Like Aroma • Distinctive Citrus Finish.'),
             about: updatedData.about !== undefined ? updatedData.about : (current.about || current.desc || current.description || ''),
@@ -2582,11 +2857,14 @@ class TeaFactoryStore {
                 steepSeconds: steepSeconds,
                 sensoryRadar: sensoryRadar,
                 flavorProfile: flavorProfile,
-                tastingNotes: tastingNotes
+                tastingNotes: tastingNotes,
+                donationPercent: donationPercent,
+                donationCause: donationCause
             }
         };
 
         this.state.products[idx] = updated;
+        this.saveDonationConfig(productId, donationPercent, donationCause);
         this.saveState();
 
         if (typeof TeaFactoryAPI !== 'undefined' && typeof TeaFactoryAPI.updateProduct === 'function') {
@@ -3037,7 +3315,104 @@ Direct Desk: +94 76 789 7817 (Voice) | +94 77 320 9950 (WhatsApp) | rockonewild@
         if (!this.state.cart || !Array.isArray(this.state.cart)) {
             this.state.cart = [];
         }
+        const liveProducts = this.getProducts();
+        let changed = false;
+        this.state.cart.forEach(ci => {
+            if (!ci) return;
+            if (ci.id === 'prod-rock-one-black-tea' || ci.name === 'ROCK ONE WILD – PREMIUM BLACK TEA') {
+                if (ci.name === 'ROCK ONE WILD – PREMIUM BLACK TEA') {
+                    ci.name = 'ROCK ONE WILD TEA – PREMIUM BLACK TEA';
+                    changed = true;
+                }
+                if (!ci.image || ci.image === 'images/products/rock_one_black_tea_4.jpg') {
+                    ci.image = 'images/products/rock_one_black_tea_7.jpg';
+                    changed = true;
+                }
+            }
+            const matched = liveProducts.find(p => p && String(p.id) === String(ci.id));
+            if (matched) {
+                const livePct = Number(matched.donationPercent ?? 5);
+                const liveCause = matched.donationCause || 'Cancer Hospital, Sri Lanka';
+                if (ci.donationPercent !== livePct) {
+                    ci.donationPercent = livePct;
+                    changed = true;
+                }
+                if (ci.donationCause !== liveCause) {
+                    ci.donationCause = liveCause;
+                    changed = true;
+                }
+                const livePrice = Number(matched.price ?? ci.price ?? 0);
+                if (!isNaN(livePrice) && livePrice > 0 && ci.price !== livePrice) {
+                    ci.price = livePrice;
+                    changed = true;
+                }
+                const liveShipUsd = matched.shipping_fee_usd !== undefined ? Number(matched.shipping_fee_usd) : (matched.shippingCharge !== undefined ? Number(matched.shippingCharge) : 19.0);
+                const liveShipLkr = matched.shipping_lkr !== undefined ? Number(matched.shipping_lkr) : (matched.shippingCharge_lkr !== undefined ? Number(matched.shippingCharge_lkr) : 500);
+                if (ci.shippingCharge !== liveShipUsd || ci.shipping_fee_usd !== liveShipUsd) {
+                    ci.shippingCharge = liveShipUsd;
+                    ci.shippingFee = liveShipUsd;
+                    ci.shipping_fee_usd = liveShipUsd;
+                    changed = true;
+                }
+                if (ci.shipping_lkr !== liveShipLkr || ci.shippingCharge_lkr !== liveShipLkr) {
+                    ci.shipping_lkr = liveShipLkr;
+                    ci.shippingCharge_lkr = liveShipLkr;
+                    changed = true;
+                }
+            } else {
+                if (ci.donationPercent === undefined || ci.donationPercent === null) {
+                    ci.donationPercent = 5;
+                    changed = true;
+                }
+                if (!ci.donationCause) {
+                    ci.donationCause = 'Cancer Hospital, Sri Lanka';
+                    changed = true;
+                }
+                if (ci.shipping_lkr === undefined || ci.shipping_lkr === null) {
+                    ci.shipping_lkr = 500;
+                    ci.shippingCharge_lkr = 500;
+                    changed = true;
+                }
+                if (ci.shippingCharge === undefined || ci.shippingCharge === null) {
+                    ci.shippingCharge = 19.0;
+                    ci.shippingFee = 19.0;
+                    ci.shipping_fee_usd = 19.0;
+                    changed = true;
+                }
+            }
+        });
+        if (changed) this.saveState();
         return this.state.cart;
+    }
+
+    getCartDonationSummary() {
+        const cart = this.getCart();
+        let totalDonationUSD = 0;
+        let primaryCause = 'Cancer Hospital, Sri Lanka';
+        const pcts = new Set();
+
+        cart.forEach(item => {
+            if (!item) return;
+            const pct = Number(item.donationPercent !== undefined && item.donationPercent !== null ? item.donationPercent : 5) || 0;
+            const lineUsd = (parseFloat(item.price) || 0) * (item.quantity || 1);
+            if (pct > 0 && lineUsd > 0) {
+                totalDonationUSD += lineUsd * (pct / 100);
+                pcts.add(pct);
+                if (item.donationCause) primaryCause = item.donationCause;
+            }
+        });
+
+        totalDonationUSD = Number(totalDonationUSD.toFixed(2));
+        const totalDonationLKR = Math.round(totalDonationUSD * 305);
+        const pctArr = Array.from(pcts);
+        const percentLabel = pctArr.length === 1 ? `${pctArr[0]}%` : (pctArr.length > 1 ? `${Math.min(...pctArr)}%–${Math.max(...pctArr)}%` : '0%');
+        return {
+            hasDonation: totalDonationUSD > 0,
+            totalDonationUSD,
+            totalDonationLKR,
+            primaryCause,
+            percentLabel
+        };
     }
 
     addToCart(itemData, quantity = 1, giftOptions = null) {
@@ -3051,9 +3426,24 @@ Direct Desk: +94 76 789 7817 (Voice) | +94 77 320 9950 (WhatsApp) | rockonewild@
             : `${itemData.id}_standard`;
 
         const existingIdx = this.state.cart.findIndex(ci => ci.cartKey === customKey);
+        const itemDonationPct = itemData.donationPercent !== undefined && itemData.donationPercent !== null ? Number(itemData.donationPercent) : 5;
+        const itemDonationCause = itemData.donationCause || 'Cancer Hospital, Sri Lanka';
+        const rawItemShipUsd = itemData.shipping_fee_usd !== undefined ? itemData.shipping_fee_usd : (itemData.shippingCharge !== undefined ? itemData.shippingCharge : itemData.shippingFee);
+        const rawItemShipLkr = itemData.shipping_lkr !== undefined ? itemData.shipping_lkr : itemData.shippingCharge_lkr;
+        const itemShipUsd = (rawItemShipUsd !== undefined && rawItemShipUsd !== null && !isNaN(Number(rawItemShipUsd))) ? Math.max(0, Number(rawItemShipUsd)) : 19.0;
+        const itemShipLkr = (rawItemShipLkr !== undefined && rawItemShipLkr !== null && !isNaN(Number(rawItemShipLkr))) ? Math.max(0, Math.round(Number(rawItemShipLkr))) : 500;
 
         if (existingIdx !== -1) {
             this.state.cart[existingIdx].quantity += quantity;
+            if (itemData.name) this.state.cart[existingIdx].name = itemData.name;
+            if (itemData.image) this.state.cart[existingIdx].image = itemData.image;
+            this.state.cart[existingIdx].donationPercent = isNaN(itemDonationPct) ? 5 : itemDonationPct;
+            this.state.cart[existingIdx].donationCause = itemDonationCause;
+            this.state.cart[existingIdx].shippingCharge = itemShipUsd;
+            this.state.cart[existingIdx].shippingFee = itemShipUsd;
+            this.state.cart[existingIdx].shipping_fee_usd = itemShipUsd;
+            this.state.cart[existingIdx].shipping_lkr = itemShipLkr;
+            this.state.cart[existingIdx].shippingCharge_lkr = itemShipLkr;
         } else {
             const cartItem = {
                 cartKey: customKey,
@@ -3066,6 +3456,13 @@ Direct Desk: +94 76 789 7817 (Voice) | +94 77 320 9950 (WhatsApp) | rockonewild@
                 image: itemData.image || 'images/Product.jpeg',
                 type: itemData.type || 'product', // 'product' or 'box'
                 leafGrade: itemData.leafGrade || '',
+                donationPercent: isNaN(itemDonationPct) ? 5 : itemDonationPct,
+                donationCause: itemDonationCause,
+                shippingCharge: itemShipUsd,
+                shippingFee: itemShipUsd,
+                shipping_fee_usd: itemShipUsd,
+                shipping_lkr: itemShipLkr,
+                shippingCharge_lkr: itemShipLkr,
                 quantity: quantity,
                 giftOptions: hasCustomGifting ? {
                     giftPackaging: true,
@@ -3115,32 +3512,70 @@ Direct Desk: +94 76 789 7817 (Voice) | +94 77 320 9950 (WhatsApp) | rockonewild@
         return this.state.cart.reduce((sum, item) => sum + ((parseFloat(item.price) || 0) * (item.quantity || 1)), 0);
     }
 
-    getCartShippingTotal(country = null) {
-        if (!this.state.cart || !Array.isArray(this.state.cart) || this.state.cart.length === 0) return 0;
+    getCartShippingInfo(country = null) {
+        if (!this.state.cart || !Array.isArray(this.state.cart) || this.state.cart.length === 0) {
+            return { isDomestic: true, lkr: 0, usd: 0 };
+        }
         const activeCountry = country || (typeof window !== 'undefined' ? (window.lastSelectedCheckoutCountry || 'Sri Lanka') : 'Sri Lanka');
         const isDomestic = !activeCountry || activeCountry === 'Sri Lanka' || activeCountry.toLowerCase().includes('sri lanka');
+        const liveProducts = this.getProducts() || [];
 
         if (isDomestic) {
-            // Sri Lanka domestic delivery: 500 LKR (~$1.64 USD)
-            let maxLkr = 500;
+            let maxLkr = null;
             this.state.cart.forEach(item => {
-                const sLkr = Number(item.shipping_lkr !== undefined ? item.shipping_lkr : (item.shippingCharge_lkr !== undefined ? item.shippingCharge_lkr : 500)) || 500;
-                if (sLkr > maxLkr) maxLkr = sLkr;
+                if (!item) return;
+                const matched = liveProducts.find(p => p && String(p.id) === String(item.id));
+                const rawLkr = matched && matched.shipping_lkr !== undefined
+                    ? matched.shipping_lkr
+                    : (item.shipping_lkr !== undefined ? item.shipping_lkr : item.shippingCharge_lkr);
+                const parsedLkr = Number(rawLkr);
+                const sLkr = (rawLkr !== undefined && rawLkr !== null && rawLkr !== '' && !isNaN(parsedLkr))
+                    ? Math.max(0, Math.round(parsedLkr))
+                    : 500;
+                if (maxLkr === null || sLkr > maxLkr) maxLkr = sLkr;
             });
-            return Number((maxLkr / 305).toFixed(2));
+            const finalLkr = maxLkr !== null ? maxLkr : 500;
+            return {
+                isDomestic: true,
+                lkr: finalLkr,
+                usd: Number((finalLkr / 305).toFixed(4))
+            };
         }
 
-        const itemShip = this.state.cart.reduce((sum, item) => {
-            const ship = Number(item.shippingCharge !== undefined ? item.shippingCharge : (item.shippingFee || 0)) || 0;
-            return sum + (ship * (item.quantity || 1));
-        }, 0);
-        if (itemShip > 0) return itemShip;
+        let maxUsd = null;
+        this.state.cart.forEach(item => {
+            if (!item) return;
+            const matched = liveProducts.find(p => p && String(p.id) === String(item.id));
+            const rawUsd = matched && (matched.shipping_fee_usd !== undefined || matched.shippingCharge !== undefined)
+                ? (matched.shipping_fee_usd !== undefined ? matched.shipping_fee_usd : matched.shippingCharge)
+                : (item.shipping_fee_usd !== undefined ? item.shipping_fee_usd : (item.shippingCharge !== undefined ? item.shippingCharge : item.shippingFee));
+            const parsedUsd = Number(rawUsd);
+            if (rawUsd !== undefined && rawUsd !== null && rawUsd !== '' && !isNaN(parsedUsd)) {
+                const sUsd = Math.max(0, parsedUsd);
+                if (maxUsd === null || sUsd > maxUsd) maxUsd = sUsd;
+            }
+        });
+        if (maxUsd !== null) {
+            return {
+                isDomestic: false,
+                lkr: Math.round(maxUsd * 305),
+                usd: maxUsd
+            };
+        }
 
         const subtotal = this.getCartSubtotal();
-        if (typeof window !== 'undefined' && window.calculateShippingFee) {
-            return window.calculateShippingFee(subtotal, activeCountry);
-        }
-        return subtotal >= 150 ? 0 : 15.0;
+        const fallbackUsd = (typeof window !== 'undefined' && window.calculateShippingFee)
+            ? window.calculateShippingFee(subtotal, activeCountry)
+            : (subtotal >= 150 ? 0 : 19.0);
+        return {
+            isDomestic: false,
+            lkr: Math.round(fallbackUsd * 305),
+            usd: fallbackUsd
+        };
+    }
+
+    getCartShippingTotal(country = null) {
+        return this.getCartShippingInfo(country).usd;
     }
 
     getCartGrandTotal(country = null) {
@@ -3157,8 +3592,10 @@ Direct Desk: +94 76 789 7817 (Voice) | +94 77 320 9950 (WhatsApp) | rockonewild@
         if (cart.length === 0) return { success: false, message: "Your reserve cart is empty." };
 
         const country = customerData.country || (typeof window !== 'undefined' ? (window.lastSelectedCheckoutCountry || 'Sri Lanka') : 'Sri Lanka');
+        const isSriLankaDest = !country || country === 'Sri Lanka' || country.toLowerCase().includes('sri lanka');
         const subtotalUSD = this.getCartSubtotal();
-        const shippingUSD = this.getCartShippingTotal(country);
+        const shipInfo = this.getCartShippingInfo ? this.getCartShippingInfo(country) : { isDomestic: isSriLankaDest, lkr: 0, usd: this.getCartShippingTotal(country) };
+        const shippingUSD = shipInfo.usd;
         const totalUSD = subtotalUSD + shippingUSD;
         const dateNow = new Date();
         const options = { year: 'numeric', month: 'long', day: 'numeric' };
@@ -3172,10 +3609,15 @@ Direct Desk: +94 76 789 7817 (Voice) | +94 77 320 9950 (WhatsApp) | rockonewild@
         const orderId = `ORD-CART-${Date.now().toString().slice(-6)}`;
         const activeCurr = customerData.currency || this.getActiveCurrency();
         const currRate = Number(customerData.currencyRate) || 1.0;
-        const convertedTotal = customerData.convertedTotal !== undefined ? customerData.convertedTotal : Math.round(totalUSD * currRate * 100) / 100;
-        const formattedTotal = this.formatCurrency(totalUSD);
-        const formattedSubtotal = this.formatCurrency(subtotalUSD);
-        const formattedShipping = shippingUSD > 0 ? this.formatCurrency(shippingUSD) : 'Complimentary';
+        const exactLkrTotal = Math.round(subtotalUSD * 305) + shipInfo.lkr;
+        const convertedTotal = customerData.convertedTotal !== undefined
+            ? customerData.convertedTotal
+            : (isSriLankaDest ? exactLkrTotal : Math.round(totalUSD * currRate * 100) / 100);
+        const formattedTotal = isSriLankaDest ? `Rs ${exactLkrTotal.toLocaleString()} LKR` : this.formatCurrency(totalUSD);
+        const formattedSubtotal = isSriLankaDest ? `Rs ${Math.round(subtotalUSD * 305).toLocaleString()} LKR` : this.formatCurrency(subtotalUSD);
+        const formattedShipping = isSriLankaDest
+            ? (shipInfo.lkr > 0 ? `Rs ${shipInfo.lkr.toLocaleString()} LKR` : 'Complimentary')
+            : (shippingUSD > 0 ? this.formatCurrency(shippingUSD) : 'Complimentary');
 
         const itemsBreakdown = cart.map(item => {
             const itemPrice = parseFloat(item.price) || 0;
@@ -3379,12 +3821,28 @@ Rock One Wild Tea Sanctuary Concierge Team
                 const validProds = prodRes.value.filter(p => p && !sampleProductIds.includes(p.id));
                 const mappedProducts = validProds.map(p => {
                     const priceNum = Number(p.price !== undefined ? p.price : (p.price_usd !== undefined ? p.price_usd : 0)) || (p.id === 'prod-rock-one-black-tea' ? 17.0 : 0);
-                    const shippingNum = Number(p.shipping_fee_usd !== undefined ? p.shipping_fee_usd : (p.shippingCharge !== undefined ? p.shippingCharge : (p.shippingFee !== undefined ? p.shippingFee : 0))) || (p.id === 'prod-rock-one-black-tea' ? 19.0 : 0);
-                    const bg = typeof p.brewing_guide === 'string' ? JSON.parse(p.brewing_guide) : (p.brewing_guide || {});
-                    const fNotes = Array.isArray(p.tastingNotes) ? p.tastingNotes : (Array.isArray(p.flavor_notes) ? p.flavor_notes : (typeof p.flavor_notes === 'string' ? JSON.parse(p.flavor_notes) : (bg.tastingNotes || [])));
+                    const bg = typeof p.brewing_guide === 'string' ? (() => { try { return JSON.parse(p.brewing_guide); } catch(e) { return {}; } })() : (p.brewing_guide || {});
+                    const fNotes = Array.isArray(p.tastingNotes) ? p.tastingNotes : (Array.isArray(p.flavor_notes) ? p.flavor_notes : (typeof p.flavor_notes === 'string' ? (() => { try { return JSON.parse(p.flavor_notes); } catch(e) { return []; } })() : (bg.tastingNotes || [])));
                     const fProfile = p.flavorProfile || bg.flavorProfile || (fNotes.length > 0 ? fNotes.join(', ') : 'Single-Estate Reserve');
                     const radar = p.sensoryRadar || bg.sensoryRadar || { floral: 80, malty: 75, sweetness: 80, astringency: 40, body: 80, aroma: 90 };
                     const steepSec = p.steepSeconds || bg.steepSeconds || (parseInt(p.steepTime, 10) ? parseInt(p.steepTime, 10) * 60 : 180);
+
+                    const savedShipCfg = this.getSavedShippingConfig(p.id);
+                    const rawShippingNum = savedShipCfg
+                        ? savedShipCfg.shippingUsd
+                        : (p.shipping_fee_usd !== undefined ? p.shipping_fee_usd : (p.shippingCharge !== undefined ? p.shippingCharge : (p.shippingFee !== undefined ? p.shippingFee : bg.shipping_fee_usd)));
+                    const parsedShippingNum = Number(rawShippingNum);
+                    const shippingNum = (rawShippingNum !== undefined && rawShippingNum !== null && rawShippingNum !== '' && !isNaN(parsedShippingNum))
+                        ? Math.max(0, parsedShippingNum)
+                        : (p.id === 'prod-rock-one-black-tea' ? 19.0 : 0);
+
+                    const rawShippingLkr = savedShipCfg
+                        ? savedShipCfg.shippingLkr
+                        : (p.shipping_lkr !== undefined ? p.shipping_lkr : (p.shippingCharge_lkr !== undefined ? p.shippingCharge_lkr : (bg.shipping_lkr !== undefined ? bg.shipping_lkr : bg.shippingCharge_lkr)));
+                    const parsedShippingLkr = Number(rawShippingLkr);
+                    const shippingLkrNum = (rawShippingLkr !== undefined && rawShippingLkr !== null && rawShippingLkr !== '' && !isNaN(parsedShippingLkr))
+                        ? Math.max(0, Math.round(parsedShippingLkr))
+                        : 500;
 
                     const rawImgs = Array.isArray(p.images) && p.images.length > 0 
                         ? p.images 
@@ -3400,8 +3858,8 @@ Rock One Wild Tea Sanctuary Concierge Team
                         shipping_fee_usd: shippingNum,
                         shippingCharge: shippingNum,
                         shippingFee: shippingNum,
-                        shipping_lkr: Number(p.shipping_lkr !== undefined ? p.shipping_lkr : (p.shippingCharge_lkr !== undefined ? p.shippingCharge_lkr : (bg.shipping_lkr || bg.shippingCharge_lkr || 500))) || 500,
-                        shippingCharge_lkr: Number(p.shippingCharge_lkr !== undefined ? p.shippingCharge_lkr : (p.shipping_lkr !== undefined ? p.shipping_lkr : (bg.shippingCharge_lkr || bg.shipping_lkr || 500))) || 500,
+                        shipping_lkr: shippingLkrNum,
+                        shippingCharge_lkr: shippingLkrNum,
                         weight: p.weight || bg.weight || '50g Pack',
                         stock: p.stock || (p.stock_quantity > 0 ? 'In Stock' : 'In Stock'),
                         stock_quantity: p.stock_quantity !== undefined ? p.stock_quantity : 50,
@@ -3438,11 +3896,31 @@ Rock One Wild Tea Sanctuary Concierge Team
                         variants: Array.isArray(p.variants) ? p.variants : (bg.variants || undefined),
                         rating: Number(p.rating !== undefined ? p.rating : (bg.rating || 0)) || 0,
                         reviewsCount: Number(p.reviewsCount !== undefined ? p.reviewsCount : (p.reviews_count || bg.reviewsCount || 0)) || 0,
+                        donationPercent: (() => {
+                            const savedCfg = this.getSavedDonationConfig(p.id);
+                            if (savedCfg && savedCfg.donationPercent !== undefined && savedCfg.donationPercent !== null) {
+                                return Number(savedCfg.donationPercent);
+                            }
+                            if (p.donationPercent !== undefined && p.donationPercent !== null) return Number(p.donationPercent);
+                            if (bg.donationPercent !== undefined && bg.donationPercent !== null) return Number(bg.donationPercent);
+                            return 5;
+                        })(),
+                        donationCause: (() => {
+                            const savedCfg = this.getSavedDonationConfig(p.id);
+                            if (savedCfg && savedCfg.donationCause) return savedCfg.donationCause;
+                            return p.donationCause || bg.donationCause || 'Cancer Hospital, Sri Lanka';
+                        })(),
                         symbol: p.symbol || ''
                     };
                 });
 
-                this.state.products = mappedProducts.length > 0 ? mappedProducts : this.getDefaultProducts();
+                // Preserve any locally added products not yet present in backend response
+                const prevLocalProds = Array.isArray(this.state.products) ? this.state.products : [];
+                const backendIds = new Set(mappedProducts.map(mp => String(mp.id)));
+                const localOnlyProds = prevLocalProds.filter(lp => lp && !backendIds.has(String(lp.id)) && !sampleProductIds.includes(lp.id));
+                const mergedProducts = [...mappedProducts, ...localOnlyProds];
+
+                this.state.products = mergedProducts.length > 0 ? mergedProducts : this.getDefaultProducts();
 
                 // Ensure Rock One Wild Tea – Premium Black Tea is the premier featured product
                 this.state.products.sort((a, b) => {
@@ -3607,12 +4085,20 @@ Rock One Wild Tea Sanctuary Concierge Team
                 this.state.bookings = [...tourList, ...nonTourBookings];
             }
 
-            // 8b. Sync Tour Operations Configuration
+            // 8b. Sync Tour Operations Configuration (preserving newer local Admin fields)
             try {
                 const tourCfgRes = await fetch('/api/tours/settings');
                 const tourCfgJson = await tourCfgRes.json();
                 if (tourCfgJson && tourCfgJson.success && tourCfgJson.data) {
-                    this.state.tourSettings = { ...DEFAULT_TOUR_SETTINGS, ...tourCfgJson.data };
+                    let localSaved = {};
+                    try {
+                        const rawLocal = localStorage.getItem('tea_factory_tour_settings');
+                        if (rawLocal) localSaved = JSON.parse(rawLocal) || {};
+                    } catch (e) {}
+                    this.state.tourSettings = this._normalizeTourSettings({
+                        ...tourCfgJson.data,
+                        ...localSaved
+                    });
                     localStorage.setItem('tea_factory_tour_settings', JSON.stringify(this.state.tourSettings));
                 }
             } catch (tce) {}

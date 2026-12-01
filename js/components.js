@@ -395,13 +395,37 @@ const UIComponents = {
 
         const product = (window.TeaFactoryStore && window.TeaFactoryStore.getProducts ? window.TeaFactoryStore.getProducts()[0] : null) || {
             id: 'prod-rock-one-black-tea',
-            name: 'ROCK ONE WILD – PREMIUM BLACK TEA',
+            name: 'ROCK ONE WILD TEA – PREMIUM BLACK TEA',
             price: 17.0,
+            donationPercent: 5,
+            donationCause: 'Cancer Hospital, Sri Lanka',
             image: 'images/products/rock_one_black_tea_7.jpg'
         };
 
+        const unitPriceUsd = Number(product.price) > 0 ? Number(product.price) : 17.0;
+        const rawShowcaseShipUsd = product.shipping_fee_usd !== undefined ? product.shipping_fee_usd : (product.shippingCharge !== undefined ? product.shippingCharge : product.shippingFee);
+        const showcaseShipUsd = (rawShowcaseShipUsd !== undefined && rawShowcaseShipUsd !== null && !isNaN(Number(rawShowcaseShipUsd))) ? Math.max(0, Number(rawShowcaseShipUsd)) : 19.0;
+        const rawShowcaseShipLkr = product.shipping_lkr !== undefined ? product.shipping_lkr : product.shippingCharge_lkr;
+        const showcaseShipLkr = (rawShowcaseShipLkr !== undefined && rawShowcaseShipLkr !== null && !isNaN(Number(rawShowcaseShipLkr))) ? Math.max(0, Math.round(Number(rawShowcaseShipLkr))) : 500;
+        const showcaseLocalShipLabel = showcaseShipLkr > 0 ? `Rs ${showcaseShipLkr.toLocaleString()} LKR (SL Post EMS)` : 'Free (SL Post EMS)';
+        const showcaseIntlShipLabel = showcaseShipUsd > 0 ? `$${showcaseShipUsd.toFixed(2)} USD` : 'Free';
+        const donationPct = product.donationPercent !== undefined && product.donationPercent !== null
+            ? Math.max(0, Math.min(100, Number(product.donationPercent) || 0))
+            : 0;
+        const donationCause = (product.donationCause || 'Cancer Hospital, Sri Lanka').trim();
+        const perPackDonationUsd = Number((unitPriceUsd * (donationPct / 100)).toFixed(2));
+        const perPackDonationLkr = Math.round(perPackDonationUsd * 305);
+        const donationPctDisplay = `${parseFloat(Number(donationPct).toFixed(2))}%`;
+
         const radar = product.sensoryRadar || { floral: 92, malty: 78, sweetness: 88, astringency: 32, body: 82, aroma: 94 };
         const radarSvg = this.generateFlavorRadarSVG ? this.generateFlavorRadarSVG(radar, 270) : '';
+        const escHtml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+        const allRealReviews = (window.TeaFactoryStore && window.TeaFactoryStore.getReviews) ? (window.TeaFactoryStore.getReviews() || []) : [];
+        const shopRealReviews = allRealReviews.filter(r => r && (r.comment || r.content));
+        const shopReviewCount = shopRealReviews.length;
+        const shopAvgRating = shopReviewCount > 0
+            ? (shopRealReviews.reduce((sum, r) => sum + (Number(r.rating) || 5), 0) / shopReviewCount).toFixed(1)
+            : '0.0';
 
         // Register window interaction helpers
         window.switchShopTab = function(tabKey) {
@@ -426,13 +450,130 @@ const UIComponents = {
             }
         };
 
+        const shopGalleryList = [
+            { src: 'images/products/rock_one_black_tea_7.jpg', title: 'Master Cupping & Pack' },
+            { src: 'images/products/rock_one_black_tea_1.jpg', title: 'Handcrafted Pouch Duo' },
+            { src: 'images/products/rock_one_black_tea_3.jpg', title: 'Artisanal Tea Cup' },
+            { src: 'images/products/rock_one_black_tea_5.jpg', title: 'Orthodox Whole Leaf' },
+            { src: 'images/1 (5).jpeg', title: 'Wild Forest Tea Garden' }
+        ];
+        window._shopZoomIndex = 0;
+        window._shopZoomScale = 1;
+
         window.switchShopMainImage = function(src, btn) {
             const mainImg = document.getElementById('shop-showcase-main-img');
             if (mainImg) {
                 mainImg.src = src;
+                mainImg.style.transform = 'scale(1)';
+                mainImg.style.transformOrigin = 'center center';
             }
+            const foundIdx = shopGalleryList.findIndex(item => item.src === src);
+            if (foundIdx >= 0) window._shopZoomIndex = foundIdx;
             document.querySelectorAll('.shop-thumb-btn').forEach(b => b.classList.remove('active'));
             if (btn) btn.classList.add('active');
+        };
+
+        window.openShopImageZoom = function(forcedIdx = null) {
+            const existing = document.getElementById('shop-zoom-lightbox');
+            if (existing) existing.remove();
+
+            if (typeof forcedIdx === 'number' && forcedIdx >= 0 && forcedIdx < shopGalleryList.length) {
+                window._shopZoomIndex = forcedIdx;
+            }
+            window._shopZoomScale = 1;
+
+            const current = shopGalleryList[window._shopZoomIndex] || shopGalleryList[0];
+            const overlay = document.createElement('div');
+            overlay.id = 'shop-zoom-lightbox';
+            overlay.setAttribute('role', 'dialog');
+            overlay.setAttribute('aria-modal', 'true');
+            overlay.setAttribute('aria-label', 'Product Image HD Zoom');
+            overlay.style.cssText = 'position:fixed; inset:0; z-index:100000; background:rgba(12,16,14,0.94); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); display:flex; flex-direction:column; align-items:center; justify-content:center; padding:1.25rem;';
+
+            overlay.innerHTML = `
+                <div style="width:100%; max-width:960px; display:flex; align-items:center; justify-content:space-between; margin-bottom:0.85rem; color:#fff; gap:0.75rem; flex-wrap:wrap;">
+                    <div style="display:flex; align-items:center; gap:0.6rem;">
+                        <span style="color:#d4af37; font-size:0.74rem; font-weight:700; letter-spacing:1.4px; text-transform:uppercase;">HD Zoom Preview</span>
+                        <span id="shop-zoom-caption" style="font-size:0.88rem; color:#e5e7eb; font-weight:600;">${current.title} (${window._shopZoomIndex + 1} / ${shopGalleryList.length})</span>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:0.45rem;">
+                        <button type="button" id="shop-zoom-out-btn" aria-label="Zoom Out" style="background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.22); color:#fff; border-radius:8px; padding:0.35rem 0.7rem; font-size:0.82rem; font-weight:700; cursor:pointer;">&minus;</button>
+                        <span id="shop-zoom-pct" style="min-width:48px; text-align:center; font-size:0.8rem; font-weight:700; color:#fde68a; font-family:monospace;">100%</span>
+                        <button type="button" id="shop-zoom-in-btn" aria-label="Zoom In" style="background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.22); color:#fff; border-radius:8px; padding:0.35rem 0.7rem; font-size:0.82rem; font-weight:700; cursor:pointer;">+</button>
+                        <button type="button" id="shop-zoom-reset-btn" style="background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.22); color:#fff; border-radius:8px; padding:0.35rem 0.7rem; font-size:0.76rem; font-weight:600; cursor:pointer;">Reset</button>
+                        <button type="button" id="shop-zoom-close-btn" aria-label="Close Zoom" style="background:#96700a; border:none; color:#fff; border-radius:8px; padding:0.35rem 0.8rem; font-size:0.9rem; font-weight:700; cursor:pointer; margin-left:0.25rem;">&times;</button>
+                    </div>
+                </div>
+                <div style="position:relative; width:100%; max-width:960px; height:76vh; display:flex; align-items:center; justify-content:center; overflow:auto; border-radius:16px; background:rgba(255,255,255,0.03); border:1px solid rgba(212,175,55,0.25);">
+                    <button type="button" id="shop-zoom-prev-btn" aria-label="Previous Image" style="position:fixed; left:1.5rem; top:50%; transform:translateY(-50%); z-index:5; width:42px; height:42px; border-radius:50%; background:rgba(20,25,22,0.85); border:1px solid rgba(212,175,55,0.45); color:#fde68a; font-size:1.35rem; cursor:pointer; display:flex; align-items:center; justify-content:center;">&#8249;</button>
+                    <img id="shop-zoom-modal-img" src="${current.src}" alt="${current.title}" style="max-width:100%; max-height:74vh; object-fit:contain; border-radius:10px; transition:transform 0.22s ease; cursor:zoom-in; transform-origin:center center;">
+                    <button type="button" id="shop-zoom-next-btn" aria-label="Next Image" style="position:fixed; right:1.5rem; top:50%; transform:translateY(-50%); z-index:5; width:42px; height:42px; border-radius:50%; background:rgba(20,25,22,0.85); border:1px solid rgba(212,175,55,0.45); color:#fde68a; font-size:1.35rem; cursor:pointer; display:flex; align-items:center; justify-content:center;">&#8250;</button>
+                </div>
+                <div style="display:flex; gap:0.5rem; margin-top:0.85rem; flex-wrap:wrap; justify-content:center;">
+                    ${shopGalleryList.map((g, i) => `
+                        <button type="button" class="shop-zoom-modal-thumb" data-idx="${i}" style="width:52px; height:52px; padding:0; border-radius:8px; overflow:hidden; border:2px solid ${i === window._shopZoomIndex ? '#d4af37' : 'rgba(255,255,255,0.2)'}; cursor:pointer; background:#111;">
+                            <img src="${g.src}" alt="${g.title}" style="width:100%; height:100%; object-fit:cover;">
+                        </button>
+                    `).join('')}
+                </div>
+            `;
+
+            document.body.appendChild(overlay);
+            document.body.style.overflow = 'hidden';
+
+            const modalImg = document.getElementById('shop-zoom-modal-img');
+            const pctLabel = document.getElementById('shop-zoom-pct');
+            const captionEl = document.getElementById('shop-zoom-caption');
+
+            const applyScale = (nextScale) => {
+                window._shopZoomScale = Math.max(1, Math.min(3, Math.round(nextScale * 100) / 100));
+                if (modalImg) {
+                    modalImg.style.transform = `scale(${window._shopZoomScale})`;
+                    modalImg.style.cursor = window._shopZoomScale > 1 ? 'zoom-out' : 'zoom-in';
+                }
+                if (pctLabel) pctLabel.textContent = `${Math.round(window._shopZoomScale * 100)}%`;
+            };
+
+            const selectSlide = (idx) => {
+                window._shopZoomIndex = (idx + shopGalleryList.length) % shopGalleryList.length;
+                const item = shopGalleryList[window._shopZoomIndex];
+                if (modalImg) modalImg.src = item.src;
+                if (modalImg) modalImg.alt = item.title;
+                if (captionEl) captionEl.textContent = `${item.title} (${window._shopZoomIndex + 1} / ${shopGalleryList.length})`;
+                applyScale(1);
+                overlay.querySelectorAll('.shop-zoom-modal-thumb').forEach((b, bi) => {
+                    b.style.borderColor = bi === window._shopZoomIndex ? '#d4af37' : 'rgba(255,255,255,0.2)';
+                });
+            };
+
+            const closeZoom = () => {
+                document.removeEventListener('keydown', onKey);
+                overlay.remove();
+                document.body.style.overflow = '';
+            };
+
+            const onKey = (e) => {
+                if (e.key === 'Escape') closeZoom();
+                if (e.key === 'ArrowRight') selectSlide(window._shopZoomIndex + 1);
+                if (e.key === 'ArrowLeft') selectSlide(window._shopZoomIndex - 1);
+                if (e.key === '+' || e.key === '=') applyScale(window._shopZoomScale + 0.5);
+                if (e.key === '-') applyScale(window._shopZoomScale - 0.5);
+            };
+            document.addEventListener('keydown', onKey);
+
+            document.getElementById('shop-zoom-close-btn')?.addEventListener('click', closeZoom);
+            document.getElementById('shop-zoom-in-btn')?.addEventListener('click', () => applyScale(window._shopZoomScale + 0.5));
+            document.getElementById('shop-zoom-out-btn')?.addEventListener('click', () => applyScale(window._shopZoomScale - 0.5));
+            document.getElementById('shop-zoom-reset-btn')?.addEventListener('click', () => applyScale(1));
+            document.getElementById('shop-zoom-prev-btn')?.addEventListener('click', () => selectSlide(window._shopZoomIndex - 1));
+            document.getElementById('shop-zoom-next-btn')?.addEventListener('click', () => selectSlide(window._shopZoomIndex + 1));
+            modalImg?.addEventListener('click', () => applyScale(window._shopZoomScale > 1 ? 1 : 2));
+            overlay.querySelectorAll('.shop-zoom-modal-thumb').forEach(b => {
+                b.addEventListener('click', () => selectSlide(parseInt(b.getAttribute('data-idx'), 10) || 0));
+            });
+            overlay.addEventListener('click', (e) => {
+                if (e.target === overlay) closeZoom();
+            });
         };
 
         window.changeShopQuantity = function(delta) {
@@ -441,6 +582,20 @@ const UIComponents = {
             let current = parseInt(input.value, 10) || 1;
             current = Math.max(1, Math.min(50, current + delta));
             input.value = current;
+
+            // Live recalculate charitable donation contribution using latest Admin-configured percentage
+            const donUsdEl = document.getElementById('shop-donation-usd');
+            const donLkrEl = document.getElementById('shop-donation-lkr');
+            if (donUsdEl || donLkrEl) {
+                const liveProds = window.TeaFactoryStore && window.TeaFactoryStore.getProducts ? window.TeaFactoryStore.getProducts() : [];
+                const liveProd = liveProds.find(p => p && p.id === product.id) || liveProds[0] || product;
+                const liveUnitUsd = Number(liveProd.price) > 0 ? Number(liveProd.price) : unitPriceUsd;
+                const livePct = liveProd.donationPercent !== undefined && liveProd.donationPercent !== null ? Math.max(0, Math.min(100, Number(liveProd.donationPercent) || 0)) : donationPct;
+                const totalDonUsd = Number((liveUnitUsd * current * (livePct / 100)).toFixed(2));
+                const totalDonLkr = Math.round(totalDonUsd * 305);
+                if (donUsdEl) donUsdEl.textContent = `$${totalDonUsd.toFixed(2)}`;
+                if (donLkrEl) donLkrEl.textContent = `Rs ${totalDonLkr.toLocaleString()} LKR`;
+            }
         };
 
         window.addShopShowcaseToBag = function() {
@@ -452,7 +607,7 @@ const UIComponents = {
             if (window.TeaFactoryStore && window.TeaFactoryStore.addToCart) {
                 const res = window.TeaFactoryStore.addToCart(prod, qty);
                 if (window.updateCartBadges) window.updateCartBadges();
-                if (window.showToast) window.showToast('Added ' + qty + 'x ' + prod.name + ' to Reserve Bag.', 'success');
+                if (window.showToast) window.showToast('Added ' + qty + 'x ' + prod.name + ' to Cart.', 'success');
                 if (window.openCart) window.openCart();
             }
         };
@@ -464,9 +619,9 @@ const UIComponents = {
         let html = `
             <style>
                 .shop-container-wrap {
-                    max-width: 1200px;
+                    max-width: 1140px;
                     margin: 0 auto;
-                    padding: 5.5rem 1.25rem 4rem 1.25rem;
+                    padding: 0.25rem 1.5rem 3.75rem 1.5rem;
                     box-sizing: border-box;
                     color: #18201b;
                     font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
@@ -475,9 +630,9 @@ const UIComponents = {
                     background: #ffffff;
                     border: 1px solid #e8e4df;
                     color: #4b5563;
-                    padding: 0.75rem 1.4rem;
+                    padding: 0.6rem 1.15rem;
                     border-radius: 30px;
-                    font-size: 0.92rem;
+                    font-size: 0.84rem;
                     font-weight: 600;
                     cursor: pointer;
                     white-space: nowrap;
@@ -494,13 +649,15 @@ const UIComponents = {
                     color: #ffffff;
                     border-color: #96700a;
                     font-weight: 700;
-                    box-shadow: 0 4px 14px rgba(184, 134, 11, 0.35);
+                    box-shadow: 0 4px 12px rgba(184, 134, 11, 0.3);
                 }
                 .shop-thumb-btn {
-                    height: 82px;
-                    border-radius: 10px;
+                    width: 100%;
+                    aspect-ratio: 3 / 4;
+                    height: auto;
+                    border-radius: 7px;
                     overflow: hidden;
-                    border: 2px solid #ede8e1;
+                    border: 1.5px solid #e5dfd6;
                     padding: 0;
                     background: #faf8f5;
                     cursor: pointer;
@@ -508,171 +665,213 @@ const UIComponents = {
                 }
                 .shop-thumb-btn:hover, .shop-thumb-btn.active {
                     border-color: #96700a !important;
-                    box-shadow: 0 0 12px rgba(150, 112, 10, 0.35);
-                    transform: translateY(-2px);
+                    box-shadow: 0 0 8px rgba(150, 112, 10, 0.28);
+                    transform: translateY(-1px);
                 }
-                @media (max-width: 900px) {
+                @media (max-width: 880px) {
                     .shop-showcase-grid {
                         grid-template-columns: 1fr !important;
-                        gap: 2rem !important;
+                        gap: 1.5rem !important;
+                    }
+                    #shop-showcase-main-box {
+                        height: auto !important;
+                        aspect-ratio: 3 / 4 !important;
+                        max-height: 520px !important;
                     }
                     .shop-details-radar-grid {
                         grid-template-columns: 1fr !important;
-                        gap: 2rem !important;
+                        gap: 1.75rem !important;
+                    }
+                    .shop-specs-grid {
+                        grid-template-columns: 1fr !important;
                     }
                 }
             </style>
 
-            <div class="shop-container-wrap">
-                <!-- 1. REFINED LUXURY PAGE HEADER -->
-                <div style="text-align: center; margin-bottom: 2.75rem;">
-                    <span style="color: #96700a; font-weight: 700; letter-spacing: 2.5px; font-size: 0.8rem; text-transform: uppercase;">
-                        SRI LANKA • UVA MEDIUM REGION (3,000–5,000 FT) • SMALL-BATCH HARVEST
-                    </span>
-                    <h1 style="font-family: var(--font-serif); font-size: clamp(2rem, 3.5vw, 2.75rem); color: #18201b; margin: 0.5rem 0 0.75rem 0; line-height: 1.25; font-weight: 700;">
-                        FROM OUR WILD FOREST TEA GARDEN TO YOUR CUP
-                    </h1>
-                    <p style="color: #4b5563; font-size: 1.05rem; line-height: 1.7; max-width: 760px; margin: 0 auto;">
-                        Handcrafted Premium Ceylon Black Tea from Our Family-Owned Tea Estate in Uva, Sri Lanka.
-                    </p>
-                </div>
+            ${UIComponents.renderPageHeroBanner({
+                pretitle: "Family-Owned Tea Estate • Ettampitiya",
+                title: "Handcrafted Ceylon Black Tea",
+                tagline: "From our two-acre forest-edge tea garden in Sri Lanka’s Uva Medium region directly to your cup — hand-plucked, hand-rolled, and packed fresh by our family.",
+                image: "images/hero_banner_shop.jpg",
+                badge: "Small-Batch Ceylon Harvest • Uva Medium-Grown Region",
+                pillTag: "Estate Collection",
+                sectionHeading: "From Our Wild Forest Tea Garden to Your Cup",
+                sectionSubheading: "Single-estate TRI 2025 Orthodox Black Tea handcrafted in small batches at 1,240m elevation."
+            })}
 
-                <!-- 2. MASTER PRODUCT SHOWCASE (LARGE HIGH-RES PICTURE + COMPLETE DETAILS) -->
-                <div style="background: #ffffff; border: 1px solid #e8e4df; border-radius: 24px; box-shadow: 0 16px 45px rgba(24, 32, 27, 0.06); padding: 3rem 2.5rem; margin-bottom: 3.5rem;">
-                    <div class="shop-showcase-grid" style="display: grid; grid-template-columns: 1fr 1.12fr; gap: 3.5rem; align-items: start;">
+            <div class="shop-container-wrap">
+                <!-- 2. SPACIOUS FLAGSHIP PRODUCT CARD (EXACT 3:4 PORTRAIT VISIBILITY) -->
+                <div id="shop-compact-product-card" style="max-width: 1080px; margin: 0 auto 1.75rem auto; background: #ffffff; border: 1px solid #e8e4df; border-radius: 18px; box-shadow: 0 14px 36px rgba(24, 32, 27, 0.07); padding: 1.75rem 2rem;">
+                    <div class="shop-showcase-grid" style="display: grid; grid-template-columns: 420px 1fr; gap: 2.25rem; align-items: stretch;">
                         
-                        <!-- Left Column: Enhanced Main Picture & Clickable Gallery -->
-                        <div style="display: flex; flex-direction: column; gap: 1.25rem;">
-                            <!-- Large Featured Image Frame -->
-                            <div style="width: 100%; height: 500px; border-radius: 18px; overflow: hidden; position: relative; border: 1px solid #ede8e1; background: #faf9f6; box-shadow: 0 10px 30px rgba(0,0,0,0.04); display: flex; align-items: center; justify-content: center;">
-                                <img id="shop-showcase-main-img" src="images/products/rock_one_black_tea_7.jpg" alt="Rock One Wild Premium Black Tea" style="width: 100%; height: 100%; object-fit: cover; transition: transform 0.4s ease;">
+                        <!-- Left Column: Large 3:4 Portrait Main Picture & 5 Full-Visibility Thumbnails -->
+                        <div style="display: flex; flex-direction: column; gap: 0.7rem;">
+                            <div id="shop-showcase-main-box" title="Hover to magnify or click to open HD Zoom" style="width: 100%; height: 560px; aspect-ratio: 3 / 4; border-radius: 12px; overflow: hidden; position: relative; border: 1px solid #ede8e1; background: #faf9f6; box-shadow: 0 6px 18px rgba(0,0,0,0.05); display: flex; align-items: center; justify-content: center; cursor: zoom-in;">
+                                <img id="shop-showcase-main-img" src="images/products/rock_one_black_tea_7.jpg" alt="Rock One Wild Tea – Premium Black Tea" style="width: 100%; height: 100%; object-fit: contain; object-position: center; background: #faf9f6; transition: transform 0.25s ease; will-change: transform;">
                                 
-                                <!-- Floating Badges on Image -->
-                                <span style="position: absolute; top: 1rem; left: 1rem; background: rgba(255,255,255,0.92); backdrop-filter: blur(8px); border: 1px solid rgba(184, 134, 11, 0.35); color: #96700a; font-size: 0.75rem; font-weight: 700; letter-spacing: 1px; padding: 0.35rem 0.75rem; border-radius: 6px; text-transform: uppercase; box-shadow: 0 4px 12px rgba(0,0,0,0.06);">
-                                    100% Single-Estate
+                                <!-- Single Clean Origin Badge -->
+                                <span style="position: absolute; top: 0.7rem; left: 0.7rem; background: rgba(255,255,255,0.94); backdrop-filter: blur(6px); border: 1px solid rgba(184, 134, 11, 0.32); color: #8a6408; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.8px; padding: 0.24rem 0.6rem; border-radius: 6px; text-transform: uppercase; pointer-events: none;">
+                                    Single-Estate • 50g
                                 </span>
-                                <span style="position: absolute; bottom: 1rem; right: 1rem; background: rgba(240, 253, 244, 0.95); backdrop-filter: blur(8px); border: 1px solid rgba(34, 197, 94, 0.4); color: #15803d; font-size: 0.75rem; font-weight: 700; padding: 0.35rem 0.75rem; border-radius: 6px; display: flex; align-items: center; gap: 0.4rem; box-shadow: 0 4px 12px rgba(0,0,0,0.06);">
-                                    <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:#15803d;"></span>
-                                    Limited Harvest 2026
-                                </span>
+
+                                <!-- Interactive HD Zoom Button -->
+                                <button type="button" id="shop-zoom-btn" onclick="event.stopPropagation(); window.openShopImageZoom && window.openShopImageZoom();" aria-label="Zoom Product Image" title="Open Fullscreen HD Zoom" style="position: absolute; top: 0.7rem; right: 0.7rem; z-index: 3; background: rgba(255,255,255,0.95); backdrop-filter: blur(6px); border: 1px solid rgba(150, 112, 10, 0.38); color: #8a6408; border-radius: 20px; padding: 0.3rem 0.7rem; font-size: 0.72rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.32rem; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,0.09); transition: all 0.2s ease;">
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="11" y1="8" x2="11" y2="14"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>
+                                    <span>Zoom</span>
+                                </button>
                             </div>
 
-                            <!-- 5 Clickable Thumbnails -->
-                            <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.75rem;">
-                                <button type="button" class="shop-thumb-btn active" onclick="switchShopMainImage('images/products/rock_one_black_tea_7.jpg', this)" title="Master Cupping &amp; Pack">
-                                    <img src="images/products/rock_one_black_tea_7.jpg" alt="Master Cupping &amp; Pack" style="width: 100%; height: 100%; object-fit: cover;">
+                            <!-- 5 Portrait Clickable Thumbnails (Exact 3:4 aspect ratio, full image visible) -->
+                            <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.5rem;">
+                                <button type="button" class="shop-thumb-btn active" onclick="switchShopMainImage('images/products/rock_one_black_tea_7.jpg', this)" title="Cup &amp; Pack">
+                                    <img src="images/products/rock_one_black_tea_7.jpg" alt="Cup &amp; Pack" style="width: 100%; height: 100%; object-fit: contain; background: #faf8f5; display: block;">
                                 </button>
-                                <button type="button" class="shop-thumb-btn" onclick="switchShopMainImage('images/products/rock_one_black_tea_1.jpg', this)" title="Handcrafted Pouch Duo">
-                                    <img src="images/products/rock_one_black_tea_1.jpg" alt="Handcrafted Pouch Duo" style="width: 100%; height: 100%; object-fit: cover;">
+                                <button type="button" class="shop-thumb-btn" onclick="switchShopMainImage('images/products/rock_one_black_tea_1.jpg', this)" title="Sealed Pack">
+                                    <img src="images/products/rock_one_black_tea_1.jpg" alt="Sealed Pack" style="width: 100%; height: 100%; object-fit: contain; background: #faf8f5; display: block;">
                                 </button>
-                                <button type="button" class="shop-thumb-btn" onclick="switchShopMainImage('images/products/rock_one_black_tea_3.jpg', this)" title="Artisanal Tea Cup">
-                                    <img src="images/products/rock_one_black_tea_3.jpg" alt="Artisanal Tea Cup" style="width: 100%; height: 100%; object-fit: cover;">
+                                <button type="button" class="shop-thumb-btn" onclick="switchShopMainImage('images/products/rock_one_black_tea_3.jpg', this)" title="Brewed Tea Cup">
+                                    <img src="images/products/rock_one_black_tea_3.jpg" alt="Brewed Tea Cup" style="width: 100%; height: 100%; object-fit: contain; background: #faf8f5; display: block;">
                                 </button>
-                                <button type="button" class="shop-thumb-btn" onclick="switchShopMainImage('images/products/rock_one_black_tea_5.jpg', this)" title="Orthodox Whole Leaf">
-                                    <img src="images/products/rock_one_black_tea_5.jpg" alt="Orthodox Whole Leaf" style="width: 100%; height: 100%; object-fit: cover;">
+                                <button type="button" class="shop-thumb-btn" onclick="switchShopMainImage('images/products/rock_one_black_tea_5.jpg', this)" title="Hand-Rolled Whole Leaf">
+                                    <img src="images/products/rock_one_black_tea_5.jpg" alt="Hand-Rolled Whole Leaf" style="width: 100%; height: 100%; object-fit: contain; background: #faf8f5; display: block;">
                                 </button>
                                 <button type="button" class="shop-thumb-btn" onclick="switchShopMainImage('images/1 (5).jpeg', this)" title="Wild Forest Tea Garden">
-                                    <img src="images/1 (5).jpeg" alt="Wild Forest Tea Garden" style="width: 100%; height: 100%; object-fit: cover;">
+                                    <img src="images/1 (5).jpeg" alt="Wild Forest Tea Garden" style="width: 100%; height: 100%; object-fit: contain; background: #faf8f5; display: block;">
                                 </button>
                             </div>
                         </div>
 
-                        <!-- Right Column: Product Identity, Pricing, Specs & Buy Box -->
-                        <div style="display: flex; flex-direction: column; gap: 1.15rem;">
-                            <div>
-                                <span style="color: #96700a; font-weight: 700; letter-spacing: 2px; font-size: 0.8rem; text-transform: uppercase;">
-                                    ROCK ONE WILD TEA • FAMILY ESTATE
-                                </span>
-                                <h2 style="font-family: var(--font-serif); font-size: clamp(2rem, 2.6vw, 2.5rem); color: #18201b; margin: 0.4rem 0 0.4rem 0; line-height: 1.25; font-weight: 700;">
-                                    ROCK ONE WILD – PREMIUM BLACK TEA
-                                </h2>
-                                <div style="color: #525c56; font-size: 1rem; font-weight: 500; margin-bottom: 0.5rem;">
-                                    50g | Handcrafted | Uva Medium (3,000–5,000 ft)
+                        <!-- Right Column: Spacious Product Details, Specs & Buy Box -->
+                        <div style="display: flex; flex-direction: column; justify-content: space-between; gap: 1rem;">
+                            <div style="display: flex; flex-direction: column; gap: 0.9rem;">
+                                <div>
+                                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;">
+                                        <span style="color: #96700a; font-weight: 700; letter-spacing: 1.5px; font-size: 0.72rem; text-transform: uppercase;">
+                                            ROCK ONE WILD TEA &bull; FAMILY ESTATE
+                                        </span>
+                                        <span style="color: #15803d; font-size: 0.8rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.35rem;">
+                                            <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:#15803d;"></span>
+                                            In Stock &bull; Small Batch
+                                        </span>
+                                    </div>
+                                    <h2 style="font-family: var(--font-serif); font-size: clamp(1.5rem, 2.15vw, 1.85rem); color: #18201b; margin: 0.3rem 0 0.25rem 0; line-height: 1.22; font-weight: 700;">
+                                        Rock One Wild Tea &ndash; Premium Black Tea
+                                    </h2>
+                                    <div style="font-family: var(--font-serif); font-style: italic; color: #7c5c0c; font-size: 0.98rem; font-weight: 600; line-height: 1.45;">
+                                        A distinctive expression of Sri Lanka’s Uva highlands — smooth, naturally sweet, and aromatic.
+                                    </div>
                                 </div>
-                                <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.95rem;">
-                                    <span style="color: #eab308; font-size: 1.1rem;">★★★★★</span>
-                                    <strong style="color: #18201b;">5.0</strong>
-                                    <button type="button" onclick="switchShopTab('reviews')" style="background: none; border: none; color: #96700a; text-decoration: underline; cursor: pointer; padding: 0; font-size: 0.9rem; font-weight: 600;">
-                                        (3 verified patron reviews)
+
+                                <!-- Pricing Row -->
+                                <div style="display: flex; align-items: center; gap: 0.7rem; flex-wrap: wrap; padding: 0.72rem 1rem; background: #faf8f5; border: 1px solid #ede8e1; border-radius: 10px;">
+                                    <span style="font-size: 1.85rem; font-weight: 800; color: #96700a; font-family: var(--font-serif); line-height: 1;">$${unitPriceUsd.toFixed(2)}</span>
+                                    <del style="color: #94a3b8; font-size: 1rem; font-weight: 500;">$${(unitPriceUsd > 17 ? (unitPriceUsd * 1.15) : 20.0).toFixed(2)}</del>
+                                    <span style="background: #ecfdf5; color: #15803d; border: 1px solid #bbf7d0; font-size: 0.74rem; font-weight: 700; padding: 0.18rem 0.55rem; border-radius: 5px;">15% OFF</span>
+                                    <span style="margin-left: auto; font-size: 0.84rem; color: #4b5563; font-weight: 600;">50g Sealed Pack</span>
+                                </div>
+
+                                <!-- Narrative Copy -->
+                                <p style="margin: 0; color: #374151; font-size: 0.93rem; line-height: 1.65;">
+                                    Discover our handcrafted Ceylon black tea, grown in our family-owned two-acre tea garden nestled beside natural forest landscapes in Sri Lanka’s Uva Medium region. Crafted in limited small batches from the <strong>TRI 2025</strong> cultivar, each leaf is hand-picked and hand-rolled by our family.
+                                </p>
+
+                                <!-- Tasting Character Strip -->
+                                <div style="background: #fdfbf4; border: 1px solid #efe4c6; border-left: 3.5px solid #b8860b; padding: 0.68rem 0.9rem; border-radius: 8px;">
+                                    <div style="font-size: 0.68rem; text-transform: uppercase; color: #96700a; font-weight: 800; letter-spacing: 0.9px; margin-bottom: 0.18rem;">
+                                        Tasting Notes &amp; Character
+                                    </div>
+                                    <div style="color: #5c3d0e; font-size: 0.88rem; font-weight: 600; line-height: 1.5;">
+                                        Smooth, naturally sweet cup with delicate floral notes, a gentle honey-like aroma, and distinctive citrus character.
+                                    </div>
+                                </div>
+
+                                <!-- 4-Spec Grid -->
+                                <div class="shop-specs-grid" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.55rem; font-size: 0.84rem;">
+                                    <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 8px; padding: 0.55rem 0.8rem;">
+                                        <span style="color: #6b7280;">Origin:</span> <strong style="color: #18201b;">Uva Medium (1,240m)</strong>
+                                    </div>
+                                    <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 8px; padding: 0.55rem 0.8rem;">
+                                        <span style="color: #6b7280;">Cultivar:</span> <strong style="color: #18201b;">TRI 2025</strong>
+                                    </div>
+                                    <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 8px; padding: 0.55rem 0.8rem;">
+                                        <span style="color: #6b7280;">Style:</span> <strong style="color: #18201b;">Orthodox Hand-Rolled</strong>
+                                    </div>
+                                    <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 8px; padding: 0.55rem 0.8rem;">
+                                        <span style="color: #6b7280;">Brewing:</span> <strong style="color: #18201b;">95–100°C &bull; 3–4 Mins</strong>
+                                    </div>
+                                </div>
+
+                                ${donationPct > 0 ? `
+                                <!-- Charitable Giving Callout: Cancer Hospital, Sri Lanka -->
+                                <div id="shop-donation-callout" style="background: #fffaf5; border: 1px solid #f0d7b8; border-left: 3.5px solid #b45309; border-radius: 9px; padding: 0.68rem 0.92rem; display: flex; flex-direction: column; gap: 0.2rem;">
+                                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.45rem; flex-wrap: wrap;">
+                                        <span style="font-size: 0.82rem; font-weight: 800; color: #9a3412;">
+                                            ${donationPctDisplay} Donated to ${donationCause}
+                                        </span>
+                                        <button type="button" onclick="switchShopTab('story'); setTimeout(() => { const el = document.getElementById('shop-donation-story-card'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 80);" style="background: none; border: none; color: #96700a; font-size: 0.76rem; font-weight: 700; text-decoration: underline; cursor: pointer; padding: 0;">
+                                            How it works
+                                        </button>
+                                    </div>
+                                    <div style="font-size: 0.82rem; color: #4b5563; line-height: 1.48;">
+                                        Your order contributes <strong id="shop-donation-usd" style="color: #9a3412;">$${perPackDonationUsd.toFixed(2)}</strong> (<span id="shop-donation-lkr" style="font-weight: 600; color: #78350f;">Rs ${perPackDonationLkr.toLocaleString()} LKR</span>) — donated directly from our sales proceeds at <strong>no extra cost to you</strong>.
+                                    </div>
+                                </div>
+                                ` : ''}
+                            </div>
+
+                            <div style="display: flex; flex-direction: column; gap: 0.7rem;">
+                                <!-- Quantity Stepper & Buy Buttons -->
+                                <div style="display: flex; gap: 0.65rem; align-items: center; flex-wrap: wrap;">
+                                    <!-- Stepper -->
+                                    <div style="display: flex; align-items: center; background: #ffffff; border: 1.5px solid #d4af37; border-radius: 9px; overflow: hidden; height: 46px;">
+                                        <button type="button" onclick="changeShopQuantity(-1)" style="background: none; border: none; color: #96700a; width: 38px; height: 100%; font-size: 1.15rem; font-weight: 700; cursor: pointer;">-</button>
+                                        <input id="shop-showcase-qty" type="text" value="1" readonly style="width: 40px; text-align: center; background: none; border: none; color: #18201b; font-size: 0.98rem; font-weight: 700;">
+                                        <button type="button" onclick="changeShopQuantity(1)" style="background: none; border: none; color: #96700a; width: 38px; height: 100%; font-size: 1.15rem; font-weight: 700; cursor: pointer;">+</button>
+                                    </div>
+
+                                    <!-- Add to Cart -->
+                                    <button type="button" onclick="addShopShowcaseToBag()" class="btn" style="flex: 1; min-width: 165px; height: 46px; padding: 0 1.15rem; background: linear-gradient(135deg, #d4af37 0%, #b8860b 100%); color: #04140a; font-size: 0.88rem; font-weight: 700; border: none; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; gap: 0.48rem; letter-spacing: 0.5px; white-space: nowrap; cursor: pointer; box-shadow: 0 4px 14px rgba(184, 134, 11, 0.28);">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+                                        ADD TO CART
+                                    </button>
+
+                                    <!-- Buy Now -->
+                                    <button type="button" onclick="buyNowShopShowcase()" class="btn" style="height: 46px; padding: 0 1.35rem; background: #ffffff; border: 1.5px solid #96700a; color: #96700a; font-size: 0.88rem; font-weight: 700; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; cursor: pointer;">
+                                        BUY NOW
                                     </button>
                                 </div>
-                            </div>
 
-                            <!-- Pricing & Availability Row -->
-                            <div style="display: flex; align-items: center; gap: 0.85rem; flex-wrap: wrap; padding: 1rem 1.4rem; background: #faf8f5; border: 1px solid #ede8e1; border-radius: 14px;">
-                                <span style="font-size: 2.2rem; font-weight: 800; color: #96700a; font-family: var(--font-serif);">$17.00</span>
-                                <del style="color: #94a3b8; font-size: 1.25rem; font-weight: 500;">$20.00</del>
-                                <span style="background: #ecfdf5; color: #15803d; border: 1px solid #bbf7d0; font-size: 0.8rem; font-weight: 700; padding: 0.25rem 0.65rem; border-radius: 6px;">15% OFF</span>
-                                <span style="color: #15803d; font-size: 0.9rem; font-weight: 700; margin-left: auto; display: flex; align-items: center; gap: 0.4rem;">
-                                    <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#15803d; box-shadow:0 0 6px #15803d;"></span>
-                                    In Stock
-                                </span>
-                            </div>
-
-                            <!-- Sensory Profile Tasting Chords Highlight Strip -->
-                            <div style="background: #fefce8; border: 1px solid #fef08a; border-left: 4px solid #b8860b; padding: 0.9rem 1.2rem; border-radius: 8px;">
-                                <div style="font-size: 0.75rem; text-transform: uppercase; color: #96700a; font-weight: 700; letter-spacing: 1px; margin-bottom: 0.25rem;">
-                                    Sensory Profile &amp; Tasting Chords
+                                <!-- Shipping Line -->
+                                <div id="shop-shipping-summary-line" style="font-size: 0.8rem; color: #525c56; line-height: 1.5; border-top: 1px solid #ede8e1; padding-top: 0.6rem;">
+                                    <strong>Sri Lanka:</strong> ${showcaseLocalShipLabel} &bull; <strong>International:</strong> ${showcaseIntlShipLabel} &bull; Dispatched fresh from our family estate in Ettampitiya
                                 </div>
-                                <div style="color: #713f12; font-size: 0.95rem; font-weight: 600; line-height: 1.5;">
-                                    Smooth &amp; Naturally Sweet • Delicate Floral Notes • Gentle Honey-Like Aroma • Distinctive Citrus Finish.
-                                </div>
-                            </div>
-
-                            <!-- Narrative Description -->
-                            <p style="color: #4b5563; font-size: 0.96rem; line-height: 1.75; margin: 0;">
-                                Handcrafted single-estate Ceylon black tea from our family-owned wild forest tea garden in Sri Lanka's Uva Medium region. Hand-rolled in small batches, producing a brisk, aromatic cup with floral sweetness, rich malty undertones, and a smooth, lingering finish.
-                            </p>
-
-                            <!-- Key Specs 4-Pill Grid -->
-                            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; font-size: 0.85rem;">
-                                <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 10px; padding: 0.65rem 0.9rem; display: flex; align-items: center; gap: 0.6rem;">
-                                    <span style="font-size: 1.1rem;">🏔️</span>
-                                    <span>Elevation: <strong style="color: #18201b;">3,000–5,000 ft</strong></span>
-                                </div>
-                                <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 10px; padding: 0.65rem 0.9rem; display: flex; align-items: center; gap: 0.6rem;">
-                                    <span style="font-size: 1.1rem;">🍃</span>
-                                    <span>Cultivar: <strong style="color: #18201b;">TRI 2025 Whole Leaf</strong></span>
-                                </div>
-                                <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 10px; padding: 0.65rem 0.9rem; display: flex; align-items: center; gap: 0.6rem;">
-                                    <span style="font-size: 1.1rem;">🫖</span>
-                                    <span>Steep: <strong style="color: #18201b;">95–100°C • 3–4 Mins</strong></span>
-                                </div>
-                                <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 10px; padding: 0.65rem 0.9rem; display: flex; align-items: center; gap: 0.6rem;">
-                                    <span style="font-size: 1.1rem;">📦</span>
-                                    <span>Weight: <strong style="color: #18201b;">50g Sealed Pack</strong></span>
-                                </div>
-                            </div>
-
-                            <!-- Quantity Stepper & Buy Buttons -->
-                            <div style="display: flex; gap: 0.95rem; align-items: center; flex-wrap: wrap; margin-top: 0.5rem;">
-                                <!-- Stepper -->
-                                <div style="display: flex; align-items: center; background: #ffffff; border: 1.5px solid #d4af37; border-radius: 10px; overflow: hidden; height: 50px;">
-                                    <button type="button" onclick="changeShopQuantity(-1)" style="background: none; border: none; color: #96700a; width: 42px; height: 100%; font-size: 1.25rem; font-weight: 700; cursor: pointer;">-</button>
-                                    <input id="shop-showcase-qty" type="text" value="1" readonly style="width: 48px; text-align: center; background: none; border: none; color: #18201b; font-size: 1.05rem; font-weight: 700;">
-                                    <button type="button" onclick="changeShopQuantity(1)" style="background: none; border: none; color: #96700a; width: 42px; height: 100%; font-size: 1.25rem; font-weight: 700; cursor: pointer;">+</button>
-                                </div>
-
-                                <!-- Add to Bag -->
-                                <button type="button" onclick="addShopShowcaseToBag()" class="btn" style="flex: 1; min-width: 170px; height: 50px; background: linear-gradient(135deg, #d4af37 0%, #b8860b 100%); color: #04140a; font-size: 0.95rem; font-weight: 700; border: none; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; gap: 0.55rem; letter-spacing: 0.5px; cursor: pointer; box-shadow: 0 4px 15px rgba(184, 134, 11, 0.35);">
-                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
-                                    ADD TO BAG
-                                </button>
-
-                                <!-- Buy Now -->
-                                <button type="button" onclick="buyNowShopShowcase()" class="btn" style="height: 50px; padding: 0 1.5rem; background: #ffffff; border: 1.5px solid #96700a; color: #96700a; font-size: 0.95rem; font-weight: 700; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;">
-                                    BUY NOW
-                                </button>
-                            </div>
-
-                            <!-- Shipping & Guarantee Line -->
-                            <div style="font-size: 0.85rem; color: #525c56; line-height: 1.6; border-top: 1px solid #ede8e1; padding-top: 0.85rem; display: flex; flex-direction: column; gap: 0.3rem;">
-                                <div>🚚 <strong>Local Delivery:</strong> Rs 500 LKR (Sri Lanka SL Post EMS) • <strong>Worldwide Express:</strong> $19.00 USD</div>
-                                <div>✓ Dispatched directly from our family estate within 24 hours with online tracking.</div>
-                                <div>✓ <strong>100% Single-Estate Ceylon Purity</strong> • Handcrafted Direct From Our Garden.</div>
                             </div>
                         </div>
                     </div>
+                </div>
+
+                <!-- 2B. EDITORIAL ESTATE LOOKBOOK CARD (DIRECTLY UNDER PRODUCT CARD) -->
+                <div class="shop-lookbook-banner" style="max-width: 1080px; margin: 0 auto 2.5rem auto; background: linear-gradient(135deg, #0d2418 0%, #143524 100%); border: 1.5px solid #d4af37; border-radius: 16px; padding: 1.15rem 1.5rem; display: flex; align-items: center; justify-content: space-between; gap: 1.15rem; flex-wrap: wrap; box-shadow: 0 10px 26px rgba(13, 36, 24, 0.15);">
+                    <div style="display: flex; align-items: center; gap: 0.95rem; flex: 1; min-width: 240px;">
+                        <div style="width: 64px; height: 64px; border-radius: 10px; overflow: hidden; border: 1.5px solid rgba(212, 175, 55, 0.65); flex-shrink: 0; background: #07150e;">
+                            <img src="images/1 (1).jpeg" alt="Rock One Wild Tea Two-Acre Forest-Edge Garden" style="width: 100%; height: 100%; object-fit: cover; display: block;" onerror="window.handleImageError && window.handleImageError(this, 'gallery')">
+                        </div>
+                        <div style="text-align: left;">
+                            <div style="font-size: 0.64rem; font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase; color: #f1d279; margin-bottom: 0.18rem;">
+                                ROCK ONE WILD TEA &bull; FAMILY-OWNED TEA ESTATE
+                            </div>
+                            <div style="font-family: var(--font-serif); font-size: 1.05rem; font-weight: 700; color: #ffffff; line-height: 1.25;">
+                                2026 Artisanal Tea Collection &mdash; Estate Lookbook
+                            </div>
+                            <div style="font-size: 0.74rem; color: rgba(255, 255, 255, 0.8); margin-top: 0.18rem; line-height: 1.4;">
+                                Two-acre forest-edge tea garden &bull; 1,240m Uva Medium-Grown Region &bull; Export Specification (PDF)
+                            </div>
+                        </div>
+                    </div>
+                    <button type="button" id="btn-catalog-open-lookbook" class="btn-lookbook-cta" data-action="open-lookbook" style="background: linear-gradient(135deg, #e5c158 0%, #c59b27 100%); color: #07150e; border: none; border-radius: 9px; padding: 0.65rem 1.15rem; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.4px; display: inline-flex; align-items: center; gap: 0.45rem; cursor: pointer; white-space: nowrap; box-shadow: 0 4px 14px rgba(212, 175, 55, 0.35); transition: transform 0.2s ease;">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
+                        <span>View Estate Lookbook &rarr;</span>
+                    </button>
                 </div>
 
                 <!-- 3. UNIFIED ALL DETAILS SECTION (LUXURY TABS) -->
@@ -692,7 +891,7 @@ const UIComponents = {
                             📜 Our Story &amp; Philosophy
                         </button>
                         <button type="button" id="shop-tab-btn-reviews" class="shop-tab-btn" onclick="switchShopTab('reviews')">
-                            ★ Verified Reviews (3)
+                            ${shopReviewCount > 0 ? `Customer Reviews (${shopReviewCount})` : 'Customer Reviews'}
                         </button>
                     </div>
 
@@ -953,6 +1152,30 @@ const UIComponents = {
                                 </div>
                             </div>
 
+                            ${donationPct > 0 ? `
+                            <!-- Giving Back: Supporting Cancer Care in Sri Lanka -->
+                            <div id="shop-donation-story-card" style="background: linear-gradient(135deg, #fffaf5 0%, #fef4e8 100%); border: 1.5px solid #e7c697; border-radius: 16px; padding: 1.85rem 2rem; margin-bottom: 2.25rem; text-align: left;">
+                                <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+                                    <span style="font-size: 1.15rem;">💛</span>
+                                    <span style="color: #9a3412; font-weight: 800; letter-spacing: 1.8px; font-size: 0.76rem; text-transform: uppercase;">GIVING BACK • OUR FAMILY PROMISE</span>
+                                </div>
+                                <h4 style="font-family: var(--font-serif); font-size: 1.4rem; color: #18201b; margin: 0 0 0.7rem 0; font-weight: 700;">
+                                    ${donationPctDisplay} of Every Sale Supports ${donationCause}
+                                </h4>
+                                <p style="color: #374151; font-size: 0.94rem; line-height: 1.75; margin: 0 0 0.9rem 0;">
+                                    At Rock One Wild Tea, we believe a meaningful cup of tea should also bring warmth beyond our tea garden. With every pack of handcrafted Ceylon black tea you purchase, our family dedicates <strong>${donationPctDisplay} of our sales proceeds</strong> directly toward supporting patient care and hope at <strong>${donationCause}</strong>.
+                                </p>
+                                <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; background: #ffffff; border: 1px solid #f0d7b8; border-radius: 10px; padding: 0.85rem 1.15rem; font-size: 0.85rem; color: #374151;">
+                                    <div>
+                                        <strong style="color: #9a3412;">Transparent Contribution:</strong> Every 50g pack ($${unitPriceUsd.toFixed(2)}) automatically contributes <strong>$${perPackDonationUsd.toFixed(2)} USD (≈ Rs ${perPackDonationLkr.toLocaleString()} LKR)</strong>.
+                                    </div>
+                                    <div style="color: #15803d; font-weight: 700;">
+                                        ✓ Deducted from our estate’s proceeds — $0.00 extra cost to you.
+                                    </div>
+                                </div>
+                            </div>
+                            ` : ''}
+
                             <!-- 3 Pillars -->
                             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.25rem; text-align: left;">
                                 <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 12px; padding: 1.4rem;">
@@ -971,80 +1194,118 @@ const UIComponents = {
                         </div>
                     </div>
 
-                    <!-- TAB 5: PATRON REVIEWS -->
+                    <!-- TAB 5: AUTHENTIC CUSTOMER REVIEWS -->
                     <div id="shop-tab-panel-reviews" class="shop-tab-panel" style="display: none; background: #ffffff; border: 1px solid #e8e4df; border-radius: 20px; padding: 2.75rem 2.25rem; box-shadow: 0 10px 30px rgba(0,0,0,0.04);">
                         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 2rem; border-bottom: 1px solid #ede8e1; padding-bottom: 1.5rem;">
                             <div>
-                                <span style="color: #96700a; font-weight: 700; letter-spacing: 2px; font-size: 0.8rem; text-transform: uppercase;">VERIFIED PATRON REVIEWS</span>
+                                <span style="color: #96700a; font-weight: 700; letter-spacing: 2px; font-size: 0.8rem; text-transform: uppercase;">AUTHENTIC CUSTOMER REVIEWS</span>
                                 <h3 style="font-family: var(--font-serif); font-size: 1.75rem; color: #18201b; margin: 0.25rem 0; font-weight: 700;">
-                                    Patron Cupping Experiences
+                                    Customer Tasting Feedback
                                 </h3>
                             </div>
-                            <div style="display: flex; align-items: center; gap: 0.85rem; background: #faf8f5; border: 1px solid #ede8e1; border-radius: 12px; padding: 0.75rem 1.4rem;">
-                                <span style="font-size: 1.75rem; font-weight: 800; color: #96700a; font-family: var(--font-serif);">5.0</span>
-                                <div>
-                                    <div style="color: #eab308; font-size: 1rem;">★★★★★</div>
-                                    <div style="font-size: 0.78rem; color: #4b5563; font-weight: 600;">3 Verified Buyers</div>
+                            <div style="display: flex; align-items: center; gap: 0.85rem; flex-wrap: wrap;">
+                                ${shopReviewCount > 0 ? `
+                                <div style="display: flex; align-items: center; gap: 0.85rem; background: #faf8f5; border: 1px solid #ede8e1; border-radius: 12px; padding: 0.75rem 1.4rem;">
+                                    <span style="font-size: 1.75rem; font-weight: 800; color: #96700a; font-family: var(--font-serif);">${shopAvgRating}</span>
+                                    <div>
+                                        <div style="color: #eab308; font-size: 1rem;">${this.renderStars(shopAvgRating)}</div>
+                                        <div style="font-size: 0.78rem; color: #4b5563; font-weight: 600;">${shopReviewCount} Customer Review${shopReviewCount === 1 ? '' : 's'}</div>
+                                    </div>
                                 </div>
+                                ` : ''}
+                                <button type="button" onclick="window.openReviewModal ? window.openReviewModal('${escHtml(product.name).replace(/'/g, "\\'")}') : (window.openDrawer && window.openDrawer('review'));" style="background: linear-gradient(135deg, #b8860b 0%, #96700a 100%); color: #ffffff; border: none; border-radius: 10px; padding: 0.72rem 1.35rem; font-size: 0.82rem; font-weight: 700; cursor: pointer;">
+                                    Write a Review
+                                </button>
                             </div>
                         </div>
 
-                        <!-- 3 Reviews Grid -->
+                        ${shopReviewCount > 0 ? `
                         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem;">
-                            <!-- Review 1 -->
-                            <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 14px; padding: 1.75rem; display: flex; flex-direction: column; justify-content: space-between;">
-                                <div>
-                                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem;">
-                                        <span style="color: #eab308; font-size: 0.95rem;">★★★★★</span>
-                                        <span style="color: #94a3b8; font-size: 0.78rem;">August 14, 2026</span>
+                            ${shopRealReviews.map(rev => `
+                                <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 14px; padding: 1.75rem; display: flex; flex-direction: column; justify-content: space-between;">
+                                    <div>
+                                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem;">
+                                            <span style="color: #eab308; font-size: 0.95rem;">${this.renderStars(rev.rating || 5)}</span>
+                                            <span style="color: #94a3b8; font-size: 0.78rem;">${escHtml(rev.date || rev.date_str || '')}</span>
+                                        </div>
+                                        ${rev.title ? `<h5 style="color: #18201b; font-size: 1.05rem; margin-bottom: 0.5rem; font-weight: 700;">"${escHtml(rev.title)}"</h5>` : ''}
+                                        <p style="color: #4b5563; font-size: 0.9rem; line-height: 1.7; margin: 0;">${escHtml(rev.comment || rev.content || '')}</p>
                                     </div>
-                                    <h5 style="color: #18201b; font-size: 1.05rem; margin-bottom: 0.5rem; font-weight: 700;">"The purest Ceylon expression in 30 years"</h5>
-                                    <p style="color: #4b5563; font-size: 0.9rem; line-height: 1.7; margin: 0;">The Wild Silver Tips offer a delicate, unpruned honey floral note that simply does not exist in commercial estate blends.</p>
-                                </div>
-                                <div style="border-top: 1px solid #ede8e1; padding-top: 1rem; margin-top: 1.25rem;">
-                                    <div style="color: #96700a; font-weight: 700; font-size: 0.9rem;">Lord Julian Sterling <span style="color: #15803d; font-size: 0.75rem; font-weight: 600;">✓ Verified Buyer</span></div>
-                                    <div style="color: #6b7280; font-size: 0.78rem;">London, United Kingdom • Tea Sommelier</div>
-                                </div>
-                            </div>
-
-                            <!-- Review 2 -->
-                            <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 14px; padding: 1.75rem; display: flex; flex-direction: column; justify-content: space-between;">
-                                <div>
-                                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem;">
-                                        <span style="color: #eab308; font-size: 0.95rem;">★★★★★</span>
-                                        <span style="color: #94a3b8; font-size: 0.78rem;">August 22, 2026</span>
+                                    <div style="border-top: 1px solid #ede8e1; padding-top: 1rem; margin-top: 1.25rem;">
+                                        <div style="color: #96700a; font-weight: 700; font-size: 0.9rem;">${escHtml(rev.name || rev.author || 'Guest')}</div>
+                                        ${rev.location ? `<div style="color: #6b7280; font-size: 0.78rem;">${escHtml(rev.location)}</div>` : ''}
                                     </div>
-                                    <h5 style="color: #18201b; font-size: 1.05rem; margin-bottom: 0.5rem; font-weight: 700;">"Exceptional liquor clarity and zero bitterness"</h5>
-                                    <p style="color: #4b5563; font-size: 0.9rem; line-height: 1.7; margin: 0;">Visited the Wellawela sanctuary for a private cupping flight. The wood-kiln roasting method produces an orthodox black tea that rivals ancient reserves.</p>
                                 </div>
-                                <div style="border-top: 1px solid #ede8e1; padding-top: 1rem; margin-top: 1.25rem;">
-                                    <div style="color: #96700a; font-weight: 700; font-size: 0.9rem;">Kenji Takahashi <span style="color: #15803d; font-size: 0.75rem; font-weight: 600;">✓ Verified Buyer</span></div>
-                                    <div style="color: #6b7280; font-size: 0.78rem;">Kyoto, Japan • High-Mountain Tea Specialist</div>
-                                </div>
-                            </div>
-
-                            <!-- Review 3 -->
-                            <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 14px; padding: 1.75rem; display: flex; flex-direction: column; justify-content: space-between;">
-                                <div>
-                                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem;">
-                                        <span style="color: #eab308; font-size: 0.95rem;">★★★★★</span>
-                                        <span style="color: #94a3b8; font-size: 0.78rem;">August 28, 2026</span>
-                                    </div>
-                                    <h5 style="color: #18201b; font-size: 1.05rem; margin-bottom: 0.5rem; font-weight: 700;">"A true highlands sanctuary experience"</h5>
-                                    <p style="color: #4b5563; font-size: 0.9rem; line-height: 1.7; margin: 0;">The sunrise terroir walk amidst the cloud mist followed by fresh silver tips in the timber tasting room was marvelous.</p>
-                                </div>
-                                <div style="border-top: 1px solid #ede8e1; padding-top: 1rem; margin-top: 1.25rem;">
-                                    <div style="color: #96700a; font-weight: 700; font-size: 0.9rem;">Eleanor Vance <span style="color: #15803d; font-size: 0.75rem; font-weight: 600;">✓ Verified Buyer</span></div>
-                                    <div style="color: #6b7280; font-size: 0.78rem;">Geneva, Switzerland • Luxury Travel Editor</div>
-                                </div>
-                            </div>
+                            `).join('')}
                         </div>
+                        ` : `
+                        <div style="text-align: center; padding: 2.75rem 1.5rem; background: #faf8f5; border: 1.5px dashed #dfd8cc; border-radius: 14px;">
+                            <div style="width: 44px; height: 44px; border-radius: 50%; background: #fdf6e7; border: 1px solid #ead8ad; color: #96700a; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 0.85rem;">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                            </div>
+                            <h4 style="font-family: var(--font-serif); font-size: 1.25rem; color: #18201b; margin: 0 0 0.45rem 0; font-weight: 700;">
+                                Customer Reviews Coming Soon
+                            </h4>
+                            <p style="color: #4b5563; font-size: 0.88rem; max-width: 520px; margin: 0 auto 1.25rem auto; line-height: 1.65;">
+                                We only publish genuine feedback from customers who have brewed and enjoyed our tea. If you have tasted this harvest, we would warmly welcome your honest review.
+                            </p>
+                            <button type="button" onclick="window.openReviewModal ? window.openReviewModal('${escHtml(product.name).replace(/'/g, "\\'")}') : (window.openDrawer && window.openDrawer('review'));" style="background: #ffffff; border: 1.5px solid #96700a; color: #96700a; border-radius: 8px; padding: 0.6rem 1.25rem; font-size: 0.8rem; font-weight: 700; cursor: pointer;">
+                                Be the First to Share Feedback
+                            </button>
+                        </div>
+                        `}
                     </div>
                 </div>
             </div>
         `;
 
         container.innerHTML = html;
+
+        // Bind interactive cursor-follow hover magnification & click HD Zoom Lightbox
+        const mainBox = document.getElementById('shop-showcase-main-box');
+        const mainImg = document.getElementById('shop-showcase-main-img');
+        const zoomHint = document.getElementById('shop-zoom-hint');
+        if (mainBox && mainImg) {
+            let isHoverZoom = false;
+            mainBox.addEventListener('mouseenter', () => {
+                isHoverZoom = true;
+                mainImg.style.transition = 'transform 0.12s ease-out';
+                mainImg.style.transform = 'scale(2.15)';
+                if (zoomHint) zoomHint.style.opacity = '0';
+            });
+            mainBox.addEventListener('mousemove', (e) => {
+                if (!isHoverZoom) return;
+                const rect = mainBox.getBoundingClientRect();
+                const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+                const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+                mainImg.style.transformOrigin = `${x}% ${y}%`;
+            });
+            mainBox.addEventListener('mouseleave', () => {
+                isHoverZoom = false;
+                mainImg.style.transition = 'transform 0.3s cubic-bezier(0.16, 1, 0.3, 1)';
+                mainImg.style.transform = 'scale(1)';
+                mainImg.style.transformOrigin = 'center center';
+                if (zoomHint) zoomHint.style.opacity = '1';
+            });
+            mainBox.addEventListener('click', () => {
+                if (window.openShopImageZoom) window.openShopImageZoom();
+            });
+            mainBox.addEventListener('touchmove', (e) => {
+                if (!e.touches || e.touches.length === 0) return;
+                const t = e.touches[0];
+                const rect = mainBox.getBoundingClientRect();
+                const x = Math.max(0, Math.min(100, ((t.clientX - rect.left) / rect.width) * 100));
+                const y = Math.max(0, Math.min(100, ((t.clientY - rect.top) / rect.height) * 100));
+                mainImg.style.transform = 'scale(2.0)';
+                mainImg.style.transformOrigin = `${x}% ${y}%`;
+            }, { passive: true });
+            mainBox.addEventListener('touchend', () => {
+                mainImg.style.transition = 'transform 0.25s ease';
+                mainImg.style.transform = 'scale(1)';
+                mainImg.style.transformOrigin = 'center center';
+            });
+        }
+
         if (window.bindBrewingGuideEvents) {
             try { window.bindBrewingGuideEvents(); } catch(e) {}
         }
@@ -1261,17 +1522,18 @@ const UIComponents = {
         let prodHtml = `<div class="products-grid single-product-layout" style="display: flex; justify-content: center; align-items: center; max-width: 520px; width: 100%; margin: 0 auto 3.5rem auto;">`;
         prodHtml += filteredProducts.map(p => {
             const isPrimary = p.id === 'prod-rock-one-black-tea' || p.category === 'Black Tea';
-            const displayName = isPrimary ? 'ROCK ONE WILD – PREMIUM BLACK TEA' : this.highlightText(p.name, searchFilter);
+            const displayName = isPrimary ? 'ROCK ONE WILD TEA – PREMIUM BLACK TEA' : this.highlightText(p.name, searchFilter);
             const displayDesc = isPrimary 
-                ? "Handcrafted single-estate Ceylon black tea from our family-owned wild forest tea garden in Sri Lanka's Uva Medium region. Hand-rolled in small batches, producing a brisk, aromatic cup with floral sweetness, rich malty undertones, and a smooth, lingering finish." 
+                ? "Discover our handcrafted premium Ceylon black tea, grown in our family-owned tea garden surrounded by natural forest landscapes in Sri Lanka’s Uva Medium Growing Region. Made from TRI 2025 tea cultivar, each small batch is carefully hand-rolled and traditionally crafted by our family." 
                 : this.highlightText(p.desc || p.description || '', searchFilter);
-            const displayGrade = this.highlightText(p.leafGrade || p.grade || 'TRI 2025 Hand-Rolled Whole Leaf', searchFilter);
-            const shipVal = Number(p.shippingCharge !== undefined ? p.shippingCharge : (p.shippingFee || p.shipping_fee_usd || 19.0)) || 0;
+            const displayGrade = this.highlightText(p.leafGrade || p.grade || 'Orthodox Hand-Rolled Black Tea (TRI 2025)', searchFilter);
+            const rawShipUsd = p.shippingCharge !== undefined ? p.shippingCharge : (p.shippingFee !== undefined ? p.shippingFee : p.shipping_fee_usd);
+            const shipVal = (rawShipUsd !== undefined && rawShipUsd !== null && !isNaN(Number(rawShipUsd))) ? Math.max(0, Number(rawShipUsd)) : 19.0;
             const tastingNotesText = isPrimary 
-                ? 'Smooth & Naturally Sweet • Delicate Floral Notes • Gentle Honey-Like Aroma • Distinctive Citrus Finish.' 
+                ? 'Smooth & Naturally Sweet • Delicate Floral Notes • Gentle Honey-Like Aroma • Distinctive Citrus Character.' 
                 : (p.flavorProfile || (p.tastingNotes && p.tastingNotes.length > 0 ? p.tastingNotes.join(' • ') : 'Single-Estate Ceylon Harvest'));
             const displayNotes = this.highlightText(tastingNotesText, searchFilter);
-            const displayWeight = '50g Pack';
+            const displayWeight = '50g';
             const storeReviews = (window.TeaFactoryStore && window.TeaFactoryStore.getReviews ? window.TeaFactoryStore.getReviews() : []) || [];
             const itemReviews = storeReviews.filter(r => !r.experienceType || r.experienceType === 'general' || r.experienceType === p.name || (r.experienceType && p.name && (r.experienceType.toLowerCase().includes(p.name.toLowerCase()) || p.name.toLowerCase().includes(r.experienceType.toLowerCase()))));
             const activeReviews = itemReviews.length > 0 ? itemReviews : (isPrimary ? storeReviews : []);
@@ -1282,9 +1544,10 @@ const UIComponents = {
             const discountPct = 15;
             const formattedOrig = window.TeaFactoryStore.formatCurrency(origPriceVal);
             const formattedPrice = window.TeaFactoryStore.formatCurrency(basePrice);
-            const shipLkr = Number(p.shipping_lkr !== undefined ? p.shipping_lkr : 500) || 500;
-            const formattedShip = `Rs ${shipLkr} LKR (Sri Lanka) • ${shipVal > 0 ? (shipVal === 19 ? '$19.00 Intl' : `+ ${window.TeaFactoryStore.formatCurrency(shipVal)} Intl`) : 'Complimentary Intl'}`;
-            const cardImg = 'images/products/rock_one_black_tea_4.jpg';
+            const rawShipLkr = p.shipping_lkr !== undefined ? p.shipping_lkr : p.shippingCharge_lkr;
+            const shipLkr = (rawShipLkr !== undefined && rawShipLkr !== null && !isNaN(Number(rawShipLkr))) ? Math.max(0, Math.round(Number(rawShipLkr))) : 500;
+            const formattedShip = `${shipLkr > 0 ? `Rs ${shipLkr.toLocaleString()} LKR` : 'Free'} (Sri Lanka) • ${shipVal > 0 ? `$${shipVal.toFixed(2)} USD Intl` : 'Complimentary Intl'}`;
+            const cardImg = 'images/products/rock_one_black_tea_7.jpg';
 
             return `
                 <div class="product-luxury-card status-available" data-id="${p.id}" style="width: 100%; max-width: 500px; margin: 0 auto;">
@@ -1392,9 +1655,9 @@ const UIComponents = {
                                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
                                     <span>${_t('btn_quick_order', 'Quick Order')}</span>
                                 </button>
-                                <button type="button" class="btn btn-primary btn-add-to-cart" data-id="${p.id}" data-type="product" aria-label="Add to Bag" title="Add to Bag">
+                                <button type="button" class="btn btn-primary btn-add-to-cart" data-id="${p.id}" data-type="product" aria-label="Add to Cart" title="Add to Cart">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
-                                    <span>${_t('btn_add_to_bag', 'Add to Bag')}</span>
+                                    <span>${_t('btn_add_to_bag', 'Add to Cart')}</span>
                                 </button>
                             </div>
                         </div>
@@ -1593,7 +1856,9 @@ const UIComponents = {
                 maxCapacity: 10,
                 operatingDays: "Monday – Saturday",
                 operatingHours: "9:00 AM – 5:00 PM",
-                sessionDuration: "~1.5 – 2 Hours"
+                sessionDuration: "Approximately 1.5–2 Hours",
+                highlandTerroir: "1,240m Elevation",
+                locationSummary: "Ettampitiya • Approx. 45-minute drive from Ella"
             };
 
         const pricePerGuestLkr = Number(tourSettings.priceLkr) || 1450;
@@ -1690,47 +1955,50 @@ const UIComponents = {
         let html = `
             <!-- Page Hero Banner with Real Estate High-Mountain Photo -->
             ${UIComponents.renderPageHeroBanner({
-                pretitle: "Authentic Ceylon • Single-Estate Sanctuary",
-                title: "Factory Tours & Sensory Tea Tastings",
-                tagline: "Pluck fresh tea leaves on misty highland slopes, explore our 1890s artisanal family factory, and savor sommelier-guided Gongfu cupping at 1,320m elevation.",
+                pretitle: "Authentic Ceylon • Single-Family Estate",
+                title: "Handcrafted Tea Factory Tours & Sensory Tastings",
+                tagline: "Walk through our family-owned tea garden, discover the traditional art of handcrafted Ceylon Black Tea, and enjoy an intimate Gongfu-style tea tasting guided personally by our family in the beautiful Uva highlands of Sri Lanka.",
                 image: "images/Tour/web/IMG_6683.HEIC.webp",
-                badge: "⭐ Rated #1 Tourist Tea Experience • Max 10 Guests • Mon to Sat",
+                badge: "Intimate Family Tea Experience • Limited to 10 Guests • Monday to Saturday",
                 pillTag: "Curated Estate Experience",
                 sectionHeading: "Experience Living Ceylon Tea: Hand-Pluck, Craft & Taste",
                 sectionSubheading: "Follow the journey of handcrafted single-estate tea from misty hillside slopes to your cup, guided personally by our family tea artisans."
             })}
 
             <div class="tour-experience-wrap">
-                <!-- 1. Luxury Estate Sanctuary Fact Bar & Direct Pass Booking Strip -->
+                <!-- 1. Tour Information Bar & Direct Pass Booking Strip -->
                 <div class="tour-overview-strip">
                     <div class="tour-overview-col">
                         <span class="tour-overview-eyebrow">Operating Days</span>
                         <div class="tour-overview-val">${tourSettings.operatingDays || 'Monday – Saturday'}</div>
-                        <span class="tour-overview-sub">4 Curated Daily Sessions</span>
                     </div>
 
                     <div class="tour-overview-divider"></div>
 
                     <div class="tour-overview-col">
                         <span class="tour-overview-eyebrow">Intimate Access</span>
-                        <div class="tour-overview-val">Max ${tourSettings.maxCapacity || 10} Guests</div>
-                        <span class="tour-overview-sub">Private &amp; Small Groups</span>
+                        <div class="tour-overview-val">Maximum ${tourSettings.maxCapacity || 10} Guests</div>
                     </div>
 
                     <div class="tour-overview-divider"></div>
 
                     <div class="tour-overview-col">
                         <span class="tour-overview-eyebrow">Duration</span>
-                        <div class="tour-overview-val">${tourSettings.sessionDuration || '~1.5 – 2.0 Hours'}</div>
-                        <span class="tour-overview-sub">Guided Walk &amp; Cupping</span>
+                        <div class="tour-overview-val">${tourSettings.sessionDuration || 'Approximately 1.5–2 Hours'}</div>
                     </div>
 
                     <div class="tour-overview-divider"></div>
 
                     <div class="tour-overview-col">
                         <span class="tour-overview-eyebrow">Highland Terroir</span>
-                        <div class="tour-overview-val">1,320m Elevation</div>
-                        <span class="tour-overview-sub">Ettampitiya • 45m from Ella</span>
+                        <div class="tour-overview-val">${tourSettings.highlandTerroir || '1,240m Elevation'}</div>
+                    </div>
+
+                    <div class="tour-overview-divider"></div>
+
+                    <div class="tour-overview-col tour-overview-col-wide">
+                        <span class="tour-overview-eyebrow">Location</span>
+                        <div class="tour-overview-val">${tourSettings.locationSummary || 'Ettampitiya • Approx. 45-minute drive from Ella'}</div>
                     </div>
 
                     <div class="tour-overview-action">
@@ -1947,6 +2215,19 @@ const UIComponents = {
                                 </div>
                             </div>
 
+                            <!-- Essential Tour Details -->
+                            <div style="margin-top: 1rem; padding: 0.9rem 1rem; background: #faf8f4; border: 1px solid #ebd9b8; border-radius: 10px;">
+                                <div style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px; color: #7a5a06; margin-bottom: 0.55rem;">
+                                    Tour Details &amp; Visitor Notes
+                                </div>
+                                <ul style="list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.45rem 1rem; font-size: 0.8rem; color: #1f2937; font-weight: 500;">
+                                    <li style="display: flex; align-items: center; gap: 0.45rem;"><span style="color: #15803d; font-weight: 800;">✓</span><span>Comfortable walking shoes recommended.</span></li>
+                                    <li style="display: flex; align-items: center; gap: 0.45rem;"><span style="color: #15803d; font-weight: 800;">✓</span><span>Advance reservation required.</span></li>
+                                    <li style="display: flex; align-items: center; gap: 0.45rem;"><span style="color: #15803d; font-weight: 800;">✓</span><span>Private group bookings available.</span></li>
+                                    <li style="display: flex; align-items: center; gap: 0.45rem;"><span style="color: #15803d; font-weight: 800;">✓</span><span>Photography opportunities available.</span></li>
+                                </ul>
+                            </div>
+
                             <!-- Seamless Checkout Notice -->
                             <div style="margin-top: 1rem; padding-top: 0.85rem; border-top: 1px dashed #e2e8f0; display: flex; align-items: center; gap: 0.6rem; font-size: 0.78rem; color: #4b5563;">
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#b8860b" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
@@ -2117,78 +2398,97 @@ const UIComponents = {
                     <div style="background: #ffffff; border: 1px solid #e8e4df; border-radius: 18px; padding: 2.5rem 2.25rem; box-shadow: 0 4px 20px rgba(0,0,0,0.04);">
                         <div style="text-align: center; max-width: 680px; margin: 0 auto 2rem auto;">
                             <span style="font-size: 0.78rem; color: #7a5a06; text-transform: uppercase; letter-spacing: 2px; font-weight: 700; display: block; margin-bottom: 0.35rem;">
-                                Know Before You Go
+                                KNOW BEFORE YOU GO
                             </span>
                             <h2 style="font-family: var(--font-serif); font-size: 2.05rem; color: #111827; margin: 0 0 0.5rem 0;">
                                 Practical Visitor Information
                             </h2>
                             <p style="font-size: 0.92rem; color: #4b5563;">
-                                Helpful tips to make your journey to our mountain tea sanctuary comfortable, relaxing, and unforgettable.
+                                Everything you need to know before visiting our family-owned tea estate in the beautiful Uva highlands of Sri Lanka.
                             </p>
                         </div>
 
                         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.5rem;">
                             <div style="background: #fbf9f5; border: 1px solid #ebd9b8; border-radius: 12px; padding: 1.25rem;">
                                 <div style="font-size: 1.3rem; margin-bottom: 0.4rem;">👟</div>
-                                <h4 style="color: #111827; font-size: 0.98rem; font-weight: 700; margin: 0 0 0.4rem 0;">Footwear &amp; Clothing</h4>
-                                <p style="color: #4b5563; font-size: 0.82rem; line-height: 1.6; margin: 0;">
-                                    Comfortable walking shoes or sneakers are recommended for sloped garden paths. A light jacket or sweater is pleasant for cool morning breezes.
+                                <h4 style="color: #111827; font-size: 0.98rem; font-weight: 700; margin: 0 0 0.4rem 0;">01. Footwear &amp; Clothing</h4>
+                                <p style="color: #4b5563; font-size: 0.82rem; line-height: 1.65; margin: 0;">
+                                    Comfortable walking shoes or sneakers are recommended for exploring our sloping tea garden and natural surroundings. A light jacket or sweater is recommended for cool mornings and misty mountain weather.
                                 </p>
                             </div>
 
                             <div style="background: #fbf9f5; border: 1px solid #ebd9b8; border-radius: 12px; padding: 1.25rem;">
                                 <div style="font-size: 1.3rem; margin-bottom: 0.4rem;">⛅</div>
-                                <h4 style="color: #111827; font-size: 0.98rem; font-weight: 700; margin: 0 0 0.4rem 0;">Weather &amp; Altitude</h4>
-                                <p style="color: #4b5563; font-size: 0.82rem; line-height: 1.6; margin: 0;">
-                                    Elevation is 1,200m – 1,500m (3,000–5,000 ft). Temperatures are pleasantly mild (18°C – 25°C). Tours proceed comfortably during light mountain mist.
+                                <h4 style="color: #111827; font-size: 0.98rem; font-weight: 700; margin: 0 0 0.4rem 0;">02. Weather &amp; Highland Climate</h4>
+                                <p style="color: #4b5563; font-size: 0.82rem; line-height: 1.65; margin: 0;">
+                                    Situated approximately 1,240 metres above sea level in Sri Lanka’s Uva Medium-Grown region, our tea estate enjoys a refreshing highland climate. Cool mountain breezes and occasional morning mist create a peaceful atmosphere for exploring the garden and enjoying our handcrafted Ceylon Black Tea.
                                 </p>
                             </div>
 
                             <div style="background: #fbf9f5; border: 1px solid #ebd9b8; border-radius: 12px; padding: 1.25rem;">
                                 <div style="font-size: 1.3rem; margin-bottom: 0.4rem;">📸</div>
-                                <h4 style="color: #111827; font-size: 0.98rem; font-weight: 700; margin: 0 0 0.4rem 0;">Photography &amp; Drones</h4>
-                                <p style="color: #4b5563; font-size: 0.82rem; line-height: 1.6; margin: 0;">
-                                    Photography and videos are warmly encouraged throughout the garden, factory, and cliff viewpoints. Drones are permitted upon informing staff.
+                                <h4 style="color: #111827; font-size: 0.98rem; font-weight: 700; margin: 0 0 0.4rem 0;">03. Photography &amp; Nature</h4>
+                                <p style="color: #4b5563; font-size: 0.82rem; line-height: 1.65; margin: 0;">
+                                    Photography and videos are welcome throughout our tea garden and factory. Capture the beauty of our forest surroundings, traditional tea craftsmanship, and memorable moments during your visit. Drone photography requires prior approval and must comply with applicable regulations.
                                 </p>
                             </div>
 
                             <div style="background: #fbf9f5; border: 1px solid #ebd9b8; border-radius: 12px; padding: 1.25rem;">
                                 <div style="font-size: 1.3rem; margin-bottom: 0.4rem;">🚗</div>
-                                <h4 style="color: #111827; font-size: 0.98rem; font-weight: 700; margin: 0 0 0.4rem 0;">Getting Here from Ella</h4>
-                                <p style="color: #4b5563; font-size: 0.82rem; line-height: 1.6; margin: 0;">
-                                    Located in Gannilawaththa, Wellawela, Ettampitiya — approximately 45 mins from Ella, 30 mins from Bandarawela, and 35 mins from Badulla. Free on-site parking.
+                                <h4 style="color: #111827; font-size: 0.98rem; font-weight: 700; margin: 0 0 0.4rem 0;">04. Location &amp; Getting Here</h4>
+                                <p style="color: #4b5563; font-size: 0.82rem; line-height: 1.65; margin: 0;">
+                                    Visit us in Gannilawaththa, Wellawela, Ettampitiya, Sri Lanka. Our family tea estate is approximately 45 minutes from Ella, 30 minutes from Bandarawela, and 35 minutes from Badulla. On-site parking is available for visitors.
                                 </p>
+                            </div>
+                        </div>
+
+                        <!-- ADVANCE BOOKING: Separate Small Callout / Note -->
+                        <div id="tour-advance-booking-note" style="margin-top: 1.5rem; background: #fdfbf7; border: 1px solid #e6d5b2; border-left: 4px solid #b8860b; border-radius: 12px; padding: 1.05rem 1.35rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
+                            <div style="flex: 1; min-width: 240px;">
+                                <div style="font-size: 0.72rem; font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase; color: #7a5a06; margin-bottom: 0.25rem;">
+                                    ADVANCE BOOKING
+                                </div>
+                                <p style="margin: 0; font-size: 0.86rem; color: #374151; line-height: 1.6;">
+                                    We welcome visitors by advance reservation. Please contact us before your visit to arrange your preferred tea experience and session.
+                                </p>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+                                <a href="#tour-booking" style="background: #855b05; color: #ffffff; text-decoration: none; font-size: 0.78rem; font-weight: 700; padding: 0.55rem 1rem; border-radius: 8px; white-space: nowrap;">
+                                    Reserve Session
+                                </a>
+                                <a href="https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20would%20like%20to%20arrange%20an%20advance%20reservation%20for%20a%20tea%20experience%20session." target="_blank" rel="noopener noreferrer" style="background: #ffffff; color: #15803d; border: 1.5px solid #86efac; text-decoration: none; font-size: 0.78rem; font-weight: 700; padding: 0.52rem 0.95rem; border-radius: 8px; white-space: nowrap;">
+                                    Contact via WhatsApp
+                                </a>
                             </div>
                         </div>
                     </div>
                 </section>
 
-                <!-- 7. SECTION: GUEST EXPERIENCE RATINGS & REVIEW OPTION -->
+                <!-- 7. SECTION: GUEST EXPERIENCE REVIEWS (AUTHENTIC GUEST FEEDBACK ONLY) -->
                 <section id="tour-reviews" style="margin-bottom: 4rem;">
-                    <div style="background: #ffffff; border: 1px solid #e8e4df; border-radius: 18px; padding: 2.25rem 2rem; box-shadow: 0 4px 20px rgba(0,0,0,0.03); margin-bottom: 1.75rem;">
+                    <div style="background: #ffffff; border: 1px solid #e8e4df; border-radius: 18px; padding: 2.25rem 2rem; box-shadow: 0 4px 20px rgba(0,0,0,0.03); margin-bottom: 1.5rem;">
                         <div style="display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; flex-wrap: wrap;">
                             <div>
                                 <span style="font-size: 0.75rem; color: #7a5a06; text-transform: uppercase; letter-spacing: 2px; font-weight: 700; display: block; margin-bottom: 0.35rem;">
                                     Estate Guest Reviews
                                 </span>
-                                <h2 style="font-family: var(--font-serif); font-size: 2.1rem; color: #111827; margin: 0 0 0.4rem 0;">
-                                    Guest Experience &amp; Ratings
+                                <h2 style="font-family: var(--font-serif); font-size: 2.05rem; color: #111827; margin: 0 0 0.4rem 0;">
+                                    Guest Impressions &amp; Feedback
                                 </h2>
                                 <p style="font-size: 0.92rem; color: #4b5563; margin: 0; max-width: 620px; line-height: 1.6;">
-                                    Have you visited our high-mountain tea sanctuary? Share your rating, plucking impressions, and Gongfu cupping notes with fellow travelers.
+                                    Have you visited our family-owned tea estate? We welcome authentic feedback from our real guests to help future visitors discover what awaits in Ettampitiya.
                                 </p>
                             </div>
 
                             <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
-                                <button type="button" id="tour-open-review-btn" class="btn btn-primary" style="padding: 0.85rem 1.75rem; font-size: 0.95rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.5rem; box-shadow: 0 4px 16px rgba(184,134,11,0.25);">
-                                    <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
-                                    <span>Rate Your Experience</span>
+                                <button type="button" id="tour-open-review-btn" class="btn btn-primary" style="padding: 0.85rem 1.75rem; font-size: 0.92rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.5rem; box-shadow: 0 4px 16px rgba(184,134,11,0.25);">
+                                    <span>Share Your Visit Experience</span>
                                 </button>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Live Ratings & Reviews List Container -->
+                    <!-- Authentic Guest Reviews List Container (No Placeholder / Dummy Ratings) -->
                     <div id="tour-ratings-container"></div>
                 </section>
             </div>
@@ -2390,9 +2690,12 @@ const UIComponents = {
                     ? window.TeaFactoryStore.getReviews()
                     : [];
 
-                // Filter for estate tour / tasting reviews
+                // Filter strictly for authentic guest-submitted tour reviews (exclude placeholder / seeded demo entries)
+                const blockedDemoAuthors = new Set(['sophia h.', 'lord julian sterling', 'elena rostova', 'kenji takahashi']);
                 const tourReviews = allReviews.filter(r => {
-                    if (r.id === 'REV-MWZ6761R' || r.author === 'Sophia H.' || r.name === 'Sophia H.') return false;
+                    if (!r) return false;
+                    const authorLower = String(r.author || r.name || '').trim().toLowerCase();
+                    if (r.id === 'REV-MWZ6761R' || blockedDemoAuthors.has(authorLower)) return false;
                     const type = String(r.experienceType || r.role || '').toLowerCase();
                     const comment = String(r.comment || r.content || '').toLowerCase();
                     const title = String(r.title || '').toLowerCase();
@@ -2403,15 +2706,16 @@ const UIComponents = {
 
                 if (tourReviews.length === 0) {
                     container.innerHTML = `
-                        <div style="text-align: center; background: #ffffff; border: 1.5px dashed #ebd9b8; border-radius: 16px; padding: 3rem 1.5rem; box-shadow: 0 4px 16px rgba(0,0,0,0.02);">
-                            <div style="font-size: 1.8rem; color: #ca8a04; margin-bottom: 0.6rem; letter-spacing: 3px;">★★★★★</div>
-                            <h3 style="font-family: var(--font-serif); font-size: 1.4rem; color: #111827; margin: 0 0 0.5rem 0;">Be the First Traveler to Rate This Experience</h3>
-                            <p style="color: #6b7280; font-size: 0.9rem; max-width: 540px; margin: 0 auto 1.5rem auto; line-height: 1.6;">
-                                Our high-mountain sanctuary tours and Gongfu cupping sessions have freshly opened for bookings. If you have visited our estate, plucked fresh leaves, or joined our tasting flight, we would love your rating and impressions!
+                        <div style="text-align: center; background: #fbf9f5; border: 1px solid #ebd9b8; border-radius: 16px; padding: 2.35rem 1.5rem;">
+                            <div style="display: inline-flex; align-items: center; justify-content: center; width: 46px; height: 46px; border-radius: 50%; background: rgba(184, 134, 11, 0.12); color: #7a5a06; margin-bottom: 0.75rem;">
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                            </div>
+                            <h3 style="font-family: var(--font-serif); font-size: 1.35rem; color: #111827; margin: 0 0 0.45rem 0;">Authentic Guest Reviews Coming Soon</h3>
+                            <p style="color: #6b7280; font-size: 0.88rem; max-width: 560px; margin: 0 auto 1.35rem auto; line-height: 1.65;">
+                                We only publish real feedback from guests who have visited our family tea estate. Once you have walked our garden and shared a cup with our family, we would warmly welcome your honest review.
                             </p>
-                            <button type="button" class="btn btn-primary btn-rate-tour-now" style="padding: 0.8rem 1.75rem; font-size: 0.95rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.45rem;">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
-                                <span>Rate Your Tour Experience</span>
+                            <button type="button" class="btn btn-outline btn-rate-tour-now" style="padding: 0.7rem 1.5rem; font-size: 0.86rem; font-weight: 700; border-color: #b8860b; color: #7a5a06; background: #ffffff; display: inline-flex; align-items: center; gap: 0.45rem;">
+                                <span>Be the First Guest to Share Feedback</span>
                             </button>
                         </div>
                     `;
@@ -3576,23 +3880,36 @@ const UIComponents = {
                             </div>
                         </div>
 
-                        <!-- Row 3: Operating Days, Hours, Duration & Capacity -->
-                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.25rem;">
+                        <!-- Row 3: Tour Information Bar (Operating Days, Access, Duration, Terroir & Location) -->
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1.25rem;">
                             <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
                                 <label class="form-label" for="tour-cfg-operating-days" style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--color-gold);">7. Operating Days *</label>
-                                <input class="form-input" type="text" id="tour-cfg-operating-days" value="${tourSettings.operatingDays || 'Monday – Saturday'}" required>
+                                <input class="form-input" type="text" id="tour-cfg-operating-days" value="${tourSettings.operatingDays || 'Monday – Saturday'}" required placeholder="Monday – Saturday">
+                                <span class="field-hint" style="font-size: 0.7rem; color: var(--color-text-muted);">Shown on Tours Information Bar.</span>
                             </div>
                             <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
                                 <label class="form-label" for="tour-cfg-operating-hours" style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--color-gold);">8. Daily Schedule *</label>
                                 <input class="form-input" type="text" id="tour-cfg-operating-hours" value="${tourSettings.operatingHours || '9:00 AM – 5:00 PM'}" required>
                             </div>
                             <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
-                                <label class="form-label" for="tour-cfg-duration" style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--color-gold);">9. Experience Duration *</label>
-                                <input class="form-input" type="text" id="tour-cfg-duration" value="${tourSettings.sessionDuration || '~1.5 – 2.0 Hours'}" required>
+                                <label class="form-label" for="tour-cfg-duration" style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--color-gold);">9. Duration *</label>
+                                <input class="form-input" type="text" id="tour-cfg-duration" value="${tourSettings.sessionDuration || 'Approximately 1.5–2 Hours'}" required placeholder="Approximately 1.5–2 Hours">
+                                <span class="field-hint" style="font-size: 0.7rem; color: var(--color-text-muted);">Shown on Tours Information Bar.</span>
                             </div>
                             <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
-                                <label class="form-label" for="tour-cfg-max-capacity" style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--color-gold);">10. Max Visitors / Session *</label>
+                                <label class="form-label" for="tour-cfg-max-capacity" style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--color-gold);">10. Intimate Access (Max Guests) *</label>
                                 <input class="form-input" type="number" min="1" max="50" id="tour-cfg-max-capacity" value="${tourSettings.maxCapacity || 10}" required>
+                                <span class="field-hint" style="font-size: 0.7rem; color: var(--color-text-muted);">Displayed as "Maximum N Guests".</span>
+                            </div>
+                            <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
+                                <label class="form-label" for="tour-cfg-terroir" style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--color-gold);">11. Highland Terroir *</label>
+                                <input class="form-input" type="text" id="tour-cfg-terroir" value="${tourSettings.highlandTerroir || '1,240m Elevation'}" required placeholder="1,240m Elevation">
+                                <span class="field-hint" style="font-size: 0.7rem; color: var(--color-text-muted);">Shown on Tours Information Bar.</span>
+                            </div>
+                            <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
+                                <label class="form-label" for="tour-cfg-location" style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--color-gold);">12. Location *</label>
+                                <input class="form-input" type="text" id="tour-cfg-location" value="${tourSettings.locationSummary || 'Ettampitiya • Approx. 45-minute drive from Ella'}" required placeholder="Ettampitiya • Approx. 45-minute drive from Ella">
+                                <span class="field-hint" style="font-size: 0.7rem; color: var(--color-text-muted);">Shown on Tours Information Bar.</span>
                             </div>
                         </div>
 
@@ -4264,6 +4581,7 @@ const UIComponents = {
                                         <th style="min-width: 140px;">Category &amp; Brewing</th>
                                         <th style="min-width: 100px;">Packaging</th>
                                         <th style="min-width: 125px;">Pricing &amp; Shipping</th>
+                                        <th style="min-width: 145px;">Charity Donation</th>
                                         <th style="min-width: 95px;">Stock</th>
                                         <th style="min-width: 120px; text-align: right;">Actions</th>
                                     </tr>
@@ -4271,8 +4589,10 @@ const UIComponents = {
                                 <tbody>
                                     ${products.map(prod => {
                                         const priceVal = Number(prod.price !== undefined ? prod.price : (prod.price_usd !== undefined ? prod.price_usd : 0)) || 0;
-                                        const shippingVal = Number(prod.shippingCharge !== undefined ? prod.shippingCharge : (prod.shippingFee !== undefined ? prod.shippingFee : (prod.shipping_fee_usd || 0))) || 0;
-                                        const shippingLkrVal = Number(prod.shipping_lkr !== undefined ? prod.shipping_lkr : (prod.shippingCharge_lkr !== undefined ? prod.shippingCharge_lkr : 500)) || 500;
+                                        const rawShipVal = prod.shippingCharge !== undefined ? prod.shippingCharge : (prod.shippingFee !== undefined ? prod.shippingFee : prod.shipping_fee_usd);
+                                        const shippingVal = (rawShipVal !== undefined && rawShipVal !== null && !isNaN(Number(rawShipVal))) ? Math.max(0, Number(rawShipVal)) : 0;
+                                        const rawShipLkrVal = prod.shipping_lkr !== undefined ? prod.shipping_lkr : prod.shippingCharge_lkr;
+                                        const shippingLkrVal = (rawShipLkrVal !== undefined && rawShipLkrVal !== null && !isNaN(Number(rawShipLkrVal))) ? Math.max(0, Math.round(Number(rawShipLkrVal))) : 500;
                                         const leafGradeStr = prod.leafGrade || prod.leaf_grade || 'Finest Harvest';
                                         const categoryStr = prod.category || 'Black Tea';
                                         const subcategoryStr = prod.subcategory || prod.sub_category || 'Hot Tea (Gongfu style)';
@@ -4284,6 +4604,10 @@ const UIComponents = {
                                         const radar = prod.sensoryRadar || { floral: 80, malty: 75, sweetness: 80, astringency: 40, body: 80, aroma: 90 };
                                         const steepSeconds = prod.steepSeconds || 180;
                                         const elevationStr = prod.elevation || '1,200m Highlands';
+                                        const donationPctVal = prod.donationPercent !== undefined && prod.donationPercent !== null ? Math.max(0, Math.min(100, Number(prod.donationPercent) || 0)) : 5;
+                                        const donationCauseStr = (prod.donationCause || 'Cancer Hospital, Sri Lanka').trim();
+                                        const donationPerPackUsd = Number((priceVal * (donationPctVal / 100)).toFixed(2));
+                                        const donationPerPackLkr = Math.round(donationPerPackUsd * 305);
 
                                         let prodImg = prod.image || prod.image_url || 'images/Product.jpeg';
                                         if (prodImg.includes('silver_tips')) prodImg = 'images/Product.jpeg';
@@ -4328,10 +4652,42 @@ const UIComponents = {
                                                 <div style="font-weight: 700; font-size: 0.92rem; color: #111827;">$${priceVal.toFixed(2)}</div>
                                                 <div style="font-size: 0.72rem; color: #64748b;">Rs ${(prod.price_lkr || Math.round(priceVal * 305)).toLocaleString()} LKR</div>
                                                 <div style="font-size: 0.68rem; color: #15803d; font-weight: 700; margin-top: 2px;">
-                                                    🇱🇰 Rs ${shippingLkrVal} LKR (Local)
+                                                    🇱🇰 ${shippingLkrVal > 0 ? `Rs ${shippingLkrVal.toLocaleString()} LKR` : 'Free'} (Sri Lanka)
                                                 </div>
                                                 <div style="font-size: 0.65rem; color: #6b7280;">
                                                     ✈️ ${shippingVal > 0 ? `$${shippingVal.toFixed(2)} USD Intl` : 'Free Intl'}
+                                                </div>
+                                                <div style="display: inline-flex; align-items: center; gap: 0.25rem; margin-top: 0.35rem; flex-wrap: wrap;">
+                                                    <span style="font-size: 0.66rem; font-weight: 700; color: #15803d;">Rs</span>
+                                                    <input type="number" step="1" min="0" class="quick-ship-lkr-input" data-id="${prod.id}" data-intl="${shippingVal}" value="${shippingLkrVal}" title="Edit Sri Lanka local shipping (LKR)" style="width: 60px; padding: 0.16rem 0.3rem; font-size: 0.7rem; font-weight: 700; color: #15803d; border: 1.5px solid #86efac; border-radius: 5px; background: #ffffff; text-align: center;">
+                                                    <span style="font-size: 0.66rem; font-weight: 700; color: #855b05;">$</span>
+                                                    <input type="number" step="0.01" min="0" class="quick-ship-usd-input" data-id="${prod.id}" value="${shippingVal.toFixed(2)}" title="Edit International shipping (USD)" style="width: 56px; padding: 0.16rem 0.3rem; font-size: 0.7rem; font-weight: 700; color: #855b05; border: 1.5px solid #e8d7a8; border-radius: 5px; background: #ffffff; text-align: center;">
+                                                    <button type="button" class="btn-quick-save-shipping" data-id="${prod.id}" style="background: #15803d; color: #ffffff; border: none; border-radius: 5px; padding: 0.2rem 0.48rem; font-size: 0.66rem; font-weight: 700; cursor: pointer; white-space: nowrap;">
+                                                        Save
+                                                    </button>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                ${donationPctVal > 0 ? `
+                                                    <div style="display: inline-flex; align-items: center; gap: 0.25rem; background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; font-size: 0.72rem; font-weight: 800; padding: 0.14rem 0.5rem; border-radius: 6px;">
+                                                        <span>💛</span>
+                                                        <span>${parseFloat(Number(donationPctVal).toFixed(2))}% ($${donationPerPackUsd.toFixed(2)}/pack)</span>
+                                                    </div>
+                                                    <div style="font-size: 0.68rem; color: #78350f; font-weight: 600; margin-top: 3px;">
+                                                        ≈ Rs ${donationPerPackLkr.toLocaleString()} LKR
+                                                    </div>
+                                                    <div style="font-size: 0.65rem; color: #64748b; margin-top: 1px; line-height: 1.3;">
+                                                        ${donationCauseStr}
+                                                    </div>
+                                                ` : `
+                                                    <span style="font-size: 0.7rem; color: #94a3b8; font-style: italic; display: block;">Hidden on website (0%)</span>
+                                                `}
+                                                <div style="display: inline-flex; align-items: center; gap: 0.25rem; margin-top: 0.4rem;">
+                                                    <input type="number" step="any" min="0" max="100" class="quick-donation-pct-input" data-id="${prod.id}" data-price="${priceVal}" data-cause="${donationCauseStr.replace(/"/g, '&quot;')}" value="${parseFloat(Number(donationPctVal).toFixed(2))}" title="Edit donation percentage (0–100%)" style="width: 56px; padding: 0.2rem 0.35rem; font-size: 0.72rem; font-weight: 700; color: #9a3412; border: 1.5px solid #e7c697; border-radius: 5px; background: #ffffff; text-align: center;">
+                                                    <span style="font-size: 0.72rem; font-weight: 800; color: #9a3412;">%</span>
+                                                    <button type="button" class="btn-quick-save-donation" data-id="${prod.id}" style="background: #9a3412; color: #ffffff; border: none; border-radius: 5px; padding: 0.22rem 0.52rem; font-size: 0.68rem; font-weight: 700; cursor: pointer; white-space: nowrap;">
+                                                        Save
+                                                    </button>
                                                 </div>
                                             </td>
                                             <td>
@@ -4350,6 +4706,8 @@ const UIComponents = {
                                                             data-price-lkr="${prod.price_lkr || Math.round(priceVal * 305)}"
                                                             data-shipping="${shippingVal}" 
                                                             data-shipping-lkr="${shippingLkrVal}"
+                                                            data-donation-percent="${donationPctVal}"
+                                                            data-donation-cause="${donationCauseStr.replace(/"/g, '&quot;')}"
                                                             data-weight="${weightStr}" 
                                                             data-symbol="${prod.symbol || ''}" 
                                                             data-stock="${stockStr}" 
@@ -4556,6 +4914,58 @@ const UIComponents = {
                                         </div>
                                         <div id="prod-counterpart-shipping" style="font-size: 0.72rem; color: #64748b; font-weight: 600; margin-top: 0.25rem;">
                                             Flat worldwide air courier fee for orders outside Sri Lanka.
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Charitable Donation Allocation & Live Percentage Calculator -->
+                                <div style="margin-bottom: 1.15rem; background: linear-gradient(135deg, #fffaf5 0%, #fef5eb 100%); border: 1.5px solid #e7c697; border-radius: 10px; padding: 1.1rem;">
+                                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem;">
+                                        <div style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; font-weight: 800; color: #9a3412;">
+                                            <span>💛</span>
+                                            <span>Charitable Sales Donation Allocation</span>
+                                        </div>
+                                        <div style="display: inline-flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                                            <span style="font-size: 0.68rem; font-weight: 700; color: #9a3412; background: #ffedd5; border: 1px solid #fdba74; padding: 0.12rem 0.5rem; border-radius: 12px;">
+                                                Deducted from Estate Proceeds ($0 Extra to Customer)
+                                            </span>
+                                            <button type="button" id="btn-composer-quick-save-donation" style="display: none; background: #9a3412; color: #ffffff; border: none; border-radius: 6px; padding: 0.28rem 0.7rem; font-size: 0.72rem; font-weight: 700; cursor: pointer;">
+                                                Save Donation %
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 0.85rem;">
+                                        <div class="form-group" style="margin-bottom: 0;">
+                                            <label class="form-label" for="prod-donation-percent" style="color: #9a3412; font-weight: 700;">Donation Percentage of Sale (%)</label>
+                                            <div style="position: relative;">
+                                                <input class="form-input" type="number" step="any" min="0" max="100" id="prod-donation-percent" value="5" placeholder="e.g. 5 or 7.5" style="font-weight: 700; padding-right: 2.2rem; border-color: #f0c28b; color: #9a3412;">
+                                                <span style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-weight: 800; color: #9a3412; font-size: 0.9rem;">%</span>
+                                            </div>
+                                            <span class="field-hint">Enter any percentage (0–100%, decimals allowed). Set to 0 to hide donation notices across the website.</span>
+                                        </div>
+                                        <div class="form-group" style="margin-bottom: 0;">
+                                            <label class="form-label" for="prod-donation-cause" style="color: #9a3412; font-weight: 700;">Beneficiary / Cause Name</label>
+                                            <input class="form-input" type="text" id="prod-donation-cause" value="Cancer Hospital, Sri Lanka" placeholder="e.g. Cancer Hospital, Sri Lanka" style="font-weight: 600; border-color: #f0c28b;">
+                                            <span class="field-hint">Synced live across Home Hero Slide 09, Shop Now, Our Story &amp; Cart.</span>
+                                        </div>
+                                    </div>
+                                    <!-- Live Auto-Calculated Donation Breakdown -->
+                                    <div id="prod-donation-calc-preview" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.65rem; background: #ffffff; border: 1px solid #f0d7b8; border-radius: 8px; padding: 0.75rem 0.95rem;">
+                                        <div>
+                                            <div style="font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.7px; color: #78716c; font-weight: 700;">Donated Per Pack</div>
+                                            <div id="prod-donation-amt-usd" style="font-size: 1.05rem; font-weight: 800; color: #9a3412; font-family: var(--font-serif);">$0.85 USD</div>
+                                            <div id="prod-donation-amt-lkr" style="font-size: 0.72rem; color: #78350f; font-weight: 600;">≈ Rs 259 LKR</div>
+                                        </div>
+                                        <div>
+                                            <div style="font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.7px; color: #78716c; font-weight: 700;">Net Estate Proceeds / Pack</div>
+                                            <div id="prod-donation-net-usd" style="font-size: 1.05rem; font-weight: 800; color: #15803d; font-family: var(--font-serif);">$16.15 USD</div>
+                                            <div id="prod-donation-net-lkr" style="font-size: 0.72rem; color: #166534; font-weight: 600;">≈ Rs 4,926 LKR</div>
+                                        </div>
+                                        <div style="display: flex; flex-direction: column; justify-content: center;">
+                                            <div style="font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.7px; color: #78716c; font-weight: 700;">Customer Message Preview</div>
+                                            <div id="prod-donation-msg-preview" style="font-size: 0.72rem; color: #44403c; line-height: 1.35; margin-top: 2px;">
+                                                5% ($0.85) donated to Cancer Hospital, Sri Lanka at no extra cost.
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -5913,6 +6323,10 @@ const UIComponents = {
                             <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"></path><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"></path><line x1="6" y1="1" x2="6" y2="4"></line><line x1="10" y1="1" x2="10" y2="4"></line><line x1="14" y1="1" x2="14" y2="4"></line></svg>
                             Book Estate Tour
                         </span>
+                        <button type="button" class="btn btn-outline btn-lookbook-cta" data-action="open-lookbook" style="border-color: #d4af37; color: #855b05; background: #faf8f5; display: inline-flex; align-items: center; gap: 0.45rem; cursor: pointer;">
+                            <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
+                            Estate Lookbook
+                        </button>
                     </div>
                 </div>
                 <div class="heritage-visual-wrapper" id="heritage-gallery-slider" title="Click to view full screen in HD Lightbox">
@@ -6707,16 +7121,18 @@ const UIComponents = {
 
                 <!-- Rating Stats & Action Pill -->
                 <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+                    ${hasReviews ? `
                     <div style="background: rgba(3, 14, 8, 0.7); border: 1px solid rgba(212, 175, 55, 0.4); border-radius: 12px; padding: 0.75rem 1.25rem; display: flex; align-items: center; gap: 0.85rem; box-shadow: 0 4px 15px rgba(0,0,0,0.35);">
-                        <div style="font-size: 1.8rem; font-weight: 800; font-family: var(--font-serif); color: var(--color-gold); line-height: 1;">${hasReviews ? stats.average : '5.0'}</div>
+                        <div style="font-size: 1.8rem; font-weight: 800; font-family: var(--font-serif); color: var(--color-gold); line-height: 1;">${stats.average}</div>
                         <div>
-                            <div style="color: var(--color-gold); font-size: 0.9rem; letter-spacing: 2px;">${this.renderStars(hasReviews ? stats.average : 5)}</div>
-                            <span style="font-size: 0.72rem; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.5px;">${hasReviews ? stats.count : '2,000+'} Verified Reviews</span>
+                            <div style="color: var(--color-gold); font-size: 0.9rem; letter-spacing: 2px;">${this.renderStars(stats.average)}</div>
+                            <span style="font-size: 0.72rem; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.5px;">${stats.count} Customer Review${stats.count === 1 ? '' : 's'}</span>
                         </div>
                     </div>
+                    ` : ''}
                     <button id="btn-write-review" class="btn btn-primary" style="padding: 0.75rem 1.4rem; font-size: 0.78rem;">
                         <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
-                        Rate Your Experience
+                        Share Your Feedback
                     </button>
                 </div>
             </div>
@@ -7129,9 +7545,50 @@ const UIComponents = {
         if (!container) return;
 
         const addressText = "Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka";
-        const mapEmbedUrl = "https://maps.google.com/maps?q=Rock+One+Wild+Tea,+Gannilawaththa,+Wellawela,+Ettampitiya,+Sri+Lanka&t=&z=15&ie=UTF8&iwloc=&output=embed";
+        const factoryEmbedUrl = "https://maps.google.com/maps?q=Rock+One+Wild+Tea,+Gannilawaththa,+Wellawela,+Ettampitiya,+Sri+Lanka&t=&z=15&ie=UTF8&iwloc=&output=embed";
+        const gardenEmbedUrl = "https://maps.google.com/maps?q=Wellawela,+Ettampitiya+90140,+Uva,+Sri+Lanka&t=k&z=15&ie=UTF8&iwloc=&output=embed";
         const googleMapsDirectUrl = "https://maps.google.com?ftid=0x3ae4630013bcccbb:0x453d082c477ea3bf";
         const directionsUrl = "https://www.google.com/maps/dir/?api=1&destination=Rock+One+Wild+Tea+(Pvt)+Limited&destination_place_id=0x3ae4630013bcccbb:0x453d082c477ea3bf";
+        const ellaDirectionsUrl = "https://www.google.com/maps/dir/?api=1&origin=Ella,+Sri+Lanka&destination=Rock+One+Wild+Tea,+Gannilawaththa,+Wellawela,+Ettampitiya,+Sri+Lanka";
+        const gardenMapsUrl = "https://www.google.com/maps/search/?api=1&query=Wellawela,+Ettampitiya+90140,+Sri+Lanka";
+        const whatsappTourUrl = "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20would%20like%20to%20book%20a%20Tea%20Experience%20Tour%20and%20confirm%20directions%20to%20your%20Factory%20and%20Tea%20Garden.";
+        const mapUid = containerId.replace(/[^a-zA-Z0-9_-]/g, '');
+
+        window.switchEstateMapPin = function(uid, locKey) {
+            const iframe = document.getElementById(`estate-map-iframe-${uid}`);
+            const badge = document.getElementById(`estate-map-pin-badge-${uid}`);
+            const btnFactory = document.getElementById(`btn-map-factory-${uid}`);
+            const btnGarden = document.getElementById(`btn-map-garden-${uid}`);
+            if (!iframe) return;
+
+            if (locKey === 'garden') {
+                iframe.src = gardenEmbedUrl;
+                if (badge) badge.innerHTML = '🌿 <strong>Tea Garden Location:</strong> Two-Acre Forest-Edge Tea Garden, Wellawela Foothills (1,240m)';
+                if (btnGarden) {
+                    btnGarden.style.background = '#14532d';
+                    btnGarden.style.color = '#ffffff';
+                    btnGarden.style.borderColor = '#14532d';
+                }
+                if (btnFactory) {
+                    btnFactory.style.background = '#ffffff';
+                    btnFactory.style.color = '#7a5a06';
+                    btnFactory.style.borderColor = '#d4af37';
+                }
+            } else {
+                iframe.src = factoryEmbedUrl;
+                if (badge) badge.innerHTML = '🏭 <strong>Factory Location:</strong> Rock One Wild Tea Family Factory, Gannilawaththa, Ettampitiya';
+                if (btnFactory) {
+                    btnFactory.style.background = '#855b05';
+                    btnFactory.style.color = '#ffffff';
+                    btnFactory.style.borderColor = '#855b05';
+                }
+                if (btnGarden) {
+                    btnGarden.style.background = '#ffffff';
+                    btnGarden.style.color = '#14532d';
+                    btnGarden.style.borderColor = '#86efac';
+                }
+            }
+        };
 
         const nearbyCities = [
             { name: "Bandarawela", type: "Colonial Hill Station", dist: "14 km", time: "25 min drive", routeQuery: "Bandarawela" },
@@ -7247,66 +7704,146 @@ const UIComponents = {
                 <!-- Ambient Warm Glow Flare -->
                 <div style="position: absolute; top: -100px; right: -100px; width: 300px; height: 300px; background: radial-gradient(circle, rgba(184, 134, 11, 0.08) 0%, transparent 70%); pointer-events: none;"></div>
 
-                <!-- Top Grid: Estate Description & Map Embed -->
-                <div style="display: grid; grid-template-columns: 1fr 1.2fr; gap: 3rem; align-items: stretch; margin-bottom: 3.5rem;" class="location-grid-layout">
-                    <!-- Left: Estate Info Column -->
-                    <div style="display: flex; flex-direction: column; justify-content: space-between;">
+                <!-- Top Grid: Estate Locations, Directions from Ella, Contact & Interactive 2-Pin Map -->
+                <div style="display: grid; grid-template-columns: 1.05fr 1.15fr; gap: 2.5rem; align-items: stretch; margin-bottom: 3rem;" class="location-grid-layout">
+                    <!-- Left: Distinct Factory & Tea Garden Locations + Directions from Ella + Contact -->
+                    <div style="display: flex; flex-direction: column; justify-content: space-between; gap: 1.15rem;">
                         <div>
-                            <span class="section-tag" style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 2px; color: #7a5a06; font-weight: 700; margin-bottom: 0.75rem; display: block;">Estate Sanctuary &amp; Terroir</span>
-                            <h3 class="home-section-title" style="font-size: 2.1rem; margin-bottom: 1.25rem; line-height: 1.25; color: #111827;">Visit Our Highlands Sanctuary</h3>
-                            <p style="color: #4b5563; font-size: 0.96rem; line-height: 1.8; margin-bottom: 1.75rem;">
-                                Perched at over 1,200 meters amidst misty mountain amphitheaters in Wellawela, Ettampitiya, our single-estate sanctuary invites connoisseurs and world travelers for private tea cuppings, orthodox factory tours, and alpine terroir walks.
+                            <span class="section-tag" style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 2px; color: #7a5a06; font-weight: 700; margin-bottom: 0.5rem; display: block;">Location &amp; Map Guide</span>
+                            <h3 class="home-section-title" style="font-size: 2rem; margin-bottom: 0.75rem; line-height: 1.25; color: #111827;">Two Estate Locations in Ettampitiya</h3>
+                            <p style="color: #4b5563; font-size: 0.9rem; line-height: 1.7; margin: 0 0 1.1rem 0;">
+                                Please note that our <strong>Family Tea Factory</strong> and our <strong>Two-Acre Forest-Edge Tea Garden</strong> are located at <strong>two separate sites</strong> a short distance apart in Ettampitiya. Our family personally welcomes you and guides you smoothly between both locations during your tour.
                             </p>
 
-                            <!-- Address & Hours Detail Box (White Theme Luxury Card) -->
-                            <div style="background: #fbf9f5; border: 1.5px solid #ebd9b8; border-radius: 14px; padding: 1.4rem 1.6rem; margin-bottom: 1.75rem; box-shadow: 0 2px 10px rgba(0,0,0,0.03);">
-                                <div style="display: flex; align-items: flex-start; gap: 0.9rem; margin-bottom: 1rem;">
-                                    <span style="display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 8px; background: rgba(184, 134, 11, 0.12); color: #7a5a06; flex-shrink: 0;">
-                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-                                    </span>
+                            <!-- Two Distinct Pinned Location Cards -->
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.85rem; margin-bottom: 1.1rem;">
+                                <!-- Pin 1: Factory Location -->
+                                <div style="background: #fdfbf7; border: 1.5px solid #d4af37; border-radius: 12px; padding: 0.95rem 1.05rem; display: flex; flex-direction: column; justify-content: space-between; gap: 0.55rem;">
                                     <div>
-                                        <span style="display: block; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 1.5px; color: #7a5a06; font-weight: 700;">Estate Geolocation &amp; Address</span>
-                                        <strong style="color: #111827; font-size: 1rem; line-height: 1.4; display: block; margin-top: 0.25rem; font-weight: 700;">${addressText}</strong>
-                                        <span style="display: block; font-size: 0.75rem; color: #6b7280; margin-top: 0.25rem;">Coordinates: 6.9824° N, 80.9632° E • Elevation: 1,200m+ (6,200 ft)</span>
+                                        <span style="display: inline-block; font-size: 0.64rem; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: #855b05; background: #fef3c7; border: 1px solid #f5d080; padding: 0.14rem 0.5rem; border-radius: 5px; margin-bottom: 0.4rem;">
+                                            🏭 Factory Location • Pin 01
+                                        </span>
+                                        <strong style="display: block; color: #111827; font-size: 0.9rem; margin-bottom: 0.2rem;">Family Tea Factory &amp; Tasting Room</strong>
+                                        <div style="font-size: 0.76rem; color: #4b5563; line-height: 1.45;">
+                                            ${addressText}<br>
+                                            <em>Where tour check-in, handcrafted rolling &amp; Gongfu tea tasting take place.</em>
+                                        </div>
+                                    </div>
+                                    <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
+                                        <button type="button" onclick="window.switchEstateMapPin && window.switchEstateMapPin('${mapUid}', 'factory')" style="background: #855b05; color: #ffffff; border: none; border-radius: 6px; padding: 0.35rem 0.65rem; font-size: 0.7rem; font-weight: 700; cursor: pointer;">
+                                            Pin on Map
+                                        </button>
+                                        <a href="${googleMapsDirectUrl}" target="_blank" rel="noopener noreferrer" style="color: #855b05; border: 1px solid #d4af37; border-radius: 6px; padding: 0.32rem 0.6rem; font-size: 0.7rem; font-weight: 700; text-decoration: none;">
+                                            Google Maps &nearr;
+                                        </a>
                                     </div>
                                 </div>
-                                <div style="display: flex; align-items: center; gap: 0.9rem; padding-top: 0.9rem; border-top: 1px solid #ebd9b8;">
-                                    <span style="display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 8px; background: rgba(4, 120, 87, 0.1); color: #047857; flex-shrink: 0;">
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                                    </span>
+
+                                <!-- Pin 2: Tea Garden Location -->
+                                <div style="background: #f4fbf6; border: 1.5px solid #86efac; border-radius: 12px; padding: 0.95rem 1.05rem; display: flex; flex-direction: column; justify-content: space-between; gap: 0.55rem;">
                                     <div>
-                                        <span style="display: block; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1px; color: #6b7280; font-weight: 600;">Visiting &amp; Tour Hours</span>
-                                        <span style="color: #111827; font-size: 0.88rem; font-weight: 700;">Monday – Sunday: 8:30 AM – 5:30 PM (Daily Guided Cuppings)</span>
+                                        <span style="display: inline-block; font-size: 0.64rem; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: #166534; background: #dcfce7; border: 1px solid #86efac; padding: 0.14rem 0.5rem; border-radius: 5px; margin-bottom: 0.4rem;">
+                                            🌿 Tea Garden Location • Pin 02
+                                        </span>
+                                        <strong style="display: block; color: #111827; font-size: 0.9rem; margin-bottom: 0.2rem;">Two-Acre Forest-Edge Tea Garden</strong>
+                                        <div style="font-size: 0.76rem; color: #4b5563; line-height: 1.45;">
+                                            Wellawela Foothills, Ettampitiya 90140 (1,240m Elevation)<br>
+                                            <em>Separate forest-edge plot where the garden walk &amp; leaf plucking take place.</em>
+                                        </div>
+                                    </div>
+                                    <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
+                                        <button type="button" onclick="window.switchEstateMapPin && window.switchEstateMapPin('${mapUid}', 'garden')" style="background: #14532d; color: #ffffff; border: none; border-radius: 6px; padding: 0.35rem 0.65rem; font-size: 0.7rem; font-weight: 700; cursor: pointer;">
+                                            Pin on Map
+                                        </button>
+                                        <a href="${gardenMapsUrl}" target="_blank" rel="noopener noreferrer" style="color: #166534; border: 1px solid #86efac; border-radius: 6px; padding: 0.32rem 0.6rem; font-size: 0.7rem; font-weight: 700; text-decoration: none;">
+                                            Google Maps &nearr;
+                                        </a>
                                     </div>
                                 </div>
                             </div>
+
+                            <!-- Directions from Ella Card -->
+                            <div style="background: #fbf9f5; border: 1px solid #ebd9b8; border-left: 3.5px solid #b8860b; border-radius: 10px; padding: 0.95rem 1.1rem; margin-bottom: 1rem;">
+                                <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.4rem;">
+                                    <strong style="font-size: 0.84rem; color: #111827; display: inline-flex; align-items: center; gap: 0.4rem;">
+                                        <span>🧭</span> Directions from Ella to Ettampitiya (~45 Mins / 24 km)
+                                    </strong>
+                                    <a href="${ellaDirectionsUrl}" target="_blank" rel="noopener noreferrer" style="font-size: 0.72rem; font-weight: 700; color: #855b05; text-decoration: underline;">
+                                        Open Ella Route &rarr;
+                                    </a>
+                                </div>
+                                <ol style="margin: 0; padding-left: 1.15rem; font-size: 0.77rem; color: #4b5563; line-height: 1.55;">
+                                    <li>Drive northwest from <strong>Ella</strong> toward <strong>Bandarawela</strong> along the A16 / Ella–Bandarawela highway (~20 mins).</li>
+                                    <li>Take the scenic <strong>Bandarawela–Ettampitiya road (B113)</strong> into the Uva highlands (~20 mins).</li>
+                                    <li>From <strong>Ettampitiya town</strong>, turn onto Wellawela Road to reach <strong>Gannilawaththa, Wellawela (90140)</strong> (free on-site parking available).</li>
+                                </ol>
+                            </div>
+
+                            <!-- Direct Contact Number & WhatsApp Booking CTA -->
+                            <div style="background: #ffffff; border: 1.5px solid #e5dfd2; border-radius: 12px; padding: 0.95rem 1.1rem; display: flex; align-items: center; justify-content: space-between; gap: 0.85rem; flex-wrap: wrap;">
+                                <div>
+                                    <span style="display: block; font-size: 0.67rem; text-transform: uppercase; letter-spacing: 1.2px; color: #7a5a06; font-weight: 800;">Direct Contact Number</span>
+                                    <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; margin-top: 0.2rem;">
+                                        <a href="tel:+94767897817" style="color: #111827; font-size: 0.95rem; font-weight: 800; text-decoration: none;">📞 +94 76 789 7817</a>
+                                        <span style="color: #cbd5e1;">|</span>
+                                        <a href="tel:+94773209950" style="color: #15803d; font-size: 0.9rem; font-weight: 700; text-decoration: none;">+94 77 320 9950</a>
+                                    </div>
+                                    <span style="font-size: 0.72rem; color: #6b7280;">Monday – Saturday &bull; Advance reservation required</span>
+                                </div>
+                                <a href="${whatsappTourUrl}" target="_blank" rel="noopener noreferrer" style="background: linear-gradient(135deg, #16a34a 0%, #15803d 100%); color: #ffffff; text-decoration: none; font-size: 0.8rem; font-weight: 700; padding: 0.68rem 1.15rem; border-radius: 9px; display: inline-flex; align-items: center; gap: 0.45rem; box-shadow: 0 4px 14px rgba(22, 163, 74, 0.28); white-space: nowrap;">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.247 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.992-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.443-4.436-9.884-9.888-9.884-5.447 0-9.885 4.437-9.889 9.885-.001 2.016.52 3.49 1.37 4.975l-.997 3.641 3.731-.978z"/></svg>
+                                    <span>WhatsApp Booking</span>
+                                </a>
+                            </div>
                         </div>
 
-                        <!-- Direct Navigation Buttons -->
-                        <div style="display: flex; gap: 0.85rem; flex-wrap: wrap;">
-                            <a href="${googleMapsDirectUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="flex: 1; min-width: 175px; text-decoration: none; font-size: 0.85rem; padding: 0.85rem 1.25rem; display: flex; align-items: center; justify-content: center; gap: 0.5rem; font-weight: 700;">
-                                <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                        <!-- Direct GPS Navigation Buttons -->
+                        <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+                            <a href="${googleMapsDirectUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="flex: 1; min-width: 170px; text-decoration: none; font-size: 0.82rem; padding: 0.78rem 1.1rem; display: flex; align-items: center; justify-content: center; gap: 0.45rem; font-weight: 700;">
+                                <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
                                 Open in Google Maps
                             </a>
-                            <a href="${directionsUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="flex: 1; min-width: 175px; text-decoration: none; font-size: 0.85rem; padding: 0.85rem 1.25rem; color: #7a5a06; border-color: #b8860b; display: flex; align-items: center; justify-content: center; gap: 0.5rem; font-weight: 700;">
-                                <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"></polygon></svg>
-                                Instant GPS Directions
+                            <a href="${ellaDirectionsUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="flex: 1; min-width: 170px; text-decoration: none; font-size: 0.82rem; padding: 0.78rem 1.1rem; color: #7a5a06; border-color: #b8860b; display: flex; align-items: center; justify-content: center; gap: 0.45rem; font-weight: 700;">
+                                <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"></polygon></svg>
+                                Directions from Ella
                             </a>
                         </div>
                     </div>
 
-                    <!-- Right: Embedded Interactive Map Frame -->
-                    <div style="position: relative; border-radius: 16px; overflow: hidden; border: 1.5px solid #ebd9b8; box-shadow: 0 6px 20px rgba(0,0,0,0.06); min-height: 380px; display: flex;">
-                        <iframe 
-                            src="${mapEmbedUrl}" 
-                            width="100%" 
-                            height="100%" 
-                            style="border:0; min-height: 380px; width: 100%; border-radius: 16px; filter: contrast(1.02) saturate(1.1);" 
-                            allowfullscreen="" 
-                            loading="lazy" 
-                            referrerpolicy="no-referrer-when-downgrade"
-                            title="Rock One Wild Tea Estate Location Map">
-                        </iframe>
+                    <!-- Right: Embedded Interactive Google Maps View with Factory & Tea Garden Pin Toggle -->
+                    <div style="display: flex; flex-direction: column; gap: 0.65rem; min-height: 440px;">
+                        <!-- Interactive Pin Switcher Bar -->
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; background: #faf8f4; border: 1px solid #ebd9b8; border-radius: 12px; padding: 0.5rem 0.65rem;">
+                            <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
+                                <button type="button" id="btn-map-factory-${mapUid}" onclick="window.switchEstateMapPin && window.switchEstateMapPin('${mapUid}', 'factory')" style="background: #855b05; color: #ffffff; border: 1.5px solid #855b05; border-radius: 8px; padding: 0.42rem 0.8rem; font-size: 0.75rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem;">
+                                    <span>🏭</span> Factory Location
+                                </button>
+                                <button type="button" id="btn-map-garden-${mapUid}" onclick="window.switchEstateMapPin && window.switchEstateMapPin('${mapUid}', 'garden')" style="background: #ffffff; color: #14532d; border: 1.5px solid #86efac; border-radius: 8px; padding: 0.42rem 0.8rem; font-size: 0.75rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem;">
+                                    <span>🌿</span> Tea Garden Location
+                                </button>
+                            </div>
+                            <span style="font-size: 0.68rem; color: #6b7280; font-weight: 600;">2 Separate Sites &bull; Toggle Pin</span>
+                        </div>
+
+                        <!-- Live Pinned Location Status Strip -->
+                        <div id="estate-map-pin-badge-${mapUid}" style="background: #fdfbf7; border: 1px solid #ebd9b8; border-radius: 8px; padding: 0.45rem 0.75rem; font-size: 0.75rem; color: #374151;">
+                            🏭 <strong>Factory Location:</strong> Rock One Wild Tea Family Factory, Gannilawaththa, Ettampitiya
+                        </div>
+
+                        <!-- Embedded Google Maps Iframe -->
+                        <div style="position: relative; flex: 1; border-radius: 16px; overflow: hidden; border: 1.5px solid #ebd9b8; box-shadow: 0 6px 20px rgba(0,0,0,0.06); min-height: 360px; display: flex;">
+                            <iframe 
+                                id="estate-map-iframe-${mapUid}"
+                                src="${factoryEmbedUrl}" 
+                                width="100%" 
+                                height="100%" 
+                                style="border:0; min-height: 360px; width: 100%; border-radius: 16px; filter: contrast(1.02) saturate(1.1);" 
+                                allowfullscreen="" 
+                                loading="lazy" 
+                                referrerpolicy="no-referrer-when-downgrade"
+                                title="Rock One Wild Tea Factory & Tea Garden Map">
+                            </iframe>
+                        </div>
                     </div>
                 </div>
 
@@ -7717,7 +8254,7 @@ const UIComponents = {
                     <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
                         <button type="button" class="btn btn-primary btn-modal-add-to-cart" data-id="${product.id}" style="padding:0.85rem 1.6rem; font-size:0.9rem; display:inline-flex; align-items:center; gap:0.45rem;">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
-                            ${_t('btn_add_to_bag', 'Add to Bag')} — ${window.TeaFactoryStore.formatCurrency(product.price)}
+                            ${_t('btn_add_to_bag', 'Add to Cart')} — ${window.TeaFactoryStore.formatCurrency(product.price)}
                         </button>
                         <button type="button" class="btn btn-outline btn-book-prod" data-id="${product.id}" style="padding:0.85rem 1.4rem; font-size:0.9rem; border-color:#d1d5db; color:#1f2937; background:#fdfbf7;">
                             ${_t('btn_quick_order', 'Quick Order')}
@@ -8737,20 +9274,38 @@ const UIComponents = {
         }
         const discountedSubtotalUSD = Math.max(0, subtotalUSD - promoDiscountUSD);
 
-        const shippingUSD = window.TeaFactoryStore.getCartShippingTotal ? window.TeaFactoryStore.getCartShippingTotal(selectedCountry) : (window.calculateShippingFee ? window.calculateShippingFee(discountedSubtotalUSD, selectedCountry) : (isSriLanka ? 2.13 : 15.0));
+        const shippingInfo = window.TeaFactoryStore.getCartShippingInfo
+            ? window.TeaFactoryStore.getCartShippingInfo(selectedCountry)
+            : (() => {
+                const usd = window.TeaFactoryStore.getCartShippingTotal ? window.TeaFactoryStore.getCartShippingTotal(selectedCountry) : (window.calculateShippingFee ? window.calculateShippingFee(discountedSubtotalUSD, selectedCountry) : (isSriLanka ? 1.6393 : 19.0));
+                return { isDomestic: isSriLanka, lkr: Math.round(usd * 305), usd };
+            })();
+        const shippingUSD = shippingInfo.usd;
         const grandTotalUSD = discountedSubtotalUSD + shippingUSD;
 
         const formattedSubtotal = window.formatAmountInCurrency ? window.formatAmountInCurrency(subtotalUSD, currInfo) : `$${subtotalUSD.toFixed(2)}`;
         const formattedDiscount = promoDiscountUSD > 0 ? (window.formatAmountInCurrency ? window.formatAmountInCurrency(promoDiscountUSD, currInfo) : `$${promoDiscountUSD.toFixed(2)}`) : '';
-        const formattedShipping = shippingUSD > 0 ? (window.formatAmountInCurrency ? window.formatAmountInCurrency(shippingUSD, currInfo) : `$${shippingUSD.toFixed(2)}`) : (window._t ? window._t('bespoke_complimentary', 'Complimentary') : 'Complimentary');
-        const formattedGrandTotal = window.formatAmountInCurrency ? window.formatAmountInCurrency(grandTotalUSD, currInfo) : `$${grandTotalUSD.toFixed(2)}`;
-        const grandTotalLKR = Math.round(grandTotalUSD * 305);
+        const formattedShipping = isSriLanka
+            ? (shippingInfo.lkr > 0 ? `Rs ${shippingInfo.lkr.toLocaleString()} LKR` : (window._t ? window._t('bespoke_complimentary', 'Complimentary') : 'Complimentary'))
+            : (shippingUSD > 0 ? (window.formatAmountInCurrency ? window.formatAmountInCurrency(shippingUSD, currInfo) : `$${shippingUSD.toFixed(2)}`) : (window._t ? window._t('bespoke_complimentary', 'Complimentary') : 'Complimentary'));
+        const grandTotalLKR = isSriLanka
+            ? (Math.round(discountedSubtotalUSD * 305) + shippingInfo.lkr)
+            : Math.round(grandTotalUSD * 305);
+        const formattedGrandTotal = isSriLanka
+            ? `Rs ${grandTotalLKR.toLocaleString()} LKR`
+            : (window.formatAmountInCurrency ? window.formatAmountInCurrency(grandTotalUSD, currInfo) : `$${grandTotalUSD.toFixed(2)}`);
         const bankAmountFormatted = isSriLanka ? `Rs ${grandTotalLKR.toLocaleString()} LKR` : `${formattedGrandTotal} <span style="font-size:0.75rem; color:#cbd5e1; font-weight:normal;">(≈ Rs ${grandTotalLKR.toLocaleString()} LKR)</span>`;
+
+        // Calculate charitable donation contribution from estate proceeds (at no extra cost to customer)
+        const donationSummary = (window.TeaFactoryStore && typeof window.TeaFactoryStore.getCartDonationSummary === 'function')
+            ? window.TeaFactoryStore.getCartDonationSummary()
+            : { hasDonation: false, totalDonationUSD: 0, totalDonationLKR: 0, primaryCause: 'Cancer Hospital, Sri Lanka', percentLabel: '0%' };
+        const formattedDonationAmt = window.formatAmountInCurrency ? window.formatAmountInCurrency(donationSummary.totalDonationUSD, currInfo) : `$${donationSummary.totalDonationUSD.toFixed(2)}`;
 
         // Update header count label
         const countLabel = document.getElementById('cart-drawer-count-label');
         if (countLabel) {
-            countLabel.textContent = `${totalCount} ${window._t ? window._t('cart_qty', 'item') : 'item'}${totalCount === 1 ? '' : 's'} ${window._t ? window._t('cart_drawer_title', 'in reserve bag') : 'in reserve bag'}`;
+            countLabel.textContent = `${totalCount} item${totalCount === 1 ? '' : 's'} in cart`;
         }
 
         // 1. Empty State
@@ -8764,7 +9319,7 @@ const UIComponents = {
                             <path d="M16 10a4 4 0 0 1-8 0"></path>
                         </svg>
                     </div>
-                    <h4 style="font-family: var(--font-serif); color: #ffffff; font-size: 1.35rem; margin-bottom: 0.5rem; letter-spacing: 0.5px;">${window._t ? window._t('cart_empty_title', 'Your Reserve Bag is Empty') : 'Your Reserve Bag is Empty'}</h4>
+                    <h4 style="font-family: var(--font-serif); color: #ffffff; font-size: 1.35rem; margin-bottom: 0.5rem; letter-spacing: 0.5px;">${window._t ? window._t('cart_empty_title', 'Your Cart is Empty') : 'Your Cart is Empty'}</h4>
                     <p style="color: var(--color-text-muted); font-size: 0.85rem; max-width: 320px; margin: 0 auto 2rem auto; line-height: 1.55;">
                         ${window._t ? window._t('cart_empty_sub', 'Explore our single-estate montane harvests and collector series chests to assemble your multi-item allocation.') : 'Explore our single-estate montane harvests and collector series chests to assemble your multi-item allocation.'}
                     </p>
@@ -8844,11 +9399,18 @@ const UIComponents = {
                             <span>&bull;</span>
                             <span>${item.weight || '100g'}</span>
                         </div>
-                        <a href="#checkout-customer-reviews" class="cart-summary-reviews-link" style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.73rem; color: #b8860b; text-decoration: none; margin-top: 0.2rem; cursor: pointer;">
-                            <span style="color: #eab308; letter-spacing: 1px;">★★★★★</span>
-                            <span style="font-weight: 700; color: #111827;">5.0</span>
-                            <span style="color: #64748b;">(Verified Reviews)</span>
-                        </a>
+                        ${(() => {
+                            const rStats = (window.TeaFactoryStore && window.TeaFactoryStore.getReviewStats) ? window.TeaFactoryStore.getReviewStats() : { count: 0, average: '0.0' };
+                            if (rStats.count > 0) {
+                                return `
+                                <a href="#checkout-customer-reviews" class="cart-summary-reviews-link" style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.73rem; color: #b8860b; text-decoration: none; margin-top: 0.2rem; cursor: pointer;">
+                                    <span style="color: #eab308; letter-spacing: 1px;">${UIComponents.renderStars(rStats.average)}</span>
+                                    <span style="font-weight: 700; color: #111827;">${rStats.average}</span>
+                                    <span style="color: #64748b;">(${rStats.count} Review${rStats.count === 1 ? '' : 's'})</span>
+                                </a>`;
+                            }
+                            return '';
+                        })()}
 
                         ${hasGifting ? `
                             <div style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.68rem; color: var(--color-gold); background: rgba(212,175,55,0.1); border: 1px solid rgba(212,175,55,0.25); border-radius: 4px; padding: 0.15rem 0.45rem; margin-top: 0.35rem;">
@@ -9023,7 +9585,7 @@ const UIComponents = {
                         <div class="checkout-stage-nav-bar">
                             <button type="button" class="checkout-back-step-btn" id="cart-back-to-overview-btn">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
-                                <span>Back to Bag Items &amp; Reviews</span>
+                                <span>Back to Cart Items &amp; Reviews</span>
                             </button>
                             <div class="checkout-stage-step-pill">
                                 <span class="step-dot"></span>
@@ -9414,7 +9976,7 @@ const UIComponents = {
                         <div class="checkout-summary-header">
                             <div style="display: flex; align-items: center; gap: 0.45rem; font-size: 0.76rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1.2px; color: var(--color-gold);">
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
-                                <span>Reserve Bag Summary</span>
+                                <span>Cart Summary</span>
                             </div>
                             <span style="font-size: 0.72rem; color: #86efac; background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.3); border-radius: 12px; padding: 0.15rem 0.55rem; font-weight: 600;">${totalCount} ${totalCount === 1 ? 'item' : 'items'}</span>
                         </div>
@@ -9463,6 +10025,17 @@ const UIComponents = {
                                 </div>
                                 <strong id="cart-summary-total" style="font-size: 1.45rem; color: var(--color-gold); font-family: var(--font-serif);">${formattedGrandTotal}</strong>
                             </div>
+                            ${donationSummary.hasDonation ? `
+                            <div id="cart-donation-summary-box" style="margin-top: 0.35rem; background: linear-gradient(135deg, #fffaf5 0%, #fef4e8 100%); border: 1px solid #f0d7b8; border-left: 3px solid #b45309; border-radius: 8px; padding: 0.58rem 0.78rem; font-size: 0.75rem; color: #44403c; line-height: 1.45;">
+                                <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; font-weight: 800; color: #9a3412; margin-bottom: 0.15rem;">
+                                    <span>💛 ${donationSummary.percentLabel} Donated to ${donationSummary.primaryCause}</span>
+                                    <strong id="cart-donation-amount-val">${formattedDonationAmt}</strong>
+                                </div>
+                                <div style="font-size: 0.71rem; color: #57534e;">
+                                    ≈ Rs ${donationSummary.totalDonationLKR.toLocaleString()} LKR donated directly from our estate’s proceeds — <strong>at no extra cost to you</strong>.
+                                </div>
+                            </div>
+                            ` : ''}
                         </div>
 
                         <!-- Master Action Button -->
@@ -9487,7 +10060,7 @@ const UIComponents = {
                         <!-- Clear cart link -->
                         <div style="text-align: center; margin-top: 0.25rem;">
                             <button type="button" id="btn-clear-cart" style="background: none; border: none; color: var(--color-text-muted); font-size: 0.75rem; cursor: pointer; text-decoration: underline;">
-                                ${window._t ? window._t('btn_clear_cart', 'Empty Entire Reserve Bag') : 'Empty Entire Reserve Bag'}
+                                ${window._t ? window._t('btn_clear_cart', 'Empty Entire Cart') : 'Empty Entire Cart'}
                             </button>
                         </div>
                     </div>
@@ -9514,8 +10087,10 @@ const UIComponents = {
         const basePrice = Number(item.price !== undefined ? item.price : (item.price_usd !== undefined ? item.price_usd : (item.quotedPrice || 28.00))) || 28.00;
         const baseLKR = Number(item.price_lkr || Math.round(basePrice * 305));
         const originalPrice = (basePrice === 17.00 ? 20.00 : (basePrice * 1.176)).toFixed(2);
-        const shipFee = Number(item.shipping_fee_usd !== undefined ? item.shipping_fee_usd : (item.shippingCharge !== undefined ? item.shippingCharge : (item.shippingFee !== undefined ? item.shippingFee : (item.id === 'prod-rock-one-black-tea' ? 19.0 : 0)))) || 0;
-        const shipLkr = Number(item.shipping_lkr !== undefined ? item.shipping_lkr : (item.shippingCharge_lkr !== undefined ? item.shippingCharge_lkr : 500)) || 500;
+        const rawModalShipUsd = item.shipping_fee_usd !== undefined ? item.shipping_fee_usd : (item.shippingCharge !== undefined ? item.shippingCharge : (item.shippingFee !== undefined ? item.shippingFee : (item.id === 'prod-rock-one-black-tea' ? 19.0 : 0)));
+        const shipFee = (rawModalShipUsd !== undefined && rawModalShipUsd !== null && !isNaN(Number(rawModalShipUsd))) ? Math.max(0, Number(rawModalShipUsd)) : 0;
+        const rawModalShipLkr = item.shipping_lkr !== undefined ? item.shipping_lkr : item.shippingCharge_lkr;
+        const shipLkr = (rawModalShipLkr !== undefined && rawModalShipLkr !== null && !isNaN(Number(rawModalShipLkr))) ? Math.max(0, Math.round(Number(rawModalShipLkr))) : 500;
         const netWt = item.weight || item.netWeight || (isProd ? '50g Pack' : '');
         
         let breadcrumbText = 'Shop &bull; Single-Estate Artisanal Harvest';
@@ -9886,11 +10461,6 @@ const UIComponents = {
                         <!-- Sensory Short Description -->
                         <p class="seventea-sensory-desc">${shortDesc}</p>
 
-                        <!-- Golden Leaf Award Badge -->
-                        <div class="seventea-award-badge">
-                            <strong>Golden Leaf Award:</strong> Gold Winner &ndash; Single Origin ${isTour ? 'Visitor Experience' : (isBox ? 'Collector Series' : 'Wild Tea')} Worldwide
-                        </div>
-
                         <!-- Size / Edition Variant Selector -->
                         <div class="seventea-variant-section">
                             <label class="seventea-section-label">${isTour ? 'EXPERIENCE TIER' : (isBox ? 'CHEST EDITION' : 'SIZE')}</label>
@@ -9908,13 +10478,19 @@ const UIComponents = {
                             </div>
                         </div>
 
-                        <!-- Stock Urgency Progress Indicator -->
-                        <div class="seventea-stock-urgency">
-                            <div class="seventea-stock-label" id="seventea-stock-text">
-                                HURRY, ONLY ${variants[0].stock} ITEMS LEFT IN STOCK!
+                        <!-- Stock Availability: Small-Batch Production -->
+                        <div class="seventea-stock-urgency" style="background: #faf8f5; border: 1px solid #e5dcc8; border-left: 3.5px solid #96700a; border-radius: 8px; padding: 0.75rem 1rem;">
+                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.2rem;">
+                                <span id="seventea-stock-text" style="font-size: 0.76rem; font-weight: 800; letter-spacing: 1.2px; color: #96700a; text-transform: uppercase;">
+                                    SMALL-BATCH PRODUCTION
+                                </span>
+                                <span style="font-size: 0.74rem; font-weight: 700; color: #15803d; display: inline-flex; align-items: center; gap: 0.35rem;">
+                                    <span style="display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #15803d;"></span>
+                                    Available
+                                </span>
                             </div>
-                            <div class="seventea-stock-bar-track">
-                                <div class="seventea-stock-bar-fill" id="seventea-stock-bar-fill" style="width: 38%;"></div>
+                            <div style="font-size: 0.86rem; color: #374151; font-style: italic;">
+                                Crafted in Limited Quantities.
                             </div>
                         </div>
 
@@ -10113,7 +10689,7 @@ const UIComponents = {
             if (priceEl) priceEl.innerText = `$${calculatedPrice}`;
             if (origEl) origEl.innerText = `$${calculatedOrig}`;
             if (qtyDispEl) qtyDispEl.innerText = currentQty;
-            if (stockTextEl) stockTextEl.innerText = `HURRY, ONLY ${selectedVariant.stock} ITEMS LEFT IN STOCK!`;
+            if (stockTextEl) stockTextEl.innerText = 'SMALL-BATCH PRODUCTION';
             if (stockFillEl) {
                 const pct = Math.min(100, Math.max(15, (selectedVariant.stock / 25) * 100));
                 stockFillEl.style.width = `${pct}%`;
@@ -10281,7 +10857,7 @@ const UIComponents = {
                 }
 
                 if (window.showToast) {
-                    window.showToast('Added to Reserve Bag', `${currentQty} &times; ${title} (${selectedVariant.label}) added.`, 'success');
+                    window.showToast('Added to Cart', `${currentQty} &times; ${title} (${selectedVariant.label}) added.`, 'success');
                 }
 
                 // Open Reserve Bag / Cart Drawer immediately so the customer sees the cart
@@ -10470,10 +11046,10 @@ const UIComponents = {
                 <div class="checkout-step-header" style="margin-bottom: 1.25rem;">
                     <div class="checkout-step-title">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
-                        <span>Customer Reviews &amp; Verified Ratings</span>
+                        <span>Customer Reviews &amp; Feedback</span>
                     </div>
                     <span style="font-size: 0.72rem; color: #86efac; background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.3); border-radius: 12px; padding: 0.15rem 0.6rem; font-weight: 600;">
-                        100% Verified Connoisseurs
+                        Authentic Guest &amp; Customer Feedback Only
                     </span>
                 </div>
 
