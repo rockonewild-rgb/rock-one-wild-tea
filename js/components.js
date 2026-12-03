@@ -1858,7 +1858,7 @@ const UIComponents = {
                 operatingHours: "9:00 AM – 5:00 PM",
                 sessionDuration: "Approximately 1.5–2 Hours",
                 highlandTerroir: "1,240m Elevation",
-                locationSummary: "Ettampitiya • Approx. 45-minute drive from Ella"
+                locationSummary: "Ettampitiya • 29 km (~45 min) from Ella"
             };
 
         const pricePerGuestLkr = Number(tourSettings.priceLkr) || 1450;
@@ -1998,7 +1998,7 @@ const UIComponents = {
 
                     <div class="tour-overview-col tour-overview-col-wide">
                         <span class="tour-overview-eyebrow">Location</span>
-                        <div class="tour-overview-val">${tourSettings.locationSummary || 'Ettampitiya • Approx. 45-minute drive from Ella'}</div>
+                        <div class="tour-overview-val">${tourSettings.locationSummary || 'Ettampitiya • 29 km (~45 min) from Ella'}</div>
                     </div>
 
                     <div class="tour-overview-action">
@@ -2437,7 +2437,7 @@ const UIComponents = {
                                 <div style="font-size: 1.3rem; margin-bottom: 0.4rem;">🚗</div>
                                 <h4 style="color: #111827; font-size: 0.98rem; font-weight: 700; margin: 0 0 0.4rem 0;">04. Location &amp; Getting Here</h4>
                                 <p style="color: #4b5563; font-size: 0.82rem; line-height: 1.65; margin: 0;">
-                                    Visit us in Gannilawaththa, Wellawela, Ettampitiya, Sri Lanka. Our family tea estate is approximately 45 minutes from Ella, 30 minutes from Bandarawela, and 35 minutes from Badulla. On-site parking is available for visitors.
+                                    Visit us in Gannilawaththa, Wellawela, Ettampitiya, Sri Lanka — 9.3 km from Welimada, 22 km from Badulla, 24 km from Bandarawela, 29 km from Ella, 33 km from Haputale, 34 km from Nuwara Eliya, and 205 km from Colombo. Free on-site parking is available for visitors.
                                 </p>
                             </div>
                         </div>
@@ -3908,7 +3908,7 @@ const UIComponents = {
                             </div>
                             <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
                                 <label class="form-label" for="tour-cfg-location" style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--color-gold);">12. Location *</label>
-                                <input class="form-input" type="text" id="tour-cfg-location" value="${tourSettings.locationSummary || 'Ettampitiya • Approx. 45-minute drive from Ella'}" required placeholder="Ettampitiya • Approx. 45-minute drive from Ella">
+                                <input class="form-input" type="text" id="tour-cfg-location" value="${tourSettings.locationSummary || 'Ettampitiya • 29 km (~45 min) from Ella'}" required placeholder="Ettampitiya • 29 km (~45 min) from Ella">
                                 <span class="field-hint" style="font-size: 0.7rem; color: var(--color-text-muted);">Shown on Tours Information Bar.</span>
                             </div>
                         </div>
@@ -7501,28 +7501,32 @@ const UIComponents = {
                     </h5>
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.65rem;">
                         <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.65rem 0.85rem; text-align: center;">
-                            <div style="font-weight: 600; color: #f8fafc; font-size: 0.85rem;">Bandarawela</div>
-                            <div style="font-size: 0.76rem; color: var(--color-gold); margin-top: 0.15rem;">14 km &bull; 25 min</div>
-                        </div>
-                        <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.65rem 0.85rem; text-align: center;">
                             <div style="font-weight: 600; color: #f8fafc; font-size: 0.85rem;">Welimada</div>
-                            <div style="font-size: 0.76rem; color: var(--color-gold); margin-top: 0.15rem;">18 km &bull; 30 min</div>
+                            <div style="font-size: 0.76rem; color: var(--color-gold); margin-top: 0.15rem;">9.3 km &bull; 20 min</div>
                         </div>
                         <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.65rem 0.85rem; text-align: center;">
-                            <div style="font-weight: 600; color: #f8fafc; font-size: 0.85rem;">Haputale</div>
-                            <div style="font-size: 0.76rem; color: var(--color-gold); margin-top: 0.15rem;">23 km &bull; 38 min</div>
+                            <div style="font-weight: 600; color: #f8fafc; font-size: 0.85rem;">Badulla</div>
+                            <div style="font-size: 0.76rem; color: var(--color-gold); margin-top: 0.15rem;">22 km &bull; 38 min</div>
+                        </div>
+                        <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.65rem 0.85rem; text-align: center;">
+                            <div style="font-weight: 600; color: #f8fafc; font-size: 0.85rem;">Bandarawela</div>
+                            <div style="font-size: 0.76rem; color: var(--color-gold); margin-top: 0.15rem;">24 km &bull; 40 min</div>
                         </div>
                         <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.65rem 0.85rem; text-align: center;">
                             <div style="font-weight: 600; color: #f8fafc; font-size: 0.85rem;">Ella</div>
-                            <div style="font-size: 0.76rem; color: var(--color-gold); margin-top: 0.15rem;">24 km &bull; 45 min</div>
+                            <div style="font-size: 0.76rem; color: var(--color-gold); margin-top: 0.15rem;">29 km &bull; 45 min</div>
+                        </div>
+                        <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.65rem 0.85rem; text-align: center;">
+                            <div style="font-weight: 600; color: #f8fafc; font-size: 0.85rem;">Haputale</div>
+                            <div style="font-size: 0.76rem; color: var(--color-gold); margin-top: 0.15rem;">33 km &bull; 55 min</div>
                         </div>
                         <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.65rem 0.85rem; text-align: center;">
                             <div style="font-weight: 600; color: #f8fafc; font-size: 0.85rem;">Nuwara Eliya</div>
-                            <div style="font-size: 0.76rem; color: var(--color-gold); margin-top: 0.15rem;">45 km &bull; 1h 15m</div>
+                            <div style="font-size: 0.76rem; color: var(--color-gold); margin-top: 0.15rem;">34 km &bull; 1 hr</div>
                         </div>
                         <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.65rem 0.85rem; text-align: center;">
-                            <div style="font-weight: 600; color: #f8fafc; font-size: 0.85rem;">Colombo (BIA)</div>
-                            <div style="font-size: 0.76rem; color: var(--color-gold); margin-top: 0.15rem;">195 km &bull; 4h 30m</div>
+                            <div style="font-weight: 600; color: #f8fafc; font-size: 0.85rem;">Colombo</div>
+                            <div style="font-size: 0.76rem; color: var(--color-gold); margin-top: 0.15rem;">205 km &bull; 4h 30m</div>
                         </div>
                     </div>
                 </div>
@@ -7591,13 +7595,13 @@ const UIComponents = {
         };
 
         const nearbyCities = [
-            { name: "Bandarawela", type: "Colonial Hill Station", dist: "14 km", time: "25 min drive", routeQuery: "Bandarawela" },
-            { name: "Welimada", type: "Highland Valley Hub", dist: "18 km", time: "30 min drive", routeQuery: "Welimada" },
-            { name: "Haputale", type: "Highland Ridge & Tea Country", dist: "23 km", time: "38 min drive", routeQuery: "Haputale, Sri Lanka" },
+            { name: "Welimada", type: "Nearest Highland Town", dist: "9.3 km", time: "20 min drive", routeQuery: "Welimada" },
             { name: "Badulla", type: "Provincial Capital", dist: "22 km", time: "38 min drive", routeQuery: "Badulla" },
-            { name: "Ella", type: "Global Travel Hub", dist: "24 km", time: "45 min drive", routeQuery: "Ella, Sri Lanka" },
-            { name: "Nuwara Eliya", type: "Central Montane Capital", dist: "45 km", time: "1h 15m drive", routeQuery: "Nuwara Eliya" },
-            { name: "Colombo (BIA / City)", type: "International Airport", dist: "195 km", time: "4h 30m drive", routeQuery: "Colombo, Sri Lanka" }
+            { name: "Bandarawela", type: "Colonial Hill Station", dist: "24 km", time: "40 min drive", routeQuery: "Bandarawela" },
+            { name: "Ella", type: "Global Travel Hub", dist: "29 km", time: "45 min drive", routeQuery: "Ella, Sri Lanka" },
+            { name: "Haputale", type: "Highland Ridge & Tea Country", dist: "33 km", time: "55 min drive", routeQuery: "Haputale, Sri Lanka" },
+            { name: "Nuwara Eliya", type: "Central Montane Capital", dist: "34 km", time: "1 hr drive", routeQuery: "Nuwara Eliya" },
+            { name: "Colombo", type: "Commercial Capital", dist: "205 km", time: "4h 30m drive", routeQuery: "Colombo, Sri Lanka" }
         ];
 
         const nearbyLandmarks = [
@@ -7766,7 +7770,7 @@ const UIComponents = {
                             <div style="background: #fbf9f5; border: 1px solid #ebd9b8; border-left: 3.5px solid #b8860b; border-radius: 10px; padding: 0.95rem 1.1rem; margin-bottom: 1rem;">
                                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.4rem;">
                                     <strong style="font-size: 0.84rem; color: #111827; display: inline-flex; align-items: center; gap: 0.4rem;">
-                                        <span>🧭</span> Directions from Ella to Ettampitiya (~45 Mins / 24 km)
+                                        <span>🧭</span> Directions from Ella to Ettampitiya (~45 Mins / 29 km)
                                     </strong>
                                     <a href="${ellaDirectionsUrl}" target="_blank" rel="noopener noreferrer" style="font-size: 0.72rem; font-weight: 700; color: #855b05; text-decoration: underline;">
                                         Open Ella Route &rarr;

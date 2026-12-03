@@ -515,7 +515,7 @@ const DEFAULT_TOUR_SETTINGS = {
     operatingHours: "9:00 AM – 5:00 PM",
     sessionDuration: "Approximately 1.5–2 Hours",
     highlandTerroir: "1,240m Elevation",
-    locationSummary: "Ettampitiya • Approx. 45-minute drive from Ella",
+    locationSummary: "Ettampitiya • 29 km (~45 min) from Ella",
     bocAccount: "94945708",
     bocBeneficiary: "P.G.P.B.S. Thilakarathna",
     bocBranch: "Ettampitiya",

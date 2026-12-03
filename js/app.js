@@ -13125,7 +13125,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const duration = document.getElementById('tour-cfg-duration')?.value.trim() || 'Approximately 1.5–2 Hours';
                 const maxCap = parseInt(document.getElementById('tour-cfg-max-capacity')?.value) || 10;
                 const highlandTerroir = document.getElementById('tour-cfg-terroir')?.value.trim() || '1,240m Elevation';
-                const locationSummary = document.getElementById('tour-cfg-location')?.value.trim() || 'Ettampitiya • Approx. 45-minute drive from Ella';
+                const locationSummary = document.getElementById('tour-cfg-location')?.value.trim() || 'Ettampitiya • 29 km (~45 min) from Ella';
                 const bocAcc = document.getElementById('tour-cfg-boc-acc')?.value.trim() || '94945708';
                 const bocName = document.getElementById('tour-cfg-boc-name')?.value.trim() || 'P.G.P.B.S. Thilakarathna';
                 const bocBranch = document.getElementById('tour-cfg-boc-branch')?.value.trim() || 'Ettampitiya';
@@ -15808,7 +15808,7 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
             const tourMaxGuests = tourCfg.maxCapacity || 10;
             const tourDuration = tourCfg.sessionDuration || 'Approximately 1.5–2 Hours';
             const tourTerroir = tourCfg.highlandTerroir || '1,240m Elevation';
-            const tourLocationSummary = tourCfg.locationSummary || 'Ettampitiya • Approx. 45-minute drive from Ella';
+            const tourLocationSummary = tourCfg.locationSummary || 'Ettampitiya • 29 km (~45 min) from Ella';
             const tourPriceUsd = Number(tourCfg.priceUsd || tourCfg.pricePerGuestUsd) > 0 ? Number(tourCfg.priceUsd || tourCfg.pricePerGuestUsd) : 4.75;
             const tourPriceLkr = Number(tourCfg.priceLkr || tourCfg.pricePerGuestLkr) > 0 ? Number(tourCfg.priceLkr || tourCfg.pricePerGuestLkr) : 1450;
 
@@ -16125,9 +16125,9 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                 return;
             }
 
-            // 4. Location, Separate Factory & Tea Garden Pins, and Directions from Ella
-            if (/where|location|address|map|direction|ettampitiya|wellawela|gannilawaththa|bandarawela|badulla|ella|how\s*to\s*(reach|get|find|go)|drive|road|route|garden\s*location|factory\s*location/i.test(lower)) {
-                addBotMessage("**Rock One Wild Tea — Two Separate Estate Locations:**\n\nPlease note that our **Family Factory** and our **Tea Garden** are at two separate nearby locations in Ettampitiya (our Tea Experience map shows both pins clearly):\n\n• **Pin 01 — Family Factory & Tasting Room**: **Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka**\n• **Pin 02 — Two-Acre Forest-Edge Tea Garden**: Wellawela Foothills, Ettampitiya 90140 (**1,240 Metres Above Sea Level**, Uva Medium-Grown Tea Region)\n\n**Driving Times & Directions from Ella:**\n• **From Ella**: Approx. **45-minute** scenic highland drive via Bandarawela / Ettampitiya Road\n• **From Bandarawela**: Approx. **30 minutes** | **From Badulla**: Approx. **35 minutes**\n• **On-site parking** is available for visitors.", [
+            // 4. Location, Separate Factory & Tea Garden Pins, and Real Town Distances
+            if (/where|location|address|map|direction|ettampitiya|wellawela|gannilawaththa|welimada|bandarawela|badulla|ella|haput|nuwara|colombo|distance|\bkm\b|how\s*to\s*(reach|get|find|go)|drive|road|route|garden\s*location|factory\s*location/i.test(lower)) {
+                addBotMessage("**Rock One Wild Tea — Two Separate Estate Locations:**\n\nPlease note that our **Family Factory** and our **Tea Garden** are at two separate nearby locations in Ettampitiya (our Tea Experience map shows both pins clearly):\n\n• **Pin 01 — Family Factory & Tasting Room**: **Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka**\n• **Pin 02 — Two-Acre Forest-Edge Tea Garden**: Wellawela Foothills, Ettampitiya 90140 (**1,240 Metres Above Sea Level**, Uva Medium-Grown Tea Region)\n\n**Real Distances & Transit Guide:**\n• **Welimada**: **9.3 km** (~20 mins) | **Badulla**: **22 km** (~38 mins)\n• **Bandarawela**: **24 km** (~40 mins) | **Ella**: **29 km** (~45 mins)\n• **Haputale**: **33 km** (~55 mins) | **Nuwara Eliya**: **34 km** (~1 hr)\n• **Colombo**: **205 km** (~4h 30m)\n• **On-site parking** is available for visitors.", [
                     { label: "View Interactive Map", tab: "tours" },
                     { label: "Get Directions on WhatsApp", href: "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20please%20share%20Google%20Maps%20directions%20to%20your%20Factory%20and%20Tea%20Garden." }
                 ]);

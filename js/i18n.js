@@ -1492,8 +1492,8 @@
                     id: "location",
                     category: "LOCATION & MAP",
                     iconKey: "pin",
-                    question: "Where are the Factory & Tea Garden located (and directions from Ella)?",
-                    answer: "Our **Family Factory** (**Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka**) and our **Two-Acre Forest-Edge Tea Garden** are at two separate nearby locations — both pinned clearly on our **Tea Experience** map. We are approx. **45 minutes from Ella**, **30 minutes from Bandarawela**, and **35 minutes from Badulla**, with free **on-site parking**.",
+                    question: "Where are the Factory & Tea Garden located (and distances from nearby towns)?",
+                    answer: "Our **Family Factory** (**Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka**) and our **Two-Acre Forest-Edge Tea Garden** are at two separate nearby locations — both pinned clearly on our **Tea Experience** map. Distances to our estate: **Welimada (9.3 km)**, **Badulla (22 km)**, **Bandarawela (24 km)**, **Ella (29 km)**, **Haputale (33 km)**, **Nuwara Eliya (34 km)**, and **Colombo (205 km)**, with free **on-site parking**.",
                     actions: [
                         { label: "View Dual-Pin Map", tab: "tours" },
                         { label: "Get Directions on WhatsApp", href: "https://wa.me/94773209950?text=Hello%2C%20please%20send%20directions%20to%20your%20Factory%20and%20Tea%20Garden." }
@@ -2274,7 +2274,7 @@
             // 5: Brewing & temperature
             if (/brew|temp|steep|water|ratio|vessel|infus|how to make|තැම්බීම|උෂ්ණත්වය|ජලය|කාලය|ஊறவைத்தல்|வெப்பநிலை|செய்முறை|淹れ方|温度|抽出|お湯|冲泡|水温|时间|茶具|تحضير|حرارة|درجة|غلي/.test(q)) return 5;
             // 7: Location & address
-            if (/where|location|address|map|ettampitiya|wellawela|ella|bandarawela|badulla|direction|drive|road|reach|කොහේද|ලිපිනය|ඇට්ටම්පිටිය|මගපෙන්වීම|එන්නේ|எங்கே|முகவரி|அமைவிடம்|எட்டம்பிட்டியை|場所|住所|行き方|アクセス|地図|地址|位置|怎么去|导航|地图|موقع|عنوان|أين|طريق|خريطة/.test(q)) return 7;
+            if (/where|location|address|map|ettampitiya|wellawela|welimada|ella|bandarawela|badulla|haput|nuwara|colombo|distance|\bkm\b|direction|drive|road|reach|කොහේද|ලිපිනය|ඇට්ටම්පිටිය|මගපෙන්වීම|එන්නේ|எங்கே|முகவரி|அமைவிடம்|எட்டம்பிட்டியை|場所|住所|行き方|アクセス|地図|地址|位置|怎么去|导航|地图|موقع|عنوان|أين|طريق|خريطة/.test(q)) return 7;
             // 8: Know Before You Go, Visitor Info & Reviews
             if (/know before|shoe|cloth|jacket|weather|climate|drone|photo|park|review|rating|feedback|star|rate|opinion|score|comment|ඇගයීම්|අදහස්|තරු|විචාර|மதிப்பீடு|கருத்து|நட்சத்திரம்|評価|レビュー|星|感想|评价|星级|反馈|点评|تقييم|مراجعة|نجوم|رأي/.test(q)) return 8;
             // 9: Contact & concierge
