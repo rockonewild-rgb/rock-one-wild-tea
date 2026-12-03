@@ -28,8 +28,8 @@ app.use(cors({
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization']
 }));
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '15mb' }));
+app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 app.use(morgan('dev'));
 
 // Static files with optimized HTTP caching headers
@@ -86,6 +86,11 @@ app.use('/api/newsletter', require('./routes/newsletter'));
 app.use('/api/stats', require('./routes/stats'));
 app.use('/api/paypal', require('./routes/paypal'));
 app.use('/api/coupons', require('./routes/coupons'));
+app.use('/api/traceability', require('./routes/traceability').router);
+app.use('/api/hero-slides', require('./routes/hero_slides'));
+
+// Public Product Traceability Route (/traceability/:batch_number)
+app.use('/traceability', require('./routes/traceability_page'));
 
 // 404 Handler for undefined API routes
 app.use('/api', (req, res) => {

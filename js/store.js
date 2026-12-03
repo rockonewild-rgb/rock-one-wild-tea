@@ -626,6 +626,8 @@ class TeaFactoryStore {
         this.storageKey = 'tea_factory_store_state';
         this.donationConfigKey = 'tea_factory_donation_config_v1';
         this.shippingConfigKey = 'tea_factory_shipping_config_v1';
+        this.heroSlidesKey = 'tea_factory_hero_slides_v1';
+        this._heroSlidesDirty = false;
         this.loadState();
         if (typeof window !== 'undefined') {
             setTimeout(() => this.syncWithBackend(), 150);
@@ -893,6 +895,10 @@ class TeaFactoryStore {
                 }
                 if (!this.state.users || !Array.isArray(this.state.users)) {
                     this.state.users = [];
+                    needsSave = true;
+                }
+                if (!this.state.traceabilityBatches || !Array.isArray(this.state.traceabilityBatches)) {
+                    this.state.traceabilityBatches = [];
                     needsSave = true;
                 }
                 if (!this.state.cart || !Array.isArray(this.state.cart)) {
@@ -1843,10 +1849,23 @@ class TeaFactoryStore {
 
     getHeroSlides() {
         const CURRENT_SLIDES_VERSION = "v3.98.6";
+        // Recover from dedicated lightweight heroSlides cache if main state lost slides or hit storage quota
+        if ((!this.state.heroSlides || !Array.isArray(this.state.heroSlides) || this.state.heroSlides.length === 0) && typeof localStorage !== 'undefined') {
+            try {
+                const cachedSlidesRaw = localStorage.getItem(this.heroSlidesKey);
+                if (cachedSlidesRaw) {
+                    const parsedCached = JSON.parse(cachedSlidesRaw);
+                    if (Array.isArray(parsedCached) && parsedCached.length > 0) {
+                        this.state.heroSlides = parsedCached;
+                    }
+                }
+            } catch (_) {}
+        }
+
         if (!this.state.heroSlides || !Array.isArray(this.state.heroSlides) || this.state.heroSlides.length === 0) {
             this.state.heroSlides = JSON.parse(JSON.stringify(DEFAULT_HERO_SLIDES));
             this.state.heroSlidesVersion = CURRENT_SLIDES_VERSION;
-            this.saveState();
+            this._persistHeroSlides(false);
             return this.state.heroSlides;
         }
 
@@ -1874,9 +1893,38 @@ class TeaFactoryStore {
             updated = true;
         }
         if (updated) {
-            this.saveState();
+            this._persistHeroSlides(false);
         }
         return this.state.heroSlides;
+    }
+
+    _persistHeroSlides(syncRemote = true) {
+        try {
+            if (typeof localStorage !== 'undefined' && this.heroSlidesKey) {
+                localStorage.setItem(this.heroSlidesKey, JSON.stringify(this.state.heroSlides || []));
+            }
+        } catch (e) {
+            console.warn('[Store] Hero slides dedicated cache notice:', e.message);
+        }
+        this.saveState();
+
+        if (syncRemote && typeof TeaFactoryAPI !== 'undefined' && typeof TeaFactoryAPI.saveHeroSlides === 'function') {
+            this._heroSlidesDirty = true;
+            TeaFactoryAPI.saveHeroSlides(this.state.heroSlides || []).then((res) => {
+                this._heroSlidesDirty = false;
+                if (res && res.success && Array.isArray(res.data)) {
+                    this.state.heroSlides = res.data;
+                    try {
+                        if (typeof localStorage !== 'undefined' && this.heroSlidesKey) {
+                            localStorage.setItem(this.heroSlidesKey, JSON.stringify(this.state.heroSlides));
+                        }
+                    } catch (_) {}
+                }
+            }).catch((err) => {
+                this._heroSlidesDirty = false;
+                console.warn('⚠️ [Store] Hero slides cloud sync error:', err?.message || err);
+            });
+        }
     }
 
     addHeroSlide(slideData) {
@@ -1892,7 +1940,7 @@ class TeaFactoryStore {
             enabled: slideData.enabled !== false
         };
         this.state.heroSlides.push(newSlide);
-        this.saveState();
+        this._persistHeroSlides(true);
         return newSlide;
     }
 
@@ -1905,7 +1953,7 @@ class TeaFactoryStore {
                 mappedPatch.image = this._resolveHeroSlideImage(mappedPatch.image);
             }
             this.state.heroSlides[idx] = { ...this.state.heroSlides[idx], ...mappedPatch };
-            this.saveState();
+            this._persistHeroSlides(true);
             return this.state.heroSlides[idx];
         }
         return null;
@@ -1916,7 +1964,7 @@ class TeaFactoryStore {
         const initialLen = this.state.heroSlides.length;
         this.state.heroSlides = this.state.heroSlides.filter(s => s.id !== id);
         if (this.state.heroSlides.length !== initialLen) {
-            this.saveState();
+            this._persistHeroSlides(true);
             return true;
         }
         return false;
@@ -1927,7 +1975,7 @@ class TeaFactoryStore {
         const slide = this.state.heroSlides.find(s => s.id === id);
         if (slide) {
             slide.enabled = !slide.enabled;
-            this.saveState();
+            this._persistHeroSlides(true);
             return slide;
         }
         return null;
@@ -1943,14 +1991,14 @@ class TeaFactoryStore {
 
         const [item] = this.state.heroSlides.splice(idx, 1);
         this.state.heroSlides.splice(targetIdx, 0, item);
-        this.saveState();
+        this._persistHeroSlides(true);
         return true;
     }
 
     resetHeroSlides() {
         this.state.heroSlides = JSON.parse(JSON.stringify(DEFAULT_HERO_SLIDES));
         this.state.heroSlidesVersion = "v3.98.6";
-        this.saveState();
+        this._persistHeroSlides(true);
         return this.state.heroSlides;
     }
     getEmailLogs() { return this.state.emailLogs || []; }
@@ -3795,6 +3843,118 @@ Rock One Wild Tea Sanctuary Concierge Team
         };
     }
 
+    // ── Dynamic Product Traceability & QR Batch Methods ──
+    getTraceabilityDefaults() {
+        return {
+            estate_name: 'Rock One Wild Tea Estate',
+            region: 'Uva Medium, Sri Lanka (1,240m)',
+            gps_coordinates: '6.9824, 80.9632',
+            garden_images: [
+                'images/1 (1).jpeg',
+                'images/1 (5).jpeg',
+                'images/1 (14).jpeg',
+                'images/1 (9).jpeg'
+            ],
+            forest_connection_story: 'Born from our two-acre, family-owned wild forest tea garden nestled at 1,240 metres in Gannilawaththa, Wellawela, Ettampitiya. Bordered by natural montane woodland and rocky slopes, misty mornings and cool seasonal Uva winds nurture every bush naturally without synthetic interference.',
+            cultivation_area: 'Two-Acre Forest-Edge Tea Sanctuary • Gannilawaththa, Wellawela, Ettampitiya',
+            tea_variety: 'TRI 2025 (Sri Lanka Tea Research Institute Cultivar)',
+            cultivation_method: 'Small-batch, shade-sheltered forest-edge cultivation grown in mineral-rich highland soil alongside native canopy flora.',
+            eco_friendly_practices: 'Zero chemical pesticides, zero synthetic herbicides, natural forest-edge mulching, rainwater watershed conservation, and hand-weeded beds.',
+            plucking_method: 'Hand-plucked tender two leaves and an unopened bud',
+            harvested_quantity: '45 kg fresh green leaf',
+            manufacturing_process_overview: 'Crafted entirely in small family batches at our Ettampitiya home factory, following calm, unhurried orthodox Ceylon tea artistry to preserve honeyed floral aromatics.',
+            withering_details: 'Slow, natural trough withering for 14–16 hours on breathable racks under cool mountain breezes until leaves reach supple pliability.',
+            hand_rolling_details: 'Gentle small-batch artisanal rolling that twists whole leaves without shredding, releasing delicate essential oils and golden sap.',
+            fermentation_details: 'Monitored ambient oxidation for 2.5–3 hours in cool stone-walled rooms until the leaves shift to a warm russet copper tone and sweet floral aroma.',
+            drying_details: 'Controlled low-temperature gentle firing to lock in natural sweetness, warm honey-citrus notes, and optimal keeping crispness.',
+            net_weight: '50g',
+            producer_story: 'Every leaf in this batch was personally tended, hand-plucked at dawn, rolled in our small family workshop, and sealed with care. When you brew this cup, you taste the calm mountain mist of our home in Ettampitiya.',
+            family_photo_url: 'images/hero_slide_1.jpg',
+            estate_family_story: 'Rock One Wild Tea (Pvt) Limited is operated personally by our husband-and-wife family team in the Uva Medium highlands. Alongside crafting single-estate artisanal tea, a dedicated portion of every pack directly supports cancer care at Maharagama Apeksha Cancer Hospital in Sri Lanka.'
+        };
+    }
+
+    getTraceabilityBatches() {
+        return Array.isArray(this.state.traceabilityBatches) ? this.state.traceabilityBatches : [];
+    }
+
+    getActiveTraceabilityBatch(productId) {
+        const list = this.getTraceabilityBatches();
+        if (!productId) {
+            return list.find(b => b && b.is_active_on_shop) || null;
+        }
+        return list.find(b => b && String(b.product_id) === String(productId) && Boolean(b.is_active_on_shop)) || null;
+    }
+
+    getSuggestedNextBatchNumber() {
+        const year = new Date().getFullYear();
+        const list = this.getTraceabilityBatches();
+        let maxSeq = 0;
+        list.forEach(b => {
+            const m = String(b?.batch_number || '').toUpperCase().match(/^ROW-(\d{4})-(\d+)$/);
+            if (m && Number(m[1]) === year) {
+                const n = parseInt(m[2], 10);
+                if (!isNaN(n) && n > maxSeq) maxSeq = n;
+            }
+        });
+        return `ROW-${year}-${String(maxSeq + 1).padStart(3, '0')}`;
+    }
+
+    async refreshTraceabilityBatches() {
+        if (typeof TeaFactoryAPI === 'undefined' || typeof TeaFactoryAPI.fetchTraceabilityBatches !== 'function') {
+            return this.getTraceabilityBatches();
+        }
+        const rows = await TeaFactoryAPI.fetchTraceabilityBatches();
+        if (Array.isArray(rows)) {
+            this.state.traceabilityBatches = rows;
+            this.saveState();
+        }
+        return this.getTraceabilityBatches();
+    }
+
+    async saveTraceabilityBatch(payload, existingId = null) {
+        const cleanSlug = String(payload.batch_number || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '-').replace(/-{2,}/g, '-').replace(/^-+|-+$/g, '');
+        if (!cleanSlug || !payload.product_id) {
+            return { success: false, error: 'Batch Number and Linked Product are required.' };
+        }
+        const body = { ...payload, batch_number: cleanSlug };
+
+        if (typeof TeaFactoryAPI !== 'undefined') {
+            const res = existingId
+                ? await TeaFactoryAPI.updateTraceabilityBatch(existingId, body)
+                : await TeaFactoryAPI.createTraceabilityBatch(body);
+            if (!res || !res.success) {
+                return res || { success: false, error: 'Unable to save traceability batch.' };
+            }
+            await this.refreshTraceabilityBatches();
+            return res;
+        }
+        return { success: false, error: 'API client unavailable.' };
+    }
+
+    async setTraceabilityBatchActive(id, makeActive = true) {
+        if (typeof TeaFactoryAPI === 'undefined' || typeof TeaFactoryAPI.activateTraceabilityBatch !== 'function') {
+            return { success: false, error: 'API client unavailable.' };
+        }
+        const res = await TeaFactoryAPI.activateTraceabilityBatch(id, makeActive);
+        if (res && res.success) {
+            await this.refreshTraceabilityBatches();
+        }
+        return res;
+    }
+
+    async deleteTraceabilityBatch(id) {
+        if (typeof TeaFactoryAPI !== 'undefined' && typeof TeaFactoryAPI.deleteTraceabilityBatch === 'function') {
+            const res = await TeaFactoryAPI.deleteTraceabilityBatch(id);
+            if (res && res.success) {
+                this.state.traceabilityBatches = this.getTraceabilityBatches().filter(b => String(b.id) !== String(id));
+                this.saveState();
+            }
+            return res;
+        }
+        return { success: false, error: 'API client unavailable.' };
+    }
+
     // Synchronize Store state with the Backend SQLite Database in Parallel (Ultra Fast)
     async syncWithBackend() {
         if (typeof TeaFactoryAPI === 'undefined') return;
@@ -4115,6 +4275,35 @@ Rock One Wild Tea Sanctuary Concierge Team
                     this.state.coupons = cpnData;
                 }
             } catch (ce) {}
+
+            // 11. Sync Product Traceability Batches
+            try {
+                const traceData = await TeaFactoryAPI.fetchTraceabilityBatches();
+                if (Array.isArray(traceData)) {
+                    this.state.traceabilityBatches = traceData;
+                }
+            } catch (te) {}
+
+            // 12. Sync Hero Slides with Turso Cloud (preserves uploaded/edited hero slide images permanently)
+            try {
+                const heroData = await TeaFactoryAPI.fetchHeroSlides();
+                if (!this._heroSlidesDirty && Array.isArray(heroData)) {
+                    if (heroData.length > 0) {
+                        this.state.heroSlides = heroData;
+                        try {
+                            if (typeof localStorage !== 'undefined' && this.heroSlidesKey) {
+                                localStorage.setItem(this.heroSlidesKey, JSON.stringify(this.state.heroSlides));
+                            }
+                        } catch (_) {}
+                    } else {
+                        // First-ever sync: seed Turso Cloud with current/default slides without overwriting custom local slides
+                        const currentSlides = this.getHeroSlides();
+                        if (Array.isArray(currentSlides) && currentSlides.length > 0) {
+                            TeaFactoryAPI.saveHeroSlides(currentSlides).catch(() => {});
+                        }
+                    }
+                }
+            } catch (he) {}
 
             this.saveState();
             console.log('🌿 [Store] Full Turso Cloud database sync complete.');
@@ -4667,6 +4856,112 @@ const TeaFactoryAPI = {
         try {
             const res = await fetch(`${this.baseUrl}/coupons/${encodeURIComponent(id)}`, {
                 method: 'DELETE'
+            });
+            return await res.json();
+        } catch (e) {
+            return { success: false, error: e.message };
+        }
+    },
+
+    // Product Traceability Batches CRUD & QR Helpers
+    async fetchTraceabilityBatches() {
+        try {
+            const res = await fetch(`${this.baseUrl}/traceability`);
+            const json = await res.json();
+            return json.success ? json.data : null;
+        } catch (e) {
+            return null;
+        }
+    },
+
+    async fetchNextBatchNumber() {
+        try {
+            const res = await fetch(`${this.baseUrl}/traceability/next-batch-number`);
+            const json = await res.json();
+            return json.success ? json.batch_number : null;
+        } catch (e) {
+            return null;
+        }
+    },
+
+    async createTraceabilityBatch(payload) {
+        try {
+            const res = await fetch(`${this.baseUrl}/traceability`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            return await res.json();
+        } catch (e) {
+            return { success: false, error: e.message };
+        }
+    },
+
+    async updateTraceabilityBatch(id, payload) {
+        try {
+            const res = await fetch(`${this.baseUrl}/traceability/${encodeURIComponent(id)}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            return await res.json();
+        } catch (e) {
+            return { success: false, error: e.message };
+        }
+    },
+
+    async activateTraceabilityBatch(id, makeActive = true) {
+        try {
+            const res = await fetch(`${this.baseUrl}/traceability/${encodeURIComponent(id)}/activate`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ is_active_on_shop: Boolean(makeActive) })
+            });
+            return await res.json();
+        } catch (e) {
+            return { success: false, error: e.message };
+        }
+    },
+
+    async deleteTraceabilityBatch(id) {
+        try {
+            const res = await fetch(`${this.baseUrl}/traceability/${encodeURIComponent(id)}`, {
+                method: 'DELETE'
+            });
+            return await res.json();
+        } catch (e) {
+            return { success: false, error: e.message };
+        }
+    },
+
+    async fetchBatchQrPreview(batchSlug, baseUrl = '') {
+        try {
+            const params = new URLSearchParams({ format: 'dataurl', batch: batchSlug });
+            if (baseUrl) params.set('baseUrl', baseUrl);
+            const res = await fetch(`${this.baseUrl}/traceability/qr?${params.toString()}`);
+            return await res.json();
+        } catch (e) {
+            return { success: false, error: e.message };
+        }
+    },
+
+    // Hero Slides Persistence
+    async fetchHeroSlides() {
+        try {
+            const res = await fetch(`${this.baseUrl}/hero-slides`);
+            const json = await res.json();
+            return json.success ? json.data : null;
+        } catch (e) {
+            return null;
+        }
+    },
+
+    async saveHeroSlides(slides) {
+        try {
+            const res = await fetch(`${this.baseUrl}/hero-slides/sync`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ slides })
             });
             return await res.json();
         } catch (e) {

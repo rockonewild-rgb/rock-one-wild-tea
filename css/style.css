@@ -23332,6 +23332,13 @@ body.has-drawer-open .estate-cookie-banner {
     margin-bottom: 1.35rem !important;
 }
 
+@media (max-width: 960px) {
+    .trace-composer-grid {
+        grid-template-columns: 1fr !important;
+    }
+}
+
+
 
 
 

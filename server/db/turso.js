@@ -190,8 +190,97 @@ async function initTursoSchema() {
                 key TEXT PRIMARY KEY,
                 value TEXT,
                 updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )`,
+            `CREATE TABLE IF NOT EXISTS traceability_batches (
+                id TEXT PRIMARY KEY,
+                batch_number TEXT UNIQUE NOT NULL,
+                product_id TEXT NOT NULL,
+                is_active_on_shop INTEGER DEFAULT 0,
+                estate_name TEXT DEFAULT 'Rock One Wild Tea Estate',
+                region TEXT DEFAULT 'Uva, Sri Lanka',
+                gps_coordinates TEXT,
+                garden_images TEXT,
+                forest_connection_story TEXT,
+                cultivation_area TEXT,
+                tea_variety TEXT,
+                cultivation_method TEXT,
+                eco_friendly_practices TEXT,
+                plucking_date TEXT,
+                plucking_method TEXT,
+                harvested_quantity TEXT,
+                manufacturing_date TEXT,
+                manufacturing_process_overview TEXT,
+                withering_details TEXT,
+                hand_rolling_details TEXT,
+                fermentation_details TEXT,
+                drying_details TEXT,
+                net_weight TEXT,
+                packing_date TEXT,
+                best_before_date TEXT,
+                producer_story TEXT,
+                family_photo_url TEXT,
+                estate_family_story TEXT,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )`,
+            `CREATE TABLE IF NOT EXISTS hero_slides (
+                id TEXT PRIMARY KEY,
+                sort_order INTEGER DEFAULT 0,
+                image TEXT NOT NULL,
+                subtitle TEXT,
+                title TEXT,
+                tagline TEXT,
+                description TEXT,
+                enabled INTEGER DEFAULT 1,
+                is_heritage INTEGER DEFAULT 0,
+                cta_primary_text TEXT,
+                cta_primary_target TEXT,
+                cta_secondary_text TEXT,
+                cta_secondary_target TEXT,
+                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
             )`
         ], 'write');
+
+        // Seed 1 default authentic batch on first-ever initialization (respects deletion afterwards)
+        try {
+            const flagCheck = await turso.execute({ sql: "SELECT value FROM tour_settings WHERE key = ?", args: ['traceability_seeded_v1'] });
+            if (!flagCheck.rows || flagCheck.rows.length === 0) {
+                const countCheck = await turso.execute('SELECT COUNT(*) as cnt FROM traceability_batches');
+                const existingCnt = Number(countCheck.rows[0]?.cnt || 0);
+                if (existingCnt === 0) {
+                    const { getDefaultTraceabilitySeed } = require('../routes/traceability_defaults');
+                    const seed = getDefaultTraceabilitySeed();
+                    await turso.execute({
+                        sql: `INSERT OR IGNORE INTO traceability_batches (
+                            id, batch_number, product_id, is_active_on_shop,
+                            estate_name, region, gps_coordinates, garden_images, forest_connection_story,
+                            cultivation_area, tea_variety, cultivation_method, eco_friendly_practices,
+                            plucking_date, plucking_method, harvested_quantity,
+                            manufacturing_date, manufacturing_process_overview, withering_details, hand_rolling_details, fermentation_details, drying_details,
+                            net_weight, packing_date, best_before_date,
+                            producer_story, family_photo_url, estate_family_story,
+                            created_at, updated_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        args: [
+                            seed.id, seed.batch_number, seed.product_id, seed.is_active_on_shop ? 1 : 0,
+                            seed.estate_name, seed.region, seed.gps_coordinates, JSON.stringify(seed.garden_images), seed.forest_connection_story,
+                            seed.cultivation_area, seed.tea_variety, seed.cultivation_method, seed.eco_friendly_practices,
+                            seed.plucking_date, seed.plucking_method, seed.harvested_quantity,
+                            seed.manufacturing_date, seed.manufacturing_process_overview, seed.withering_details, seed.hand_rolling_details, seed.fermentation_details, seed.drying_details,
+                            seed.net_weight, seed.packing_date, seed.best_before_date,
+                            seed.producer_story, seed.family_photo_url, seed.estate_family_story,
+                            seed.created_at, seed.updated_at
+                        ]
+                    });
+                }
+                await turso.execute({
+                    sql: "INSERT OR REPLACE INTO tour_settings (key, value) VALUES (?, ?)",
+                    args: ['traceability_seeded_v1', new Date().toISOString()]
+                });
+            }
+        } catch (seedErr) {
+            console.warn('ℹ️ [Turso Cloud] Traceability initial seed note:', seedErr.message);
+        }
 
         console.log('✅ [Turso Cloud] Schema verified & initialized successfully.');
         return true;
@@ -299,30 +388,62 @@ async function syncLocalToTurso() {
 }
 
 /**
- * Execute a query on Turso Cloud and return rows
+ * Execute a query on Turso Cloud and return rows (with 1x transient retry)
  */
 async function queryTurso(sql, args = []) {
     if (!turso || !isTursoAvailable) return null;
-    try {
-        const res = await turso.execute({ sql, args });
-        return res.rows || [];
-    } catch (err) {
-        console.warn('⚠️ [Turso Query Error]:', err.message);
-        return null;
+    for (let attempt = 1; attempt <= 2; attempt++) {
+        try {
+            const res = await turso.execute({ sql, args });
+            return res.rows || [];
+        } catch (err) {
+            if (attempt === 2) {
+                console.warn('⚠️ [Turso Query Error]:', err.message);
+                return null;
+            }
+            await new Promise(r => setTimeout(r, 250));
+        }
     }
+    return null;
 }
 
 /**
- * Execute an INSERT / UPDATE / DELETE statement on Turso Cloud
+ * Execute an INSERT / UPDATE / DELETE statement on Turso Cloud (with 1x transient retry)
  */
 async function executeTurso(sql, args = []) {
     if (!turso || !isTursoAvailable) return null;
-    try {
-        return await turso.execute({ sql, args });
-    } catch (err) {
-        console.warn('⚠️ [Turso Execute Error]:', err.message);
-        return null;
+    for (let attempt = 1; attempt <= 2; attempt++) {
+        try {
+            return await turso.execute({ sql, args });
+        } catch (err) {
+            if (attempt === 2) {
+                console.warn('⚠️ [Turso Execute Error]:', err.message);
+                return null;
+            }
+            await new Promise(r => setTimeout(r, 300));
+        }
     }
+    return null;
+}
+
+/**
+ * Execute multiple SQL statements atomically on Turso Cloud (with 1x transient retry)
+ */
+async function batchTurso(statements = [], mode = 'write') {
+    if (!turso || !isTursoAvailable) return null;
+    if (!Array.isArray(statements) || statements.length === 0) return [];
+    for (let attempt = 1; attempt <= 2; attempt++) {
+        try {
+            return await turso.batch(statements, mode);
+        } catch (err) {
+            if (attempt === 2) {
+                console.warn('⚠️ [Turso Batch Error]:', err.message);
+                return null;
+            }
+            await new Promise(r => setTimeout(r, 300));
+        }
+    }
+    return null;
 }
 
 /**
@@ -357,5 +478,6 @@ module.exports = {
     syncLocalToTurso,
     queryTurso,
     executeTurso,
+    batchTurso,
     pingTurso
 };

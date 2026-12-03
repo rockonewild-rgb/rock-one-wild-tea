@@ -1615,8 +1615,8 @@ document.addEventListener('DOMContentLoaded', () => {
                         const img = new Image();
                         img.onload = () => {
                             try {
-                                const maxW = 1600;
-                                const maxH = 1000;
+                                const maxW = 1280;
+                                const maxH = 760;
                                 let w = img.naturalWidth || img.width;
                                 let h = img.naturalHeight || img.height;
                                 if (w > maxW || h > maxH) {
@@ -1629,7 +1629,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                 canvas.height = h;
                                 const ctx = canvas.getContext('2d');
                                 ctx.drawImage(img, 0, 0, w, h);
-                                const compressed = canvas.toDataURL('image/jpeg', 0.82);
+                                const compressed = canvas.toDataURL('image/jpeg', 0.78);
                                 applyOptimized(compressed && compressed.length < rawDataUrl.length ? compressed : rawDataUrl);
                             } catch (err) {
                                 applyOptimized(rawDataUrl);
@@ -11452,8 +11452,8 @@ document.addEventListener('DOMContentLoaded', () => {
                         const img = new Image();
                         img.onload = () => {
                             try {
-                                const maxW = 1600;
-                                const maxH = 1000;
+                                const maxW = 1280;
+                                const maxH = 760;
                                 let w = img.naturalWidth || img.width;
                                 let h = img.naturalHeight || img.height;
                                 if (w > maxW || h > maxH) {
@@ -11466,7 +11466,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                 canvas.height = h;
                                 const ctx = canvas.getContext('2d');
                                 ctx.drawImage(img, 0, 0, w, h);
-                                const compressed = canvas.toDataURL('image/jpeg', 0.82);
+                                const compressed = canvas.toDataURL('image/jpeg', 0.78);
                                 applyOptimized(compressed && compressed.length < rawDataUrl.length ? compressed : rawDataUrl);
                             } catch (err) {
                                 applyOptimized(rawDataUrl);
@@ -13979,6 +13979,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             });
         });
+
+        // ─── Product Traceability & QR Admin Desk Bindings ──────────────────
+        if (activeAdminSubTab === 'traceability' && window.TraceabilityAdmin && typeof window.TraceabilityAdmin.bindEvents === 'function') {
+            window.TraceabilityAdmin.bindEvents({
+                showToast,
+                showDeleteConfirmModal,
+                onRefreshAdmin: () => renderTabContent('admin')
+            });
+        }
     }
 
     // 7e. Announcement Image uploader helper
@@ -15341,7 +15350,7 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                 const rawImg = slideObj.image || 'images/hero_slide_1.jpg';
                 const imgSrc = rawImg.startsWith('data:')
                     ? rawImg
-                    : encodeURI(rawImg.includes('?v=') ? rawImg : `${rawImg}?v=3.98.6`);
+                    : encodeURI(rawImg.includes('?v=') ? rawImg : `${rawImg}?v=3.99.4`).replace(/'/g, '%27');
                 const pillIcon = isDonationSlide
                     ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>'
                     : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2C6.5 2 2 6.5 2 12c0 3.5 1.8 6.6 4.6 8.4C6.2 19 6 17.5 6 16c0-5 4-9 9-9 1.5 0 3 .2 4.4.6C17.6 3.8 14.5 2 12 2z"/></svg>';

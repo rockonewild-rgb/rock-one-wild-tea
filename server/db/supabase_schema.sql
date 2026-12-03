@@ -350,6 +350,40 @@ CREATE POLICY "Public Read Tour Slots" ON tour_slots FOR SELECT USING (true);
 CREATE POLICY "Public Read Reviews" ON reviews FOR SELECT USING (true);
 CREATE POLICY "Public Read Announcements" ON announcements FOR SELECT USING (true);
 
+-- 14. Dynamic Product Traceability Batches
+CREATE TABLE IF NOT EXISTS traceability_batches (
+    id TEXT PRIMARY KEY,
+    batch_number TEXT UNIQUE NOT NULL,
+    product_id TEXT NOT NULL,
+    is_active_on_shop BOOLEAN DEFAULT FALSE,
+    estate_name TEXT DEFAULT 'Rock One Wild Tea Estate',
+    region TEXT DEFAULT 'Uva, Sri Lanka',
+    gps_coordinates TEXT,
+    garden_images TEXT,
+    forest_connection_story TEXT,
+    cultivation_area TEXT,
+    tea_variety TEXT,
+    cultivation_method TEXT,
+    eco_friendly_practices TEXT,
+    plucking_date TEXT,
+    plucking_method TEXT,
+    harvested_quantity TEXT,
+    manufacturing_date TEXT,
+    manufacturing_process_overview TEXT,
+    withering_details TEXT,
+    hand_rolling_details TEXT,
+    fermentation_details TEXT,
+    drying_details TEXT,
+    net_weight TEXT,
+    packing_date TEXT,
+    best_before_date TEXT,
+    producer_story TEXT,
+    family_photo_url TEXT,
+    estate_family_story TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 -- Public Insert Policies (For placing orders, bookings, inquiries, reviews)
 CREATE POLICY "Public Insert Orders" ON orders FOR INSERT WITH CHECK (true);
 CREATE POLICY "Public Insert Order Items" ON order_items FOR INSERT WITH CHECK (true);

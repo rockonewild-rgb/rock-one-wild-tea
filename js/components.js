@@ -426,6 +426,12 @@ const UIComponents = {
         const shopAvgRating = shopReviewCount > 0
             ? (shopRealReviews.reduce((sum, r) => sum + (Number(r.rating) || 5), 0) / shopReviewCount).toFixed(1)
             : '0.0';
+        const activeTraceBatch = (window.TeaFactoryStore && typeof window.TeaFactoryStore.getActiveTraceabilityBatch === 'function')
+            ? window.TeaFactoryStore.getActiveTraceabilityBatch(product.id)
+            : null;
+        const shopOriginBase = (typeof window !== 'undefined' && window.location && window.location.origin)
+            ? window.location.origin
+            : 'https://www.rockonewild.com';
 
         // Register window interaction helpers
         window.switchShopTab = function(tabKey) {
@@ -848,6 +854,42 @@ const UIComponents = {
                             </div>
                         </div>
                     </div>
+
+                    ${activeTraceBatch ? `
+                    <!-- BATCH TRACEABILITY & ORIGIN WIDGET ON PRODUCT CARD -->
+                    <div id="shop-traceability-widget" style="margin-top: 1.35rem; padding: 1rem 1.25rem; background: linear-gradient(135deg, #fbf9f4 0%, #f5efe2 100%); border: 1.5px solid #d4af37; border-radius: 14px; display: flex; align-items: center; justify-content: space-between; gap: 1.1rem; flex-wrap: wrap;">
+                        <div style="display: flex; align-items: center; gap: 1rem; flex: 1; min-width: 240px;">
+                            <div style="width: 82px; height: 82px; border-radius: 10px; background: #ffffff; border: 1.5px solid #d4af37; padding: 0.3rem; flex-shrink: 0; box-shadow: 0 3px 10px rgba(0,0,0,0.06);">
+                                <img src="/api/traceability/qr?format=svg&batch=${encodeURIComponent(activeTraceBatch.batch_number)}&baseUrl=${encodeURIComponent(shopOriginBase)}" alt="QR Code for Batch ${escHtml(activeTraceBatch.batch_number)}" style="width: 100%; height: 100%; display: block;">
+                            </div>
+                            <div style="flex: 1; min-width: 180px;">
+                                <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.2rem;">
+                                    <span style="font-size: 0.68rem; font-weight: 800; letter-spacing: 1.3px; text-transform: uppercase; color: #855b05;">
+                                        🌿 Batch Traceability &amp; Origin
+                                    </span>
+                                    <span id="shop-traceability-batch-badge" style="background: #0b2416; color: #f3d98b; font-size: 0.72rem; font-weight: 800; padding: 0.14rem 0.6rem; border-radius: 999px; letter-spacing: 0.4px;">
+                                        Batch: ${escHtml(activeTraceBatch.batch_number)}
+                                    </span>
+                                </div>
+                                <div style="font-family: var(--font-serif); font-size: 1.06rem; font-weight: 700; color: #18201b; line-height: 1.25; margin-bottom: 0.18rem;">
+                                    Verify This Pack&rsquo;s Harvest &amp; Origin Journey
+                                </div>
+                                <p style="font-size: 0.8rem; color: #4b5563; margin: 0; line-height: 1.45;">
+                                    Scan to discover your tea journey &mdash; from our wild forest tea garden to your cup.
+                                </p>
+                            </div>
+                        </div>
+                        <div style="display: flex; gap: 0.55rem; flex-wrap: wrap; align-items: center;">
+                            <a id="shop-traceability-view-btn" href="/traceability/${encodeURIComponent(activeTraceBatch.batch_number)}" target="_blank" rel="noopener noreferrer" style="background: linear-gradient(135deg, #d4af37 0%, #b8860b 100%); color: #04140a; text-decoration: none; font-size: 0.78rem; font-weight: 800; padding: 0.58rem 1rem; border-radius: 8px; display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap; box-shadow: 0 3px 10px rgba(184, 134, 11, 0.25);">
+                                <span>View Full Tea Journey</span>
+                                <span>&rarr;</span>
+                            </a>
+                            <a id="shop-traceability-download-btn" href="/api/traceability/${encodeURIComponent(activeTraceBatch.batch_number)}/qr.png?download=1&baseUrl=${encodeURIComponent(shopOriginBase)}" download="QR-${escHtml(activeTraceBatch.batch_number)}.png" style="background: #ffffff; border: 1.5px solid #96700a; color: #855b05; text-decoration: none; font-size: 0.78rem; font-weight: 700; padding: 0.55rem 0.95rem; border-radius: 8px; display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap;">
+                                <span>⬇ Download QR</span>
+                            </a>
+                        </div>
+                    </div>
+                    ` : ''}
                 </div>
 
                 <!-- 2B. EDITORIAL ESTATE LOOKBOOK CARD (DIRECTLY UNDER PRODUCT CARD) -->
@@ -2827,10 +2869,13 @@ const UIComponents = {
 
         const deskToGroup = {
             orders: 'commerce', audits: 'commerce', giftquotes: 'commerce', tours: 'commerce',
-            products: 'catalog', boxes: 'catalog', coupons: 'catalog',
+            products: 'catalog', traceability: 'catalog', boxes: 'catalog', coupons: 'catalog',
             slides: 'content', gallery: 'content', reviews: 'content', inquiries: 'content', announcements: 'content',
             themes: 'system', seasons: 'system', emails: 'system', users: 'system'
         };
+        const traceabilityBatches = (window.TeaFactoryStore && typeof window.TeaFactoryStore.getTraceabilityBatches === 'function')
+            ? window.TeaFactoryStore.getTraceabilityBatches()
+            : [];
         const activeGroup = window.currentAdminGroup || (activeSubTab ? deskToGroup[activeSubTab] : 'all') || 'all';
 
         let html = `
@@ -2890,13 +2935,13 @@ const UIComponents = {
                 <!-- 1. Category Filter Chips (Desktop & Tablet) -->
                 <div class="admin-group-chips-bar" id="admin-group-chips">
                     <button type="button" class="admin-group-chip ${activeGroup === 'all' ? 'active' : ''}" data-group="all">
-                        <span>All Desks (16)</span>
+                        <span>All Desks (17)</span>
                     </button>
                     <button type="button" class="admin-group-chip ${activeGroup === 'commerce' ? 'active' : ''}" data-group="commerce">
                         <span>🛒 Commerce &amp; Bookings (4)</span>
                     </button>
                     <button type="button" class="admin-group-chip ${activeGroup === 'catalog' ? 'active' : ''}" data-group="catalog">
-                        <span>📦 Catalog &amp; Inventory (3)</span>
+                        <span>📦 Catalog &amp; Inventory (4)</span>
                     </button>
                     <button type="button" class="admin-group-chip ${activeGroup === 'content' ? 'active' : ''}" data-group="content">
                         <span>✨ Content &amp; Marketing (5)</span>
@@ -2920,6 +2965,7 @@ const UIComponents = {
                         </optgroup>
                         <optgroup label="📦 Catalog &amp; Inventory">
                             <option value="products" ${activeSubTab === 'products' ? 'selected' : ''}>Products Desk</option>
+                            <option value="traceability" ${activeSubTab === 'traceability' ? 'selected' : ''}>Product Traceability (${traceabilityBatches.length})</option>
                             <option value="boxes" ${activeSubTab === 'boxes' ? 'selected' : ''}>Gift Boxes Desk</option>
                             <option value="coupons" ${activeSubTab === 'coupons' ? 'selected' : ''}>Coupons &amp; Promo Codes (${activeCouponsCount})</option>
                         </optgroup>
@@ -2966,6 +3012,11 @@ const UIComponents = {
                     <button class="admin-tab-btn ${activeSubTab === 'products' ? 'active' : ''}" data-subtab="products" data-desk-group="catalog">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
                         <span>Products Catalog</span>
+                    </button>
+                    <button class="admin-tab-btn ${activeSubTab === 'traceability' ? 'active' : ''}" data-subtab="traceability" data-desk-group="catalog">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><path d="M3 14h4v4H3z"></path></svg>
+                        <span>Product Traceability</span>
+                        <span class="box-badge status-available" style="font-size: 0.6rem; padding: 0.1rem 0.45rem;">${traceabilityBatches.length}</span>
                     </button>
                     <button class="admin-tab-btn ${activeSubTab === 'boxes' ? 'active' : ''}" data-subtab="boxes" data-desk-group="catalog">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 12 20 22 4 22 4 12"></polyline><rect x="2" y="7" width="20" height="5"></rect><line x1="12" y1="22" x2="12" y2="7"></line></svg>
@@ -6162,6 +6213,13 @@ const UIComponents = {
                     </div>
                 </div>
             `;
+        }
+
+        if (activeSubTab === 'traceability' && window.TraceabilityAdmin) {
+            const adminProducts = window.TeaFactoryStore && typeof window.TeaFactoryStore.getProducts === 'function'
+                ? window.TeaFactoryStore.getProducts()
+                : [];
+            html += window.TraceabilityAdmin.renderPanel(traceabilityBatches, adminProducts, window.TeaFactoryStore);
         }
 
         html += `
