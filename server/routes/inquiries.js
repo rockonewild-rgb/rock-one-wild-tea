@@ -1,7 +1,6 @@
 const express = require('express');
 const router = express.Router();
 const { db } = require('../db/database');
-const { supabase, isSupabaseAvailable } = require('../db/supabase');
 const { isTursoAvailable, queryTurso, executeTurso } = require('../db/turso');
 const { sendInquiryEmails } = require('../services/email');
 
@@ -38,33 +37,30 @@ router.post('/', async (req, res) => {
             status: 'new'
         };
 
-        let created = record;
-
-        if (isSupabaseAvailable()) {
-            const { data, error } = await supabase.from('inquiries').insert([record]).select().single();
-            if (!error && data) {
-                created = data;
+        // 1. Turso Cloud (Primary)
+        if (isTursoAvailable()) {
+            try {
+                await executeTurso(`
+                    INSERT OR REPLACE INTO inquiries (id, full_name, email, phone, service_interested, budget_range, message, status)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, 'new')
+                `, [id, full_name, email, phone, service_interested, budget_range, message]);
+            } catch (te) {
+                console.warn('⚠️ [Turso] Inquiry insert notice:', te.message);
             }
         }
 
+        // 2. Local SQLite (Fallback)
         try {
             db.prepare(`
                 INSERT OR REPLACE INTO inquiries (id, full_name, email, phone, service_interested, budget_range, message, status)
                 VALUES (?, ?, ?, ?, ?, ?, ?, 'new')
             `).run(id, full_name, email, phone, service_interested, budget_range, message);
-
-            if (isTursoAvailable()) {
-                await executeTurso(`
-                    INSERT OR REPLACE INTO inquiries (id, full_name, email, phone, service_interested, budget_range, message, status)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, 'new')
-                `, [id, full_name, email, phone, service_interested, budget_range, message]);
-            }
         } catch (e) {}
 
         // Dispatch Resend email notification
         let emailStatus = null;
         try {
-            emailStatus = await sendInquiryEmails(created);
+            emailStatus = await sendInquiryEmails(record);
         } catch (mailErr) {
             console.error('⚠️ Email dispatch warning:', mailErr.message);
         }
@@ -72,7 +68,7 @@ router.post('/', async (req, res) => {
         res.status(201).json({
             success: true,
             message: 'Inquiry received successfully. Our concierge will contact you promptly.',
-            data: created,
+            data: record,
             email_delivery: emailStatus
         });
     } catch (err) {
@@ -93,15 +89,7 @@ router.get('/', async (req, res) => {
             }
         }
 
-        // 2. Supabase Cloud (Secondary Fallback)
-        if (isSupabaseAvailable()) {
-            const { data, error } = await supabase.from('inquiries').select('*').order('created_at', { ascending: false });
-            if (!error && Array.isArray(data)) {
-                return res.json({ success: true, count: data.length, data, source: 'supabase' });
-            }
-        }
-
-        // 3. Local SQLite (Offline Fallback)
+        // 2. Local SQLite (Offline Fallback)
         const rows = db.prepare('SELECT * FROM inquiries ORDER BY created_at DESC').all();
         res.json({ success: true, count: rows.length, data: rows, source: 'sqlite' });
     } catch (err) {
@@ -126,17 +114,17 @@ router.patch('/:id', async (req, res) => {
         if (status) updatePayload.status = status;
         if (message || notes) updatePayload.message = message || notes;
 
-        if (isSupabaseAvailable()) {
-            const { error } = await supabase.from('inquiries').update(updatePayload).eq('id', inqId);
-            if (error) console.warn('⚠️ Supabase inquiry update error:', error.message);
+        if (isTursoAvailable() && status) {
+            try {
+                await executeTurso('UPDATE inquiries SET status = ? WHERE id = ?', [status, inqId]);
+            } catch (te) {
+                console.warn('⚠️ [Turso] Inquiry update notice:', te.message);
+            }
         }
 
         try {
             if (status) {
                 db.prepare('UPDATE inquiries SET status = ? WHERE id = ?').run(status, inqId);
-                if (isTursoAvailable()) {
-                    await executeTurso('UPDATE inquiries SET status = ? WHERE id = ?', [status, inqId]);
-                }
             }
         } catch (e) {}
 
@@ -154,16 +142,16 @@ router.put('/:id', async (req, res) => {
         const inqId = req.params.id;
         const { status } = req.body;
 
-        if (isSupabaseAvailable()) {
-            const { error } = await supabase.from('inquiries').update({ status }).eq('id', inqId);
-            if (error) console.warn('⚠️ Supabase inquiry update error:', error.message);
+        if (isTursoAvailable()) {
+            try {
+                await executeTurso('UPDATE inquiries SET status = ? WHERE id = ?', [status || 'new', inqId]);
+            } catch (te) {
+                console.warn('⚠️ [Turso] Inquiry update notice:', te.message);
+            }
         }
 
         try {
             db.prepare('UPDATE inquiries SET status = ? WHERE id = ?').run(status || 'new', inqId);
-            if (isTursoAvailable()) {
-                await executeTurso('UPDATE inquiries SET status = ? WHERE id = ?', [status || 'new', inqId]);
-            }
         } catch (e) {}
 
         res.json({ success: true, message: 'Inquiry updated successfully', id: inqId, status });
@@ -178,16 +166,17 @@ router.put('/:id', async (req, res) => {
 router.delete('/:id', async (req, res) => {
     try {
         const inqId = req.params.id;
-        if (isSupabaseAvailable()) {
-            const { error } = await supabase.from('inquiries').delete().eq('id', inqId);
-            if (error) console.warn('⚠️ Supabase delete error:', error.message);
+
+        if (isTursoAvailable()) {
+            try {
+                await executeTurso('DELETE FROM inquiries WHERE id = ?', [inqId]);
+            } catch (te) {
+                console.warn('⚠️ [Turso] Inquiry delete notice:', te.message);
+            }
         }
 
         try {
             db.prepare('DELETE FROM inquiries WHERE id = ?').run(inqId);
-            if (isTursoAvailable()) {
-                await executeTurso('DELETE FROM inquiries WHERE id = ?', [inqId]);
-            }
         } catch (e) {}
 
         res.json({ success: true, message: 'Inquiry deleted successfully', id: inqId });

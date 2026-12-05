@@ -1,7 +1,6 @@
 const express = require('express');
 const router = express.Router();
 const { db } = require('../db/database');
-const { supabase, isSupabaseAvailable } = require('../db/supabase');
 const { isTursoAvailable, queryTurso, executeTurso } = require('../db/turso');
 
 /**
@@ -33,18 +32,7 @@ router.post('/subscribe', async (req, res) => {
             }
         }
 
-        // 2. Supabase Cloud (Secondary)
-        if (isSupabaseAvailable()) {
-            try {
-                await supabase.from('newsletter_subscribers').upsert([
-                    { id, email: normalizedEmail, source }
-                ], { onConflict: 'email' });
-            } catch (se) {
-                console.warn('⚠️ [Supabase] Newsletter subscription error:', se.message);
-            }
-        }
-
-        // 3. SQLite Fallback
+        // 2. SQLite Fallback
         try {
             db.prepare(`
                 INSERT OR IGNORE INTO newsletter_subscribers (id, email, source)
@@ -75,15 +63,7 @@ router.get('/subscribers', async (req, res) => {
             }
         }
 
-        // 2. Supabase Cloud (Secondary)
-        if (isSupabaseAvailable()) {
-            const { data, error } = await supabase.from('newsletter_subscribers').select('*').order('subscribed_at', { ascending: false });
-            if (!error && Array.isArray(data)) {
-                return res.json({ success: true, count: data.length, data, source: 'supabase' });
-            }
-        }
-
-        // 3. SQLite Fallback
+        // 2. SQLite Fallback
         const rows = db.prepare('SELECT * FROM newsletter_subscribers ORDER BY subscribed_at DESC').all();
         res.json({ success: true, count: rows.length, data: rows, source: 'sqlite' });
     } catch (err) {

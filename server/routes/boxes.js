@@ -1,7 +1,6 @@
 const express = require('express');
 const router = express.Router();
 const { db } = require('../db/database');
-const { supabase, isSupabaseAvailable } = require('../db/supabase');
 const { isTursoAvailable, queryTurso, executeTurso } = require('../db/turso');
 
 /**
@@ -19,15 +18,7 @@ router.get('/', async (req, res) => {
             }
         }
 
-        // 2. Supabase Cloud (Secondary Fallback)
-        if (isSupabaseAvailable()) {
-            const { data, error } = await supabase.from('boxes').select('*').order('number', { ascending: true });
-            if (!error && Array.isArray(data)) {
-                return res.json({ success: true, count: data.length, data, source: 'supabase' });
-            }
-        }
-
-        // 3. Local SQLite (Offline Fallback)
+        // 2. Local SQLite (Offline Fallback)
         const rows = db.prepare('SELECT * FROM boxes ORDER BY number ASC').all();
         res.json({ success: true, count: rows.length, data: rows, source: 'sqlite' });
     } catch (err) {
@@ -63,25 +54,7 @@ router.post('/', async (req, res) => {
             }
         }
 
-        // 2. Insert into Supabase
-        if (isSupabaseAvailable()) {
-            try {
-                await supabase.from('boxes').upsert([{
-                    number: boxNumber,
-                    name,
-                    reserve_flush: flush,
-                    price_usd: price,
-                    status,
-                    allocated_to,
-                    gold_seal_code: seal,
-                    updated_at: new Date().toISOString()
-                }], { onConflict: 'number' });
-            } catch (se) {
-                console.warn('⚠️ [Supabase] Box create notice:', se.message);
-            }
-        }
-
-        // 3. Insert into SQLite
+        // 2. Insert into SQLite
         try {
             db.prepare(`
                 INSERT OR REPLACE INTO boxes (number, name, reserve_flush, price_usd, status, allocated_to, gold_seal_code, updated_at)
@@ -108,12 +81,6 @@ router.put('/:number', async (req, res) => {
         const boxNumber = parseInt(req.params.number, 10);
         const { status, allocated_to, reserve_flush, price_usd } = req.body;
 
-        const updates = {};
-        if (status !== undefined) updates.status = status;
-        if (allocated_to !== undefined) updates.allocated_to = allocated_to;
-        if (reserve_flush !== undefined) updates.reserve_flush = reserve_flush;
-        if (price_usd !== undefined) updates.price_usd = Number(price_usd);
-
         // 1. Update Turso Cloud (Primary)
         if (isTursoAvailable()) {
             try {
@@ -131,19 +98,7 @@ router.put('/:number', async (req, res) => {
             }
         }
 
-        // 2. Update Supabase
-        if (isSupabaseAvailable()) {
-            try {
-                await supabase.from('boxes').update({
-                    ...updates,
-                    updated_at: new Date().toISOString()
-                }).eq('number', boxNumber);
-            } catch (se) {
-                console.warn('⚠️ [Supabase] Box update notice:', se.message);
-            }
-        }
-
-        // 3. Update SQLite
+        // 2. Update SQLite
         try {
             db.prepare(`
                 UPDATE boxes
@@ -163,7 +118,7 @@ router.put('/:number', async (req, res) => {
             if (rows && rows.length > 0) updatedBox = rows[0];
         }
         if (!updatedBox) {
-            updatedBox = db.prepare('SELECT * FROM boxes WHERE number = ?').get(boxNumber);
+            try { updatedBox = db.prepare('SELECT * FROM boxes WHERE number = ?').get(boxNumber); } catch (_) {}
         }
 
         res.json({ success: true, message: `Box #${boxNumber} updated successfully`, data: updatedBox });
@@ -189,16 +144,7 @@ router.delete('/:number', async (req, res) => {
             }
         }
 
-        // 2. Delete from Supabase
-        if (isSupabaseAvailable()) {
-            try {
-                await supabase.from('boxes').delete().eq('number', boxNumber);
-            } catch (se) {
-                console.warn('⚠️ [Supabase] Box delete notice:', se.message);
-            }
-        }
-
-        // 3. Delete from SQLite
+        // 2. Delete from SQLite
         try {
             db.prepare('DELETE FROM boxes WHERE number = ?').run(boxNumber);
         } catch (e) {}
@@ -224,16 +170,7 @@ router.delete('/', async (req, res) => {
             }
         }
 
-        // 2. Clear Supabase
-        if (isSupabaseAvailable()) {
-            try {
-                await supabase.from('boxes').delete().neq('number', -999999);
-            } catch (se) {
-                console.warn('⚠️ [Supabase] Clear boxes notice:', se.message);
-            }
-        }
-
-        // 3. Clear SQLite
+        // 2. Clear SQLite
         try {
             db.prepare('DELETE FROM boxes').run();
         } catch (e) {}

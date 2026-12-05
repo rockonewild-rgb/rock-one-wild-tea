@@ -1,7 +1,6 @@
 const express = require('express');
 const router = express.Router();
 const { db } = require('../db/database');
-const { supabase, isSupabaseAvailable } = require('../db/supabase');
 const { isTursoAvailable, queryTurso, executeTurso } = require('../db/turso');
 const { sendOrderConfirmationEmails, sendTourGatePassEmail } = require('../services/email');
 
@@ -90,16 +89,7 @@ router.post('/', async (req, res) => {
             }
         }
 
-        // 2. Secondary Supabase / SQLite sync (if configured)
-        if (isSupabaseAvailable()) {
-            try {
-                await supabase.from('orders').insert([orderRecord]);
-                if (itemRecords.length > 0) {
-                    await supabase.from('order_items').insert(itemRecords);
-                }
-            } catch (se) {}
-        }
-
+        // 2. Local SQLite sync (Offline Fallback)
         try {
             const insertOrder = db.prepare(`
                 INSERT OR REPLACE INTO orders (id, customer_name, customer_email, customer_phone, shipping_address, subtotal_usd, shipping_usd, discount_usd, total_usd, currency_code, currency_rate, total_in_currency, payment_method, payment_status, fulfillment_status, bespoke_notes)
@@ -168,15 +158,7 @@ router.get('/', async (req, res) => {
             }
         }
 
-        // 2. Supabase Cloud (Secondary Fallback)
-        if (isSupabaseAvailable()) {
-            const { data, error } = await supabase.from('orders').select('*, order_items(*)').order('created_at', { ascending: false });
-            if (!error && Array.isArray(data)) {
-                return res.json({ success: true, count: data.length, data, source: 'supabase' });
-            }
-        }
-
-        // 3. Local SQLite (Offline Fallback)
+        // 2. Local SQLite (Offline Fallback)
         const orders = db.prepare('SELECT * FROM orders ORDER BY created_at DESC').all();
         const getItems = db.prepare('SELECT * FROM order_items WHERE order_id = ?');
 
@@ -209,9 +191,11 @@ router.post('/:id/confirm', async (req, res) => {
         let tourBooking = null;
 
         if (isTourRef) {
-            if (isSupabaseAvailable()) {
-                const { data } = await supabase.from('tour_bookings').select('*').eq('id', orderId).single();
-                if (data) tourBooking = data;
+            if (isTursoAvailable()) {
+                try {
+                    const rows = await queryTurso('SELECT * FROM tour_bookings WHERE id = ? LIMIT 1', [orderId]);
+                    if (Array.isArray(rows) && rows[0]) tourBooking = rows[0];
+                } catch (_) {}
             }
             if (!tourBooking) {
                 try {
@@ -234,14 +218,16 @@ router.post('/:id/confirm', async (req, res) => {
                 status: 'confirmed'
             };
 
-            if (isSupabaseAvailable()) {
+            if (isTursoAvailable()) {
                 try {
-                    await supabase.from('tour_bookings').update({
-                        status: 'confirmed',
-                        validated_at: nowIso,
-                        validation_note: note
-                    }).eq('id', orderId);
-                } catch (e) {}
+                    await executeTurso(`
+                        UPDATE tour_bookings 
+                        SET status = 'confirmed', validated_at = ?, validation_note = ? 
+                        WHERE id = ?
+                    `, [nowIso, note, orderId]);
+                } catch (te) {
+                    console.warn('⚠️ [Turso] Tour booking confirm update notice:', te.message);
+                }
             }
 
             try {
@@ -259,15 +245,17 @@ router.post('/:id/confirm', async (req, res) => {
             }
         }
 
-        // Update orders table in Supabase & SQLite
-        if (isSupabaseAvailable()) {
+        // Update orders table in Turso & SQLite
+        if (isTursoAvailable()) {
             try {
-                await supabase.from('orders').update({
-                    payment_status: 'paid',
-                    validated_at: nowIso,
-                    validation_note: note
-                }).eq('id', orderId);
-            } catch (e) {}
+                await executeTurso(`
+                    UPDATE orders 
+                    SET payment_status = 'paid', validated_at = ?, validation_note = ? 
+                    WHERE id = ?
+                `, [nowIso, note, orderId]);
+            } catch (te) {
+                console.warn('⚠️ [Turso] Order confirm update notice:', te.message);
+            }
         }
 
         try {
@@ -276,14 +264,6 @@ router.post('/:id/confirm', async (req, res) => {
                 SET payment_status = 'paid', validated_at = ?, validation_note = ? 
                 WHERE id = ? OR booking_id = ?
             `).run(nowIso, note, orderId, orderId);
-
-            if (isTursoAvailable()) {
-                await executeTurso(`
-                    UPDATE orders 
-                    SET payment_status = 'paid', validated_at = ?, validation_note = ? 
-                    WHERE id = ?
-                `, [nowIso, note, orderId]);
-            }
         } catch (e) {}
 
         res.json({
@@ -303,20 +283,18 @@ router.post('/:id/confirm', async (req, res) => {
 router.delete('/:id', async (req, res) => {
     try {
         const orderId = req.params.id;
-        if (isSupabaseAvailable()) {
-            await supabase.from('order_items').delete().eq('order_id', orderId);
-            const { error } = await supabase.from('orders').delete().eq('id', orderId);
-            if (error) console.warn('⚠️ Supabase order delete error:', error.message);
+        if (isTursoAvailable()) {
+            try {
+                await executeTurso('DELETE FROM order_items WHERE order_id = ?', [orderId]);
+                await executeTurso('DELETE FROM orders WHERE id = ?', [orderId]);
+            } catch (te) {
+                console.warn('⚠️ [Turso] Order delete notice:', te.message);
+            }
         }
 
         try {
             db.prepare('DELETE FROM order_items WHERE order_id = ?').run(orderId);
             db.prepare('DELETE FROM orders WHERE id = ?').run(orderId);
-
-            if (isTursoAvailable()) {
-                await executeTurso('DELETE FROM order_items WHERE order_id = ?', [orderId]);
-                await executeTurso('DELETE FROM orders WHERE id = ?', [orderId]);
-            }
         } catch (e) {}
 
         res.json({ success: true, message: 'Order deleted successfully', id: orderId });

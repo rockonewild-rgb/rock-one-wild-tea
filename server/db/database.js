@@ -187,7 +187,7 @@ function initSchema() {
             subscribed_at DATETIME DEFAULT CURRENT_TIMESTAMP
         );
 
-        -- 11. Customer Patron Accounts Table (Offline / Local Fallback alongside Supabase Auth)
+        -- 11. Customer Patron Accounts Table (Offline / Local Fallback alongside Turso Cloud)
         CREATE TABLE IF NOT EXISTS customer_users (
             id TEXT PRIMARY KEY,
             full_name TEXT NOT NULL,

@@ -1,7 +1,6 @@
 const express = require('express');
 const router = express.Router();
 const { db } = require('../db/database');
-const { supabase, isSupabaseAvailable } = require('../db/supabase');
 const { isTursoAvailable, queryTurso, executeTurso } = require('../db/turso');
 
 /**
@@ -18,20 +17,7 @@ router.get('/', async (req, res) => {
             }
         }
 
-        // 2. Supabase Cloud (Secondary Fallback)
-        if (isSupabaseAvailable()) {
-            const { data, error } = await supabase
-                .from('announcements')
-                .select('*')
-                .eq('is_active', true)
-                .order('created_at', { ascending: false });
-
-            if (!error && Array.isArray(data)) {
-                return res.json({ success: true, count: data.length, data, source: 'supabase' });
-            }
-        }
-
-        // 3. SQLite Fallback
+        // 2. SQLite Fallback
         const rows = db.prepare('SELECT * FROM announcements WHERE is_active = 1 ORDER BY created_at DESC').all();
         res.json({ success: true, count: rows.length, data: rows, source: 'sqlite' });
     } catch (err) {
@@ -81,16 +67,7 @@ router.post('/', async (req, res) => {
             }
         }
 
-        // 2. Supabase
-        if (isSupabaseAvailable()) {
-            try {
-                await supabase.from('announcements').upsert([record]);
-            } catch (se) {
-                console.warn('⚠️ [Supabase] Announcement insert error:', se.message);
-            }
-        }
-
-        // 3. SQLite
+        // 2. SQLite Fallback
         try {
             db.prepare(`
                 INSERT OR REPLACE INTO announcements (id, tag, date_str, heading, content, image, link, is_active)
@@ -120,13 +97,7 @@ router.delete('/:id', async (req, res) => {
             }
         }
 
-        // 2. Supabase
-        if (isSupabaseAvailable()) {
-            const { error } = await supabase.from('announcements').delete().eq('id', annId);
-            if (error) console.warn('⚠️ Supabase delete error:', error.message);
-        }
-
-        // 3. SQLite
+        // 2. SQLite Fallback
         try {
             db.prepare('DELETE FROM announcements WHERE id = ?').run(annId);
         } catch (e) {}

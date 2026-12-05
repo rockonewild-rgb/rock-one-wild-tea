@@ -2,7 +2,6 @@ const express = require('express');
 const QRCode = require('qrcode');
 const router = express.Router();
 const { db } = require('../db/database');
-const { supabase, isSupabaseAvailable } = require('../db/supabase');
 const { isTursoAvailable, queryTurso, executeTurso, batchTurso } = require('../db/turso');
 const { getEstateTraceabilityDefaults } = require('./traceability_defaults');
 
@@ -109,14 +108,6 @@ async function listAllBatches() {
             return rows.map(r => formatBatchRow(r, productMap));
         }
     }
-    if (isSupabaseAvailable()) {
-        try {
-            const { data, error } = await supabase.from('traceability_batches').select('*').order('created_at', { ascending: false });
-            if (!error && Array.isArray(data)) {
-                return data.map(r => formatBatchRow(r, productMap));
-            }
-        } catch (_) {}
-    }
     const rows = db.prepare('SELECT * FROM traceability_batches ORDER BY created_at DESC').all();
     return rows.map(r => formatBatchRow(r, productMap));
 }
@@ -131,14 +122,6 @@ async function findBatchByNumber(batchNumber) {
         if (Array.isArray(rows)) {
             return rows.length > 0 ? formatBatchRow(rows[0], productMap) : null;
         }
-    }
-    if (isSupabaseAvailable()) {
-        try {
-            const { data, error } = await supabase.from('traceability_batches').select('*').ilike('batch_number', slug).limit(1);
-            if (!error && Array.isArray(data) && data.length > 0) {
-                return formatBatchRow(data[0], productMap);
-            }
-        } catch (_) {}
     }
     try {
         const row = db.prepare('SELECT * FROM traceability_batches WHERE UPPER(batch_number) = ? LIMIT 1').get(slug);
@@ -183,13 +166,6 @@ async function deactivateOtherBatchesForProduct(productId, excludeId = null) {
         } catch (e) {
             console.warn('⚠️ [Turso] Deactivate sibling batches error:', e.message);
         }
-    }
-    if (isSupabaseAvailable()) {
-        try {
-            let q = supabase.from('traceability_batches').update({ is_active_on_shop: false, updated_at: now }).eq('product_id', productId);
-            if (excludeId) q = q.neq('id', excludeId);
-            await q;
-        } catch (_) {}
     }
     try {
         if (excludeId) {
@@ -494,16 +470,6 @@ router.post('/', async (req, res) => {
                 return res.status(503).json({ success: false, error: 'Cloud database temporarily busy. Please click Publish again.' });
             }
         }
-        if (isSupabaseAvailable()) {
-            try {
-                if (data.is_active_on_shop) {
-                    await supabase.from('traceability_batches').update({ is_active_on_shop: false, updated_at: now }).eq('product_id', data.product_id).neq('id', id);
-                }
-                await supabase.from('traceability_batches').upsert([{
-                    id, ...data, garden_images: JSON.stringify(data.garden_images), created_at: now, updated_at: now
-                }], { onConflict: 'id' });
-            } catch (_) {}
-        }
         try {
             if (data.is_active_on_shop) {
                 db.prepare('UPDATE traceability_batches SET is_active_on_shop = 0, updated_at = ? WHERE product_id = ? AND id != ?').run(now, data.product_id, id);
@@ -583,16 +549,6 @@ router.put('/:id', async (req, res) => {
                 return res.status(503).json({ success: false, error: 'Cloud database temporarily busy. Please try saving again.' });
             }
         }
-        if (isSupabaseAvailable()) {
-            try {
-                if (data.is_active_on_shop) {
-                    await supabase.from('traceability_batches').update({ is_active_on_shop: false, updated_at: now }).eq('product_id', data.product_id).neq('id', batchId);
-                }
-                await supabase.from('traceability_batches').update({
-                    ...data, garden_images: JSON.stringify(data.garden_images), updated_at: now
-                }).eq('id', batchId);
-            } catch (_) {}
-        }
         try {
             if (data.is_active_on_shop) {
                 db.prepare('UPDATE traceability_batches SET is_active_on_shop = 0, updated_at = ? WHERE product_id = ? AND id != ?').run(now, data.product_id, batchId);
@@ -643,14 +599,6 @@ router.patch('/:id/activate', async (req, res) => {
                 return res.status(503).json({ success: false, error: 'Cloud database temporarily busy. Please try again.' });
             }
         }
-        if (isSupabaseAvailable()) {
-            try {
-                if (makeActive) {
-                    await supabase.from('traceability_batches').update({ is_active_on_shop: false, updated_at: now }).eq('product_id', existing.product_id).neq('id', batchId);
-                }
-                await supabase.from('traceability_batches').update({ is_active_on_shop: makeActive, updated_at: now }).eq('id', batchId);
-            } catch (_) {}
-        }
         try {
             if (makeActive) {
                 db.prepare('UPDATE traceability_batches SET is_active_on_shop = 0, updated_at = ? WHERE product_id = ? AND id != ?').run(now, existing.product_id, batchId);
@@ -673,11 +621,6 @@ router.delete('/:id', async (req, res) => {
         const batchId = req.params.id;
         if (isTursoAvailable()) {
             await executeTurso('DELETE FROM traceability_batches WHERE id = ?', [batchId]);
-        }
-        if (isSupabaseAvailable()) {
-            try {
-                await supabase.from('traceability_batches').delete().eq('id', batchId);
-            } catch (_) {}
         }
         try {
             db.prepare('DELETE FROM traceability_batches WHERE id = ?').run(batchId);

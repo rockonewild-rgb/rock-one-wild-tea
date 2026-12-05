@@ -5503,7 +5503,7 @@ const UIComponents = {
         if (activeSubTab === 'inquiries') {
             const rawInquiries = window.TeaFactoryStore ? window.TeaFactoryStore.getInquiries() : [];
             
-            // Normalize all inquiry items across Supabase and local storage
+            // Normalize all inquiry items across Turso cloud and local storage
             const inquiries = rawInquiries.map(inq => {
                 const id = inq.id || ('INQ-' + Math.floor(10000 + Math.random() * 90000));
                 const fullName = inq.fullName || inq.full_name || inq.name || inq.clientName || 'Anonymous Patron';
@@ -5582,7 +5582,7 @@ const UIComponents = {
                                 </h3>
                             </div>
                             <p class="panel-desc" style="margin-bottom: 0; color: #cbd5e1; font-size: 0.88rem; max-width: 650px; line-height: 1.5;">
-                                VIP patron applications, bespoke cellar allocation requests, and direct concierge response registry synced live with Supabase.
+                                VIP patron applications, bespoke cellar allocation requests, and direct concierge response registry synced live with Turso Cloud.
                             </p>
                         </div>
                         <div style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;">

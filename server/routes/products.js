@@ -1,7 +1,6 @@
 const express = require('express');
 const router = express.Router();
 const { db } = require('../db/database');
-const { supabase, isSupabaseAvailable } = require('../db/supabase');
 const { isTursoAvailable, queryTurso, executeTurso } = require('../db/turso');
 
 function setNoCacheHeaders(res) {
@@ -109,28 +108,7 @@ router.get('/', async (req, res) => {
             }
         }
 
-        // 2. Supabase Cloud (Secondary Fallback)
-        if (isSupabaseAvailable()) {
-            let query = supabase.from('products').select('*').not('id', 'in', '("prod-01","prod-02","prod-03","prod-04")');
-            if (category && category !== 'all') {
-                query = query.eq('category', category);
-            }
-            if (reserve !== undefined) {
-                query = query.eq('is_reserve', reserve === 'true' || reserve === '1');
-            }
-            if (search) {
-                query = query.or(`name.ilike.%${search}%,description.ilike.%${search}%`);
-            }
-            query = query.order('price_usd', { ascending: false });
-
-            const { data, error } = await query;
-            if (!error && Array.isArray(data)) {
-                const formatted = data.map(formatProductRow);
-                return res.json({ success: true, count: formatted.length, data: formatted, source: 'supabase' });
-            }
-        }
-
-        // 3. Local SQLite (Offline Fallback)
+        // 2. Local SQLite (Offline Fallback)
         let query = "SELECT * FROM products WHERE id NOT IN ('prod-01', 'prod-02', 'prod-03', 'prod-04')";
         const params = [];
         if (category && category !== 'all') {
@@ -173,15 +151,7 @@ router.get('/:id', async (req, res) => {
             }
         }
 
-        // 2. Supabase
-        if (isSupabaseAvailable()) {
-            const { data, error } = await supabase.from('products').select('*').eq('id', prodId).single();
-            if (!error && data) {
-                return res.json({ success: true, data: formatProductRow(data), source: 'supabase' });
-            }
-        }
-
-        // 3. SQLite
+        // 2. SQLite
         const row = db.prepare('SELECT * FROM products WHERE id = ?').get(prodId);
         if (!row) {
             return res.status(404).json({ success: false, error: 'Product not found' });
@@ -194,7 +164,7 @@ router.get('/:id', async (req, res) => {
 
 /**
  * POST /api/products
- * Create a new product across Turso, Supabase, and SQLite
+ * Create a new product across Turso and SQLite
  */
 router.post('/', async (req, res) => {
     setNoCacheHeaders(res);
@@ -285,16 +255,7 @@ router.post('/', async (req, res) => {
             }
         }
 
-        // 2. Insert into Supabase (Secondary)
-        if (isSupabaseAvailable()) {
-            try {
-                await supabase.from('products').upsert([record], { onConflict: 'id' });
-            } catch (se) {
-                console.warn('⚠️ [Supabase] Product insert error:', se.message);
-            }
-        }
-
-        // 3. Insert into SQLite (Local)
+        // 2. Insert into SQLite (Local)
         try {
             db.prepare(`
                 INSERT OR REPLACE INTO products (id, name, category, type, season, grade, elevation, price_usd, shipping_fee_usd, stock, image, description, flavor_notes, brewing_guide, is_reserve)
@@ -454,16 +415,7 @@ router.put('/:id', async (req, res) => {
             }
         }
 
-        // 2. Update Supabase
-        if (isSupabaseAvailable()) {
-            try {
-                await supabase.from('products').upsert([mergedRecord], { onConflict: 'id' });
-            } catch (se) {
-                console.warn('⚠️ [Supabase] Product update error:', se.message);
-            }
-        }
-
-        // 3. Upsert into SQLite
+        // 2. Upsert into SQLite
         try {
             db.prepare(`
                 INSERT OR REPLACE INTO products (id, name, category, type, season, grade, elevation, price_usd, shipping_fee_usd, stock, image, description, flavor_notes, brewing_guide, is_reserve)
@@ -500,16 +452,7 @@ router.delete('/:id', async (req, res) => {
             }
         }
 
-        // 2. Delete from Supabase
-        if (isSupabaseAvailable()) {
-            try {
-                await supabase.from('products').delete().eq('id', prodId);
-            } catch (se) {
-                console.warn('⚠️ [Supabase] Product delete error:', se.message);
-            }
-        }
-
-        // 3. Delete from SQLite
+        // 2. Delete from SQLite
         try {
             db.prepare('DELETE FROM products WHERE id = ?').run(prodId);
         } catch (e) {}

@@ -1,7 +1,6 @@
 const express = require('express');
 const router = express.Router();
 const { db } = require('../db/database');
-const { supabase, isSupabaseAvailable } = require('../db/supabase');
 const { isTursoAvailable, queryTurso, executeTurso } = require('../db/turso');
 const { 
     sendTourDepositReceivedAdminAlert, 
@@ -107,29 +106,7 @@ router.get('/slots', async (req, res) => {
             }
         }
 
-        // 2. Supabase Cloud (Secondary Fallback)
-        if (isSupabaseAvailable()) {
-            let query = supabase.from('tour_slots').select('*').eq('is_active', true);
-            if (date) {
-                query = query.eq('tour_date', date);
-            }
-            query = query.order('tour_date', { ascending: true }).order('time_slot', { ascending: true });
-
-            const { data, error } = await query;
-            if (!error && Array.isArray(data)) {
-                return res.json({
-                    success: true,
-                    count: data.length,
-                    data: data.map(s => ({
-                        ...s,
-                        available_seats: (s.max_capacity || 12) - (s.booked_seats || 0)
-                    })),
-                    source: 'supabase'
-                });
-            }
-        }
-
-        // 3. Local SQLite (Offline Fallback)
+        // 2. Local SQLite (Offline Fallback)
         let query = 'SELECT * FROM tour_slots WHERE is_active = 1';
         const params = [];
 
@@ -221,21 +198,7 @@ router.post('/book', async (req, res) => {
             }
         }
 
-        // 2. Secondary Supabase / SQLite sync (if configured)
-        if (isSupabaseAvailable()) {
-            try {
-                await supabase.from('tour_bookings').insert([bookingRecord]);
-                if (tour_slot_id) {
-                    const { data: currentSlot } = await supabase.from('tour_slots').select('booked_seats').eq('id', tour_slot_id).single();
-                    if (currentSlot) {
-                        await supabase.from('tour_slots').update({
-                            booked_seats: (currentSlot.booked_seats || 0) + count
-                        }).eq('id', tour_slot_id);
-                    }
-                }
-            } catch (se) {}
-        }
-
+        // 2. Local SQLite (Fallback)
         try {
             db.prepare(`
                 INSERT OR REPLACE INTO tour_bookings (id, tour_slot_id, tour_date, time_slot, guest_name, guest_email, guest_phone, guest_count, notes, slip_image, status, total_price, currency_code, total_in_currency, package_name, payment_method)
@@ -288,10 +251,12 @@ router.post('/bookings/:id/confirm', async (req, res) => {
 
         let booking = null;
 
-        // 1. Try fetching from Supabase
-        if (isSupabaseAvailable()) {
-            const { data } = await supabase.from('tour_bookings').select('*').eq('id', bookingId).single();
-            if (data) booking = data;
+        // 1. Try fetching from Turso Cloud
+        if (isTursoAvailable()) {
+            try {
+                const tRows = await queryTurso('SELECT * FROM tour_bookings WHERE id = ? LIMIT 1', [bookingId]);
+                if (Array.isArray(tRows) && tRows[0]) booking = tRows[0];
+            } catch (_) {}
         }
 
         // 2. Fallback to SQLite
@@ -302,23 +267,32 @@ router.post('/bookings/:id/confirm', async (req, res) => {
         }
 
         if (!booking) {
-            // Also check if ID matches in orders table
-            try {
-                const ord = db.prepare('SELECT * FROM orders WHERE id = ? OR booking_id = ?').get(bookingId, bookingId);
-                if (ord) {
-                    booking = {
-                        id: bookingId,
-                        guest_name: ord.customer_name,
-                        guest_email: ord.customer_email,
-                        guest_phone: ord.customer_phone,
-                        tour_date: ord.tour_date || 'Confirmed Reservation',
-                        time_slot: ord.time_slot || '10:00 AM - 11:30 AM',
-                        guest_count: 1,
-                        package_name: ord.bespoke_notes || 'Estate Factory Tour & Cupping',
-                        status: 'confirmed'
-                    };
-                }
-            } catch (e) {}
+            // Also check if ID matches in orders table (Turso then SQLite)
+            let ord = null;
+            if (isTursoAvailable()) {
+                try {
+                    const oRows = await queryTurso('SELECT * FROM orders WHERE id = ? LIMIT 1', [bookingId]);
+                    if (Array.isArray(oRows) && oRows[0]) ord = oRows[0];
+                } catch (_) {}
+            }
+            if (!ord) {
+                try {
+                    ord = db.prepare('SELECT * FROM orders WHERE id = ? OR booking_id = ?').get(bookingId, bookingId);
+                } catch (e) {}
+            }
+            if (ord) {
+                booking = {
+                    id: bookingId,
+                    guest_name: ord.customer_name,
+                    guest_email: ord.customer_email,
+                    guest_phone: ord.customer_phone,
+                    tour_date: ord.tour_date || 'Confirmed Reservation',
+                    time_slot: ord.time_slot || '10:00 AM - 11:30 AM',
+                    guest_count: 1,
+                    package_name: ord.bespoke_notes || 'Estate Factory Tour & Cupping',
+                    status: 'confirmed'
+                };
+            }
         }
 
         if (!booking) {
@@ -335,35 +309,9 @@ router.post('/bookings/:id/confirm', async (req, res) => {
             };
         }
 
-        // Update Supabase
-        if (isSupabaseAvailable()) {
+        // Update Turso Cloud (Primary)
+        if (isTursoAvailable()) {
             try {
-                await supabase.from('tour_bookings').update({
-                    status: 'confirmed',
-                    validated_at: nowIso,
-                    validation_note: note
-                }).eq('id', bookingId);
-            } catch (supErr) {
-                console.warn('Supabase tour confirmation update notice:', supErr.message);
-            }
-        }
-
-        // Update SQLite & Turso
-        try {
-            db.prepare(`
-                UPDATE tour_bookings 
-                SET status = 'confirmed', validated_at = ?, validation_note = ? 
-                WHERE id = ?
-            `).run(nowIso, note, bookingId);
-
-            // Also update any matching order
-            db.prepare(`
-                UPDATE orders 
-                SET payment_status = 'paid', validated_at = ?, validation_note = ? 
-                WHERE id = ?
-            `).run(nowIso, note, bookingId);
-
-            if (isTursoAvailable()) {
                 await executeTurso(`
                     UPDATE tour_bookings 
                     SET status = 'confirmed', validated_at = ?, validation_note = ? 
@@ -374,9 +322,26 @@ router.post('/bookings/:id/confirm', async (req, res) => {
                     SET payment_status = 'paid', validated_at = ?, validation_note = ? 
                     WHERE id = ?
                 `, [nowIso, note, bookingId]);
+            } catch (te) {
+                console.warn('Turso tour confirmation update notice:', te.message);
             }
+        }
+
+        // Update SQLite (Offline Fallback)
+        try {
+            db.prepare(`
+                UPDATE tour_bookings 
+                SET status = 'confirmed', validated_at = ?, validation_note = ? 
+                WHERE id = ?
+            `).run(nowIso, note, bookingId);
+
+            db.prepare(`
+                UPDATE orders 
+                SET payment_status = 'paid', validated_at = ?, validation_note = ? 
+                WHERE id = ?
+            `).run(nowIso, note, bookingId);
         } catch (sqlErr) {
-            console.warn('SQLite/Turso tour confirmation update notice:', sqlErr.message);
+            console.warn('SQLite tour confirmation update notice:', sqlErr.message);
         }
 
         booking.status = 'confirmed';
@@ -412,9 +377,11 @@ router.post('/bookings/:id/send-gatepass', async (req, res) => {
         const bookingId = req.params.id;
         let booking = null;
 
-        if (isSupabaseAvailable()) {
-            const { data } = await supabase.from('tour_bookings').select('*').eq('id', bookingId).single();
-            if (data) booking = data;
+        if (isTursoAvailable()) {
+            try {
+                const tRows = await queryTurso('SELECT * FROM tour_bookings WHERE id = ? LIMIT 1', [bookingId]);
+                if (Array.isArray(tRows) && tRows[0]) booking = tRows[0];
+            } catch (_) {}
         }
 
         if (!booking) {
@@ -459,15 +426,7 @@ router.get('/bookings', async (req, res) => {
             }
         }
 
-        // 2. Supabase Cloud (Secondary Fallback)
-        if (isSupabaseAvailable()) {
-            const { data, error } = await supabase.from('tour_bookings').select('*').order('created_at', { ascending: false });
-            if (!error && Array.isArray(data)) {
-                return res.json({ success: true, count: data.length, data, source: 'supabase' });
-            }
-        }
-
-        // 3. Local SQLite (Offline Fallback)
+        // 2. Local SQLite (Offline Fallback)
         const rows = db.prepare('SELECT * FROM tour_bookings ORDER BY created_at DESC').all();
         res.json({ success: true, count: rows.length, data: rows, source: 'sqlite' });
     } catch (err) {
@@ -491,13 +450,7 @@ router.delete('/bookings/:id', async (req, res) => {
             }
         }
 
-        // 2. Delete from Supabase
-        if (isSupabaseAvailable()) {
-            const { error } = await supabase.from('tour_bookings').delete().eq('id', bookId);
-            if (error) console.warn('⚠️ Supabase tour booking delete error:', error.message);
-        }
-
-        // 3. Delete from SQLite
+        // 2. Delete from SQLite
         try {
             db.prepare('DELETE FROM tour_bookings WHERE id = ?').run(bookId);
         } catch (e) {}

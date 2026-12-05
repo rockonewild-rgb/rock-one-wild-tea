@@ -100,7 +100,7 @@ router.get('/google/config', (req, res) => {
 /**
  * GET /api/auth/google/url
  * Generate DIRECT Google OAuth 2.0 authorization URL
- * Completely direct to Google — No Supabase required!
+ * Direct Google Sign-In backed by Turso Cloud
  */
 router.get('/google/url', async (req, res) => {
     try {

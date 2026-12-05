@@ -1,7 +1,6 @@
 const express = require('express');
 const router = express.Router();
 const { db } = require('../db/database');
-const { supabase, isSupabaseAvailable } = require('../db/supabase');
 const { isTursoAvailable, queryTurso, executeTurso } = require('../db/turso');
 
 /**
@@ -27,20 +26,7 @@ router.get('/', async (req, res) => {
             }
         }
 
-        // 2. Supabase Cloud (Secondary Fallback - only if Turso was unreachable)
-        if (!fetched && isSupabaseAvailable()) {
-            try {
-                const { data, error } = await supabase.from('reviews').select('*').order('created_at', { ascending: false });
-                if (!error && Array.isArray(data)) {
-                    reviews = data;
-                    fetched = true;
-                }
-            } catch (e) {
-                console.warn('⚠️ [Supabase] reviews query error:', e.message);
-            }
-        }
-
-        // 3. Local SQLite (Offline Fallback - only if cloud databases were unreachable)
+        // 2. Local SQLite (Offline Fallback - only if Turso was unreachable)
         if (!fetched) {
             try {
                 reviews = db.prepare('SELECT * FROM reviews ORDER BY created_at DESC').all();
@@ -120,26 +106,7 @@ router.post('/', async (req, res) => {
             }
         }
 
-        // 2. Supabase Cloud (Secondary)
-        if (isSupabaseAvailable()) {
-            try {
-                await supabase.from('reviews').insert([{
-                    id,
-                    author,
-                    role,
-                    location,
-                    rating: cleanRating,
-                    title: title || '',
-                    content,
-                    date_str: dateStr,
-                    is_verified: true
-                }]);
-            } catch (se) {
-                console.warn('⚠️ [Supabase] insert review error:', se.message);
-            }
-        }
-
-        // 3. Local SQLite (Offline Cache)
+        // 2. Local SQLite (Offline Cache)
         try {
             const insert = db.prepare(`
                 INSERT OR REPLACE INTO reviews (id, author, role, location, rating, title, content, date_str, is_verified)
@@ -173,16 +140,7 @@ router.delete('/:id', async (req, res) => {
             }
         }
 
-        // 2. Supabase Cloud
-        if (isSupabaseAvailable()) {
-            try {
-                await supabase.from('reviews').delete().eq('id', reviewId);
-            } catch (se) {
-                console.warn('⚠️ [Supabase] delete review error:', se.message);
-            }
-        }
-
-        // 3. Local SQLite
+        // 2. Local SQLite
         try {
             db.prepare('DELETE FROM reviews WHERE id = ?').run(reviewId);
         } catch (le) {
@@ -207,11 +165,6 @@ router.delete('/', async (req, res) => {
             } catch (te) {
                 console.warn('⚠️ [Turso Cloud] clear all reviews error:', te.message);
             }
-        }
-        if (isSupabaseAvailable()) {
-            try {
-                await supabase.from('reviews').delete().neq('id', '');
-            } catch (se) {}
         }
         try {
             db.prepare('DELETE FROM reviews').run();

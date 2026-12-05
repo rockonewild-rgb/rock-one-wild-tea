@@ -1157,7 +1157,7 @@ class TeaFactoryStore {
                 service_interested: Array.isArray(newInquiry.interests) ? newInquiry.interests.join(', ') : (newInquiry.interests || 'Private Reserve'),
                 budget_range: newInquiry.volumeTier || 'VIP Tier',
                 message: newInquiry.notes || ''
-            }).catch(e => console.warn('Supabase inquiry submit error:', e));
+            }).catch(e => console.warn('Turso inquiry submit error:', e));
         }
 
         return newInquiry;
@@ -1171,7 +1171,7 @@ class TeaFactoryStore {
             this.saveState();
 
             if (typeof TeaFactoryAPI !== 'undefined' && typeof TeaFactoryAPI.updateInquiryStatus === 'function') {
-                TeaFactoryAPI.updateInquiryStatus(inquiryId, newStatus).catch(e => console.warn('Supabase inquiry status update error:', e));
+                TeaFactoryAPI.updateInquiryStatus(inquiryId, newStatus).catch(e => console.warn('Turso inquiry status update error:', e));
             } else {
                 fetch(`/api/inquiries/${encodeURIComponent(inquiryId)}`, {
                     method: 'PATCH',
@@ -1188,7 +1188,7 @@ class TeaFactoryStore {
         this.saveState();
 
         if (typeof TeaFactoryAPI !== 'undefined' && typeof TeaFactoryAPI.deleteInquiry === 'function') {
-            TeaFactoryAPI.deleteInquiry(inquiryId).catch(e => console.warn('Supabase inquiry delete error:', e));
+            TeaFactoryAPI.deleteInquiry(inquiryId).catch(e => console.warn('Turso inquiry delete error:', e));
         } else {
             fetch(`/api/inquiries/${encodeURIComponent(inquiryId)}`, { method: 'DELETE' }).catch(e => console.warn('Inquiry delete error:', e));
         }
@@ -3134,7 +3134,7 @@ class TeaFactoryStore {
                 content: newAnn.content,
                 image: newAnn.image,
                 premium: newAnn.premium
-            }).catch(e => console.warn('Supabase sync notice:', e));
+            }).catch(e => console.warn('Turso sync notice:', e));
         }
 
         // Broadcast to local tab and across open browser tabs
@@ -3326,7 +3326,7 @@ Direct Hotline: +94 76 789 7817 | WhatsApp: +94 77 320 9950
         this.saveState();
 
         if (typeof TeaFactoryAPI !== 'undefined' && typeof TeaFactoryAPI.deleteAnnouncement === 'function') {
-            TeaFactoryAPI.deleteAnnouncement(id).catch(e => console.warn('Supabase sync notice:', e));
+            TeaFactoryAPI.deleteAnnouncement(id).catch(e => console.warn('Turso sync notice:', e));
         }
     }
 

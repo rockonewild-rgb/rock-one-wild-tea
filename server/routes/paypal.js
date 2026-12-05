@@ -9,8 +9,7 @@
 
 const express = require('express');
 const router = express.Router();
-const db = require('../db/database');
-const { supabase, isSupabaseAvailable } = require('../db/supabase');
+const { db } = require('../db/database');
 const { isTursoAvailable, executeTurso } = require('../db/turso');
 const { sendOrderConfirmationEmails, sendTourGatePassEmail } = require('../services/email');
 
@@ -194,25 +193,9 @@ router.post('/capture-order', async (req, res) => {
 
         const isTour = internalOrderId.startsWith('TR-') || internalOrderId.startsWith('TB-') || req.body.category === 'tour';
 
-        // 1. Update Database (SQLite, Turso & Supabase)
-        try {
-            // Update SQLite
-            db.prepare(`
-                UPDATE orders 
-                SET payment_status = 'paid', payment_method = 'paypal', validated_at = ?, validation_note = ? 
-                WHERE id = ? OR booking_id = ?
-            `).run(nowIso, note, internalOrderId, internalOrderId);
-
-            if (isTour) {
-                db.prepare(`
-                    UPDATE tour_bookings 
-                    SET status = 'confirmed', payment_method = 'paypal', validated_at = ?, validation_note = ? 
-                    WHERE id = ?
-                `).run(nowIso, note, internalOrderId);
-            }
-
-            // Update Turso Cloud
-            if (isTursoAvailable()) {
+        // 1. Update Turso Cloud (Primary)
+        if (isTursoAvailable()) {
+            try {
                 await executeTurso(`
                     UPDATE orders 
                     SET payment_status = 'paid', payment_method = 'paypal', validated_at = ?, validation_note = ? 
@@ -226,28 +209,28 @@ router.post('/capture-order', async (req, res) => {
                         WHERE id = ?
                     `, [nowIso, note, internalOrderId]);
                 }
+            } catch (te) {
+                console.warn('⚠️ [PayPal Turso] Non-critical error updating database:', te.message);
             }
+        }
 
-            // Update Supabase if available
-            if (isSupabaseAvailable()) {
-                await supabase.from('orders').update({
-                    payment_status: 'paid',
-                    payment_method: 'paypal',
-                    validated_at: nowIso,
-                    validation_note: note
-                }).eq('id', internalOrderId);
+        // 2. Update Local SQLite (Offline Fallback)
+        try {
+            db.prepare(`
+                UPDATE orders 
+                SET payment_status = 'paid', payment_method = 'paypal', validated_at = ?, validation_note = ? 
+                WHERE id = ? OR booking_id = ?
+            `).run(nowIso, note, internalOrderId, internalOrderId);
 
-                if (isTour) {
-                    await supabase.from('tour_bookings').update({
-                        status: 'confirmed',
-                        payment_method: 'paypal',
-                        validated_at: nowIso,
-                        validation_note: note
-                    }).eq('id', internalOrderId);
-                }
+            if (isTour) {
+                db.prepare(`
+                    UPDATE tour_bookings 
+                    SET status = 'confirmed', payment_method = 'paypal', validated_at = ?, validation_note = ? 
+                    WHERE id = ?
+                `).run(nowIso, note, internalOrderId);
             }
         } catch (dbErr) {
-            console.warn('⚠️ [PayPal] Non-critical error updating database:', dbErr.message);
+            console.warn('⚠️ [PayPal] Non-critical error updating local SQLite:', dbErr.message);
         }
 
         // 2. Automatically dispatch confirmation email

@@ -7436,7 +7436,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (result.success) {
             const booking = result.booking;
 
-            // Sync to backend API (Supabase & SQLite) - Automatically notifies rockonewild@gmail.com
+            // Sync to backend API (Turso & SQLite) - Automatically notifies rockonewild@gmail.com
             if (window.TeaFactoryAPI && typeof window.TeaFactoryAPI.bookTour === 'function') {
                 window.TeaFactoryAPI.bookTour({
                     id: booking.id,
@@ -18627,7 +18627,7 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                             authGoogleBtn.disabled = false;
                             authGoogleBtn.style.opacity = '1';
                         }
-                        const err = (res && res.error) ? res.error : 'Google Sign In is not yet enabled or configured in Supabase.';
+                        const err = (res && res.error) ? res.error : 'Google Sign In is not yet enabled or configured.';
                         setError(authGoogleErr, err);
                     }
                 } catch (err) {
