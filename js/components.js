@@ -892,7 +892,7 @@ const UIComponents = {
                     ${activeTraceBatch ? `
                     <!-- BATCH TRACEABILITY & ORIGIN WIDGET ON PRODUCT CARD -->
                     <div id="shop-traceability-widget" style="margin-top: 1.35rem; padding: 1rem 1.25rem; background: linear-gradient(135deg, #fbf9f4 0%, #f5efe2 100%); border: 1.5px solid #d4af37; border-radius: 14px; display: flex; align-items: center; justify-content: space-between; gap: 1.1rem; flex-wrap: wrap;">
-                        <div style="display: flex; align-items: center; gap: 1rem; flex: 1; min-width: 240px;">
+                        <div style="display: flex; align-items: center; gap: 0.9rem; flex: 1; min-width: 200px; flex-wrap: wrap;">
                             <div style="width: 82px; height: 82px; border-radius: 10px; background: #ffffff; border: 1.5px solid #d4af37; padding: 0.3rem; flex-shrink: 0; box-shadow: 0 3px 10px rgba(0,0,0,0.06);">
                                 <img src="/api/traceability/qr?format=svg&batch=${encodeURIComponent(activeTraceBatch.batch_number)}&baseUrl=${encodeURIComponent(shopOriginBase)}" alt="QR Code for Batch ${escHtml(activeTraceBatch.batch_number)}" style="width: 100%; height: 100%; display: block;">
                             </div>
@@ -953,7 +953,7 @@ const UIComponents = {
                 <!-- 3. UNIFIED ALL DETAILS SECTION (LUXURY TABS) -->
                 <div style="margin-bottom: 4rem;">
                     <!-- Tab Navigation Bar -->
-                    <div style="display: flex; gap: 0.75rem; overflow-x: auto; padding-bottom: 1rem; margin-bottom: 1.75rem; border-bottom: 2px solid #ede8e1;">
+                    <div class="shop-tabs-bar" style="display: flex; gap: 0.75rem; overflow-x: auto; padding-bottom: 1rem; margin-bottom: 1.75rem; border-bottom: 2px solid #ede8e1;">
                         <button type="button" id="shop-tab-btn-brewing" class="shop-tab-btn active" onclick="switchShopTab('brewing')">
                             🫖 THE ROCK ONE AROMATIC TEA BREWING RITUAL
                         </button>
@@ -6512,10 +6512,6 @@ const UIComponents = {
         const container = document.getElementById(containerId);
         if (!container) return;
 
-        const galleryImages = (window.TeaFactoryStore && window.TeaFactoryStore.getGalleryImages) 
-            ? window.TeaFactoryStore.getGalleryImages() 
-            : [];
-
         container.innerHTML = `
             <!-- Top Heritage Story Showcase -->
             <div class="heritage-container-layout" style="margin-bottom: 3.5rem;">
@@ -6548,44 +6544,32 @@ const UIComponents = {
                         </button>
                     </div>
                 </div>
-                <div class="heritage-visual-wrapper" id="heritage-gallery-slider" title="Click to view full screen in HD Lightbox">
-                    <div class="heritage-slides-track" id="heritage-slides-track">
-                        ${galleryImages.length === 0 ? `
-                            <div class="heritage-slide active" data-index="0" data-src="images/1 (1).jpeg" data-caption="Rock One Wild Tea Estate Garden">
-                                <img src="images/1 (1).jpeg" alt="Rock One Wild Tea Estate Garden" class="heritage-slide-img" loading="eager" decoding="async">
-                                <div class="heritage-slide-badge" title="Click to view full screen">
-                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
-                                    <span>Estate &amp; Harvest &bull; Full Screen</span>
-                                </div>
-                            </div>
-                        ` : galleryImages.map((img, idx) => `
-                            <div class="heritage-slide ${idx === 0 ? 'active' : ''}" data-index="${idx}" data-src="${img.src}" data-caption="${(img.caption || '').replace(/"/g, '&quot;')}">
-                                <img src="${img.src}" alt="${(img.caption || 'Rock One Wild Tea Estate Garden').replace(/"/g, '&quot;')}" class="heritage-slide-img" loading="${idx === 0 ? 'eager' : 'lazy'}" decoding="async">
-                                <div class="heritage-slide-badge" title="Click to view full screen">
-                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
-                                    <span>${(img.tag || 'Estate Terroir')} &bull; Full Screen</span>
-                                </div>
-                                <div class="heritage-slide-info-bar">
-                                    <span class="heritage-slide-caption-text">${(img.caption || 'Rock One Wild Tea Artisanal Estate').replace(/"/g, '&quot;')}</span>
-                                </div>
-                            </div>
-                        `).join('')}
-                    </div>
-
-                    <!-- Floating Navigation Controls -->
-                    <button class="heritage-slider-btn heritage-prev" id="heritage-prev-btn" aria-label="Previous Gallery Photo">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
-                    </button>
-                    <button class="heritage-slider-btn heritage-next" id="heritage-next-btn" aria-label="Next Gallery Photo">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                    </button>
-
-                    <!-- Interactive Slider Footer -->
-                    <div class="heritage-slider-footer">
-                        <div class="heritage-dots-bar" id="heritage-dots-bar">
-                            ${galleryImages.slice(0, 8).map((_, i) => `<span class="heritage-dot ${i === 0 ? 'active' : ''}" data-index="${i}"></span>`).join('')}
+                <div class="heritage-visual-wrapper heritage-video-wrapper" id="heritage-video-showcase">
+                    <div class="heritage-video-stage">
+                        <video
+                            id="heritage-story-video"
+                            class="heritage-story-video"
+                            autoplay
+                            muted
+                            loop
+                            playsinline
+                            controls
+                            preload="auto"
+                            aria-label="Rock One Wild Tea Artisanal Tea Preparation Video"
+                        >
+                            <source src="images/tea-preparation.mp4" type="video/mp4">
+                            Your browser does not support HTML5 video playback.
+                        </video>
+                        <div class="heritage-video-top-bar">
+                            <span class="heritage-video-badge">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                                <span>Artisanal Tea Preparation &bull; Handcrafted Ritual</span>
+                            </span>
+                            <button type="button" id="heritage-video-sound-btn" class="heritage-video-sound-btn" aria-label="Unmute tea preparation video sound" title="Unmute / Mute Audio">
+                                <span id="heritage-video-sound-icon" aria-hidden="true">🔇</span>
+                                <span id="heritage-video-sound-label">Tap for Sound</span>
+                            </button>
                         </div>
-                        <div class="heritage-counter" id="heritage-counter">01 / ${String(galleryImages.length || 1).padStart(2, '0')}</div>
                     </div>
                 </div>
             </div>
@@ -7768,23 +7752,25 @@ const UIComponents = {
 
     getEstateLocationCatalog() {
         const addressText = "Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka";
+        const factoryGpsText = "6.9194315, 80.9602685";
         const estateGpsText = "6.931839, 80.958369";
         return {
             addressText,
+            factoryGpsText,
             estateGpsText,
             sites: {
                 factory: {
                     key: 'factory',
-                    lat: 6.925475,
-                    lng: 80.959298,
+                    lat: 6.9194315,
+                    lng: 80.9602685,
                     zoom: 16,
                     title: 'Rock One Wild Tea Family Factory',
-                    subtitle: 'Gannilawaththa, Wellawela, Ettampitiya 90140',
-                    query: 'Rock+One+Wild+Tea,+Gannilawaththa,+Wellawela,+Ettampitiya,+Sri+Lanka',
-                    mapsUrl: 'https://maps.google.com?ftid=0x3ae4630013bcccbb:0x453d082c477ea3bf',
-                    directionsUrl: 'https://www.google.com/maps/dir/?api=1&destination=Rock+One+Wild+Tea+(Pvt)+Limited&destination_place_id=0x3ae4630013bcccbb:0x453d082c477ea3bf',
-                    ellaUrl: 'https://www.google.com/maps/dir/?api=1&origin=Ella,+Sri+Lanka&destination=Rock+One+Wild+Tea,+Gannilawaththa,+Wellawela,+Ettampitiya,+Sri+Lanka',
-                    badgeHtml: '🏭 <strong>Factory Location (Pin 01):</strong> Rock One Wild Tea Family Factory, Gannilawaththa, Ettampitiya',
+                    subtitle: 'Gannilawaththa, Wellawela, Ettampitiya 90140 • 6.9194315, 80.9602685',
+                    query: 'Rock+One+Wild+Tea+(Pvt)+Ltd,+Gannilawaththa,+Wellawela,+Ettampitiya',
+                    mapsUrl: 'https://maps.app.goo.gl/RVG2oWg93T87YfA99?g_st=iw',
+                    directionsUrl: 'https://www.google.com/maps/dir/?api=1&destination=6.9194315,80.9602685&destination_place_id=0x3ae4630013bcccbb:0x453d082c477ea3bf',
+                    ellaUrl: 'https://www.google.com/maps/dir/?api=1&origin=Ella,+Sri+Lanka&destination=6.9194315,80.9602685&destination_place_id=0x3ae4630013bcccbb:0x453d082c477ea3bf',
+                    badgeHtml: '🏭 <strong>Factory Location (Pin 01):</strong> Rock One Wild Tea (Pvt) Ltd, Gannilawaththa (6.9194315, 80.9602685)',
                     openLabel: 'Open Factory on Google Maps',
                     ellaLabel: 'Directions: Ella &rarr; Factory'
                 },
@@ -7948,6 +7934,7 @@ const UIComponents = {
 
         const catalog = this.getEstateLocationCatalog();
         const addressText = catalog.addressText;
+        const factoryGpsText = catalog.factoryGpsText;
         const estateGpsText = catalog.estateGpsText;
         const siteCatalog = catalog.sites;
         const whatsappTourUrl = "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20would%20like%20to%20book%20a%20Tea%20Experience%20Tour%20and%20confirm%20directions%20to%20your%20Factory%20and%20Tea%20Estate.";
@@ -8008,7 +7995,7 @@ const UIComponents = {
             if (dirEl) dirEl.href = site.directionsUrl;
             if (locKey === 'factory') {
                 if (titleEl) titleEl.textContent = site.title;
-                if (coordsEl) coordsEl.textContent = '(Gannilawaththa, Ettampitiya 90140)';
+                if (coordsEl) coordsEl.textContent = `(${factoryGpsText} • Ettampitiya 90140)`;
                 if (btnFactory) {
                     btnFactory.style.background = '#855b05';
                     btnFactory.style.color = '#ffffff';
@@ -8238,7 +8225,7 @@ const UIComponents = {
                                         </span>
                                         <strong style="display: block; color: #111827; font-size: 0.9rem; margin-bottom: 0.2rem;">Family Tea Factory &amp; Tasting Room</strong>
                                         <div style="font-size: 0.76rem; color: #4b5563; line-height: 1.45;">
-                                            ${addressText}<br>
+                                            ${addressText} &bull; <strong>GPS: ${factoryGpsText}</strong><br>
                                             <em>Where tour check-in, handcrafted rolling &amp; Gongfu tea tasting take place.</em>
                                         </div>
                                     </div>
@@ -8376,7 +8363,7 @@ const UIComponents = {
                             <div class="landmark-photo-card" style="background: #ffffff; border: 1.5px solid #e8e4df; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; transition: transform 0.3s cubic-bezier(0.16,1,0.3,1), box-shadow 0.3s cubic-bezier(0.16,1,0.3,1), border-color 0.3s ease; box-shadow: 0 4px 18px rgba(0,0,0,0.04);">
                                 <!-- Photo Container -->
                                 <div style="position: relative; height: 210px; overflow: hidden; background: #f3eee7; border-bottom: 1px solid #ebd9b8;">
-                                    <img src="${place.image}" alt="${place.name}" style="width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s cubic-bezier(0.16,1,0.3,1); display: block;" class="landmark-img" onerror="window.handleImageError && window.handleImageError(this, 'gallery')" loading="lazy" decoding="async">
+                                    <img src="${place.image}" alt="${place.name}" style="width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s cubic-bezier(0.16,1,0.3,1); display: block;" class="landmark-img" onerror="window.handleImageError && window.handleImageError(this, 'gallery')" loading="eager" decoding="async">
                                     <div style="position: absolute; top: 12px; right: 12px; background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1.5px solid #b8860b; color: #7a5a06; font-size: 0.72rem; font-weight: 800; padding: 0.3rem 0.75rem; border-radius: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
                                         Approx. ${place.dist} • ~${place.time}
                                     </div>
@@ -8394,7 +8381,7 @@ const UIComponents = {
                                         <p style="color: #4b5563; font-size: 0.88rem; line-height: 1.65; margin: 0 0 1.35rem 0;">${place.desc}</p>
                                     </div>
                                     <div style="display: flex; gap: 0.6rem; align-items: center;">
-                                        <a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent("Rock One Wild Tea, Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka")}&destination=${encodeURIComponent(place.routeQuery)}&destination_place_id=0x3ae4630013bcccbb:0x453d082c477ea3bf" target="_blank" rel="noopener noreferrer" class="landmark-directions-btn" style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 0.5rem; background: #fbf9f5; border: 1.5px solid #b8860b; color: #7a5a06; text-decoration: none; padding: 0.7rem 0.95rem; border-radius: 10px; font-size: 0.82rem; font-weight: 700; transition: all 0.25s ease;">
+                                        <a href="https://www.google.com/maps/dir/?api=1&origin=6.9194315,80.9602685&origin_place_id=0x3ae4630013bcccbb:0x453d082c477ea3bf&destination=${encodeURIComponent(place.routeQuery)}" target="_blank" rel="noopener noreferrer" class="landmark-directions-btn" style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 0.5rem; background: #fbf9f5; border: 1.5px solid #b8860b; color: #7a5a06; text-decoration: none; padding: 0.7rem 0.95rem; border-radius: 10px; font-size: 0.82rem; font-weight: 700; transition: all 0.25s ease;">
                                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"></polygon></svg>
                                             View Route in Google Maps
                                         </a>
@@ -8448,7 +8435,7 @@ const UIComponents = {
                                         <span class="proximity-badge-dist" style="display: inline-block; background: #fbf9f5; color: #7a5a06; border: 1.5px solid #ebd9b8; font-size: 0.78rem; font-weight: 800; padding: 0.25rem 0.6rem; border-radius: 8px;">${city.dist}</span>
                                         <span style="display: block; font-size: 0.7rem; color: #4b5563; font-weight: 600; margin-top: 3px; text-align: right;">~${city.time}</span>
                                     </div>
-                                    <a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(city.routeQuery)}&destination=Rock+One+Wild+Tea+(Pvt)+Limited&destination_place_id=0x3ae4630013bcccbb:0x453d082c477ea3bf" target="_blank" rel="noopener noreferrer" title="Get Driving Route from ${city.name}" class="proximity-route-btn" style="color: #7a5a06; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: #fbf9f5; border: 1.5px solid #ebd9b8; text-decoration: none; transition: all 0.2s ease; flex-shrink: 0;">
+                                    <a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(city.routeQuery)}&destination=6.9194315,80.9602685&destination_place_id=0x3ae4630013bcccbb:0x453d082c477ea3bf" target="_blank" rel="noopener noreferrer" title="Get Driving Route from ${city.name}" class="proximity-route-btn" style="color: #7a5a06; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: #fbf9f5; border: 1.5px solid #ebd9b8; text-decoration: none; transition: all 0.2s ease; flex-shrink: 0;">
                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
                                     </a>
                                 </div>

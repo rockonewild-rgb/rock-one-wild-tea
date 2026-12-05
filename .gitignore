@@ -21,5 +21,9 @@ Thumbs.db
 # Large media files (>100MB exceeds GitHub limits)
 *.mp4
 *.MP4
+!images/tea-preparation.mp4
+*.mov
+*.MOV
+images/New folder (2)/
 
 

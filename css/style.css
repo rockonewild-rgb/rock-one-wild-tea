@@ -14909,11 +14909,12 @@ img, video, canvas, iframe {
         height: 44px !important;
         min-width: 44px !important;
         min-height: 44px !important;
-        padding: 10px 8px !important;
+        padding: 11px 9px !important;
         margin-left: 0.2rem !important;
         display: flex !important;
+        flex-direction: column !important;
         align-items: center !important;
-        justify-content: center !important;
+        justify-content: space-between !important;
     }
 
     /* Mobile Nav Drawer Dropdown */
@@ -21222,9 +21223,11 @@ body.has-drawer-open .estate-cookie-banner {
         height: 44px !important;
         min-width: 44px !important;
         min-height: 44px !important;
-        display: inline-flex !important;
+        padding: 11px 9px !important;
+        display: flex !important;
+        flex-direction: column !important;
         align-items: center !important;
-        justify-content: center !important;
+        justify-content: space-between !important;
     }
 
     .mobile-nav-drawer {
@@ -23370,6 +23373,259 @@ body.has-drawer-open .estate-cookie-banner {
 @media (max-width: 960px) {
     .trace-composer-grid {
         grid-template-columns: 1fr !important;
+    }
+}
+
+/* ── Our Story Tea Preparation Video Showcase ───────────────────────────── */
+.heritage-visual-wrapper.heritage-video-wrapper {
+    background: radial-gradient(circle at center, #0d2b1b 0%, #040e08 100%) !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0 !important;
+    min-height: 540px !important;
+    height: 100% !important;
+    max-height: 640px !important;
+}
+
+.heritage-video-stage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-height: inherit;
+    max-height: inherit;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at center, rgba(22, 101, 52, 0.22) 0%, rgba(4, 14, 8, 0.96) 100%);
+}
+
+.heritage-story-video {
+    width: 100%;
+    height: 100%;
+    max-height: 640px;
+    display: block;
+    object-fit: contain;
+    background: #040e08;
+    border-radius: 18px;
+    outline: none;
+}
+
+.heritage-video-top-bar {
+    position: absolute;
+    top: 0.85rem;
+    left: 0.85rem;
+    right: 0.85rem;
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    pointer-events: none;
+}
+
+.heritage-video-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: rgba(17, 24, 39, 0.82);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(212, 175, 55, 0.55);
+    color: #ffd875;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.45px;
+    padding: 0.35rem 0.82rem;
+    border-radius: 20px;
+    pointer-events: none;
+}
+
+.heritage-video-sound-btn {
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    background: rgba(17, 24, 39, 0.86);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(212, 175, 55, 0.55);
+    color: #f8fafc;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 0.35rem 0.8rem;
+    border-radius: 20px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.heritage-video-sound-btn:hover,
+.heritage-video-sound-btn.is-unmuted {
+    background: #855b05;
+    border-color: #ffd875;
+    color: #ffffff;
+}
+
+@media (max-width: 960px) {
+    .heritage-visual-wrapper.heritage-video-wrapper {
+        height: 520px !important;
+        min-height: 480px !important;
+        max-height: 560px !important;
+    }
+}
+
+@media (max-width: 600px) {
+    .heritage-visual-wrapper.heritage-video-wrapper {
+        height: 480px !important;
+        min-height: 440px !important;
+        max-height: 540px !important;
+    }
+    .heritage-video-badge {
+        font-size: 0.66rem;
+        padding: 0.28rem 0.65rem;
+    }
+    .heritage-video-sound-btn {
+        font-size: 0.66rem;
+        padding: 0.28rem 0.65rem;
+    }
+}
+
+/* ── Global Mobile Responsiveness & Legibility Polish (All Screens) ─────── */
+.page-hero-banner .page-hero-title {
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+}
+
+.page-hero-banner .page-hero-pretitle {
+    color: #facc15 !important;
+    -webkit-text-fill-color: #facc15 !important;
+}
+
+.page-hero-banner .page-hero-tagline {
+    color: rgba(255, 255, 255, 0.95) !important;
+}
+
+@media (max-width: 768px) {
+    /* Prevent seasonal banner text overlapping close button, and keep sky flyer off scrolled content */
+    .seasonal-banner-container {
+        padding: 0.5rem 2.6rem 0.5rem 0.85rem !important;
+        text-align: center !important;
+    }
+    .seasonal-banner-text {
+        font-size: 0.74rem !important;
+        line-height: 1.35 !important;
+    }
+    .seasonal-banner-close {
+        right: 0.55rem !important;
+        padding: 0.25rem 0.45rem !important;
+    }
+    .seasonal-sky-flyer,
+    .christmas-santa-flyer {
+        display: none !important;
+    }
+
+    /* Guarantee distinct 3-bar hamburger lines */
+    .mobile-menu-toggle {
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: space-between !important;
+        align-items: center !important;
+        padding: 11px 9px !important;
+    }
+    .hamburger-bar {
+        display: block !important;
+        width: 100% !important;
+        height: 2.5px !important;
+        flex: 0 0 2.5px !important;
+        background-color: #facc15 !important;
+        border-radius: 2px !important;
+    }
+
+    /* Wrap Estate Lookbook chapter pills cleanly instead of clipping */
+    .lookbook-v2-nav {
+        flex-wrap: wrap !important;
+        overflow-x: visible !important;
+        padding: 0.55rem 0.75rem !important;
+        gap: 0.4rem !important;
+        justify-content: flex-start !important;
+    }
+    .lookbook-v2-nav-pill {
+        font-size: 0.68rem !important;
+        padding: 0.26rem 0.65rem !important;
+    }
+
+    /* Wrap Shop Now detail tab buttons instead of horizontal clipping */
+    .shop-container-wrap {
+        padding: 0.25rem 0.9rem 3rem 0.9rem !important;
+    }
+    .shop-tabs-bar {
+        flex-wrap: wrap !important;
+        overflow-x: visible !important;
+        justify-content: center !important;
+        gap: 0.5rem !important;
+    }
+    .shop-tab-btn {
+        white-space: normal !important;
+        text-align: center !important;
+        line-height: 1.3 !important;
+        max-width: 100% !important;
+        padding: 0.52rem 0.85rem !important;
+        font-size: 0.78rem !important;
+    }
+    #shop-tab-panel-brewing,
+    .shop-tab-panel {
+        padding: 1.5rem 1.1rem !important;
+    }
+}
+
+@media (max-width: 480px) {
+    /* Keep hero arrows inset cleanly away from hero typography & pill badges */
+    .hero-slide-content {
+        padding: 0 2.6rem !important;
+    }
+    .hero-side-nav {
+        width: 28px !important;
+        min-width: 28px !important;
+        max-width: 28px !important;
+        height: 28px !important;
+        font-size: 0.95rem !important;
+    }
+    .hero-side-prev { left: 4px !important; }
+    .hero-side-next { right: 4px !important; }
+}
+
+@media (max-width: 400px) {
+    /* Prevent "ROCK ONE WILD TEA" brand truncation on narrow 360px phones */
+    .header-container {
+        padding: 0.42rem 0.48rem !important;
+        gap: 0.25rem !important;
+    }
+    .brand-section {
+        gap: 0.28rem !important;
+    }
+    .brand-logo,
+    .brand-logo img {
+        height: 24px !important;
+        min-width: 24px !important;
+    }
+    .brand-name {
+        font-size: 0.64rem !important;
+        letter-spacing: 0.1px !important;
+    }
+    .nav-btn-cart,
+    .nav-auth-btn {
+        width: 36px !important;
+        height: 36px !important;
+        min-width: 36px !important;
+        min-height: 36px !important;
+    }
+    .mobile-menu-toggle {
+        width: 38px !important;
+        height: 38px !important;
+        min-width: 38px !important;
+        min-height: 38px !important;
+        padding: 9px 7px !important;
     }
 }
 

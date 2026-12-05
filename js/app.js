@@ -536,7 +536,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 */
                 renderHomeAnnouncementsPreview();
                 window.UIComponents.renderHeritageShowcase('home-heritage-container');
-                initHeritageGallerySlider();
+                initHeritageStoryVideo();
                 bindGalleryEvents();
                 window.UIComponents.renderTestimonials('home-testimonials-container');
                 bindReviewEvents();
@@ -15451,121 +15451,47 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
         }
     }
 
-    // ─── Heritage Our Story Gallery Slideshow ──────────────────────────────
-    let heritageGalleryTimer = null;
-    let currentHeritageIndex = 0;
+    // ─── Heritage Our Story Tea Preparation Video ────────────────────────────
+    function initHeritageStoryVideo() {
+        const video = document.getElementById('heritage-story-video');
+        if (!video) return;
 
-    function initHeritageGallerySlider() {
-        const slider = document.getElementById('heritage-gallery-slider');
-        if (!slider) return;
+        const soundBtn = document.getElementById('heritage-video-sound-btn');
+        const soundIcon = document.getElementById('heritage-video-sound-icon');
+        const soundLabel = document.getElementById('heritage-video-sound-label');
 
-        const slides = slider.querySelectorAll('.heritage-slide');
-        if (slides.length <= 1) return;
-
-        const dots = slider.querySelectorAll('.heritage-dot');
-        const counter = document.getElementById('heritage-counter');
-        const prevBtn = document.getElementById('heritage-prev-btn');
-        const nextBtn = document.getElementById('heritage-next-btn');
-
-        function updateHeritageSlide(idx) {
-            slides.forEach(s => s.classList.remove('active'));
-            dots.forEach(d => d.classList.remove('active'));
-
-            currentHeritageIndex = (idx + slides.length) % slides.length;
-            slides[currentHeritageIndex].classList.add('active');
-
-            const maxDots = Math.min(slides.length, 8);
-            const activeDotIdx = currentHeritageIndex % maxDots;
-            if (dots[activeDotIdx]) {
-                dots[activeDotIdx].classList.add('active');
-            }
-
-            if (counter) {
-                counter.innerText = `${String(currentHeritageIndex + 1).padStart(2, '0')} / ${String(slides.length).padStart(2, '0')}`;
-            }
-        }
-
-        function nextHeritageSlide() {
-            updateHeritageSlide(currentHeritageIndex + 1);
-        }
-
-        function prevHeritageSlide() {
-            updateHeritageSlide(currentHeritageIndex - 1);
-        }
-
-        function startHeritageAutoplay() {
-            stopHeritageAutoplay();
-            heritageGalleryTimer = setInterval(nextHeritageSlide, 4500);
-        }
-
-        function stopHeritageAutoplay() {
-            if (heritageGalleryTimer) {
-                clearInterval(heritageGalleryTimer);
-                heritageGalleryTimer = null;
-            }
-        }
-
-        if (prevBtn) {
-            prevBtn.onclick = (e) => {
-                e.stopPropagation();
-                prevHeritageSlide();
-                startHeritageAutoplay();
-            };
-        }
-
-        if (nextBtn) {
-            nextBtn.onclick = (e) => {
-                e.stopPropagation();
-                nextHeritageSlide();
-                startHeritageAutoplay();
-            };
-        }
-
-        dots.forEach(dot => {
-            dot.onclick = (e) => {
-                e.stopPropagation();
-                const i = parseInt(dot.getAttribute('data-index'), 10);
-                if (!isNaN(i)) {
-                    updateHeritageSlide(i);
-                    startHeritageAutoplay();
-                }
-            };
-        });
-
-        // Click slide to open full screen lightbox view
-        slides.forEach(slide => {
-            slide.onclick = () => {
-                const src = slide.getAttribute('data-src');
-                const caption = slide.getAttribute('data-caption');
-                const idxStr = slide.getAttribute('data-index');
-                const idx = idxStr !== null ? parseInt(idxStr, 10) : src;
-                if (typeof window.openLightbox === 'function') {
-                    window.openLightbox(idx, caption);
-                }
-            };
-        });
-
-        // Touch Swipe Support for Mobile screens
-        let touchStartX = 0;
-        let touchEndX = 0;
-        slider.ontouchstart = (e) => {
-            touchStartX = e.changedTouches[0].screenX;
-        };
-        slider.ontouchend = (e) => {
-            touchEndX = e.changedTouches[0].screenX;
-            if (touchStartX - touchEndX > 40) {
-                nextHeritageSlide();
-                startHeritageAutoplay();
-            } else if (touchEndX - touchStartX > 40) {
-                prevHeritageSlide();
-                startHeritageAutoplay();
-            }
+        const syncSoundButton = () => {
+            if (!soundBtn) return;
+            const isMuted = video.muted || video.volume === 0;
+            if (soundIcon) soundIcon.textContent = isMuted ? '🔇' : '🔊';
+            if (soundLabel) soundLabel.textContent = isMuted ? 'Tap for Sound' : 'Sound On';
+            soundBtn.setAttribute('aria-label', isMuted ? 'Unmute tea preparation video sound' : 'Mute tea preparation video sound');
+            soundBtn.classList.toggle('is-unmuted', !isMuted);
         };
 
-        slider.onmouseenter = stopHeritageAutoplay;
-        slider.onmouseleave = startHeritageAutoplay;
+        if (soundBtn) {
+            soundBtn.onclick = (e) => {
+                e.stopPropagation();
+                video.muted = !video.muted;
+                if (!video.muted && video.volume === 0) {
+                    video.volume = 0.85;
+                }
+                if (video.paused) {
+                    video.play().catch(() => {});
+                }
+                syncSoundButton();
+            };
+        }
 
-        startHeritageAutoplay();
+        video.addEventListener('volumechange', syncSoundButton);
+
+        // Start muted autoplay smoothly across desktop and mobile browsers
+        video.muted = true;
+        syncSoundButton();
+        const playPromise = video.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(() => {});
+        }
     }
 
     function initHeroSlider() {
@@ -16374,10 +16300,10 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
 
             // 4. Location, Separate Factory & Tea Garden Pins, and Real Town Distances
             if (/where|location|address|map|direction|ettampitiya|wellawela|gannilawaththa|welimada|bandarawela|badulla|ella|haput|nuwara|colombo|distance|\bkm\b|how\s*to\s*(reach|get|find|go)|drive|road|route|garden\s*location|factory\s*location|estate\s*location/i.test(lower)) {
-                addBotMessage("**Rock One Wild Tea — Two Separate Sites in Ettampitiya:**\n\nPlease note that our **Tea Estate / Forest-Edge Garden** and our **Family Factory** are at two separate nearby locations in Ettampitiya (switch between both pins on our green satellite map):\n\n• **Pin 01 — Family Factory & Tasting Room**: **Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka**\n• **Pin 02 — Rock One Wild Tea Estate (Two-Acre Forest-Edge Garden)**: **GPS `6.931839, 80.958369`** (**1,240m**, Uva Medium-Grown Tea Region)\n\n**Real Distances & Transit Guide:**\n• **Welimada**: **9.3 km** (~20 mins) | **Badulla**: **22 km** (~38 mins)\n• **Bandarawela**: **24 km** (~40 mins) | **Ella**: **29 km** (~45 mins)\n• **Haputale**: **33 km** (~55 mins) | **Nuwara Eliya**: **34 km** (~1 hr)\n• **Colombo**: **205 km** (~4h 30m)\n• **On-site parking** is available for visitors.", [
+                addBotMessage("**Rock One Wild Tea — Two Separate Sites in Ettampitiya:**\n\nPlease note that our **Tea Estate / Forest-Edge Garden** and our **Family Factory** are at two separate nearby locations in Ettampitiya (switch between both pins on our green satellite map):\n\n• **Pin 01 — Family Factory & Tasting Room**: **Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka** (**GPS `6.9194315, 80.9602685`**)\n• **Pin 02 — Rock One Wild Tea Estate (Two-Acre Forest-Edge Garden)**: **GPS `6.931839, 80.958369`** (**1,240m**, Uva Medium-Grown Tea Region)\n\n**Real Distances & Transit Guide:**\n• **Welimada**: **9.3 km** (~20 mins) | **Badulla**: **22 km** (~38 mins)\n• **Bandarawela**: **24 km** (~40 mins) | **Ella**: **29 km** (~45 mins)\n• **Haputale**: **33 km** (~55 mins) | **Nuwara Eliya**: **34 km** (~1 hr)\n• **Colombo**: **205 km** (~4h 30m)\n• **On-site parking** is available for visitors.", [
                     { label: "View Green Estate Map", tab: "tours" },
                     { label: "Tea Estate Pin (Maps)", href: "https://maps.app.goo.gl/bPVKkBG4C4BTdd4Q7" },
-                    { label: "Factory Pin (Maps)", href: "https://maps.google.com?ftid=0x3ae4630013bcccbb:0x453d082c477ea3bf" },
+                    { label: "Factory Pin (Maps)", href: "https://maps.app.goo.gl/RVG2oWg93T87YfA99?g_st=iw" },
                     { label: "Get Directions on WhatsApp", href: "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20please%20share%20Google%20Maps%20directions%20to%20your%20Factory%20and%20Tea%20Estate." }
                 ]);
                 return;
