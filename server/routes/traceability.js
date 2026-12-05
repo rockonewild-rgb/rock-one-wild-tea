@@ -70,7 +70,7 @@ function formatBatchRow(row, productMap = {}) {
         is_active_on_shop: Boolean(row.is_active_on_shop === true || row.is_active_on_shop === 1 || row.is_active_on_shop === '1'),
         estate_name: row.estate_name || 'Rock One Wild Tea Estate',
         region: row.region || 'Uva Medium, Sri Lanka (1,240m)',
-        gps_coordinates: row.gps_coordinates || '6.9824, 80.9632',
+        gps_coordinates: row.gps_coordinates || '6.931839, 80.958369',
         garden_images: gardenImgs,
         forest_connection_story: row.forest_connection_story || '',
         cultivation_area: row.cultivation_area || '',

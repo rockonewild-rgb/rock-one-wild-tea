@@ -6,7 +6,7 @@ function getEstateTraceabilityDefaults() {
     return {
         estate_name: 'Rock One Wild Tea Estate',
         region: 'Uva Medium, Sri Lanka (1,240m)',
-        gps_coordinates: '6.9824, 80.9632',
+        gps_coordinates: '6.931839, 80.958369',
         garden_images: [
             'images/1 (1).jpeg',
             'images/1 (5).jpeg',

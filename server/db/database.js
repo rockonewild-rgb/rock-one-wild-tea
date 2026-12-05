@@ -272,6 +272,17 @@ function initSchema() {
             cta_secondary_target TEXT,
             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
         );
+
+        -- 16. Estate Photographic Gallery Table
+        CREATE TABLE IF NOT EXISTS gallery_images (
+            id TEXT PRIMARY KEY,
+            sort_order INTEGER DEFAULT 0,
+            src TEXT NOT NULL,
+            caption TEXT,
+            tag TEXT DEFAULT 'Estate & Harvest',
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
     `);
 
     // Seed initial promotional coupons if empty

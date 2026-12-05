@@ -498,7 +498,31 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     window.addEventListener('tea_store_synced', () => {
-        if (typeof activeTab === 'string') {
+        if (typeof activeTab !== 'string') return;
+        if (activeTab === 'admin') {
+            // Never destroy open edit modals, unsaved image uploads, or active form inputs while background sync finishes
+            const editModalOpen = !!document.getElementById('edit-hero-slide-modal') || !!document.querySelector('.delete-confirm-modal-overlay');
+            const hiddenSlideImg = document.getElementById('slide-image-src-hidden');
+            const hasUploadedSlide = !!(hiddenSlideImg && typeof hiddenSlideImg.value === 'string' && hiddenSlideImg.value.startsWith('data:'));
+            const hasUploadedGallery = !!(typeof selectedGalleryImageBase64 === 'string' && selectedGalleryImageBase64.startsWith('data:'));
+            const prodEditInput = document.getElementById('prod-edit-id');
+            const composerPanel = document.getElementById('prod-desk-composer-panel');
+            const isEditingProduct = !!(
+                (prodEditInput && prodEditInput.value) ||
+                (Array.isArray(selectedProdImages) && selectedProdImages.length > 0) ||
+                (composerPanel && composerPanel.style.display !== 'none' && composerPanel.classList.contains('active'))
+            );
+            const adminContainer = document.getElementById('admin-dashboard-container');
+            const isEditingField = !!(adminContainer && document.activeElement && adminContainer.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/i.test(document.activeElement.tagName));
+            if (editModalOpen || hasUploadedSlide || hasUploadedGallery || isEditingProduct || isEditingField) {
+                return;
+            }
+        }
+        renderTabContent(activeTab);
+    });
+
+    window.addEventListener('tea_gallery_synced', () => {
+        if (activeTab === 'home' || activeTab === 'gallery') {
             renderTabContent(activeTab);
         }
     });
@@ -1436,6 +1460,93 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // ─── Edit Landing Screen Hero Slide Modal ─────────────────────────────────
+    let galleryOptimizing = false;
+    let prodPhotosOptimizingCount = 0;
+
+    /**
+     * Optimize any uploaded image (Hero Slide, Estate Gallery, or Product Photo)
+     * into a compact JPEG data URL that persists reliably in Turso Cloud and localStorage.
+     */
+    function optimizeUploadedImageFile(file, opts = {}) {
+        const maxW = opts.maxW || 1400;
+        const maxH = opts.maxH || 840;
+        const targetBytes = opts.targetBytes || (320 * 1024);
+        const hardMaxBytes = opts.hardMaxBytes || (480 * 1024);
+
+        return new Promise((resolve, reject) => {
+            if (!file) return reject(new Error('No file selected.'));
+            if (file.size > 15 * 1024 * 1024) {
+                return reject(new Error('Please select a photo under 15MB.'));
+            }
+            const reader = new FileReader();
+            reader.onerror = () => reject(new Error('Could not read the selected image file.'));
+            reader.onload = (e) => {
+                const rawDataUrl = e.target && e.target.result ? String(e.target.result) : '';
+                if (!rawDataUrl) return reject(new Error('Empty image data.'));
+                const img = new Image();
+                img.onerror = () => {
+                    if (rawDataUrl.length <= 350 * 1024) {
+                        resolve(rawDataUrl);
+                    } else {
+                        reject(new Error('Unsupported or oversized image format. Please use JPG, PNG, or WebP.'));
+                    }
+                };
+                img.onload = () => {
+                    try {
+                        const natW = img.naturalWidth || img.width || maxW;
+                        const natH = img.naturalHeight || img.height || maxH;
+                        const encodeAt = (limW, limH, quality) => {
+                            let w = natW;
+                            let h = natH;
+                            if (w > limW || h > limH) {
+                                const scale = Math.min(limW / w, limH / h);
+                                w = Math.max(1, Math.round(w * scale));
+                                h = Math.max(1, Math.round(h * scale));
+                            }
+                            const canvas = document.createElement('canvas');
+                            canvas.width = w;
+                            canvas.height = h;
+                            const ctx = canvas.getContext('2d');
+                            ctx.drawImage(img, 0, 0, w, h);
+                            return canvas.toDataURL('image/jpeg', quality);
+                        };
+
+                        const attempts = [
+                            [maxW, maxH, 0.80],
+                            [Math.min(maxW, 1280), Math.min(maxH, 860), 0.72],
+                            [Math.min(maxW, 1200), Math.min(maxH, 800), 0.60],
+                            [1024, 680, 0.55],
+                            [900, 600, 0.48]
+                        ];
+                        let best = '';
+                        for (const [mw, mh, q] of attempts) {
+                            best = encodeAt(mw, mh, q);
+                            if (best && best.length <= targetBytes) {
+                                return resolve(best);
+                            }
+                        }
+                        if (best && best.length <= hardMaxBytes) {
+                            return resolve(best);
+                        }
+                        reject(new Error('Image remains too large after compression. Please choose a smaller photo.'));
+                    } catch (err) {
+                        if (rawDataUrl.length <= 350 * 1024) {
+                            resolve(rawDataUrl);
+                        } else {
+                            reject(new Error('Could not optimize this image for cloud storage.'));
+                        }
+                    }
+                };
+                img.src = rawDataUrl;
+            };
+            reader.readAsDataURL(file);
+        });
+    }
+
+    function optimizeHeroSlideImageFile(file) {
+        return optimizeUploadedImageFile(file, { maxW: 1400, maxH: 840, targetBytes: 320 * 1024 });
+    }
+
     function showEditHeroSlideModal(slideId) {
         const existing = document.getElementById('edit-hero-slide-modal');
         if (existing) existing.remove();
@@ -1594,58 +1705,45 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
+        const form = modal.querySelector('#edit-hero-slide-form');
+        const submitBtn = form ? form.querySelector('button[type="submit"]') : null;
+        let editOptimizing = false;
+
         if (editUploadBtn && editFileInput) {
             editUploadBtn.addEventListener('click', () => editFileInput.click());
-            editFileInput.addEventListener('change', () => {
+            editFileInput.addEventListener('change', async () => {
                 if (editFileInput.files && editFileInput.files[0]) {
                     const file = editFileInput.files[0];
-                    if (file.size > 10 * 1024 * 1024) {
-                        showToast('File Too Large', 'Please upload a photo under 10MB.', 'error');
-                        return;
+                    editOptimizing = true;
+                    if (submitBtn) {
+                        submitBtn.disabled = true;
+                        submitBtn.textContent = 'Optimizing Photo...';
                     }
-                    const applyOptimized = (dataUrl) => {
+                    try {
+                        const dataUrl = await optimizeHeroSlideImageFile(file);
                         editHiddenSrc.value = dataUrl;
                         editPreview.src = dataUrl;
                         if (editPicker) editPicker.value = '';
-                        showToast('Photo Loaded', 'New image optimized and ready to save.', 'info');
-                    };
-                    const reader = new FileReader();
-                    reader.onload = (e) => {
-                        const rawDataUrl = e.target.result;
-                        const img = new Image();
-                        img.onload = () => {
-                            try {
-                                const maxW = 1280;
-                                const maxH = 760;
-                                let w = img.naturalWidth || img.width;
-                                let h = img.naturalHeight || img.height;
-                                if (w > maxW || h > maxH) {
-                                    const scale = Math.min(maxW / w, maxH / h);
-                                    w = Math.round(w * scale);
-                                    h = Math.round(h * scale);
-                                }
-                                const canvas = document.createElement('canvas');
-                                canvas.width = w;
-                                canvas.height = h;
-                                const ctx = canvas.getContext('2d');
-                                ctx.drawImage(img, 0, 0, w, h);
-                                const compressed = canvas.toDataURL('image/jpeg', 0.78);
-                                applyOptimized(compressed && compressed.length < rawDataUrl.length ? compressed : rawDataUrl);
-                            } catch (err) {
-                                applyOptimized(rawDataUrl);
-                            }
-                        };
-                        img.onerror = () => applyOptimized(rawDataUrl);
-                        img.src = rawDataUrl;
-                    };
-                    reader.readAsDataURL(file);
+                        showToast('Photo Ready', `${file.name} optimized (${Math.round(dataUrl.length / 1024)} KB) and ready to save.`, 'info');
+                    } catch (err) {
+                        showToast('Image Upload Error', err.message || 'Could not process the selected photo.', 'error');
+                    } finally {
+                        editOptimizing = false;
+                        if (submitBtn) {
+                            submitBtn.disabled = false;
+                            submitBtn.textContent = 'Save Changes';
+                        }
+                    }
                 }
             });
         }
 
-        const form = modal.querySelector('#edit-hero-slide-form');
-        form.addEventListener('submit', (e) => {
+        form.addEventListener('submit', async (e) => {
             e.preventDefault();
+            if (editOptimizing) {
+                showToast('Please Wait', 'Photo is still finishing optimization...', 'info');
+                return;
+            }
             const image = editHiddenSrc.value.trim();
             const title = (modal.querySelector('#edit-slide-title').value || '').trim();
             const subtitle = (modal.querySelector('#edit-slide-subtitle').value || '').trim();
@@ -1657,6 +1755,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Saving to Cloud...';
+            }
+
             const updated = window.TeaFactoryStore.updateHeroSlide(slideId, {
                 image,
                 title,
@@ -1665,15 +1768,33 @@ document.addEventListener('DOMContentLoaded', () => {
                 enabled
             });
 
-            if (updated) {
-                closeModal();
-                showToast("Slide Updated", "Hero slide modifications saved successfully.", "success");
-                renderTabContent('admin');
+            if (!updated) {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'Save Changes';
+                }
+                showToast("Update Failed", "Could not update the hero slide.", "error");
+                return;
+            }
+
+            const syncRes = await window.TeaFactoryStore.waitForHeroSlidesSync();
+            if (!syncRes || !syncRes.success) {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'Retry Cloud Save';
+                }
                 if (typeof initHeroSlider === 'function') {
                     initHeroSlider();
                 }
-            } else {
-                showToast("Update Failed", "Could not update the hero slide.", "error");
+                showToast("Cloud Save Failed", (syncRes && syncRes.error) || "Could not save hero slide to database. Please try again.", "error", 6000);
+                return;
+            }
+
+            closeModal();
+            showToast("Slide Saved to Cloud", "Hero slide changes saved permanently and updated on the Homepage.", "success");
+            renderTabContent('admin');
+            if (typeof initHeroSlider === 'function') {
+                initHeroSlider();
             }
         });
     }
@@ -11353,9 +11474,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Add Gallery Photo Form Handler
         const addGalleryForm = document.getElementById('admin-add-gallery-form');
+        const saveGalleryBtn = document.getElementById('btn-save-gallery-img');
         if (addGalleryForm) {
-            addGalleryForm.addEventListener('submit', (e) => {
+            addGalleryForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
+                if (galleryOptimizing) {
+                    showToast("Please Wait", "Photo optimization is still in progress...", "info");
+                    return;
+                }
                 if (!selectedGalleryImageBase64) {
                     showToast("Photo Required", "Please select or drop an image file to upload.", "error");
                     return;
@@ -11363,13 +11489,31 @@ document.addEventListener('DOMContentLoaded', () => {
                 const caption = document.getElementById('gallery-caption-input').value.trim();
                 const tag = document.getElementById('gallery-tag-input').value;
 
+                if (saveGalleryBtn) {
+                    saveGalleryBtn.disabled = true;
+                    saveGalleryBtn.textContent = 'Publishing to Cloud...';
+                }
+
                 window.TeaFactoryStore.addGalleryImage({
                     src: selectedGalleryImageBase64,
                     caption,
                     tag
                 });
 
-                showToast("Photo Published", `"${caption}" has been added to the public gallery.`, "success");
+                const syncRes = window.TeaFactoryStore.waitForGallerySync
+                    ? await window.TeaFactoryStore.waitForGallerySync()
+                    : { success: true };
+
+                if (!syncRes || !syncRes.success) {
+                    if (saveGalleryBtn) {
+                        saveGalleryBtn.disabled = false;
+                        saveGalleryBtn.textContent = 'Publish to Gallery';
+                    }
+                    showToast("Cloud Save Failed", (syncRes && syncRes.error) || "Photo saved locally, but cloud database sync failed. Please try again.", "error", 6000);
+                    return;
+                }
+
+                showToast("Photo Published & Saved", `"${caption}" has been saved permanently to Cloud and published in Gallery.`, "success");
                 selectedGalleryImageBase64 = '';
                 addGalleryForm.reset();
                 if (galleryImageZone) galleryImageZone.classList.remove('has-file');
@@ -11390,9 +11534,16 @@ document.addEventListener('DOMContentLoaded', () => {
                     itemName: caption,
                     message: `Are you sure you want to remove this photograph from the public estate gallery?`,
                     confirmText: 'Remove Photo',
-                    onConfirm: () => {
+                    onConfirm: async () => {
                         window.TeaFactoryStore.deleteGalleryImage(imgId);
-                        showToast("Photo Removed", "The photograph was removed from the gallery.", "success");
+                        const syncRes = window.TeaFactoryStore.waitForGallerySync
+                            ? await window.TeaFactoryStore.waitForGallerySync()
+                            : { success: true };
+                        if (!syncRes || !syncRes.success) {
+                            showToast("Cloud Sync Warning", (syncRes && syncRes.error) || "Photo removed locally, but cloud delete failed.", "error");
+                        } else {
+                            showToast("Photo Removed", "The photograph was permanently removed from the gallery.", "success");
+                        }
                         renderTabContent('admin');
                     }
                 });
@@ -11428,63 +11579,50 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
+        const addSlideForm = document.getElementById('admin-add-slide-form');
+        const addSlideBtn = document.getElementById('btn-save-hero-slide');
+        let addSlideOptimizing = false;
+
         if (btnSlideUpload && slideFileInput) {
             btnSlideUpload.addEventListener('click', () => {
                 slideFileInput.click();
             });
 
-            slideFileInput.addEventListener('change', () => {
+            slideFileInput.addEventListener('change', async () => {
                 if (slideFileInput.files && slideFileInput.files.length > 0) {
                     const file = slideFileInput.files[0];
-                    if (file.size > 10 * 1024 * 1024) {
-                        showToast('File Too Large', 'Please upload a photo under 10MB.', 'error');
-                        return;
+                    addSlideOptimizing = true;
+                    if (addSlideBtn) {
+                        addSlideBtn.disabled = true;
+                        addSlideBtn.textContent = 'Optimizing Photo...';
                     }
-                    const applyOptimized = (dataUrl) => {
+                    try {
+                        const dataUrl = await optimizeHeroSlideImageFile(file);
                         if (slideHiddenSrc) slideHiddenSrc.value = dataUrl;
                         if (slidePreviewImg) slidePreviewImg.src = dataUrl;
                         if (slideGalleryPicker) slideGalleryPicker.value = '';
-                        showToast('Photo Loaded', `${file.name} optimized and ready to add to slideshow.`, 'info');
-                    };
-                    const reader = new FileReader();
-                    reader.onload = (e) => {
-                        const rawDataUrl = e.target.result;
-                        const img = new Image();
-                        img.onload = () => {
-                            try {
-                                const maxW = 1280;
-                                const maxH = 760;
-                                let w = img.naturalWidth || img.width;
-                                let h = img.naturalHeight || img.height;
-                                if (w > maxW || h > maxH) {
-                                    const scale = Math.min(maxW / w, maxH / h);
-                                    w = Math.round(w * scale);
-                                    h = Math.round(h * scale);
-                                }
-                                const canvas = document.createElement('canvas');
-                                canvas.width = w;
-                                canvas.height = h;
-                                const ctx = canvas.getContext('2d');
-                                ctx.drawImage(img, 0, 0, w, h);
-                                const compressed = canvas.toDataURL('image/jpeg', 0.78);
-                                applyOptimized(compressed && compressed.length < rawDataUrl.length ? compressed : rawDataUrl);
-                            } catch (err) {
-                                applyOptimized(rawDataUrl);
-                            }
-                        };
-                        img.onerror = () => applyOptimized(rawDataUrl);
-                        img.src = rawDataUrl;
-                    };
-                    reader.readAsDataURL(file);
+                        showToast('Photo Loaded', `${file.name} optimized (${Math.round(dataUrl.length / 1024)} KB) and ready to add to slideshow.`, 'info');
+                    } catch (err) {
+                        showToast('Image Upload Error', err.message || 'Could not process the selected photo.', 'error');
+                    } finally {
+                        addSlideOptimizing = false;
+                        if (addSlideBtn) {
+                            addSlideBtn.disabled = false;
+                            addSlideBtn.textContent = '+ Add Slide to Hero Slideshow';
+                        }
+                    }
                 }
             });
         }
 
         // Add Slide Form Handler
-        const addSlideForm = document.getElementById('admin-add-slide-form');
         if (addSlideForm) {
-            addSlideForm.addEventListener('submit', (e) => {
+            addSlideForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
+                if (addSlideOptimizing) {
+                    showToast("Please Wait", "Photo optimization is still in progress...", "info");
+                    return;
+                }
                 const image = slideHiddenSrc ? slideHiddenSrc.value.trim() : '';
                 if (!image) {
                     showToast("Photo Required", "Please select a gallery image or upload a photograph.", "error");
@@ -11494,6 +11632,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 const subtitle = slideSubtitleInput ? slideSubtitleInput.value.trim() : 'Rock One Wild Tea (Pvt) Limited • Uva Medium Region';
                 const description = slideDescInput ? slideDescInput.value.trim() : 'Hand made with Care, Crafted from Ceylon.';
 
+                if (addSlideBtn) {
+                    addSlideBtn.disabled = true;
+                    addSlideBtn.textContent = 'Saving Slide to Cloud...';
+                }
+
                 window.TeaFactoryStore.addHeroSlide({
                     image,
                     title,
@@ -11502,7 +11645,20 @@ document.addEventListener('DOMContentLoaded', () => {
                     enabled: true
                 });
 
-                showToast("Slide Added", "New slide added to the Home landing screen slideshow.", "success");
+                const syncRes = await window.TeaFactoryStore.waitForHeroSlidesSync();
+                if (!syncRes || !syncRes.success) {
+                    if (addSlideBtn) {
+                        addSlideBtn.disabled = false;
+                        addSlideBtn.textContent = '+ Add Slide to Hero Slideshow';
+                    }
+                    if (typeof initHeroSlider === 'function') {
+                        initHeroSlider();
+                    }
+                    showToast("Cloud Save Failed", (syncRes && syncRes.error) || "Slide saved locally, but cloud database sync failed. Please try again.", "error", 6000);
+                    return;
+                }
+
+                showToast("Slide Saved & Published", "New slide saved permanently to Cloud and live on the Home slideshow.", "success");
                 addSlideForm.reset();
                 renderTabContent('admin');
                 if (typeof initHeroSlider === 'function') {
@@ -11523,15 +11679,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Toggle Hero Slide visibility
         document.querySelectorAll('.btn-toggle-hero-slide').forEach(btn => {
-            btn.addEventListener('click', () => {
+            btn.addEventListener('click', async () => {
                 const slideId = btn.getAttribute('data-id');
+                btn.disabled = true;
                 const updated = window.TeaFactoryStore.toggleHeroSlide(slideId);
                 if (updated) {
-                    showToast(
-                        updated.enabled !== false ? "Slide Activated" : "Slide Hidden",
-                        updated.enabled !== false ? "Slide is now visible on the home landing screen." : "Slide is hidden from public display.",
-                        "info"
-                    );
+                    const syncRes = await window.TeaFactoryStore.waitForHeroSlidesSync();
+                    if (!syncRes || !syncRes.success) {
+                        showToast("Cloud Sync Warning", (syncRes && syncRes.error) || "Visibility updated locally, but cloud save failed.", "error");
+                    } else {
+                        showToast(
+                            updated.enabled !== false ? "Slide Activated" : "Slide Hidden",
+                            updated.enabled !== false ? "Slide is now visible on the home landing screen." : "Slide is hidden from public display.",
+                            "info"
+                        );
+                    }
                     renderTabContent('admin');
                     if (typeof initHeroSlider === 'function') {
                         initHeroSlider();
@@ -11542,9 +11704,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Move Slide Up
         document.querySelectorAll('.btn-move-slide-up').forEach(btn => {
-            btn.addEventListener('click', () => {
+            btn.addEventListener('click', async () => {
                 const slideId = btn.getAttribute('data-id');
+                btn.disabled = true;
                 window.TeaFactoryStore.moveHeroSlide(slideId, 'up');
+                await window.TeaFactoryStore.waitForHeroSlidesSync();
                 renderTabContent('admin');
                 if (typeof initHeroSlider === 'function') {
                     initHeroSlider();
@@ -11554,9 +11718,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Move Slide Down
         document.querySelectorAll('.btn-move-slide-down').forEach(btn => {
-            btn.addEventListener('click', () => {
+            btn.addEventListener('click', async () => {
                 const slideId = btn.getAttribute('data-id');
+                btn.disabled = true;
                 window.TeaFactoryStore.moveHeroSlide(slideId, 'down');
+                await window.TeaFactoryStore.waitForHeroSlidesSync();
                 renderTabContent('admin');
                 if (typeof initHeroSlider === 'function') {
                     initHeroSlider();
@@ -11575,9 +11741,14 @@ document.addEventListener('DOMContentLoaded', () => {
                     itemName: slideTitle,
                     message: 'Are you sure you want to remove this slide from the home landing rotation?',
                     confirmText: 'Remove Slide',
-                    onConfirm: () => {
+                    onConfirm: async () => {
                         window.TeaFactoryStore.deleteHeroSlide(slideId);
-                        showToast("Slide Removed", "The slide was removed from the landing screen.", "success");
+                        const syncRes = await window.TeaFactoryStore.waitForHeroSlidesSync();
+                        if (!syncRes || !syncRes.success) {
+                            showToast("Cloud Sync Warning", (syncRes && syncRes.error) || "Slide removed locally, but cloud delete failed.", "error");
+                        } else {
+                            showToast("Slide Removed", "The slide was removed permanently from the landing screen.", "success");
+                        }
                         renderTabContent('admin');
                         if (typeof initHeroSlider === 'function') {
                             initHeroSlider();
@@ -11597,8 +11768,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     itemName: 'Curated 8-Slide Series',
                     message: 'Reset the home landing slideshow back to the default curated selection of estate photographs?',
                     confirmText: 'Reset Curated',
-                    onConfirm: () => {
+                    onConfirm: async () => {
                         window.TeaFactoryStore.resetHeroSlides();
+                        await window.TeaFactoryStore.waitForHeroSlidesSync();
                         showToast("Slideshow Reset", "Landing screen reset to curated estate series.", "success");
                         renderTabContent('admin');
                         if (typeof initHeroSlider === 'function') {
@@ -12103,8 +12275,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 syncProductPricing();
             });
 
-            addProductForm.addEventListener('submit', (e) => {
+            addProductForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
+                if (prodPhotosOptimizingCount > 0) {
+                    showToast("Please Wait", "Product photos are still finishing optimization...", "info");
+                    return;
+                }
                 const editId = document.getElementById('prod-edit-id').value;
                 const name = document.getElementById('prod-name').value.trim();
                 const category = document.getElementById('prod-category').value;
@@ -12190,12 +12366,36 @@ document.addEventListener('DOMContentLoaded', () => {
                 productPayload.images = imagesList;
                 productPayload.gallery = imagesList;
 
+                const prodSaveBtn = document.getElementById('btn-save-prod');
+                const origBtnLabel = prodSaveBtn ? prodSaveBtn.innerText : (editId ? 'Update Product' : 'Publish Product');
+                if (prodSaveBtn) {
+                    prodSaveBtn.disabled = true;
+                    prodSaveBtn.innerText = 'Saving Product to Cloud...';
+                }
+
                 if (editId) {
                     window.TeaFactoryStore.updateProduct(editId, productPayload);
-                    showToast("Product Updated", `"${name}" specifications, ${imagesList.length} photo(s), and sensory profile have been updated.`, "success");
                 } else {
                     window.TeaFactoryStore.addProduct(productPayload);
-                    showToast("Product Introduced", `"${name}" has been published with ${imagesList.length} photo(s) and sensory radar to the catalog.`, "success");
+                }
+
+                const syncRes = window.TeaFactoryStore.waitForProductsSync
+                    ? await window.TeaFactoryStore.waitForProductsSync()
+                    : { success: true };
+
+                if (!syncRes || !syncRes.success) {
+                    if (prodSaveBtn) {
+                        prodSaveBtn.disabled = false;
+                        prodSaveBtn.innerText = origBtnLabel;
+                    }
+                    showToast("Cloud Save Failed", (syncRes && syncRes.error) || "Product changes saved locally, but cloud database sync failed. Please try again.", "error", 6000);
+                    return;
+                }
+
+                if (editId) {
+                    showToast("Product Saved & Updated", `"${name}" specifications and ${imagesList.length} photo(s) saved permanently to Cloud.`, "success");
+                } else {
+                    showToast("Product Saved & Published", `"${name}" has been saved permanently to Cloud with ${imagesList.length} photo(s).`, "success");
                 }
                 
                 selectedProdImageBase64 = '';
@@ -12578,9 +12778,16 @@ document.addEventListener('DOMContentLoaded', () => {
                     itemName: prodName,
                     message: 'Are you sure you want to delete this product? It will be permanently removed from the active catalog and customer shopping cart.',
                     confirmText: 'Delete Product',
-                    onConfirm: () => {
+                    onConfirm: async () => {
                         window.TeaFactoryStore.deleteProduct(prodId);
-                        showToast("Product Removed", "The product was removed from the active catalog.", "success");
+                        const syncRes = window.TeaFactoryStore.waitForProductsSync
+                            ? await window.TeaFactoryStore.waitForProductsSync()
+                            : { success: true };
+                        if (!syncRes || !syncRes.success) {
+                            showToast("Cloud Sync Warning", (syncRes && syncRes.error) || "Product removed locally, but cloud delete failed.", "error");
+                        } else {
+                            showToast("Product Removed", "The product was permanently removed from the active catalog.", "success");
+                        }
                         renderTabContent('admin');
                     }
                 });
@@ -14149,21 +14356,41 @@ document.addEventListener('DOMContentLoaded', () => {
     function handleProdFilesSelected(fileList) {
         if (!fileList || fileList.length === 0) return;
         const files = Array.from(fileList);
-        files.forEach(file => {
-            if (file.size > 5 * 1024 * 1024) {
-                showToast('File Too Large', `"${file.name}" exceeds 5MB limit and was skipped.`, 'warning');
-                return;
+        const prodSaveBtn = document.getElementById('btn-save-prod');
+        const origLabel = prodSaveBtn ? (prodSaveBtn.dataset.origLabel || prodSaveBtn.innerText) : '';
+        if (prodSaveBtn && !prodSaveBtn.dataset.origLabel) {
+            prodSaveBtn.dataset.origLabel = origLabel;
+        }
+
+        files.forEach(async (file) => {
+            prodPhotosOptimizingCount += 1;
+            if (prodSaveBtn) {
+                prodSaveBtn.disabled = true;
+                prodSaveBtn.innerText = 'Optimizing Photos...';
             }
-            const reader = new FileReader();
-            reader.onload = (e) => {
+            try {
+                const optimizedSrc = await optimizeUploadedImageFile(file, {
+                    maxW: 1200,
+                    maxH: 1200,
+                    targetBytes: 260 * 1024,
+                    hardMaxBytes: 420 * 1024
+                });
                 selectedProdImages.push({
-                    src: e.target.result,
+                    src: optimizedSrc,
                     name: file.name,
                     isCover: selectedProdImages.length === 0
                 });
                 renderProdPhotosGallery();
-            };
-            reader.readAsDataURL(file);
+            } catch (err) {
+                showToast('Image Upload Error', `"${file.name}": ${err.message || 'Could not process image.'}`, 'warning');
+            } finally {
+                prodPhotosOptimizingCount = Math.max(0, prodPhotosOptimizingCount - 1);
+                if (prodPhotosOptimizingCount === 0 && prodSaveBtn) {
+                    prodSaveBtn.disabled = false;
+                    const editId = document.getElementById('prod-edit-id')?.value;
+                    prodSaveBtn.innerText = editId ? 'Update Product' : (prodSaveBtn.dataset.origLabel || 'Publish Product');
+                }
+            }
         });
     }
 
@@ -14192,23 +14419,38 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // 7e-4. Gallery Photo uploader helper
-    function handleGalleryFileSelected(file, zone, preview) {
-        if (file.size > 5 * 1024 * 1024) {
-            showToast('File Too Large', 'Please upload a file under 5MB.', 'error');
-            return;
+    async function handleGalleryFileSelected(file, zone, preview) {
+        const saveGalleryBtn = document.getElementById('btn-save-gallery-img');
+        galleryOptimizing = true;
+        if (saveGalleryBtn) {
+            saveGalleryBtn.disabled = true;
+            saveGalleryBtn.textContent = 'Optimizing Photo...';
         }
-        const reader = new FileReader();
-        reader.onload = (e) => {
-            selectedGalleryImageBase64 = e.target.result;
+        try {
+            const optimizedSrc = await optimizeUploadedImageFile(file, {
+                maxW: 1400,
+                maxH: 900,
+                targetBytes: 280 * 1024,
+                hardMaxBytes: 420 * 1024
+            });
+            selectedGalleryImageBase64 = optimizedSrc;
             preview.style.display = 'block';
             preview.innerHTML = `
                 <div class="slip-preview-inner">
                     <img src="${selectedGalleryImageBase64}" alt="Gallery Photo Preview" style="max-width:100%;max-height:140px;object-fit:contain;border-radius:8px;border:1px solid rgba(212,175,55,0.3);background:rgba(0,0,0,0.4);" onerror="window.handleImageError && window.handleImageError(this, 'gallery')">
-                    <div class="slip-filename">&#x2714; ${file.name}</div>
+                    <div class="slip-filename">&#x2714; ${file.name} (${Math.round(optimizedSrc.length / 1024)} KB)</div>
                 </div>`;
             zone.classList.add('has-file');
-        };
-        reader.readAsDataURL(file);
+        } catch (err) {
+            selectedGalleryImageBase64 = '';
+            showToast('Image Upload Error', err.message || 'Please upload a valid photo under 15MB.', 'error');
+        } finally {
+            galleryOptimizing = false;
+            if (saveGalleryBtn) {
+                saveGalleryBtn.disabled = false;
+                saveGalleryBtn.textContent = 'Publish to Gallery';
+            }
+        }
     }
 
     // 7f. Announcements card click bindings
@@ -15339,10 +15581,6 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                     ? `${liveDonationPctLabel} of Every Sale Donated to ${liveDonationCause}`
                     : slideObj.tagline;
                 const taglineHtml = dynamicTagline ? `<div class="hero-tagline-italic">${dynamicTagline}</div>` : (isHeritage ? `<div class="hero-tagline-italic">Our Family Story</div>` : '');
-                const description = isDonationSlide && liveDonationPct > 0
-                    ? `With every pack of Rock One Wild Tea you enjoy, our family estate donates ${liveDonationPctLabel} of our sales proceeds directly to support ${liveDonationCause} — at no extra cost to you. Together, every handcrafted cup brings warmth and hope.`
-                    : (slideObj.description || "Our story begins with a small family tea garden nestled beside the forests of Sri Lanka’s Uva region. Today, we continue our family tradition, personally caring for our tea and crafting every batch with passion.");
-                const descClass = isHeritage ? 'hero-description hero-desc-left' : 'hero-description';
                 const primaryText = slideObj.ctaPrimaryText || (isHeritage ? 'Book Experience &rarr;' : 'Explore Tea Shop &rarr;');
                 const primaryTarget = slideObj.ctaPrimaryTarget || (isHeritage ? 'tours' : 'catalog');
                 const secondaryText = slideObj.ctaSecondaryText || 'Explore Tea Shop';
@@ -15350,19 +15588,10 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                 const rawImg = slideObj.image || 'images/hero_slide_1.jpg';
                 const imgSrc = rawImg.startsWith('data:')
                     ? rawImg
-                    : encodeURI(rawImg.includes('?v=') ? rawImg : `${rawImg}?v=3.99.4`).replace(/'/g, '%27');
+                    : encodeURI(rawImg.includes('?v=') ? rawImg : `${rawImg}?v=3.99.5`).replace(/'/g, '%27');
                 const pillIcon = isDonationSlide
                     ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>'
                     : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2C6.5 2 2 6.5 2 12c0 3.5 1.8 6.6 4.6 8.4C6.2 19 6 17.5 6 16c0-5 4-9 9-9 1.5 0 3 .2 4.4.6C17.6 3.8 14.5 2 12 2z"/></svg>';
-                const bottomBadgeHtml = isDonationSlide && liveDonationPct > 0
-                    ? `<span class="hero-stars">💛</span>
-                       <span class="hero-rating-num">${liveDonationPctLabel} Donated</span>
-                       <span class="hero-rating-sep">&bull;</span>
-                       <span class="hero-rating-text">${liveDonationCause}</span>`
-                    : `<span class="hero-stars">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
-                       <span class="hero-rating-num">100%</span>
-                       <span class="hero-rating-sep">&bull;</span>
-                       <span class="hero-rating-text">Single-Estate Pure Ceylon</span>`;
 
                 return `
                     <div class="hero-slide${isActive ? ' active' : ''}${heritageClass}" style="background-image: url('${imgSrc}');">
@@ -15374,7 +15603,6 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                             </span>
                             <h1 class="${titleClass}">${title}</h1>
                             ${taglineHtml}
-                            <p class="${descClass}">${description}</p>
                             <div class="hero-cta">
                                 <button type="button" class="btn btn-hero-primary" onclick="window.appSwitchTab ? window.appSwitchTab('${primaryTarget}') : (document.getElementById('nav-${primaryTarget}') && document.getElementById('nav-${primaryTarget}').click());">
                                     ${primaryText}
@@ -15382,9 +15610,6 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                                 <button type="button" class="btn btn-hero-outline" onclick="window.appSwitchTab ? window.appSwitchTab('${secondaryTarget}') : (document.getElementById('nav-${secondaryTarget}') && document.getElementById('nav-${secondaryTarget}').click());">
                                     ${secondaryText}
                                 </button>
-                            </div>
-                            <div class="hero-rating-badge">
-                                ${bottomBadgeHtml}
                             </div>
                         </div>
                     </div>
@@ -15405,7 +15630,6 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                                 <span>${meta.subtitle || 'Authentic Ceylon Tea Experience'}</span>
                             </span>
                             <h1 class="hero-title">${meta.title || 'Artisanal Wild Tea'}</h1>
-                            <p class="hero-description">${meta.description || "Crafted from single-estate Uva montane gardens."}</p>
                             <div class="hero-cta">
                                 <button type="button" class="btn btn-hero-primary" onclick="window.appSwitchTab ? window.appSwitchTab('booking') : (document.getElementById('nav-booking') && document.getElementById('nav-booking').click());">
                                     Book Tea Experience &rarr;
@@ -15413,12 +15637,6 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                                 <button type="button" class="btn btn-hero-outline" onclick="window.appSwitchTab ? window.appSwitchTab('catalog') : (document.getElementById('nav-catalog') && document.getElementById('nav-catalog').click());">
                                     Explore Tea Shop
                                 </button>
-                            </div>
-                            <div class="hero-rating-badge">
-                                <span class="hero-stars">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
-                                <span class="hero-rating-num">100%</span>
-                                <span class="hero-rating-sep">&bull;</span>
-                                <span class="hero-rating-text">Single-Estate Pure Ceylon</span>
                             </div>
                         </div>
                     </div>
@@ -16135,10 +16353,12 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
             }
 
             // 4. Location, Separate Factory & Tea Garden Pins, and Real Town Distances
-            if (/where|location|address|map|direction|ettampitiya|wellawela|gannilawaththa|welimada|bandarawela|badulla|ella|haput|nuwara|colombo|distance|\bkm\b|how\s*to\s*(reach|get|find|go)|drive|road|route|garden\s*location|factory\s*location/i.test(lower)) {
-                addBotMessage("**Rock One Wild Tea — Two Separate Estate Locations:**\n\nPlease note that our **Family Factory** and our **Tea Garden** are at two separate nearby locations in Ettampitiya (our Tea Experience map shows both pins clearly):\n\n• **Pin 01 — Family Factory & Tasting Room**: **Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka**\n• **Pin 02 — Two-Acre Forest-Edge Tea Garden**: Wellawela Foothills, Ettampitiya 90140 (**1,240 Metres Above Sea Level**, Uva Medium-Grown Tea Region)\n\n**Real Distances & Transit Guide:**\n• **Welimada**: **9.3 km** (~20 mins) | **Badulla**: **22 km** (~38 mins)\n• **Bandarawela**: **24 km** (~40 mins) | **Ella**: **29 km** (~45 mins)\n• **Haputale**: **33 km** (~55 mins) | **Nuwara Eliya**: **34 km** (~1 hr)\n• **Colombo**: **205 km** (~4h 30m)\n• **On-site parking** is available for visitors.", [
-                    { label: "View Interactive Map", tab: "tours" },
-                    { label: "Get Directions on WhatsApp", href: "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20please%20share%20Google%20Maps%20directions%20to%20your%20Factory%20and%20Tea%20Garden." }
+            if (/where|location|address|map|direction|ettampitiya|wellawela|gannilawaththa|welimada|bandarawela|badulla|ella|haput|nuwara|colombo|distance|\bkm\b|how\s*to\s*(reach|get|find|go)|drive|road|route|garden\s*location|factory\s*location|estate\s*location/i.test(lower)) {
+                addBotMessage("**Rock One Wild Tea — Two Separate Sites in Ettampitiya:**\n\nPlease note that our **Tea Estate / Forest-Edge Garden** and our **Family Factory** are at two separate nearby locations in Ettampitiya (switch between both pins on our green satellite map):\n\n• **Pin 01 — Family Factory & Tasting Room**: **Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka**\n• **Pin 02 — Rock One Wild Tea Estate (Two-Acre Forest-Edge Garden)**: **GPS `6.931839, 80.958369`** (**1,240m**, Uva Medium-Grown Tea Region)\n\n**Real Distances & Transit Guide:**\n• **Welimada**: **9.3 km** (~20 mins) | **Badulla**: **22 km** (~38 mins)\n• **Bandarawela**: **24 km** (~40 mins) | **Ella**: **29 km** (~45 mins)\n• **Haputale**: **33 km** (~55 mins) | **Nuwara Eliya**: **34 km** (~1 hr)\n• **Colombo**: **205 km** (~4h 30m)\n• **On-site parking** is available for visitors.", [
+                    { label: "View Green Estate Map", tab: "tours" },
+                    { label: "Tea Estate Pin (Maps)", href: "https://maps.app.goo.gl/bPVKkBG4C4BTdd4Q7" },
+                    { label: "Factory Pin (Maps)", href: "https://maps.google.com?ftid=0x3ae4630013bcccbb:0x453d082c477ea3bf" },
+                    { label: "Get Directions on WhatsApp", href: "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20please%20share%20Google%20Maps%20directions%20to%20your%20Factory%20and%20Tea%20Estate." }
                 ]);
                 return;
             }

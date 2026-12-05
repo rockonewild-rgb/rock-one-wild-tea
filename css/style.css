@@ -37,10 +37,10 @@
     --border-gold: 1px solid rgba(184, 134, 11, 0.28);
     --border-gold-bright: 1px solid rgba(184, 134, 11, 0.65);
     --border-glass: 1px solid #e8e4df;
-    --font-heading: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-heading: 'Playfair Display', 'Cormorant Garamond', Georgia, serif;
     --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    --font-serif: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    --font-editorial: 'Cormorant Garamond', Georgia, serif;
+    --font-serif: 'Playfair Display', 'Cormorant Garamond', Georgia, serif;
+    --font-editorial: 'Playfair Display', 'Cormorant Garamond', Georgia, serif;
     --transition-smooth: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
     --shadow-luxury: var(--glass-shadow);
 }
@@ -1535,7 +1535,7 @@ body.staff-authenticated .staff-only-nav.mobile-nav-item {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    font-family: var(--font-heading);
+    font-family: var(--font-sans);
     font-size: 0.78rem;
     font-weight: 700;
     letter-spacing: 0.05em;
@@ -1727,48 +1727,38 @@ body.staff-authenticated .staff-only-nav.mobile-nav-item {
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
 }
 
-/* Hero Typography */
+/* Hero Typography — Editorial Display Serif matching luxury tea heritage style */
 .hero-title {
-    font-size: clamp(1.85rem, 3.8vw, 3.4rem) !important;
-    font-weight: 800 !important;
-    line-height: 1.12 !important;
+    font-size: clamp(2.15rem, 4.3vw, 3.85rem) !important;
+    font-weight: 700 !important;
+    line-height: 1.08 !important;
     color: #ffffff !important;
     text-shadow: 0 4px 22px rgba(0, 0, 0, 0.85);
-    margin: 0 0 clamp(0.45rem, 1.2vh, 0.8rem) 0 !important;
-    letter-spacing: -0.025em !important;
-    font-family: var(--font-heading) !important;
+    margin: 0 0 clamp(0.5rem, 1.3vh, 0.85rem) 0 !important;
+    letter-spacing: -0.02em !important;
+    font-family: var(--font-serif) !important;
+    font-style: normal !important;
 }
 
 .hero-title span {
     display: block;
-    color: #f59e0b;
-    background: linear-gradient(135deg, #fef08a 0%, #f59e0b 50%, #d97706 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    font-style: normal;
-    font-weight: 800;
-    letter-spacing: -0.025em;
-    filter: drop-shadow(0 2px 14px rgba(245, 158, 11, 0.35));
+    color: #ffffff !important;
+    background: none !important;
+    -webkit-background-clip: unset !important;
+    background-clip: unset !important;
+    -webkit-text-fill-color: #ffffff !important;
+    font-family: var(--font-serif) !important;
+    font-style: normal !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.02em !important;
+    text-shadow: 0 3px 18px rgba(0, 0, 0, 0.9), 0 1px 4px rgba(0, 0, 0, 0.98) !important;
+    filter: none !important;
 }
 
-.hero-description {
-    font-size: clamp(0.85rem, 1.08vw, 1.02rem) !important;
-    color: #ffffff !important;
-    line-height: 1.6 !important;
-    max-width: 760px !important;
-    margin: 0 auto clamp(0.75rem, 1.6vh, 1.25rem) auto !important;
-    font-weight: 500 !important;
-    background: rgba(3, 14, 7, 0.65) !important;
-    backdrop-filter: blur(8px) !important;
-    -webkit-backdrop-filter: blur(8px) !important;
-    border: 1px solid rgba(212, 175, 55, 0.32) !important;
-    border-radius: 14px !important;
-    padding: 0.75rem 1.45rem !important;
-    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95), 0 2px 12px rgba(0, 0, 0, 0.98) !important;
-    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45) !important;
-    display: inline-block !important;
-    -webkit-line-clamp: unset !important;
-    overflow: visible !important;
+.hero-description,
+.hero-slide .hero-description,
+.hero-slide-heritage .hero-desc-left {
+    display: none !important;
 }
 
 /* Call to Action Buttons */
@@ -1827,15 +1817,9 @@ body.staff-authenticated .staff-only-nav.mobile-nav-item {
     color: #ffffff !important;
 }
 
-/* Rating Snippet */
+/* Rating Snippet hidden cleanly per minimalist hero layout */
 .hero-rating-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    font-size: clamp(0.78rem, 0.9vw, 0.88rem);
-    color: #f3f4f6;
-    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
-    font-weight: 600;
+    display: none !important;
 }
 .hero-rating-badge .hero-stars {
     color: #facc15;
@@ -1860,23 +1844,25 @@ body.staff-authenticated .staff-only-nav.mobile-nav-item {
 }
 
 .hero-slide-heritage .hero-title-heritage {
-    font-size: clamp(2.1rem, 4.4vw, 3.8rem) !important;
-    font-weight: 800 !important;
+    font-family: var(--font-serif) !important;
+    font-size: clamp(2.25rem, 4.6vw, 4.1rem) !important;
+    font-weight: 700 !important;
     line-height: 1.08 !important;
-    letter-spacing: -0.025em !important;
-    margin: 0 auto 0.35rem auto !important;
+    letter-spacing: -0.02em !important;
+    margin: 0 auto 0.45rem auto !important;
     text-align: center !important;
 }
 
 .hero-slide-heritage .hero-title-heritage .hero-title-top,
 .hero-slide-heritage .hero-title > span:first-child {
     display: block !important;
-    color: #f59e0b !important;
-    background: linear-gradient(135deg, #fef08a 0%, #f59e0b 55%, #d97706 100%) !important;
-    -webkit-background-clip: text !important;
-    background-clip: text !important;
-    -webkit-text-fill-color: transparent !important;
-    filter: drop-shadow(0 2px 14px rgba(245, 158, 11, 0.35));
+    color: #ffffff !important;
+    background: none !important;
+    -webkit-background-clip: unset !important;
+    background-clip: unset !important;
+    -webkit-text-fill-color: #ffffff !important;
+    text-shadow: 0 3px 18px rgba(0, 0, 0, 0.9), 0 1px 4px rgba(0, 0, 0, 0.98) !important;
+    filter: none !important;
     text-align: center !important;
 }
 
@@ -1885,23 +1871,25 @@ body.staff-authenticated .staff-only-nav.mobile-nav-item {
     display: block !important;
     color: #ffffff !important;
     -webkit-text-fill-color: #ffffff !important;
-    text-shadow: 0 4px 24px rgba(0, 0, 0, 0.85);
+    text-shadow: 0 3px 18px rgba(0, 0, 0, 0.9), 0 1px 4px rgba(0, 0, 0, 0.98) !important;
     text-align: center !important;
 }
 
 .hero-tagline-italic,
 .hero-slide-heritage .hero-tagline-italic {
-    font-family: var(--font-serif, "Playfair Display", Georgia, serif);
-    font-style: italic;
-    font-size: clamp(1.05rem, 1.4vw, 1.35rem);
-    color: #fef08a;
-    background: linear-gradient(135deg, #ffffff 0%, #fef08a 60%, #f59e0b 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    margin: 0 auto clamp(0.45rem, 1.2vh, 0.8rem) auto !important;
-    letter-spacing: 0.5px;
-    filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.8));
+    font-family: var(--font-sans) !important;
+    font-style: normal !important;
+    font-weight: 500 !important;
+    font-size: clamp(1.02rem, 1.4vw, 1.28rem) !important;
+    color: #ffffff !important;
+    background: none !important;
+    -webkit-background-clip: unset !important;
+    background-clip: unset !important;
+    -webkit-text-fill-color: #ffffff !important;
+    margin: 0 auto clamp(0.9rem, 1.9vh, 1.35rem) auto !important;
+    letter-spacing: 0.015em !important;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.92), 0 1px 4px rgba(0, 0, 0, 0.98) !important;
+    filter: none !important;
     text-align: center !important;
 }
 
@@ -2194,40 +2182,31 @@ body.staff-authenticated .staff-only-nav.mobile-nav-item {
 }
 
 .hero-title {
-    font-size: clamp(1.6rem, 2.7vw, 2.5rem);
-    line-height: 1.15;
+    font-family: var(--font-serif) !important;
+    font-size: clamp(1.85rem, 3.6vw, 3.2rem);
+    line-height: 1.08;
     margin-bottom: clamp(0.35rem, 1vh, 0.65rem);
-    font-weight: 800;
+    font-weight: 700;
+    font-style: normal;
     text-shadow: 0 4px 20px rgba(0, 0, 0, 0.95);
     color: #ffffff;
-    max-width: 840px;
+    max-width: 880px;
 }
 
 .hero-title span {
-    font-style: italic;
-    color: var(--color-gold);
-    background: linear-gradient(135deg, #ffffff 0%, var(--color-gold-light) 40%, var(--color-gold) 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    filter: drop-shadow(0 2px 12px rgba(0, 0, 0, 0.95));
+    font-family: var(--font-serif) !important;
+    font-style: normal;
+    color: #ffffff !important;
+    background: none !important;
+    -webkit-background-clip: unset !important;
+    background-clip: unset !important;
+    -webkit-text-fill-color: #ffffff !important;
+    text-shadow: 0 3px 18px rgba(0, 0, 0, 0.9), 0 1px 4px rgba(0, 0, 0, 0.98) !important;
+    filter: none !important;
 }
 
 .hero-description {
-    font-size: clamp(0.8rem, 0.95vw, 0.92rem);
-    color: #e2e8f0;
-    line-height: 1.5;
-    max-width: 700px;
-    margin: 0 auto clamp(0.5rem, 1.3vh, 1rem) auto;
-    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
-    padding: 0.3rem 0.85rem;
-    background: rgba(2, 10, 5, 0.4);
-    border-radius: 10px;
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    display: none !important;
 }
 
 .hero-cta {
@@ -11665,6 +11644,60 @@ mark.search-match-highlight {
     background: #030d07;
 }
 
+.estate-leaflet-canvas {
+    width: 100%;
+    height: 100%;
+    min-height: 375px;
+    background: #062111;
+    z-index: 1;
+}
+
+.estate-leaflet-canvas .leaflet-control-attribution {
+    background: rgba(255, 255, 255, 0.85) !important;
+    color: #1f2937 !important;
+    font-size: 10px !important;
+    padding: 1px 6px !important;
+}
+
+.estate-leaflet-pin {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50% 50% 50% 4px;
+    transform: rotate(-45deg);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.38);
+    border: 2.5px solid #ffffff;
+}
+
+.estate-leaflet-pin > span {
+    transform: rotate(45deg);
+    font-size: 15px;
+    line-height: 1;
+}
+
+.estate-leaflet-pin.is-estate {
+    background: linear-gradient(135deg, #16a34a 0%, #14532d 100%);
+}
+
+.estate-leaflet-pin.is-factory {
+    background: linear-gradient(135deg, #d4af37 0%, #855b05 100%);
+}
+
+.estate-map-popup .leaflet-popup-content-wrapper {
+    background: #ffffff;
+    color: #111827;
+    border-radius: 12px;
+    border: 1.5px solid #86efac;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+    padding: 2px;
+}
+
+.estate-map-popup .leaflet-popup-tip {
+    background: #ffffff;
+}
+
 /* ══════════════════════════════════════════════════════════════════════════════
    COMPREHENSIVE MOBILE OPTIMIZATION & FLOATING DOCK STACKING (< 768px / < 480px)
    ══════════════════════════════════════════════════════════════════════════════ */
@@ -16044,16 +16077,18 @@ h1, h2, h3, h4, h5, h6 {
 
 /* Hero slide text stays crisp white with shadow over photography */
 .hero-slide .hero-title,
+.hero-slide .hero-title span,
 .hero-slide .hero-subtitle,
-.hero-slide .hero-description,
+.hero-slide .hero-tagline-italic,
 .hero-slide h1,
 .hero-slide h2 {
     color: #ffffff !important;
-    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7) !important;
+    -webkit-text-fill-color: #ffffff !important;
+    text-shadow: 0 3px 18px rgba(0, 0, 0, 0.9), 0 1px 4px rgba(0, 0, 0, 0.98) !important;
 }
 
 .hero-slide-overlay {
-    background: linear-gradient(180deg, rgba(3, 16, 8, 0.65) 0%, rgba(2, 12, 6, 0.42) 35%, rgba(2, 12, 6, 0.55) 70%, rgba(2, 10, 5, 0.85) 100%) !important;
+    background: linear-gradient(180deg, rgba(2, 12, 6, 0.58) 0%, rgba(2, 12, 6, 0.48) 38%, rgba(2, 12, 6, 0.62) 72%, rgba(2, 10, 5, 0.86) 100%) !important;
 }
 
 /* Section tags & badges — Organic Ceylon Estate Pill standard */
@@ -16061,7 +16096,7 @@ h1, h2, h3, h4, h5, h6 {
     display: inline-flex !important;
     align-items: center !important;
     gap: 0.45rem !important;
-    font-family: var(--font-heading) !important;
+    font-family: var(--font-sans) !important;
     font-size: 0.76rem !important;
     font-weight: 700 !important;
     letter-spacing: 0.06em !important;

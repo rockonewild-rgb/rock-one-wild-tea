@@ -4,6 +4,13 @@ const { db } = require('../db/database');
 const { supabase, isSupabaseAvailable } = require('../db/supabase');
 const { isTursoAvailable, queryTurso, executeTurso } = require('../db/turso');
 
+function setNoCacheHeaders(res) {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+    res.setHeader('Surrogate-Control', 'no-store');
+}
+
 function normalizeProductImage(img) {
     if (!img) return 'images/Product.jpeg';
     if (img.startsWith('images/products/')) return img;
@@ -72,6 +79,7 @@ function formatProductRow(r) {
  * Fetch all products (Turso Cloud Primary)
  */
 router.get('/', async (req, res) => {
+    setNoCacheHeaders(res);
     try {
         const { category, search, reserve } = req.query;
 
@@ -153,6 +161,7 @@ router.get('/', async (req, res) => {
  * Fetch single product by ID
  */
 router.get('/:id', async (req, res) => {
+    setNoCacheHeaders(res);
     try {
         const prodId = req.params.id;
 
@@ -188,6 +197,7 @@ router.get('/:id', async (req, res) => {
  * Create a new product across Turso, Supabase, and SQLite
  */
 router.post('/', async (req, res) => {
+    setNoCacheHeaders(res);
     try {
         const {
             name, category = 'artisan', type = 'Specialty Tea',
@@ -261,18 +271,17 @@ router.post('/', async (req, res) => {
 
         // 1. Insert into Turso Cloud (Primary)
         if (isTursoAvailable()) {
-            try {
-                await executeTurso(`
-                    INSERT OR REPLACE INTO products (id, name, category, type, season, grade, elevation, price_usd, shipping_fee_usd, stock, image, description, flavor_notes, brewing_guide, is_reserve)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                `, [
-                    id, name, category, type, season, finalGrade, elevation,
-                    finalPrice, finalShipping, stockInt, image, finalDesc,
-                    JSON.stringify(finalTastingNotes), JSON.stringify(bg),
-                    is_reserve ? 1 : 0
-                ]);
-            } catch (te) {
-                console.warn('⚠️ [Turso] Product insert error:', te.message);
+            const tursoRes = await executeTurso(`
+                INSERT OR REPLACE INTO products (id, name, category, type, season, grade, elevation, price_usd, shipping_fee_usd, stock, image, description, flavor_notes, brewing_guide, is_reserve)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            `, [
+                id, name, category, type, season, finalGrade, elevation,
+                finalPrice, finalShipping, stockInt, image, finalDesc,
+                JSON.stringify(finalTastingNotes), JSON.stringify(bg),
+                is_reserve ? 1 : 0
+            ]);
+            if (!tursoRes) {
+                return res.status(503).json({ success: false, error: 'Could not save product to Turso cloud database.' });
             }
         }
 
@@ -314,6 +323,7 @@ router.post('/', async (req, res) => {
  * Update product details across all databases
  */
 router.put('/:id', async (req, res) => {
+    setNoCacheHeaders(res);
     try {
         const prodId = req.params.id;
         const {
@@ -325,6 +335,24 @@ router.put('/:id', async (req, res) => {
             shipping_fee_usd, shippingCharge, shippingFee
         } = req.body;
 
+        // Fetch existing row so partial updates never lose images/brewing_guide metadata,
+        // and so updating a default product inserts it into Turso if absent.
+        let existingRow = null;
+        if (isTursoAvailable()) {
+            const rows = await queryTurso('SELECT * FROM products WHERE id = ?', [prodId]);
+            if (Array.isArray(rows) && rows.length > 0) existingRow = rows[0];
+        }
+        if (!existingRow) {
+            try {
+                existingRow = db.prepare('SELECT * FROM products WHERE id = ?').get(prodId) || null;
+            } catch (_) {}
+        }
+        const existingBg = existingRow && existingRow.brewing_guide
+            ? (typeof existingRow.brewing_guide === 'string'
+                ? (() => { try { return JSON.parse(existingRow.brewing_guide); } catch (_) { return {}; } })()
+                : existingRow.brewing_guide)
+            : {};
+
         const updates = {};
         if (name !== undefined) updates.name = name;
         if (category !== undefined) updates.category = category;
@@ -332,7 +360,7 @@ router.put('/:id', async (req, res) => {
         if (season !== undefined) updates.season = season;
         if (grade !== undefined || leafGrade !== undefined) updates.grade = grade || leafGrade;
         if (elevation !== undefined) updates.elevation = elevation;
-        if (price_usd !== undefined || price !== undefined) updates.price_usd = Number(price_usd || price);
+        if (price_usd !== undefined || price !== undefined) updates.price_usd = Number(price_usd !== undefined ? price_usd : price);
         const rawShipReq = shipping_fee_usd !== undefined ? shipping_fee_usd : (shippingCharge !== undefined ? shippingCharge : shippingFee);
         if (rawShipReq !== undefined && rawShipReq !== null && rawShipReq !== '') {
             const parsedShip = Number(rawShipReq);
@@ -343,7 +371,7 @@ router.put('/:id', async (req, res) => {
             updates.stock = stockInt;
         }
         if (image !== undefined) updates.image = image;
-        if (description !== undefined || desc !== undefined) updates.description = description || desc;
+        if (description !== undefined || desc !== undefined) updates.description = description !== undefined ? description : desc;
 
         const finalTNotes = tastingNotes !== undefined ? (Array.isArray(tastingNotes) ? tastingNotes : [tastingNotes]) : (flavor_notes !== undefined ? (Array.isArray(flavor_notes) ? flavor_notes : [flavor_notes]) : undefined);
         if (finalTNotes !== undefined) updates.flavor_notes = finalTNotes;
@@ -353,100 +381,104 @@ router.put('/:id', async (req, res) => {
         const shippingLkrReq = (shippingLkrRaw !== undefined && shippingLkrRaw !== null && shippingLkrRaw !== '' && !isNaN(Number(shippingLkrRaw))) ? Math.max(0, Number(shippingLkrRaw)) : undefined;
         const donationPercentReq = req.body.donationPercent;
         const donationCauseReq = req.body.donationCause;
+        const imagesReq = Array.isArray(req.body.images) && req.body.images.length > 0 ? req.body.images : (Array.isArray(req.body.gallery) && req.body.gallery.length > 0 ? req.body.gallery : undefined);
 
-        if (brewing_guide !== undefined || sensoryRadar !== undefined || flavorProfile !== undefined || finalTNotes !== undefined || steepSeconds !== undefined || weight !== undefined || symbol !== undefined || steepTemp !== undefined || steepTime !== undefined || stock !== undefined || updates.shipping_fee_usd !== undefined || subcategory !== undefined || shippingLkrReq !== undefined || donationPercentReq !== undefined || donationCauseReq !== undefined) {
-            const baseBg = typeof brewing_guide === 'object' && brewing_guide !== null ? brewing_guide : {};
-            updates.brewing_guide = {
-                ...baseBg,
-                ...(sensoryRadar ? { sensoryRadar } : {}),
-                ...(flavorProfile ? { flavorProfile } : {}),
-                ...(finalTNotes ? { tastingNotes: finalTNotes } : {}),
-                ...(steepSeconds ? { steepSeconds: parseInt(steepSeconds, 10) } : {}),
-                ...(weight ? { weight } : {}),
-                ...(symbol !== undefined ? { symbol } : {}),
-                ...(steepTemp ? { temp: steepTemp } : {}),
-                ...(steepTime ? { time: steepTime } : {}),
-                ...(typeof stock === 'string' ? { stock_status: stock } : {}),
-                ...(subcategory ? { subcategory } : {}),
-                ...(updates.shipping_fee_usd !== undefined ? { shippingCharge: updates.shipping_fee_usd, shipping_fee: updates.shipping_fee_usd, shipping_fee_usd: updates.shipping_fee_usd } : {}),
-                ...(shippingLkrReq !== undefined ? { shipping_lkr: Number(shippingLkrReq), shippingCharge_lkr: Number(shippingLkrReq) } : {}),
-                ...(donationPercentReq !== undefined && donationPercentReq !== null ? { donationPercent: Math.max(0, Math.min(100, Number(donationPercentReq) || 0)) } : {}),
-                ...(donationCauseReq !== undefined ? { donationCause: String(donationCauseReq).trim() || 'Cancer Hospital, Sri Lanka' } : {}),
-                ...(Array.isArray(req.body.images) ? { images: req.body.images } : {})
-            };
-        }
+        const reqBg = typeof brewing_guide === 'string'
+            ? (() => { try { return JSON.parse(brewing_guide); } catch (_) { return {}; } })()
+            : (typeof brewing_guide === 'object' && brewing_guide !== null ? brewing_guide : {});
+
+        updates.brewing_guide = {
+            ...existingBg,
+            ...reqBg,
+            ...(sensoryRadar ? { sensoryRadar } : {}),
+            ...(flavorProfile ? { flavorProfile } : {}),
+            ...(finalTNotes ? { tastingNotes: finalTNotes } : {}),
+            ...(steepSeconds ? { steepSeconds: parseInt(steepSeconds, 10) } : {}),
+            ...(weight ? { weight } : {}),
+            ...(symbol !== undefined ? { symbol } : {}),
+            ...(steepTemp ? { temp: steepTemp } : {}),
+            ...(steepTime ? { time: steepTime } : {}),
+            ...(typeof stock === 'string' ? { stock_status: stock } : {}),
+            ...(subcategory ? { subcategory } : {}),
+            ...(updates.shipping_fee_usd !== undefined ? { shippingCharge: updates.shipping_fee_usd, shippingFee: updates.shipping_fee_usd, shipping_fee_usd: updates.shipping_fee_usd } : {}),
+            ...(shippingLkrReq !== undefined ? { shipping_lkr: Number(shippingLkrReq), shippingCharge_lkr: Number(shippingLkrReq) } : {}),
+            ...(donationPercentReq !== undefined && donationPercentReq !== null ? { donationPercent: Math.max(0, Math.min(100, Number(donationPercentReq) || 0)) } : {}),
+            ...(donationCauseReq !== undefined ? { donationCause: String(donationCauseReq).trim() || 'Cancer Hospital, Sri Lanka' } : {}),
+            ...(imagesReq ? { images: imagesReq } : (updates.image && !existingBg.images ? { images: [updates.image] } : {})),
+            ...(req.body.headline !== undefined ? { headline: req.body.headline } : {}),
+            ...(req.body.about !== undefined ? { about: req.body.about } : {}),
+            ...(req.body.origin !== undefined ? { origin: req.body.origin } : {}),
+            ...(req.body.caffeine !== undefined ? { caffeine: req.body.caffeine } : {}),
+            ...(req.body.preparation !== undefined ? { preparation: req.body.preparation } : {}),
+            ...(req.body.benefits !== undefined ? { benefits: req.body.benefits } : {})
+        };
         if (is_reserve !== undefined) updates.is_reserve = Boolean(is_reserve);
 
-        // 1. Update Turso Cloud (Primary)
+        const mergedRecord = {
+            id: prodId,
+            name: updates.name !== undefined ? updates.name : (existingRow?.name || 'Single-Estate Ceylon Tea'),
+            category: updates.category !== undefined ? updates.category : (existingRow?.category || 'Black Tea'),
+            type: updates.type !== undefined ? updates.type : (existingRow?.type || updates.category || existingRow?.category || 'Specialty Tea'),
+            season: updates.season !== undefined ? updates.season : (existingRow?.season || '2026 Flush'),
+            grade: updates.grade !== undefined ? updates.grade : (existingRow?.grade || 'Finest Reserve'),
+            elevation: updates.elevation !== undefined ? updates.elevation : (existingRow?.elevation || '1,240m'),
+            price_usd: updates.price_usd !== undefined ? updates.price_usd : Number(existingRow?.price_usd || 0),
+            shipping_fee_usd: updates.shipping_fee_usd !== undefined ? updates.shipping_fee_usd : Number(existingRow?.shipping_fee_usd || 0),
+            stock: updates.stock !== undefined ? updates.stock : (existingRow?.stock ?? 15),
+            image: updates.image !== undefined ? updates.image : (existingRow?.image || 'images/Product.jpeg'),
+            description: updates.description !== undefined ? updates.description : (existingRow?.description || ''),
+            flavor_notes: updates.flavor_notes !== undefined
+                ? updates.flavor_notes
+                : (typeof existingRow?.flavor_notes === 'string'
+                    ? (() => { try { return JSON.parse(existingRow.flavor_notes); } catch (_) { return []; } })()
+                    : (existingRow?.flavor_notes || [])),
+            brewing_guide: updates.brewing_guide,
+            is_reserve: updates.is_reserve !== undefined ? updates.is_reserve : Boolean(existingRow?.is_reserve)
+        };
+
+        // 1. Upsert into Turso Cloud (Primary)
         if (isTursoAvailable()) {
-            try {
-                await executeTurso(`
-                    UPDATE products
-                    SET name = COALESCE(?, name),
-                        price_usd = COALESCE(?, price_usd),
-                        shipping_fee_usd = COALESCE(?, shipping_fee_usd),
-                        stock = COALESCE(?, stock),
-                        image = COALESCE(?, image),
-                        description = COALESCE(?, description),
-                        flavor_notes = COALESCE(?, flavor_notes),
-                        brewing_guide = COALESCE(?, brewing_guide),
-                        is_reserve = COALESCE(?, is_reserve)
-                    WHERE id = ?
-                `, [
-                    updates.name || null,
-                    updates.price_usd !== undefined ? updates.price_usd : null,
-                    updates.shipping_fee_usd !== undefined ? updates.shipping_fee_usd : null,
-                    updates.stock !== undefined ? updates.stock : null,
-                    updates.image || null,
-                    updates.description || null,
-                    updates.flavor_notes ? JSON.stringify(updates.flavor_notes) : null,
-                    updates.brewing_guide ? JSON.stringify(updates.brewing_guide) : null,
-                    updates.is_reserve !== undefined ? (updates.is_reserve ? 1 : 0) : null,
-                    prodId
-                ]);
-            } catch (te) {
-                console.warn('⚠️ [Turso] Product update error:', te.message);
+            const tursoRes = await executeTurso(`
+                INSERT OR REPLACE INTO products (id, name, category, type, season, grade, elevation, price_usd, shipping_fee_usd, stock, image, description, flavor_notes, brewing_guide, is_reserve)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            `, [
+                mergedRecord.id, mergedRecord.name, mergedRecord.category, mergedRecord.type,
+                mergedRecord.season, mergedRecord.grade, mergedRecord.elevation,
+                mergedRecord.price_usd, mergedRecord.shipping_fee_usd, mergedRecord.stock,
+                mergedRecord.image, mergedRecord.description,
+                JSON.stringify(mergedRecord.flavor_notes), JSON.stringify(mergedRecord.brewing_guide),
+                mergedRecord.is_reserve ? 1 : 0
+            ]);
+            if (!tursoRes) {
+                return res.status(503).json({ success: false, error: 'Could not update product in Turso cloud database.' });
             }
         }
 
         // 2. Update Supabase
         if (isSupabaseAvailable()) {
             try {
-                await supabase.from('products').update(updates).eq('id', prodId);
+                await supabase.from('products').upsert([mergedRecord], { onConflict: 'id' });
             } catch (se) {
                 console.warn('⚠️ [Supabase] Product update error:', se.message);
             }
         }
 
-        // 3. Update SQLite
+        // 3. Upsert into SQLite
         try {
             db.prepare(`
-                UPDATE products
-                SET name = COALESCE(?, name),
-                    price_usd = COALESCE(?, price_usd),
-                    shipping_fee_usd = COALESCE(?, shipping_fee_usd),
-                    stock = COALESCE(?, stock),
-                    image = COALESCE(?, image),
-                    description = COALESCE(?, description),
-                    flavor_notes = COALESCE(?, flavor_notes),
-                    brewing_guide = COALESCE(?, brewing_guide),
-                    is_reserve = COALESCE(?, is_reserve)
-                WHERE id = ?
+                INSERT OR REPLACE INTO products (id, name, category, type, season, grade, elevation, price_usd, shipping_fee_usd, stock, image, description, flavor_notes, brewing_guide, is_reserve)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             `).run(
-                updates.name || null,
-                updates.price_usd !== undefined ? updates.price_usd : null,
-                updates.shipping_fee_usd !== undefined ? updates.shipping_fee_usd : null,
-                updates.stock !== undefined ? updates.stock : null,
-                updates.image || null,
-                updates.description || null,
-                updates.flavor_notes ? JSON.stringify(updates.flavor_notes) : null,
-                updates.brewing_guide ? JSON.stringify(updates.brewing_guide) : null,
-                updates.is_reserve !== undefined ? (updates.is_reserve ? 1 : 0) : null,
-                prodId
+                mergedRecord.id, mergedRecord.name, mergedRecord.category, mergedRecord.type,
+                mergedRecord.season, mergedRecord.grade, mergedRecord.elevation,
+                mergedRecord.price_usd, mergedRecord.shipping_fee_usd, mergedRecord.stock,
+                mergedRecord.image, mergedRecord.description,
+                JSON.stringify(mergedRecord.flavor_notes), JSON.stringify(mergedRecord.brewing_guide),
+                mergedRecord.is_reserve ? 1 : 0
             );
         } catch (e) {}
 
-        res.json({ success: true, message: 'Product updated successfully', id: prodId });
+        res.json({ success: true, message: 'Product updated successfully', id: prodId, data: formatProductRow(mergedRecord) });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
     }
@@ -456,15 +488,15 @@ router.put('/:id', async (req, res) => {
  * DELETE /api/products/:id
  */
 router.delete('/:id', async (req, res) => {
+    setNoCacheHeaders(res);
     try {
         const prodId = req.params.id;
 
         // 1. Delete from Turso Cloud
         if (isTursoAvailable()) {
-            try {
-                await executeTurso('DELETE FROM products WHERE id = ?', [prodId]);
-            } catch (te) {
-                console.warn('⚠️ [Turso] Product delete error:', te.message);
+            const tursoRes = await executeTurso('DELETE FROM products WHERE id = ?', [prodId]);
+            if (!tursoRes) {
+                return res.status(503).json({ success: false, error: 'Could not delete product from Turso cloud database.' });
             }
         }
 

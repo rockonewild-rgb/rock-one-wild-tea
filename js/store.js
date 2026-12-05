@@ -627,9 +627,23 @@ class TeaFactoryStore {
         this.donationConfigKey = 'tea_factory_donation_config_v1';
         this.shippingConfigKey = 'tea_factory_shipping_config_v1';
         this.heroSlidesKey = 'tea_factory_hero_slides_v1';
+        this.galleryKey = 'tea_factory_gallery_v1';
         this._heroSlidesDirty = false;
+        this._heroSlidesPending = 0;
+        this._heroSlidesMutationSeq = 0;
+        this._heroSlidesSyncPromise = Promise.resolve({ success: true });
+        this._galleryDirty = false;
+        this._galleryPending = 0;
+        this._galleryMutationSeq = 0;
+        this._gallerySyncPromise = Promise.resolve({ success: true });
+        this._productsDirty = false;
+        this._productsPending = 0;
+        this._productsMutationSeq = 0;
+        this._productsSyncPromise = Promise.resolve({ success: true });
         this.loadState();
         if (typeof window !== 'undefined') {
+            setTimeout(() => this.syncHeroSlides(), 20);
+            setTimeout(() => this.syncGallery(), 30);
             setTimeout(() => this.syncWithBackend(), 150);
         }
     }
@@ -791,26 +805,29 @@ class TeaFactoryStore {
                         const savedShipLkr = overrideShipCfg && overrideShipCfg.shippingLkr !== undefined
                             ? Number(overrideShipCfg.shippingLkr)
                             : ((prevShipLkrRaw !== undefined && prevShipLkrRaw !== null && !isNaN(Number(prevShipLkrRaw))) ? Number(prevShipLkrRaw) : 500);
+                        const preservedImage = (prevProd.image && String(prevProd.image).trim()) ? prevProd.image : premierProd.image;
+                        const preservedImages = (Array.isArray(prevProd.images) && prevProd.images.length > 0) ? prevProd.images : premierProd.images;
+                        const preservedGallery = (Array.isArray(prevProd.gallery) && prevProd.gallery.length > 0) ? prevProd.gallery : preservedImages;
                         this.state.products[existingIdx] = Object.assign({}, prevProd, premierProd, {
-                            name: premierProd.name,
+                            name: (prevProd.name && String(prevProd.name).trim()) ? prevProd.name : premierProd.name,
                             subtitle: premierProd.subtitle,
                             specs: premierProd.specs,
-                            origin: premierProd.origin,
-                            cultivar: premierProd.cultivar,
-                            teaType: premierProd.teaType,
-                            production: premierProd.production,
-                            packSize: premierProd.packSize,
-                            closingLine: premierProd.closingLine,
-                            image: premierProd.image,
-                            images: premierProd.images,
-                            gallery: premierProd.gallery,
-                            philosophy: premierProd.philosophy,
-                            about: premierProd.about,
-                            desc: premierProd.desc,
-                            description: premierProd.description,
-                            flavorProfile: premierProd.flavorProfile,
-                            tastingNotes: premierProd.tastingNotes,
-                            flavor_notes: premierProd.flavor_notes,
+                            origin: prevProd.origin || premierProd.origin,
+                            cultivar: prevProd.cultivar || premierProd.cultivar,
+                            teaType: prevProd.teaType || premierProd.teaType,
+                            production: prevProd.production || premierProd.production,
+                            packSize: prevProd.packSize || premierProd.packSize,
+                            closingLine: prevProd.closingLine || premierProd.closingLine,
+                            image: preservedImage,
+                            images: preservedImages,
+                            gallery: preservedGallery,
+                            philosophy: prevProd.philosophy || premierProd.philosophy,
+                            about: prevProd.about || premierProd.about,
+                            desc: (prevProd.desc && String(prevProd.desc).trim()) ? prevProd.desc : premierProd.desc,
+                            description: (prevProd.description && String(prevProd.description).trim()) ? prevProd.description : premierProd.description,
+                            flavorProfile: prevProd.flavorProfile || premierProd.flavorProfile,
+                            tastingNotes: (Array.isArray(prevProd.tastingNotes) && prevProd.tastingNotes.length > 0) ? prevProd.tastingNotes : premierProd.tastingNotes,
+                            flavor_notes: (Array.isArray(prevProd.flavor_notes) && prevProd.flavor_notes.length > 0) ? prevProd.flavor_notes : premierProd.flavor_notes,
                             price: prevProd.price !== undefined && Number(prevProd.price) > 0 ? Number(prevProd.price) : 17.0,
                             price_usd: prevProd.price !== undefined && Number(prevProd.price) > 0 ? Number(prevProd.price) : 17.0,
                             shipping_fee_usd: savedShipUsd,
@@ -818,8 +835,8 @@ class TeaFactoryStore {
                             shippingFee: savedShipUsd,
                             shipping_lkr: savedShipLkr,
                             shippingCharge_lkr: savedShipLkr,
-                            weight: '50g',
-                            netWeight: '50g Pack',
+                            weight: prevProd.weight || '50g',
+                            netWeight: prevProd.netWeight || '50g Pack',
                             donationPercent: isNaN(savedDonationPct) ? 5 : savedDonationPct,
                             donationCause: savedDonationCause
                         });
@@ -1251,120 +1268,6 @@ class TeaFactoryStore {
         ];
     }
 
-    addProduct(productData) {
-        const newProduct = {
-            id: "p_" + Date.now(),
-            name: productData.name,
-            category: productData.category,
-            price: parseFloat(productData.price) || 0.00,
-            price_usd: parseFloat(productData.price) || 0.00,
-            price_lkr: parseFloat(productData.price_lkr) || Math.round((parseFloat(productData.price) || 0) * 305),
-            shippingCharge: productData.shippingCharge !== undefined ? parseFloat(productData.shippingCharge) : (productData.shippingFee !== undefined ? parseFloat(productData.shippingFee) : 19.00),
-            shippingFee: productData.shippingCharge !== undefined ? parseFloat(productData.shippingCharge) : (productData.shippingFee !== undefined ? parseFloat(productData.shippingFee) : 19.00),
-            shipping_fee_usd: productData.shipping_fee_usd !== undefined ? parseFloat(productData.shipping_fee_usd) : 19.00,
-            shippingCharge_lkr: productData.shippingCharge_lkr !== undefined ? parseFloat(productData.shippingCharge_lkr) : (productData.shipping_lkr !== undefined ? parseFloat(productData.shipping_lkr) : 500),
-            shipping_lkr: productData.shipping_lkr !== undefined ? parseFloat(productData.shipping_lkr) : 500,
-            donationPercent: productData.donationPercent !== undefined && productData.donationPercent !== null ? Math.max(0, Math.min(100, parseFloat(productData.donationPercent) || 0)) : 5,
-            donationCause: (productData.donationCause || '').trim() || 'Cancer Hospital, Sri Lanka',
-            weight: productData.weight || "100g",
-            image: productData.image || "images/Product.jpeg",
-            images: Array.isArray(productData.images) && productData.images.length > 0 ? productData.images : [productData.image || "images/Product.jpeg"],
-            gallery: Array.isArray(productData.images) && productData.images.length > 0 ? productData.images : [productData.image || "images/Product.jpeg"],
-            desc: productData.desc || "",
-            stock: productData.stock || "In Stock",
-            symbol: productData.symbol || "",
-            leafGrade: productData.leafGrade || "Premium Grade",
-            elevation: productData.elevation || "1,200m Highlands",
-            harvestSeason: productData.harvestSeason || "Single-Estate Seasonal",
-            flavorProfile: productData.flavorProfile || "Artisanal Blend",
-            tastingNotes: productData.tastingNotes || ["Floral", "Honey", "Smooth Finish"],
-            steepTemp: productData.steepTemp || "90°C (194°F)",
-            steepTime: productData.steepTime || "3 Minutes",
-            steepSeconds: parseInt(productData.steepSeconds, 10) || 180,
-            leafRatio: productData.leafRatio || "2.5g / 180ml",
-            infusions: productData.infusions || [
-                { round: 1, seconds: 180, label: "1st Infusion" },
-                { round: 2, seconds: 240, label: "2nd Infusion" },
-                { round: 3, seconds: 300, label: "3rd Infusion" }
-            ],
-            sensoryRadar: productData.sensoryRadar || {
-                floral: 75,
-                malty: 70,
-                sweetness: 75,
-                astringency: 40,
-                body: 75,
-                aroma: 85
-            }
-        };
-        if (!this.state.products) this.state.products = [];
-        this.state.products.push(newProduct);
-        this.saveState();
-        return newProduct;
-    }
-
-    updateProduct(productId, updatedData) {
-        if (!this.state.products) return null;
-        const prodIndex = this.state.products.findIndex(p => p.id === productId);
-        if (prodIndex === -1) return null;
-
-        const current = this.state.products[prodIndex];
-        const rawShipUsd = updatedData.shippingCharge !== undefined ? updatedData.shippingCharge : (updatedData.shippingFee !== undefined ? updatedData.shippingFee : updatedData.shipping_fee_usd);
-        const curShipUsd = current.shippingCharge !== undefined ? current.shippingCharge : (current.shippingFee !== undefined ? current.shippingFee : (current.shipping_fee_usd !== undefined ? current.shipping_fee_usd : 19.00));
-        const finalShipUsd = (rawShipUsd !== undefined && rawShipUsd !== null && !isNaN(parseFloat(rawShipUsd))) ? Math.max(0, parseFloat(rawShipUsd)) : curShipUsd;
-
-        const rawShipLkr = updatedData.shipping_lkr !== undefined ? updatedData.shipping_lkr : updatedData.shippingCharge_lkr;
-        const curShipLkr = current.shipping_lkr !== undefined ? current.shipping_lkr : (current.shippingCharge_lkr !== undefined ? current.shippingCharge_lkr : 500);
-        const finalShipLkr = (rawShipLkr !== undefined && rawShipLkr !== null && !isNaN(parseFloat(rawShipLkr))) ? Math.max(0, Math.round(parseFloat(rawShipLkr))) : curShipLkr;
-
-        this.state.products[prodIndex] = {
-            ...current,
-            name: updatedData.name !== undefined ? updatedData.name : current.name,
-            category: updatedData.category !== undefined ? updatedData.category : current.category,
-            price: updatedData.price !== undefined ? parseFloat(updatedData.price) : current.price,
-            price_usd: updatedData.price !== undefined ? parseFloat(updatedData.price) : (current.price_usd || current.price),
-            price_lkr: updatedData.price_lkr !== undefined ? parseFloat(updatedData.price_lkr) : (current.price_lkr || Math.round((current.price || 0) * 305)),
-            shippingCharge: finalShipUsd,
-            shippingFee: finalShipUsd,
-            shipping_fee_usd: finalShipUsd,
-            shippingCharge_lkr: finalShipLkr,
-            shipping_lkr: finalShipLkr,
-            donationPercent: updatedData.donationPercent !== undefined && updatedData.donationPercent !== null ? Math.max(0, Math.min(100, parseFloat(updatedData.donationPercent) || 0)) : (current.donationPercent !== undefined ? current.donationPercent : 5),
-            donationCause: updatedData.donationCause !== undefined ? ((updatedData.donationCause || '').trim() || 'Cancer Hospital, Sri Lanka') : (current.donationCause || 'Cancer Hospital, Sri Lanka'),
-            weight: updatedData.weight !== undefined ? updatedData.weight : current.weight,
-            image: updatedData.image !== undefined ? updatedData.image : current.image,
-            images: updatedData.images !== undefined ? updatedData.images : (current.images || [current.image || "images/Product.jpeg"]),
-            gallery: updatedData.images !== undefined ? updatedData.images : (current.gallery || current.images || [current.image || "images/Product.jpeg"]),
-            desc: updatedData.desc !== undefined ? updatedData.desc : current.desc,
-            stock: updatedData.stock !== undefined ? updatedData.stock : current.stock,
-            symbol: updatedData.symbol !== undefined ? updatedData.symbol : current.symbol,
-            leafGrade: updatedData.leafGrade !== undefined ? updatedData.leafGrade : current.leafGrade,
-            elevation: updatedData.elevation !== undefined ? updatedData.elevation : current.elevation,
-            harvestSeason: updatedData.harvestSeason !== undefined ? updatedData.harvestSeason : current.harvestSeason,
-            flavorProfile: updatedData.flavorProfile !== undefined ? updatedData.flavorProfile : current.flavorProfile,
-            tastingNotes: updatedData.tastingNotes !== undefined ? updatedData.tastingNotes : current.tastingNotes,
-            steepTemp: updatedData.steepTemp !== undefined ? updatedData.steepTemp : current.steepTemp,
-            steepTime: updatedData.steepTime !== undefined ? updatedData.steepTime : current.steepTime,
-            steepSeconds: updatedData.steepSeconds !== undefined ? updatedData.steepSeconds : current.steepSeconds,
-            leafRatio: updatedData.leafRatio !== undefined ? updatedData.leafRatio : current.leafRatio,
-            infusions: updatedData.infusions !== undefined ? updatedData.infusions : current.infusions,
-            sensoryRadar: updatedData.sensoryRadar !== undefined ? updatedData.sensoryRadar : current.sensoryRadar
-        };
-
-        this.saveShippingConfig(productId, finalShipUsd, finalShipLkr);
-        this.saveState();
-        this.getCart();
-        if (typeof TeaFactoryAPI !== 'undefined' && typeof TeaFactoryAPI.updateProduct === 'function') {
-            TeaFactoryAPI.updateProduct(productId, this.state.products[prodIndex]).catch(() => {});
-        }
-        return this.state.products[prodIndex];
-    }
-
-    deleteProduct(productId) {
-        if (!this.state.products) return;
-        this.state.products = this.state.products.filter(p => p.id !== productId);
-        this.saveState();
-    }
-
     initializeDefaultState() {
         this.state = {
             currentSeason: {
@@ -1401,6 +1304,17 @@ class TeaFactoryStore {
             localStorage.setItem(this.storageKey, JSON.stringify(this.state));
             return true;
         } catch (err) {
+            // If storage quota is tight (e.g. uploaded base64 hero slides / gallery), store main state without heavy duplicate media;
+            // getHeroSlides() and getGalleryImages() recover from dedicated caches and Turso Cloud.
+            try {
+                if (this.state) {
+                    const compactState = { ...this.state };
+                    delete compactState.heroSlides;
+                    delete compactState.gallery;
+                    localStorage.setItem(this.storageKey, JSON.stringify(compactState));
+                    return true;
+                }
+            } catch (_) {}
             console.error('[Store] Failed to save state to localStorage (quota or storage error):', err);
             return false;
         }
@@ -1780,21 +1694,42 @@ class TeaFactoryStore {
     getTourSlots() { return this.state.tourSlots || []; }
     getAnnouncements() { return this.state.announcements || []; }
     getGalleryImages() {
+        if ((!this.state.gallery || !Array.isArray(this.state.gallery) || this.state.gallery.length === 0) && typeof localStorage !== 'undefined') {
+            try {
+                const cachedGalleryRaw = localStorage.getItem(this.galleryKey);
+                if (cachedGalleryRaw) {
+                    const parsedGallery = JSON.parse(cachedGalleryRaw);
+                    if (Array.isArray(parsedGallery) && parsedGallery.length > 0) {
+                        this.state.gallery = parsedGallery;
+                    }
+                }
+            } catch (_) {}
+        }
+
         if (!this.state.gallery || !Array.isArray(this.state.gallery) || this.state.gallery.length === 0) {
             this.state.gallery = [...DEFAULT_GALLERY_IMAGES];
-            this.saveState();
+            this._saveGalleryCacheOnly();
         } else {
-            // Filter out any obsolete or removed images (like tea_garden_hand_plucking, landmark_*, luxury_*)
-            const validPhotos = this.state.gallery.filter(g => 
+            const validPhotos = this.state.gallery.filter(g =>
                 g && g.src && !g.src.includes('tea_garden_hand_plucking') && !g.src.includes('landmark_') && !g.src.includes('luxury_')
             );
-            const customPhotos = validPhotos.filter(g => 
-                g && g.id && !DEFAULT_GALLERY_IMAGES.some(d => d.id === g.id || d.src === g.src)
-            );
-            this.state.gallery = [...DEFAULT_GALLERY_IMAGES, ...customPhotos];
-            this.saveState();
+            if (validPhotos.length !== this.state.gallery.length) {
+                this.state.gallery = validPhotos;
+                this._saveGalleryCacheOnly();
+            }
         }
         return this.state.gallery;
+    }
+
+    _saveGalleryCacheOnly() {
+        try {
+            if (typeof localStorage !== 'undefined' && this.galleryKey) {
+                localStorage.setItem(this.galleryKey, JSON.stringify(this.state.gallery || []));
+            }
+        } catch (e) {
+            console.warn('[Store] Gallery dedicated cache notice:', e.message);
+        }
+        this.saveState();
     }
 
     // ── Hero Slideshow Desk Store Methods ──
@@ -1898,7 +1833,44 @@ class TeaFactoryStore {
         return this.state.heroSlides;
     }
 
-    _persistHeroSlides(syncRemote = true) {
+    waitForHeroSlidesSync() {
+        return this._heroSlidesSyncPromise || Promise.resolve({ success: true });
+    }
+
+    async syncHeroSlides(forceRefresh = false) {
+        if (typeof TeaFactoryAPI === 'undefined' || typeof TeaFactoryAPI.fetchHeroSlides !== 'function') {
+            return null;
+        }
+        const seqAtStart = this._heroSlidesMutationSeq;
+        try {
+            const heroData = await TeaFactoryAPI.fetchHeroSlides();
+            if (!this._heroSlidesDirty && this._heroSlidesPending === 0 && (forceRefresh || seqAtStart === this._heroSlidesMutationSeq) && Array.isArray(heroData)) {
+                if (heroData.length > 0) {
+                    const prevJson = JSON.stringify(this.state.heroSlides || []);
+                    const nextJson = JSON.stringify(heroData);
+                    this.state.heroSlides = heroData;
+                    try {
+                        if (typeof localStorage !== 'undefined' && this.heroSlidesKey) {
+                            localStorage.setItem(this.heroSlidesKey, nextJson);
+                        }
+                    } catch (_) {}
+                    this.saveState();
+                    if (prevJson !== nextJson && typeof window !== 'undefined' && typeof window.initHeroSlider === 'function') {
+                        window.initHeroSlider();
+                    }
+                    return heroData;
+                } else {
+                    const currentSlides = this.getHeroSlides();
+                    if (Array.isArray(currentSlides) && currentSlides.length > 0) {
+                        TeaFactoryAPI.saveHeroSlides(currentSlides).catch(() => {});
+                    }
+                }
+            }
+        } catch (he) {}
+        return null;
+    }
+
+    _persistHeroSlides(syncRemote = true, remoteOp = null) {
         try {
             if (typeof localStorage !== 'undefined' && this.heroSlidesKey) {
                 localStorage.setItem(this.heroSlidesKey, JSON.stringify(this.state.heroSlides || []));
@@ -1909,22 +1881,48 @@ class TeaFactoryStore {
         this.saveState();
 
         if (syncRemote && typeof TeaFactoryAPI !== 'undefined' && typeof TeaFactoryAPI.saveHeroSlides === 'function') {
+            this._heroSlidesMutationSeq += 1;
+            const mySeq = this._heroSlidesMutationSeq;
+            this._heroSlidesPending += 1;
             this._heroSlidesDirty = true;
-            TeaFactoryAPI.saveHeroSlides(this.state.heroSlides || []).then((res) => {
-                this._heroSlidesDirty = false;
-                if (res && res.success && Array.isArray(res.data)) {
-                    this.state.heroSlides = res.data;
-                    try {
-                        if (typeof localStorage !== 'undefined' && this.heroSlidesKey) {
-                            localStorage.setItem(this.heroSlidesKey, JSON.stringify(this.state.heroSlides));
-                        }
-                    } catch (_) {}
+
+            const runRemote = () => {
+                if (typeof remoteOp === 'function') {
+                    return remoteOp();
                 }
-            }).catch((err) => {
-                this._heroSlidesDirty = false;
-                console.warn('⚠️ [Store] Hero slides cloud sync error:', err?.message || err);
-            });
+                return TeaFactoryAPI.saveHeroSlides(this.state.heroSlides || []);
+            };
+
+            const syncPromise = Promise.resolve()
+                .then(runRemote)
+                .then((res) => {
+                    this._heroSlidesPending = Math.max(0, this._heroSlidesPending - 1);
+                    this._heroSlidesDirty = this._heroSlidesPending > 0;
+                    if (res && res.success) {
+                        if (Array.isArray(res.data) && mySeq === this._heroSlidesMutationSeq) {
+                            this.state.heroSlides = res.data;
+                            try {
+                                if (typeof localStorage !== 'undefined' && this.heroSlidesKey) {
+                                    localStorage.setItem(this.heroSlidesKey, JSON.stringify(this.state.heroSlides));
+                                }
+                            } catch (_) {}
+                            this.saveState();
+                        }
+                        return res;
+                    }
+                    return { success: false, error: (res && res.error) || 'Could not save hero slides to server.' };
+                })
+                .catch((err) => {
+                    this._heroSlidesPending = Math.max(0, this._heroSlidesPending - 1);
+                    this._heroSlidesDirty = this._heroSlidesPending > 0;
+                    console.warn('⚠️ [Store] Hero slides cloud sync error:', err?.message || err);
+                    return { success: false, error: err?.message || 'Network error while saving hero slides.' };
+                });
+
+            this._heroSlidesSyncPromise = syncPromise;
+            return syncPromise;
         }
+        return Promise.resolve({ success: true });
     }
 
     addHeroSlide(slideData) {
@@ -1933,6 +1931,7 @@ class TeaFactoryStore {
 
         const newSlide = {
             id: `slide_${Date.now()}`,
+            sort_order: this.state.heroSlides.length,
             image: mappedImg,
             subtitle: slideData.subtitle || "Rock One Wild Tea (Pvt) Limited",
             title: slideData.title || "From Our Wild Forest Garden <span>to Your Cup.</span>",
@@ -1940,7 +1939,12 @@ class TeaFactoryStore {
             enabled: slideData.enabled !== false
         };
         this.state.heroSlides.push(newSlide);
-        this._persistHeroSlides(true);
+        this._persistHeroSlides(true, () => {
+            if (typeof TeaFactoryAPI.createHeroSlide === 'function') {
+                return TeaFactoryAPI.createHeroSlide(newSlide);
+            }
+            return TeaFactoryAPI.saveHeroSlides(this.state.heroSlides || []);
+        });
         return newSlide;
     }
 
@@ -1952,9 +1956,15 @@ class TeaFactoryStore {
             if (mappedPatch.image) {
                 mappedPatch.image = this._resolveHeroSlideImage(mappedPatch.image);
             }
-            this.state.heroSlides[idx] = { ...this.state.heroSlides[idx], ...mappedPatch };
-            this._persistHeroSlides(true);
-            return this.state.heroSlides[idx];
+            this.state.heroSlides[idx] = { ...this.state.heroSlides[idx], sort_order: idx, ...mappedPatch };
+            const targetSlide = this.state.heroSlides[idx];
+            this._persistHeroSlides(true, () => {
+                if (typeof TeaFactoryAPI.updateHeroSlideRemote === 'function') {
+                    return TeaFactoryAPI.updateHeroSlideRemote(id, targetSlide);
+                }
+                return TeaFactoryAPI.saveHeroSlides(this.state.heroSlides || []);
+            });
+            return targetSlide;
         }
         return null;
     }
@@ -1964,7 +1974,12 @@ class TeaFactoryStore {
         const initialLen = this.state.heroSlides.length;
         this.state.heroSlides = this.state.heroSlides.filter(s => s.id !== id);
         if (this.state.heroSlides.length !== initialLen) {
-            this._persistHeroSlides(true);
+            this._persistHeroSlides(true, () => {
+                if (typeof TeaFactoryAPI.deleteHeroSlideRemote === 'function') {
+                    return TeaFactoryAPI.deleteHeroSlideRemote(id);
+                }
+                return TeaFactoryAPI.saveHeroSlides(this.state.heroSlides || []);
+            });
             return true;
         }
         return false;
@@ -1972,10 +1987,17 @@ class TeaFactoryStore {
 
     toggleHeroSlide(id) {
         if (!this.state.heroSlides) return null;
-        const slide = this.state.heroSlides.find(s => s.id === id);
-        if (slide) {
+        const idx = this.state.heroSlides.findIndex(s => s.id === id);
+        if (idx !== -1) {
+            const slide = this.state.heroSlides[idx];
             slide.enabled = !slide.enabled;
-            this._persistHeroSlides(true);
+            slide.sort_order = idx;
+            this._persistHeroSlides(true, () => {
+                if (typeof TeaFactoryAPI.updateHeroSlideRemote === 'function') {
+                    return TeaFactoryAPI.updateHeroSlideRemote(id, slide);
+                }
+                return TeaFactoryAPI.saveHeroSlides(this.state.heroSlides || []);
+            });
             return slide;
         }
         return null;
@@ -2242,7 +2264,66 @@ class TeaFactoryStore {
         return { success: false, message: 'Transaction record not found.' };
     }
 
-    // Gallery Management (Add, Delete)
+    // Gallery Management (Add, Delete + Turso Cloud Sync)
+    waitForGallerySync() {
+        return this._gallerySyncPromise || Promise.resolve({ success: true });
+    }
+
+    async syncGallery() {
+        if (typeof TeaFactoryAPI === 'undefined' || typeof TeaFactoryAPI.fetchGallery !== 'function') {
+            return null;
+        }
+        const seqAtStart = this._galleryMutationSeq;
+        try {
+            const galleryData = await TeaFactoryAPI.fetchGallery();
+            if (!this._galleryDirty && this._galleryPending === 0 && seqAtStart === this._galleryMutationSeq && Array.isArray(galleryData)) {
+                const prevJson = JSON.stringify(this.state.gallery || []);
+                const nextJson = JSON.stringify(galleryData);
+                this.state.gallery = galleryData;
+                this._saveGalleryCacheOnly();
+                if (prevJson !== nextJson && typeof window !== 'undefined') {
+                    window.dispatchEvent(new CustomEvent('tea_gallery_synced', { detail: this.state.gallery }));
+                }
+                return galleryData;
+            }
+        } catch (ge) {}
+        return null;
+    }
+
+    _persistGalleryRemote(remoteOp) {
+        this._saveGalleryCacheOnly();
+        if (typeof TeaFactoryAPI === 'undefined' || typeof remoteOp !== 'function') {
+            return Promise.resolve({ success: true });
+        }
+        this._galleryMutationSeq += 1;
+        const mySeq = this._galleryMutationSeq;
+        this._galleryPending += 1;
+        this._galleryDirty = true;
+
+        const syncPromise = Promise.resolve()
+            .then(remoteOp)
+            .then((res) => {
+                this._galleryPending = Math.max(0, this._galleryPending - 1);
+                this._galleryDirty = this._galleryPending > 0;
+                if (res && res.success) {
+                    if (Array.isArray(res.data) && mySeq === this._galleryMutationSeq) {
+                        this.state.gallery = res.data;
+                        this._saveGalleryCacheOnly();
+                    }
+                    return res;
+                }
+                return { success: false, error: (res && res.error) || 'Could not save gallery photo to cloud database.' };
+            })
+            .catch((err) => {
+                this._galleryPending = Math.max(0, this._galleryPending - 1);
+                this._galleryDirty = this._galleryPending > 0;
+                return { success: false, error: err?.message || 'Network error while syncing gallery.' };
+            });
+
+        this._gallerySyncPromise = syncPromise;
+        return syncPromise;
+    }
+
     addGalleryImage(imageData) {
         if (!this.state.gallery) this.state.gallery = [...DEFAULT_GALLERY_IMAGES];
         const newImg = {
@@ -2252,14 +2333,24 @@ class TeaFactoryStore {
             tag: imageData.tag || 'Estate & Harvest'
         };
         this.state.gallery.unshift(newImg);
-        this.saveState();
+        this._persistGalleryRemote(() => {
+            if (typeof TeaFactoryAPI !== 'undefined' && typeof TeaFactoryAPI.createGalleryImage === 'function') {
+                return TeaFactoryAPI.createGalleryImage(newImg);
+            }
+            return Promise.resolve({ success: true });
+        });
         return newImg;
     }
 
     deleteGalleryImage(imageId) {
         if (!this.state.gallery) return false;
         this.state.gallery = this.state.gallery.filter(g => g.id !== imageId);
-        this.saveState();
+        this._persistGalleryRemote(() => {
+            if (typeof TeaFactoryAPI !== 'undefined' && typeof TeaFactoryAPI.deleteGalleryImageRemote === 'function') {
+                return TeaFactoryAPI.deleteGalleryImageRemote(imageId);
+            }
+            return Promise.resolve({ success: true });
+        });
         return true;
     }
 
@@ -2772,10 +2863,46 @@ class TeaFactoryStore {
     }
 
     // ── Product Management Methods ──
+    waitForProductsSync() {
+        return this._productsSyncPromise || Promise.resolve({ success: true });
+    }
+
+    _trackProductWrite(remoteOp) {
+        if (typeof remoteOp !== 'function') {
+            return Promise.resolve({ success: true });
+        }
+        this._productsMutationSeq += 1;
+        this._productsPending += 1;
+        this._productsDirty = true;
+
+        const syncPromise = Promise.resolve()
+            .then(remoteOp)
+            .then((res) => {
+                this._productsPending = Math.max(0, this._productsPending - 1);
+                this._productsDirty = this._productsPending > 0;
+                if (res && res.success) {
+                    return res;
+                }
+                return { success: false, error: (res && res.error) || 'Could not save product to cloud database.' };
+            })
+            .catch((err) => {
+                this._productsPending = Math.max(0, this._productsPending - 1);
+                this._productsDirty = this._productsPending > 0;
+                return { success: false, error: err?.message || 'Network error while saving product.' };
+            });
+
+        this._productsSyncPromise = syncPromise;
+        return syncPromise;
+    }
+
     addProduct(productData) {
         if (!this.state.products) this.state.products = [];
         const id = productData.id || ('prod-' + Date.now().toString(36));
         const priceVal = Number(productData.price || productData.price_usd || 0);
+        const rawShipUsd = productData.shippingCharge !== undefined ? productData.shippingCharge : (productData.shippingFee !== undefined ? productData.shippingFee : productData.shipping_fee_usd);
+        const shipUsd = (rawShipUsd !== undefined && rawShipUsd !== null && !isNaN(Number(rawShipUsd))) ? Math.max(0, Number(rawShipUsd)) : 0;
+        const rawShipLkr = productData.shipping_lkr !== undefined ? productData.shipping_lkr : productData.shippingCharge_lkr;
+        const shipLkr = (rawShipLkr !== undefined && rawShipLkr !== null && !isNaN(Number(rawShipLkr))) ? Math.max(0, Math.round(Number(rawShipLkr))) : 500;
         const sensoryRadar = productData.sensoryRadar || { floral: 80, malty: 75, sweetness: 80, astringency: 40, body: 80, aroma: 90 };
         const tastingNotes = Array.isArray(productData.tastingNotes) ? productData.tastingNotes : (Array.isArray(productData.flavor_notes) ? productData.flavor_notes : ['Single Estate', 'Artisanal Harvest']);
         const flavorProfile = productData.flavorProfile || (tastingNotes.length > 0 ? tastingNotes.join(', ') : 'Single-Estate Reserve');
@@ -2785,11 +2912,13 @@ class TeaFactoryStore {
             ? Math.max(0, Math.min(100, Number(productData.donationPercent) || 0))
             : 5;
         const donationCause = (productData.donationCause || '').trim() || 'Cancer Hospital, Sri Lanka';
+        const prodImages = Array.isArray(productData.images) && productData.images.length > 0 ? productData.images : [productData.image || 'images/Product.jpeg'];
 
         const newProduct = {
             id,
             name: productData.name || 'Artisanal Tea Item',
             category: productData.category || 'artisan',
+            subcategory: productData.subcategory || productData.sub_category || 'Hot Tea (Gongfu style)',
             type: productData.type || 'Specialty Tea',
             season: productData.season || '2026 Flush',
             grade: productData.leafGrade || productData.grade || 'OP1',
@@ -2797,17 +2926,24 @@ class TeaFactoryStore {
             harvestSeason: productData.harvestSeason || 'Single-Estate Seasonal',
             price: priceVal,
             price_usd: priceVal,
+            price_lkr: productData.price_lkr !== undefined ? Number(productData.price_lkr) : Math.round(priceVal * 305),
+            shippingCharge: shipUsd,
+            shippingFee: shipUsd,
+            shipping_fee_usd: shipUsd,
+            shipping_lkr: shipLkr,
+            shippingCharge_lkr: shipLkr,
             donationPercent: donationPercent,
             donationCause: donationCause,
             weight: productData.weight || '100g Vintage Tin',
             stock: productData.stock !== undefined ? productData.stock : 'In Stock',
             stock_quantity: typeof productData.stock === 'number' ? productData.stock : 10,
-            image: productData.image || 'images/Product.jpeg',
-            images: Array.isArray(productData.images) && productData.images.length > 0 ? productData.images : [productData.image || 'images/Product.jpeg'],
-            gallery: Array.isArray(productData.images) && productData.images.length > 0 ? productData.images : [productData.image || 'images/Product.jpeg'],
+            image: productData.image || prodImages[0] || 'images/Product.jpeg',
+            images: prodImages,
+            gallery: prodImages,
             desc: productData.desc || productData.description || '',
             description: productData.desc || productData.description || '',
             leafGrade: productData.leafGrade || productData.grade || 'Premium Grade',
+            symbol: productData.symbol || '',
             steepTemp: productData.steepTemp || '85°C (185°F)',
             steepTime: productData.steepTime || '3-4 Minutes',
             steepSeconds: steepSeconds,
@@ -2820,7 +2956,8 @@ class TeaFactoryStore {
                 { round: 2, seconds: steepSeconds + 30, label: "2nd Infusion (Body & Richness)" },
                 { round: 3, seconds: steepSeconds + 90, label: "3rd Infusion (Sweet Mineral Finish)" }
             ],
-            brewing_guide: productData.brewing_guide || {
+            brewing_guide: {
+                ...(typeof productData.brewing_guide === 'object' && productData.brewing_guide !== null ? productData.brewing_guide : {}),
                 temp: productData.steepTemp || '85°C',
                 time: productData.steepTime || '3-4 mins',
                 steepSeconds: steepSeconds,
@@ -2828,7 +2965,11 @@ class TeaFactoryStore {
                 flavorProfile: flavorProfile,
                 tastingNotes: tastingNotes,
                 donationPercent: donationPercent,
-                donationCause: donationCause
+                donationCause: donationCause,
+                shippingCharge: shipUsd,
+                shipping_fee_usd: shipUsd,
+                shipping_lkr: shipLkr,
+                images: prodImages
             },
             headline: productData.headline || 'Smooth & Naturally Sweet • Delicate Floral Notes • Gentle Honey-Like Aroma • Distinctive Citrus Finish.',
             about: productData.about || productData.desc || productData.description || '',
@@ -2841,11 +2982,15 @@ class TeaFactoryStore {
 
         this.state.products.unshift(newProduct);
         this.saveDonationConfig(id, donationPercent, donationCause);
+        this.saveShippingConfig(id, shipUsd, shipLkr);
         this.saveState();
 
-        if (typeof TeaFactoryAPI !== 'undefined' && typeof TeaFactoryAPI.createProduct === 'function') {
-            TeaFactoryAPI.createProduct(newProduct).catch(e => console.warn('Supabase product sync error:', e));
-        }
+        this._trackProductWrite(() => {
+            if (typeof TeaFactoryAPI !== 'undefined' && typeof TeaFactoryAPI.createProduct === 'function') {
+                return TeaFactoryAPI.createProduct(newProduct);
+            }
+            return Promise.resolve({ success: true });
+        });
 
         return newProduct;
     }
@@ -2857,6 +3002,12 @@ class TeaFactoryStore {
 
         const current = this.state.products[idx];
         const priceVal = updatedData.price !== undefined ? Number(updatedData.price) : Number(current.price || current.price_usd || 0);
+        const rawShipUsd = updatedData.shippingCharge !== undefined ? updatedData.shippingCharge : (updatedData.shippingFee !== undefined ? updatedData.shippingFee : updatedData.shipping_fee_usd);
+        const curShipUsd = current.shippingCharge !== undefined ? current.shippingCharge : (current.shippingFee !== undefined ? current.shippingFee : (current.shipping_fee_usd !== undefined ? current.shipping_fee_usd : 19.0));
+        const finalShipUsd = (rawShipUsd !== undefined && rawShipUsd !== null && !isNaN(Number(rawShipUsd))) ? Math.max(0, Number(rawShipUsd)) : Number(curShipUsd || 0);
+        const rawShipLkr = updatedData.shipping_lkr !== undefined ? updatedData.shipping_lkr : updatedData.shippingCharge_lkr;
+        const curShipLkr = current.shipping_lkr !== undefined ? current.shipping_lkr : (current.shippingCharge_lkr !== undefined ? current.shippingCharge_lkr : 500);
+        const finalShipLkr = (rawShipLkr !== undefined && rawShipLkr !== null && !isNaN(Number(rawShipLkr))) ? Math.max(0, Math.round(Number(rawShipLkr))) : Number(curShipLkr || 500);
         const tastingNotes = updatedData.tastingNotes !== undefined ? updatedData.tastingNotes : (current.tastingNotes || current.flavor_notes || ['Single Estate', 'Artisanal Harvest']);
         const flavorProfile = updatedData.flavorProfile !== undefined ? updatedData.flavorProfile : (current.flavorProfile || (tastingNotes.length > 0 ? tastingNotes.join(', ') : ''));
         const sensoryRadar = updatedData.sensoryRadar !== undefined ? updatedData.sensoryRadar : (current.sensoryRadar || { floral: 80, malty: 75, sweetness: 80, astringency: 40, body: 80, aroma: 90 });
@@ -2870,14 +3021,21 @@ class TeaFactoryStore {
             : (current.donationCause || 'Cancer Hospital, Sri Lanka');
 
         const updatedImages = updatedData.images !== undefined ? updatedData.images : (current.images || [current.image || 'images/Product.jpeg']);
+        const updatedPrimaryImg = updatedData.image !== undefined ? updatedData.image : (updatedImages[0] || current.image);
         const updated = {
             ...current,
             ...updatedData,
-            image: updatedData.image !== undefined ? updatedData.image : current.image,
+            image: updatedPrimaryImg,
             images: updatedImages,
             gallery: updatedImages,
             price: priceVal,
             price_usd: priceVal,
+            price_lkr: updatedData.price_lkr !== undefined ? Number(updatedData.price_lkr) : Math.round(priceVal * 305),
+            shippingCharge: finalShipUsd,
+            shippingFee: finalShipUsd,
+            shipping_fee_usd: finalShipUsd,
+            shipping_lkr: finalShipLkr,
+            shippingCharge_lkr: finalShipLkr,
             donationPercent: donationPercent,
             donationCause: donationCause,
             elevation: elevation,
@@ -2907,23 +3065,26 @@ class TeaFactoryStore {
                 flavorProfile: flavorProfile,
                 tastingNotes: tastingNotes,
                 donationPercent: donationPercent,
-                donationCause: donationCause
+                donationCause: donationCause,
+                shippingCharge: finalShipUsd,
+                shipping_fee_usd: finalShipUsd,
+                shipping_lkr: finalShipLkr,
+                images: updatedImages
             }
         };
 
         this.state.products[idx] = updated;
         this.saveDonationConfig(productId, donationPercent, donationCause);
+        this.saveShippingConfig(productId, finalShipUsd, finalShipLkr);
         this.saveState();
+        this.getCart();
 
-        if (typeof TeaFactoryAPI !== 'undefined' && typeof TeaFactoryAPI.updateProduct === 'function') {
-            TeaFactoryAPI.updateProduct(productId, updated).catch(e => console.warn('Supabase product update error:', e));
-        } else if (typeof fetch !== 'undefined') {
-            fetch(`/api/products/${encodeURIComponent(productId)}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(updated)
-            }).catch(e => console.warn('Product update error:', e));
-        }
+        this._trackProductWrite(() => {
+            if (typeof TeaFactoryAPI !== 'undefined' && typeof TeaFactoryAPI.updateProduct === 'function') {
+                return TeaFactoryAPI.updateProduct(productId, updated);
+            }
+            return Promise.resolve({ success: true });
+        });
 
         return updated;
     }
@@ -2933,11 +3094,12 @@ class TeaFactoryStore {
         this.state.products = this.state.products.filter(p => String(p.id) !== String(productId));
         this.saveState();
 
-        if (typeof TeaFactoryAPI !== 'undefined' && typeof TeaFactoryAPI.deleteProduct === 'function') {
-            TeaFactoryAPI.deleteProduct(productId).catch(e => console.warn('Supabase product delete error:', e));
-        } else {
-            fetch(`/api/products/${encodeURIComponent(productId)}`, { method: 'DELETE' }).catch(e => console.warn('Product delete error:', e));
-        }
+        this._trackProductWrite(() => {
+            if (typeof TeaFactoryAPI !== 'undefined' && typeof TeaFactoryAPI.deleteProduct === 'function') {
+                return TeaFactoryAPI.deleteProduct(productId);
+            }
+            return Promise.resolve({ success: true });
+        });
 
         return true;
     }
@@ -3848,7 +4010,7 @@ Rock One Wild Tea Sanctuary Concierge Team
         return {
             estate_name: 'Rock One Wild Tea Estate',
             region: 'Uva Medium, Sri Lanka (1,240m)',
-            gps_coordinates: '6.9824, 80.9632',
+            gps_coordinates: '6.931839, 80.958369',
             garden_images: [
                 'images/1 (1).jpeg',
                 'images/1 (5).jpeg',
@@ -3963,6 +4125,7 @@ Rock One Wild Tea Sanctuary Concierge Team
             if (!isOnline) return;
 
             // Fetch all 9 resources concurrently in 1 parallel batch from Turso Cloud
+            const prodSeqAtStart = this._productsMutationSeq;
             const [prodRes, boxRes, tourRes, revRes, annRes, inqRes, ordRes, bookRes, userRes] = await Promise.allSettled([
                 TeaFactoryAPI.fetchProducts(),
                 TeaFactoryAPI.fetchBoxes(),
@@ -3975,8 +4138,8 @@ Rock One Wild Tea Sanctuary Concierge Team
                 TeaFactoryAPI.fetchUsers()
             ]);
 
-            // 1. Sync Products
-            if (prodRes.status === 'fulfilled' && Array.isArray(prodRes.value)) {
+            // 1. Sync Products (only apply if no local product write happened mid-flight)
+            if (prodRes.status === 'fulfilled' && Array.isArray(prodRes.value) && !this._productsDirty && this._productsPending === 0 && prodSeqAtStart === this._productsMutationSeq) {
                 const sampleProductIds = ['prod-01', 'prod-02', 'prod-03', 'prod-04'];
                 const validProds = prodRes.value.filter(p => p && !sampleProductIds.includes(p.id));
                 const mappedProducts = validProds.map(p => {
@@ -4284,26 +4447,11 @@ Rock One Wild Tea Sanctuary Concierge Team
                 }
             } catch (te) {}
 
-            // 12. Sync Hero Slides with Turso Cloud (preserves uploaded/edited hero slide images permanently)
-            try {
-                const heroData = await TeaFactoryAPI.fetchHeroSlides();
-                if (!this._heroSlidesDirty && Array.isArray(heroData)) {
-                    if (heroData.length > 0) {
-                        this.state.heroSlides = heroData;
-                        try {
-                            if (typeof localStorage !== 'undefined' && this.heroSlidesKey) {
-                                localStorage.setItem(this.heroSlidesKey, JSON.stringify(this.state.heroSlides));
-                            }
-                        } catch (_) {}
-                    } else {
-                        // First-ever sync: seed Turso Cloud with current/default slides without overwriting custom local slides
-                        const currentSlides = this.getHeroSlides();
-                        if (Array.isArray(currentSlides) && currentSlides.length > 0) {
-                            TeaFactoryAPI.saveHeroSlides(currentSlides).catch(() => {});
-                        }
-                    }
-                }
-            } catch (he) {}
+            // 12. Sync Hero Slides & Gallery with Turso Cloud (guards against overwriting in-flight admin edits)
+            await Promise.allSettled([
+                this.syncHeroSlides(),
+                this.syncGallery()
+            ]);
 
             this.saveState();
             console.log('🌿 [Store] Full Turso Cloud database sync complete.');
@@ -4371,7 +4519,11 @@ const TeaFactoryAPI = {
 
     async isOnline() {
         try {
-            const res = await fetch(`${this.baseUrl}/health`, { method: 'GET', signal: AbortSignal.timeout(2000) });
+            const res = await fetch(`${this.baseUrl}/health?_t=${Date.now()}`, {
+                method: 'GET',
+                cache: 'no-store',
+                signal: AbortSignal.timeout(6000)
+            });
             const data = await res.json();
             return data && data.status === 'online';
         } catch (e) {
@@ -4381,11 +4533,71 @@ const TeaFactoryAPI = {
 
     async fetchProducts() {
         try {
-            const res = await fetch(`${this.baseUrl}/products`);
+            const res = await fetch(`${this.baseUrl}/products?_t=${Date.now()}`, {
+                cache: 'no-store'
+            });
+            if (!res.ok) return null;
             const json = await res.json();
             return json.success ? json.data : null;
         } catch (e) {
             return null;
+        }
+    },
+
+    async fetchGallery() {
+        try {
+            const res = await fetch(`${this.baseUrl}/gallery?_t=${Date.now()}`, {
+                cache: 'no-store'
+            });
+            if (!res.ok) return null;
+            const json = await res.json();
+            return json.success ? json.data : null;
+        } catch (e) {
+            return null;
+        }
+    },
+
+    async createGalleryImage(imageObj) {
+        try {
+            const res = await fetch(`${this.baseUrl}/gallery`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                cache: 'no-store',
+                body: JSON.stringify({ image: imageObj })
+            });
+            const text = await res.text();
+            try {
+                const json = JSON.parse(text);
+                if (!res.ok && json.success === undefined) {
+                    return { success: false, error: json.error || `Server error (${res.status})` };
+                }
+                return json;
+            } catch (_) {
+                return { success: false, error: `Server returned HTTP ${res.status}` };
+            }
+        } catch (e) {
+            return { success: false, error: e.message };
+        }
+    },
+
+    async deleteGalleryImageRemote(id) {
+        try {
+            const res = await fetch(`${this.baseUrl}/gallery/${encodeURIComponent(id)}`, {
+                method: 'DELETE',
+                cache: 'no-store'
+            });
+            const text = await res.text();
+            try {
+                const json = JSON.parse(text);
+                if (!res.ok && json.success === undefined) {
+                    return { success: false, error: json.error || `Server error (${res.status})` };
+                }
+                return json;
+            } catch (_) {
+                return { success: false, error: `Server returned HTTP ${res.status}` };
+            }
+        } catch (e) {
+            return { success: false, error: e.message };
         }
     },
 
@@ -4598,9 +4810,19 @@ const TeaFactoryAPI = {
             const res = await fetch(`${this.baseUrl}/products`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
+                cache: 'no-store',
                 body: JSON.stringify(product)
             });
-            return await res.json();
+            const text = await res.text();
+            try {
+                const json = JSON.parse(text);
+                if (!res.ok && json.success === undefined) {
+                    return { success: false, error: json.error || `Server error (${res.status})` };
+                }
+                return json;
+            } catch (_) {
+                return { success: false, error: `Server returned HTTP ${res.status}` };
+            }
         } catch (e) {
             return { success: false, error: e.message };
         }
@@ -4611,9 +4833,19 @@ const TeaFactoryAPI = {
             const res = await fetch(`${this.baseUrl}/products/${encodeURIComponent(id)}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
+                cache: 'no-store',
                 body: JSON.stringify(product)
             });
-            return await res.json();
+            const text = await res.text();
+            try {
+                const json = JSON.parse(text);
+                if (!res.ok && json.success === undefined) {
+                    return { success: false, error: json.error || `Server error (${res.status})` };
+                }
+                return json;
+            } catch (_) {
+                return { success: false, error: `Server returned HTTP ${res.status}` };
+            }
         } catch (e) {
             return { success: false, error: e.message };
         }
@@ -4622,9 +4854,19 @@ const TeaFactoryAPI = {
     async deleteProduct(id) {
         try {
             const res = await fetch(`${this.baseUrl}/products/${encodeURIComponent(id)}`, {
-                method: 'DELETE'
+                method: 'DELETE',
+                cache: 'no-store'
             });
-            return await res.json();
+            const text = await res.text();
+            try {
+                const json = JSON.parse(text);
+                if (!res.ok && json.success === undefined) {
+                    return { success: false, error: json.error || `Server error (${res.status})` };
+                }
+                return json;
+            } catch (_) {
+                return { success: false, error: `Server returned HTTP ${res.status}` };
+            }
         } catch (e) {
             return { success: false, error: e.message };
         }
@@ -4948,11 +5190,81 @@ const TeaFactoryAPI = {
     // Hero Slides Persistence
     async fetchHeroSlides() {
         try {
-            const res = await fetch(`${this.baseUrl}/hero-slides`);
+            const res = await fetch(`${this.baseUrl}/hero-slides?_t=${Date.now()}`, {
+                cache: 'no-store'
+            });
+            if (!res.ok) return null;
             const json = await res.json();
             return json.success ? json.data : null;
         } catch (e) {
             return null;
+        }
+    },
+
+    async createHeroSlide(slide) {
+        try {
+            const res = await fetch(`${this.baseUrl}/hero-slides`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                cache: 'no-store',
+                body: JSON.stringify({ slide })
+            });
+            const text = await res.text();
+            try {
+                const json = JSON.parse(text);
+                if (!res.ok && json.success === undefined) {
+                    return { success: false, error: json.error || `Server error (${res.status})` };
+                }
+                return json;
+            } catch (_) {
+                return { success: false, error: `Server returned HTTP ${res.status}` };
+            }
+        } catch (e) {
+            return { success: false, error: e.message };
+        }
+    },
+
+    async updateHeroSlideRemote(id, slide) {
+        try {
+            const res = await fetch(`${this.baseUrl}/hero-slides/${encodeURIComponent(id)}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                cache: 'no-store',
+                body: JSON.stringify({ slide })
+            });
+            const text = await res.text();
+            try {
+                const json = JSON.parse(text);
+                if (!res.ok && json.success === undefined) {
+                    return { success: false, error: json.error || `Server error (${res.status})` };
+                }
+                return json;
+            } catch (_) {
+                return { success: false, error: `Server returned HTTP ${res.status}` };
+            }
+        } catch (e) {
+            return { success: false, error: e.message };
+        }
+    },
+
+    async deleteHeroSlideRemote(id) {
+        try {
+            const res = await fetch(`${this.baseUrl}/hero-slides/${encodeURIComponent(id)}`, {
+                method: 'DELETE',
+                cache: 'no-store'
+            });
+            const text = await res.text();
+            try {
+                const json = JSON.parse(text);
+                if (!res.ok && json.success === undefined) {
+                    return { success: false, error: json.error || `Server error (${res.status})` };
+                }
+                return json;
+            } catch (_) {
+                return { success: false, error: `Server returned HTTP ${res.status}` };
+            }
+        } catch (e) {
+            return { success: false, error: e.message };
         }
     },
 
@@ -4961,9 +5273,19 @@ const TeaFactoryAPI = {
             const res = await fetch(`${this.baseUrl}/hero-slides/sync`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
+                cache: 'no-store',
                 body: JSON.stringify({ slides })
             });
-            return await res.json();
+            const text = await res.text();
+            try {
+                const json = JSON.parse(text);
+                if (!res.ok && json.success === undefined) {
+                    return { success: false, error: json.error || `Server error (${res.status})` };
+                }
+                return json;
+            } catch (_) {
+                return { success: false, error: `Server returned HTTP ${res.status}` };
+            }
         } catch (e) {
             return { success: false, error: e.message };
         }

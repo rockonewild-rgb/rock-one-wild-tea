@@ -393,14 +393,25 @@ const UIComponents = {
         const container = document.getElementById(containerId);
         if (!container) return;
 
-        const product = (window.TeaFactoryStore && window.TeaFactoryStore.getProducts ? window.TeaFactoryStore.getProducts()[0] : null) || {
+        const allProducts = (window.TeaFactoryStore && window.TeaFactoryStore.getProducts)
+            ? (window.TeaFactoryStore.getProducts() || [])
+            : [];
+        const product = allProducts[0] || {
             id: 'prod-rock-one-black-tea',
             name: 'ROCK ONE WILD TEA – PREMIUM BLACK TEA',
             price: 17.0,
             donationPercent: 5,
             donationCause: 'Cancer Hospital, Sri Lanka',
-            image: 'images/products/rock_one_black_tea_7.jpg'
+            image: 'images/products/rock_one_black_tea_7.jpg',
+            images: [
+                'images/products/rock_one_black_tea_7.jpg',
+                'images/products/rock_one_black_tea_1.jpg',
+                'images/products/rock_one_black_tea_3.jpg',
+                'images/products/rock_one_black_tea_5.jpg',
+                'images/1 (5).jpeg'
+            ]
         };
+        const additionalProducts = allProducts.slice(1);
 
         const unitPriceUsd = Number(product.price) > 0 ? Number(product.price) : 17.0;
         const rawShowcaseShipUsd = product.shipping_fee_usd !== undefined ? product.shipping_fee_usd : (product.shippingCharge !== undefined ? product.shippingCharge : product.shippingFee);
@@ -435,7 +446,7 @@ const UIComponents = {
 
         // Register window interaction helpers
         window.switchShopTab = function(tabKey) {
-            const tabs = ['sensory', 'brewing', 'craft', 'story', 'reviews'];
+            const tabs = ['brewing', 'sensory', 'craft', 'story', 'reviews'];
             tabs.forEach(t => {
                 const btn = document.getElementById('shop-tab-btn-' + t);
                 const panel = document.getElementById('shop-tab-panel-' + t);
@@ -456,25 +467,58 @@ const UIComponents = {
             }
         };
 
-        const shopGalleryList = [
-            { src: 'images/products/rock_one_black_tea_7.jpg', title: 'Master Cupping & Pack' },
-            { src: 'images/products/rock_one_black_tea_1.jpg', title: 'Handcrafted Pouch Duo' },
-            { src: 'images/products/rock_one_black_tea_3.jpg', title: 'Artisanal Tea Cup' },
-            { src: 'images/products/rock_one_black_tea_5.jpg', title: 'Orthodox Whole Leaf' },
-            { src: 'images/1 (5).jpeg', title: 'Wild Forest Tea Garden' }
-        ];
+        const defaultShopCaptions = {
+            'images/products/rock_one_black_tea_7.jpg': 'Master Cupping & Pack',
+            'images/products/rock_one_black_tea_1.jpg': 'Handcrafted Pouch Duo',
+            'images/products/rock_one_black_tea_3.jpg': 'Artisanal Tea Cup',
+            'images/products/rock_one_black_tea_5.jpg': 'Orthodox Whole Leaf',
+            'images/1 (5).jpeg': 'Wild Forest Tea Garden'
+        };
+        const rawShowcaseSources = [];
+        if (product.image && String(product.image).trim()) {
+            rawShowcaseSources.push(String(product.image).trim());
+        }
+        if (Array.isArray(product.images)) {
+            product.images.forEach(s => {
+                if (s && String(s).trim()) rawShowcaseSources.push(String(s).trim());
+            });
+        } else if (Array.isArray(product.gallery)) {
+            product.gallery.forEach(s => {
+                if (s && String(s).trim()) rawShowcaseSources.push(String(s).trim());
+            });
+        }
+        const uniqueShowcaseSources = Array.from(new Set(rawShowcaseSources)).filter(Boolean);
+        if (uniqueShowcaseSources.length === 0) {
+            uniqueShowcaseSources.push('images/products/rock_one_black_tea_7.jpg');
+        }
+        const shopGalleryList = uniqueShowcaseSources.map((src, i) => ({
+            src,
+            title: defaultShopCaptions[src] || `${product.name || 'Estate Photo'} #${i + 1}`
+        }));
         window._shopZoomIndex = 0;
         window._shopZoomScale = 1;
 
-        window.switchShopMainImage = function(src, btn) {
+        window.switchShopMainImage = function(idxOrSrc, btn) {
+            let nextIdx = -1;
+            let nextSrc = '';
+            if (typeof idxOrSrc === 'number') {
+                nextIdx = idxOrSrc;
+                nextSrc = shopGalleryList[nextIdx] ? shopGalleryList[nextIdx].src : '';
+            } else {
+                nextSrc = String(idxOrSrc || '');
+                nextIdx = shopGalleryList.findIndex(item => item.src === nextSrc);
+            }
+            if (!nextSrc && shopGalleryList[0]) {
+                nextIdx = 0;
+                nextSrc = shopGalleryList[0].src;
+            }
             const mainImg = document.getElementById('shop-showcase-main-img');
-            if (mainImg) {
-                mainImg.src = src;
+            if (mainImg && nextSrc) {
+                mainImg.src = nextSrc;
                 mainImg.style.transform = 'scale(1)';
                 mainImg.style.transformOrigin = 'center center';
             }
-            const foundIdx = shopGalleryList.findIndex(item => item.src === src);
-            if (foundIdx >= 0) window._shopZoomIndex = foundIdx;
+            if (nextIdx >= 0) window._shopZoomIndex = nextIdx;
             document.querySelectorAll('.shop-thumb-btn').forEach(b => b.classList.remove('active'));
             if (btn) btn.classList.add('active');
         };
@@ -710,14 +754,14 @@ const UIComponents = {
                 <div id="shop-compact-product-card" style="max-width: 1080px; margin: 0 auto 1.75rem auto; background: #ffffff; border: 1px solid #e8e4df; border-radius: 18px; box-shadow: 0 14px 36px rgba(24, 32, 27, 0.07); padding: 1.75rem 2rem;">
                     <div class="shop-showcase-grid" style="display: grid; grid-template-columns: 420px 1fr; gap: 2.25rem; align-items: stretch;">
                         
-                        <!-- Left Column: Large 3:4 Portrait Main Picture & 5 Full-Visibility Thumbnails -->
+                        <!-- Left Column: Large 3:4 Portrait Main Picture & Dynamic Full-Visibility Thumbnails -->
                         <div style="display: flex; flex-direction: column; gap: 0.7rem;">
                             <div id="shop-showcase-main-box" title="Hover to magnify or click to open HD Zoom" style="width: 100%; height: 560px; aspect-ratio: 3 / 4; border-radius: 12px; overflow: hidden; position: relative; border: 1px solid #ede8e1; background: #faf9f6; box-shadow: 0 6px 18px rgba(0,0,0,0.05); display: flex; align-items: center; justify-content: center; cursor: zoom-in;">
-                                <img id="shop-showcase-main-img" src="images/products/rock_one_black_tea_7.jpg" alt="Rock One Wild Tea – Premium Black Tea" style="width: 100%; height: 100%; object-fit: contain; object-position: center; background: #faf9f6; transition: transform 0.25s ease; will-change: transform;">
+                                <img id="shop-showcase-main-img" src="${escHtml(shopGalleryList[0].src)}" alt="${escHtml(product.name || 'Rock One Wild Tea – Premium Black Tea')}" style="width: 100%; height: 100%; object-fit: contain; object-position: center; background: #faf9f6; transition: transform 0.25s ease; will-change: transform;">
                                 
                                 <!-- Single Clean Origin Badge -->
                                 <span style="position: absolute; top: 0.7rem; left: 0.7rem; background: rgba(255,255,255,0.94); backdrop-filter: blur(6px); border: 1px solid rgba(184, 134, 11, 0.32); color: #8a6408; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.8px; padding: 0.24rem 0.6rem; border-radius: 6px; text-transform: uppercase; pointer-events: none;">
-                                    Single-Estate • 50g
+                                    Single-Estate • ${escHtml(product.weight || '50g')}
                                 </span>
 
                                 <!-- Interactive HD Zoom Button -->
@@ -727,23 +771,13 @@ const UIComponents = {
                                 </button>
                             </div>
 
-                            <!-- 5 Portrait Clickable Thumbnails (Exact 3:4 aspect ratio, full image visible) -->
+                            <!-- Dynamic Clickable Thumbnails (supports uploaded & URL product photos) -->
                             <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.5rem;">
-                                <button type="button" class="shop-thumb-btn active" onclick="switchShopMainImage('images/products/rock_one_black_tea_7.jpg', this)" title="Cup &amp; Pack">
-                                    <img src="images/products/rock_one_black_tea_7.jpg" alt="Cup &amp; Pack" style="width: 100%; height: 100%; object-fit: contain; background: #faf8f5; display: block;">
-                                </button>
-                                <button type="button" class="shop-thumb-btn" onclick="switchShopMainImage('images/products/rock_one_black_tea_1.jpg', this)" title="Sealed Pack">
-                                    <img src="images/products/rock_one_black_tea_1.jpg" alt="Sealed Pack" style="width: 100%; height: 100%; object-fit: contain; background: #faf8f5; display: block;">
-                                </button>
-                                <button type="button" class="shop-thumb-btn" onclick="switchShopMainImage('images/products/rock_one_black_tea_3.jpg', this)" title="Brewed Tea Cup">
-                                    <img src="images/products/rock_one_black_tea_3.jpg" alt="Brewed Tea Cup" style="width: 100%; height: 100%; object-fit: contain; background: #faf8f5; display: block;">
-                                </button>
-                                <button type="button" class="shop-thumb-btn" onclick="switchShopMainImage('images/products/rock_one_black_tea_5.jpg', this)" title="Hand-Rolled Whole Leaf">
-                                    <img src="images/products/rock_one_black_tea_5.jpg" alt="Hand-Rolled Whole Leaf" style="width: 100%; height: 100%; object-fit: contain; background: #faf8f5; display: block;">
-                                </button>
-                                <button type="button" class="shop-thumb-btn" onclick="switchShopMainImage('images/1 (5).jpeg', this)" title="Wild Forest Tea Garden">
-                                    <img src="images/1 (5).jpeg" alt="Wild Forest Tea Garden" style="width: 100%; height: 100%; object-fit: contain; background: #faf8f5; display: block;">
-                                </button>
+                                ${shopGalleryList.map((gItem, gIdx) => `
+                                    <button type="button" class="shop-thumb-btn${gIdx === 0 ? ' active' : ''}" data-thumb-idx="${gIdx}" onclick="switchShopMainImage(${gIdx}, this)" title="${escHtml(gItem.title)}">
+                                        <img src="${escHtml(gItem.src)}" alt="${escHtml(gItem.title)}" style="width: 100%; height: 100%; object-fit: contain; background: #faf8f5; display: block;">
+                                    </button>
+                                `).join('')}
                             </div>
                         </div>
 
@@ -803,7 +837,7 @@ const UIComponents = {
                                         <span style="color: #6b7280;">Style:</span> <strong style="color: #18201b;">Orthodox Hand-Rolled</strong>
                                     </div>
                                     <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 8px; padding: 0.55rem 0.8rem;">
-                                        <span style="color: #6b7280;">Brewing:</span> <strong style="color: #18201b;">95–100°C &bull; 3–4 Mins</strong>
+                                        <span style="color: #6b7280;">Brewing:</span> <strong style="color: #18201b;">5g / 250ml &bull; 95°C &bull; 3 Mins</strong>
                                     </div>
                                 </div>
 
@@ -920,11 +954,11 @@ const UIComponents = {
                 <div style="margin-bottom: 4rem;">
                     <!-- Tab Navigation Bar -->
                     <div style="display: flex; gap: 0.75rem; overflow-x: auto; padding-bottom: 1rem; margin-bottom: 1.75rem; border-bottom: 2px solid #ede8e1;">
-                        <button type="button" id="shop-tab-btn-sensory" class="shop-tab-btn active" onclick="switchShopTab('sensory')">
-                            🍵 Sensory Profile &amp; Radar
+                        <button type="button" id="shop-tab-btn-brewing" class="shop-tab-btn active" onclick="switchShopTab('brewing')">
+                            🫖 THE ROCK ONE AROMATIC TEA BREWING RITUAL
                         </button>
-                        <button type="button" id="shop-tab-btn-brewing" class="shop-tab-btn" onclick="switchShopTab('brewing')">
-                            🫖 Brewing Ritual &amp; Live Timer
+                        <button type="button" id="shop-tab-btn-sensory" class="shop-tab-btn" onclick="switchShopTab('sensory')">
+                            🍵 Sensory Profile &amp; Radar
                         </button>
                         <button type="button" id="shop-tab-btn-craft" class="shop-tab-btn" onclick="switchShopTab('craft')">
                             🌿 From Garden to Cup
@@ -937,8 +971,155 @@ const UIComponents = {
                         </button>
                     </div>
 
-                    <!-- TAB 1: SENSORY PROFILE -->
-                    <div id="shop-tab-panel-sensory" class="shop-tab-panel" style="background: #ffffff; border: 1px solid #e8e4df; border-radius: 20px; padding: 2.75rem 2.25rem; box-shadow: 0 10px 30px rgba(0,0,0,0.04);">
+                    <!-- TAB 1: THE ROCK ONE AROMATIC TEA BREWING RITUAL -->
+                    <div id="shop-tab-panel-brewing" class="shop-tab-panel" style="background: #ffffff; border: 1px solid #e8e4df; border-radius: 20px; padding: 2.75rem 2.25rem; box-shadow: 0 10px 30px rgba(0,0,0,0.04);">
+                        <div style="text-align: center; margin-bottom: 2.25rem;">
+                            <span style="color: #96700a; font-weight: 700; letter-spacing: 2.2px; font-size: 0.78rem; text-transform: uppercase; display: block;">EXPERIENCE THE ART OF TEA</span>
+                            <h3 style="font-family: var(--font-serif); font-size: clamp(1.5rem, 2.35vw, 2.08rem); color: #18201b; margin: 0.45rem 0 0.5rem 0; font-weight: 700; letter-spacing: 0.5px;">
+                                THE ROCK ONE AROMATIC TEA BREWING RITUAL
+                            </h3>
+                            <div style="color: #7c5c0c; font-weight: 700; font-size: 0.92rem; letter-spacing: 0.6px; margin-bottom: 0.35rem;">
+                                ROCK ONE WILD TEA
+                            </div>
+                            <p style="color: #4b5563; font-family: var(--font-serif); font-style: italic; font-size: 1.02rem; max-width: 680px; margin: 0 auto; line-height: 1.6;">
+                                Handcrafted Premium Ceylon Black Tea
+                            </p>
+                        </div>
+
+                        <div class="shop-details-radar-grid" style="display: grid; grid-template-columns: 1.15fr 1fr; gap: 2.5rem; align-items: center; margin-bottom: 2.25rem;">
+                            <!-- Left: 4 Ritual Calibration Parameters -->
+                            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem;">
+                                <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 14px; padding: 1.25rem; text-align: center;">
+                                    <div id="home-brew-stat-ratio" style="font-size: 1.75rem; font-weight: 800; color: #96700a; font-family: var(--font-serif);">5g / 250ml</div>
+                                    <div style="font-size: 0.76rem; text-transform: uppercase; color: #6b7280; margin-top: 0.28rem; letter-spacing: 1px; font-weight: 700;">Measure &amp; Water</div>
+                                    <div style="font-size: 0.76rem; color: #4b5563; margin-top: 0.35rem;">5g leaves &bull; 250ml fresh water.</div>
+                                </div>
+                                <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 14px; padding: 1.25rem; text-align: center;">
+                                    <div id="home-brew-stat-temp" style="font-size: 1.75rem; font-weight: 800; color: #96700a; font-family: var(--font-serif);">95°C</div>
+                                    <div style="font-size: 0.76rem; text-transform: uppercase; color: #6b7280; margin-top: 0.28rem; letter-spacing: 1px; font-weight: 700;">Water Temperature</div>
+                                    <div style="font-size: 0.76rem; color: #4b5563; margin-top: 0.35rem;">5-sec warm rinse then 95°C brew.</div>
+                                </div>
+                                <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 14px; padding: 1.25rem; text-align: center;">
+                                    <div id="home-brew-stat-duration" style="font-size: 1.75rem; font-weight: 800; color: #96700a; font-family: var(--font-serif);">3 Minutes</div>
+                                    <div style="font-size: 0.76rem; text-transform: uppercase; color: #6b7280; margin-top: 0.28rem; letter-spacing: 1px; font-weight: 700;">Steep Duration</div>
+                                    <div style="font-size: 0.76rem; color: #4b5563; margin-top: 0.35rem;">Balanced clarity, body &amp; sweetness.</div>
+                                </div>
+                                <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 14px; padding: 1.25rem; text-align: center;">
+                                    <div id="home-brew-stat-vessel" style="font-size: 1.55rem; font-weight: 800; color: #96700a; font-family: var(--font-serif); padding-top: 0.15rem;">2–3 Infusions</div>
+                                    <div style="font-size: 0.76rem; text-transform: uppercase; color: #6b7280; margin-top: 0.28rem; letter-spacing: 1px; font-weight: 700;">Multi-Steep Craft</div>
+                                    <div style="font-size: 0.76rem; color: #4b5563; margin-top: 0.35rem;">Covered tasting cup (10% lid vent).</div>
+                                </div>
+                            </div>
+
+                            <!-- Right: Live Steep Timer -->
+                            <div style="display: flex; flex-direction: column; align-items: center; background: #faf8f5; border: 1px solid #ede8e1; border-radius: 18px; padding: 2rem 1.75rem;">
+                                <div style="position: relative; width: 160px; height: 160px; display: flex; align-items: center; justify-content: center; margin-bottom: 1.4rem;">
+                                    <svg width="160" height="160" viewBox="0 0 160 160" style="transform: rotate(-90deg);">
+                                        <circle cx="80" cy="80" r="70" fill="none" stroke="#ede8e1" stroke-width="7"></circle>
+                                        <circle id="home-timer-progress-ring" cx="80" cy="80" r="70" fill="none" stroke="#b8860b" stroke-width="7" stroke-dasharray="440" stroke-dashoffset="0" style="transition: stroke-dashoffset 1s linear;"></circle>
+                                    </svg>
+                                    <div style="position: absolute; text-align: center;">
+                                        <div id="home-timer-digits" style="font-size: 2rem; font-weight: 800; color: #18201b; font-family: monospace;">03:00</div>
+                                        <div id="home-timer-status" style="font-size: 0.75rem; font-weight: 700; color: #96700a; letter-spacing: 1.5px;">STANDBY</div>
+                                    </div>
+                                </div>
+                                <div style="display: flex; gap: 0.85rem; width: 100%; justify-content: center;">
+                                    <button type="button" id="btn-home-timer-start" class="btn btn-primary" style="font-size: 0.88rem; padding: 0.65rem 1.4rem; font-weight: 700;">
+                                        Start Steeping Timer
+                                    </button>
+                                    <button type="button" id="btn-home-timer-reset" class="btn btn-outline" style="font-size: 0.88rem; padding: 0.65rem 1.15rem; border-color: #d1d5db; color: #4b5563;">
+                                        Reset
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 7-Step Aromatic Tea Brewing Ritual Sequence -->
+                        <div id="shop-ritual-steps-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-bottom: 1.75rem;">
+                            ${[
+                                {
+                                    num: '01',
+                                    title: '01. MEASURE',
+                                    lines: ['Take 5g of Rock One Wild Tea leaves and place them in your brewing cup.']
+                                },
+                                {
+                                    num: '02',
+                                    title: '02. AWAKEN THE LEAVES',
+                                    lines: ['Pour hot water over the tea leaves and rinse for 5 seconds. Discard the water.']
+                                },
+                                {
+                                    num: '03',
+                                    title: '03. INHALE THE FIRST AROMA',
+                                    lines: ['Close the lid, leaving approximately 10% open. Bring the cup close to your nose and gently inhale the natural aroma released by the warmed tea leaves.']
+                                },
+                                {
+                                    num: '04',
+                                    title: '04. BREW',
+                                    lines: ['Pour 250ml of fresh water at 95°C into the same cup.', 'Allow the tea to brew for 3 minutes.']
+                                },
+                                {
+                                    num: '05',
+                                    title: '05. TASTE & ENJOY',
+                                    lines: ['Strain the tea into your drinking cup and enjoy its natural flavour, aroma and character.']
+                                },
+                                {
+                                    num: '06',
+                                    title: '06. DISCOVER THE LEAVES AGAIN',
+                                    lines: ['After pouring, gently open the brewing cup and inhale the aroma of the infused tea leaves once more.', 'Notice how their fragrance has evolved.']
+                                },
+                                {
+                                    num: '07',
+                                    title: '07. REPEAT THE EXPERIENCE',
+                                    lines: ['Repeat the brewing process with the same tea leaves two or three times, discovering the changing character of each infusion.']
+                                }
+                            ].map(step => `
+                                <div style="background: #fbf9f5; border: 1px solid #e9e0cf; border-top: 3px solid #b8860b; border-radius: 14px; padding: 1.2rem 1.25rem; display: flex; flex-direction: column; gap: 0.45rem;">
+                                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;">
+                                        <span style="font-size: 0.72rem; font-weight: 800; letter-spacing: 1px; color: #96700a; background: #fef3c7; border: 1px solid #f5d080; padding: 0.14rem 0.55rem; border-radius: 999px;">
+                                            STEP ${step.num}
+                                        </span>
+                                    </div>
+                                    <h4 style="font-family: var(--font-serif); font-size: 1.02rem; font-weight: 700; color: #18201b; margin: 0.15rem 0 0 0; letter-spacing: 0.3px;">
+                                        ${step.title}
+                                    </h4>
+                                    ${step.lines.map(line => `
+                                        <p style="margin: 0; color: #374151; font-size: 0.89rem; line-height: 1.62;">${line}</p>
+                                    `).join('')}
+                                </div>
+                            `).join('')}
+                        </div>
+
+                        <!-- Water Purity Recommendation -->
+                        <div id="shop-water-purity-callout" style="margin-bottom: 1.5rem; background: #f8fbf9; border: 1px solid #d1e7dd; border-left: 4px solid #15803d; border-radius: 14px; padding: 1.2rem 1.45rem; display: flex; align-items: flex-start; gap: 1rem;">
+                            <div style="width: 42px; height: 42px; border-radius: 10px; background: #ecfdf5; border: 1px solid #bbf7d0; color: #15803d; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 0.1rem;">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path></svg>
+                            </div>
+                            <div>
+                                <div style="font-family: var(--font-serif); font-size: 1.12rem; font-weight: 700; color: #18201b; margin-bottom: 0.28rem;">
+                                    Use Fresh, Filtered Water
+                                </div>
+                                <p style="margin: 0; color: #374151; font-size: 0.93rem; line-height: 1.68;">
+                                    Always use fresh, clean, filtered water to bring out the natural flavour and delicate aroma of Rock One Wild Tea. Avoid chlorinated water, as it may affect the tea’s true character.
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- Closing Estate Ritual Signature -->
+                        <div id="shop-ritual-signature" style="background: linear-gradient(135deg, #0b2416 0%, #143524 100%); border: 1.5px solid #d4af37; border-radius: 14px; padding: 1.4rem 1.5rem; text-align: center; color: #ffffff;">
+                            <div style="font-family: var(--font-serif); font-style: italic; font-size: 1.14rem; color: #f8f5ec; margin-bottom: 0.25rem;">
+                                Every infusion tells a different part of the story.
+                            </div>
+                            <div style="font-size: 0.92rem; color: #d1fae5; margin-bottom: 0.5rem;">
+                                From Our Wild Forest Tea Garden to Your Cup.
+                            </div>
+                            <div style="font-size: 0.74rem; font-weight: 800; letter-spacing: 2px; color: #f1d279; text-transform: uppercase;">
+                                ROCK ONE WILD TEA | UVA, SRI LANKA
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- TAB 2: SENSORY PROFILE -->
+                    <div id="shop-tab-panel-sensory" class="shop-tab-panel" style="display: none; background: #ffffff; border: 1px solid #e8e4df; border-radius: 20px; padding: 2.75rem 2.25rem; box-shadow: 0 10px 30px rgba(0,0,0,0.04);">
                         <div style="text-align: center; margin-bottom: 2.25rem;">
                             <span style="color: #96700a; font-weight: 700; letter-spacing: 2px; font-size: 0.8rem; text-transform: uppercase;">AUTHENTIC UVA MOUNTAIN TERROIR</span>
                             <h3 style="font-family: var(--font-serif); font-size: clamp(1.6rem, 2.5vw, 2.2rem); color: #18201b; margin: 0.4rem 0 0.6rem 0; font-weight: 700;">
@@ -1025,67 +1206,6 @@ const UIComponents = {
 
                                 <div style="margin-top: 0.5rem; padding: 1.1rem; background: #faf8f5; border: 1px solid #ede8e1; border-radius: 12px; font-size: 0.9rem; color: #4b5563; line-height: 1.65;">
                                     <strong style="color: #18201b;">Uva Highlands Terroir:</strong> Situated at 1,240m elevation beside pristine wild rainforests in Sri Lanka's Uva Medium region, our tea plants thrive under cool misty mornings and aromatic seasonal winds, imparting a gentle natural sweetness and floral character unique to Ceylon.
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- TAB 2: BREWING RITUAL & LIVE TIMER -->
-                    <div id="shop-tab-panel-brewing" class="shop-tab-panel" style="display: none; background: #ffffff; border: 1px solid #e8e4df; border-radius: 20px; padding: 2.75rem 2.25rem; box-shadow: 0 10px 30px rgba(0,0,0,0.04);">
-                        <div style="text-align: center; margin-bottom: 2.25rem;">
-                            <span style="color: #96700a; font-weight: 700; letter-spacing: 2px; font-size: 0.8rem; text-transform: uppercase;">PRECISION STEEPING RITUAL</span>
-                            <h3 style="font-family: var(--font-serif); font-size: clamp(1.6rem, 2.5vw, 2.2rem); color: #18201b; margin: 0.4rem 0 0.6rem 0; font-weight: 700;">
-                                Sommelier’s Brewing Ritual &amp; Live Timer
-                            </h3>
-                            <p style="color: #4b5563; font-size: 0.98rem; max-width: 680px; margin: 0 auto; line-height: 1.7;">
-                                Unlock the authentic sweetness and fragrant floral bouquet of our handcrafted Uva black tea with calibrated water temperatures, leaf ratios, and our live interactive steeping countdown timer.
-                            </p>
-                        </div>
-
-                        <div class="shop-details-radar-grid" style="display: grid; grid-template-columns: 1.15fr 1fr; gap: 3rem; align-items: center;">
-                            <!-- Left: 4 Brewing Parameters -->
-                            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.1rem;">
-                                <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 14px; padding: 1.4rem; text-align: center;">
-                                    <div id="home-brew-stat-temp" style="font-size: 1.85rem; font-weight: 800; color: #96700a; font-family: var(--font-serif);">95°C - 100°C</div>
-                                    <div style="font-size: 0.8rem; text-transform: uppercase; color: #6b7280; margin-top: 0.3rem; letter-spacing: 1px; font-weight: 600;">Water Temperature</div>
-                                    <div style="font-size: 0.78rem; color: #4b5563; margin-top: 0.4rem;">Freshly drawn spring water just off the rolling boil.</div>
-                                </div>
-                                <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 14px; padding: 1.4rem; text-align: center;">
-                                    <div id="home-brew-stat-duration" style="font-size: 1.85rem; font-weight: 800; color: #96700a; font-family: var(--font-serif);">3 - 4 Mins</div>
-                                    <div style="font-size: 0.8rem; text-transform: uppercase; color: #6b7280; margin-top: 0.3rem; letter-spacing: 1px; font-weight: 600;">Steep Duration</div>
-                                    <div style="font-size: 0.78rem; color: #4b5563; margin-top: 0.4rem;">Unfolds essential oils without releasing bitter tannins.</div>
-                                </div>
-                                <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 14px; padding: 1.4rem; text-align: center;">
-                                    <div id="home-brew-stat-ratio" style="font-size: 1.85rem; font-weight: 800; color: #96700a; font-family: var(--font-serif);">2.5g / 200ml</div>
-                                    <div style="font-size: 0.8rem; text-transform: uppercase; color: #6b7280; margin-top: 0.3rem; letter-spacing: 1px; font-weight: 600;">Leaf-to-Water Ratio</div>
-                                    <div style="font-size: 0.78rem; color: #4b5563; margin-top: 0.4rem;">Approx. 1 generous teaspoon per standard teacup.</div>
-                                </div>
-                                <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 14px; padding: 1.4rem; text-align: center;">
-                                    <div id="home-brew-stat-vessel" style="font-size: 1.45rem; font-weight: 800; color: #96700a; font-family: var(--font-serif); padding-top: 0.3rem;">Porcelain / Glass</div>
-                                    <div style="font-size: 0.8rem; text-transform: uppercase; color: #6b7280; margin-top: 0.3rem; letter-spacing: 1px; font-weight: 600;">Recommended Vessel</div>
-                                    <div style="font-size: 0.78rem; color: #4b5563; margin-top: 0.4rem;">Preserves aromatic clarity and visual liquor brilliance.</div>
-                                </div>
-                            </div>
-
-                            <!-- Right: Live Steep Timer -->
-                            <div style="display: flex; flex-direction: column; align-items: center; background: #faf8f5; border: 1px solid #ede8e1; border-radius: 18px; padding: 2.25rem 1.75rem;">
-                                <div style="position: relative; width: 160px; height: 160px; display: flex; align-items: center; justify-content: center; margin-bottom: 1.5rem;">
-                                    <svg width="160" height="160" viewBox="0 0 160 160" style="transform: rotate(-90deg);">
-                                        <circle cx="80" cy="80" r="70" fill="none" stroke="#ede8e1" stroke-width="7"></circle>
-                                        <circle id="home-timer-progress-ring" cx="80" cy="80" r="70" fill="none" stroke="#b8860b" stroke-width="7" stroke-dasharray="440" stroke-dashoffset="0" style="transition: stroke-dashoffset 1s linear;"></circle>
-                                    </svg>
-                                    <div style="position: absolute; text-align: center;">
-                                        <div id="home-timer-digits" style="font-size: 2rem; font-weight: 800; color: #18201b; font-family: monospace;">03:00</div>
-                                        <div id="home-timer-status" style="font-size: 0.75rem; font-weight: 700; color: #96700a; letter-spacing: 1.5px;">STANDBY</div>
-                                    </div>
-                                </div>
-                                <div style="display: flex; gap: 0.85rem; width: 100%; justify-content: center;">
-                                    <button type="button" id="btn-home-timer-start" class="btn btn-primary" style="font-size: 0.88rem; padding: 0.65rem 1.4rem; font-weight: 700;">
-                                        Start Steeping Timer
-                                    </button>
-                                    <button type="button" id="btn-home-timer-reset" class="btn btn-outline" style="font-size: 0.88rem; padding: 0.65rem 1.15rem; border-color: #d1d5db; color: #4b5563;">
-                                        Reset
-                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -1298,6 +1418,47 @@ const UIComponents = {
                         `}
                     </div>
                 </div>
+                ${additionalProducts.length > 0 ? `
+                <!-- ADDITIONAL ESTATE RELEASES ADDED IN ADMIN CATALOG -->
+                <div id="shop-additional-products-section" style="max-width: 1080px; margin: 2.25rem auto 0 auto;">
+                    <div style="margin-bottom: 1.25rem; display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0.5rem;">
+                        <div>
+                            <span style="color: #96700a; font-weight: 700; letter-spacing: 1.5px; font-size: 0.72rem; text-transform: uppercase;">ESTATE COLLECTION</span>
+                            <h3 style="font-family: var(--font-serif); font-size: 1.55rem; color: #18201b; margin: 0.25rem 0 0 0; font-weight: 700;">More Single-Estate Teas</h3>
+                        </div>
+                        <span style="font-size: 0.82rem; color: #6b7280;">${additionalProducts.length} Additional Release${additionalProducts.length === 1 ? '' : 's'}</span>
+                    </div>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.5rem;">
+                        ${additionalProducts.map(ap => {
+                            const apPrice = Number(ap.price || ap.price_usd || 0);
+                            const apImg = ap.image || (Array.isArray(ap.images) && ap.images[0]) || 'images/Product.jpeg';
+                            const apIdEsc = escHtml(ap.id).replace(/'/g, "\\'");
+                            return `
+                            <div class="shop-additional-product-card" style="background: #ffffff; border: 1px solid #e8e4df; border-radius: 16px; overflow: hidden; box-shadow: 0 8px 24px rgba(24,32,27,0.05); display: flex; flex-direction: column;">
+                                <div style="width: 100%; height: 240px; background: #faf9f6; border-bottom: 1px solid #ede8e1; display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative;">
+                                    <img src="${escHtml(apImg)}" alt="${escHtml(ap.name)}" style="width: 100%; height: 100%; object-fit: cover; display: block;" onerror="window.handleImageError && window.handleImageError(this, 'product')">
+                                    ${Array.isArray(ap.images) && ap.images.length > 1 ? `<span style="position: absolute; bottom: 0.5rem; right: 0.5rem; background: rgba(255,255,255,0.92); color: #8a6408; font-size: 0.68rem; font-weight: 700; padding: 0.2rem 0.5rem; border-radius: 12px; border: 1px solid rgba(184,134,11,0.3);">${ap.images.length} Photos</span>` : ''}
+                                </div>
+                                <div style="padding: 1.25rem; display: flex; flex-direction: column; gap: 0.6rem; flex: 1;">
+                                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+                                        <span style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: #96700a;">${escHtml(ap.category || 'Artisan Tea')}</span>
+                                        <span style="font-size: 0.72rem; color: #4b5563; font-weight: 600;">${escHtml(ap.weight || '50g')}</span>
+                                    </div>
+                                    <h4 style="font-family: var(--font-serif); font-size: 1.15rem; color: #18201b; margin: 0; font-weight: 700;">${escHtml(ap.name)}</h4>
+                                    <p style="font-size: 0.84rem; color: #4b5563; line-height: 1.55; margin: 0; flex: 1;">${escHtml((ap.desc || ap.description || '').slice(0, 120))}</p>
+                                    <div style="display: flex; align-items: center; justify-content: space-between; padding-top: 0.65rem; border-top: 1px solid #ede8e1; margin-top: 0.25rem;">
+                                        <span style="font-size: 1.35rem; font-weight: 800; color: #96700a; font-family: var(--font-serif);">$${apPrice.toFixed(2)}</span>
+                                        <button type="button" onclick="(function(){ var p=(window.TeaFactoryStore.getProducts()||[]).find(function(x){return String(x.id)==='${apIdEsc}';}); if(p && window.TeaFactoryStore.addToCart){ window.TeaFactoryStore.addToCart(p, 1); if(window.updateCartBadges) window.updateCartBadges(); if(window.showToast) window.showToast('Added '+p.name+' to Cart.','success'); if(window.openCart) window.openCart(); } })()" style="background: linear-gradient(135deg, #b8860b 0%, #96700a 100%); color: #fff; border: none; border-radius: 8px; padding: 0.55rem 1rem; font-size: 0.78rem; font-weight: 700; cursor: pointer;">
+                                            Add to Cart
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+                ` : ''}
             </div>
         `;
 
@@ -7521,35 +7682,35 @@ const UIComponents = {
                     </div>
                 </div>
 
-                <!-- 3. Interactive Google Map & Terroir Location Showcase -->
-                <div class="estate-map-wrapper">
-                    <div style="padding: 0.85rem 1.25rem; background: rgba(3, 16, 9, 0.98); display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(212, 175, 55, 0.25); flex-wrap: wrap; gap: 0.5rem;">
-                        <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: #cbd5e1;">
-                            <span style="color: var(--color-gold);">📍</span>
-                            <strong>Rock One Wild Tea Estate &amp; Factory</strong>
-                            <span style="color: #94a3b8; font-size: 0.78rem;">(6°56'45"N, 81°01'07"E &bull; 3,000–5,000 ft)</span>
+                <!-- 3. Interactive Real Green Map Showcase (Satellite, Terrain & Road) -->
+                <div class="estate-map-wrapper" style="border: 1.5px solid rgba(34, 197, 94, 0.45); background: #03150b;">
+                    <div style="padding: 0.85rem 1.25rem; background: rgba(3, 20, 10, 0.98); display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(34, 197, 94, 0.28); flex-wrap: wrap; gap: 0.65rem;">
+                        <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: #e2e8f0;">
+                            <span style="color: #4ade80;">🌿</span>
+                            <strong id="modal-map-title">Rock One Wild Tea Estate (Tea Garden)</strong>
+                            <span id="modal-map-coords" style="color: #86efac; font-size: 0.76rem; font-weight: 600;">(6.931839, 80.958369 &bull; 1,240m)</span>
                         </div>
-                        <div style="display: flex; align-items: center; gap: 0.75rem;">
-                            <a href="https://maps.google.com?ftid=0x3ae4630013bcccbb:0x453d082c477ea3bf" target="_blank" rel="noopener" style="font-size: 0.8rem; color: var(--color-gold); text-decoration: underline; font-weight: 600; display: inline-flex; align-items: center; gap: 0.25rem;">
-                                <span>Open in Google Maps</span> &nearr;
-                            </a>
+                        <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
+                            <button type="button" id="modal-pin-estate-btn" onclick="window.switchModalEstateMap && window.switchModalEstateMap('garden')" style="background: #15803d; color: #ffffff; border: 1px solid #22c55e; border-radius: 6px; padding: 0.3rem 0.62rem; font-size: 0.73rem; font-weight: 700; cursor: pointer;">
+                                🌿 Tea Estate
+                            </button>
+                            <button type="button" id="modal-pin-factory-btn" onclick="window.switchModalEstateMap && window.switchModalEstateMap('factory')" style="background: rgba(255,255,255,0.06); color: #fde68a; border: 1px solid rgba(212,175,55,0.45); border-radius: 6px; padding: 0.3rem 0.62rem; font-size: 0.73rem; font-weight: 700; cursor: pointer;">
+                                🏭 Factory
+                            </button>
                             <span style="color: rgba(255,255,255,0.2);">&bull;</span>
-                            <a href="https://www.google.com/maps/dir/?api=1&destination=Rock+One+Wild+Tea+(Pvt)+Limited&destination_place_id=0x3ae4630013bcccbb:0x453d082c477ea3bf" target="_blank" rel="noopener" style="font-size: 0.8rem; color: #4ade80; text-decoration: underline; font-weight: 600; display: inline-flex; align-items: center; gap: 0.25rem;">
-                                <span>Driving Directions</span> &nearr;
+                            <button type="button" id="btn-map-layer-h-modal-estate" onclick="window.switchEstateMapLayer && window.switchEstateMapLayer('modal-estate', 'h')" style="background: #15803d; color: #ffffff; border: 1px solid #22c55e; border-radius: 6px; padding: 0.28rem 0.52rem; font-size: 0.68rem; font-weight: 700; cursor: pointer;">🛰️ Satellite</button>
+                            <button type="button" id="btn-map-layer-p-modal-estate" onclick="window.switchEstateMapLayer && window.switchEstateMapLayer('modal-estate', 'p')" style="background: rgba(255,255,255,0.06); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; padding: 0.28rem 0.52rem; font-size: 0.68rem; font-weight: 700; cursor: pointer;">⛰️ Terrain</button>
+                            <button type="button" id="btn-map-layer-m-modal-estate" onclick="window.switchEstateMapLayer && window.switchEstateMapLayer('modal-estate', 'm')" style="background: rgba(255,255,255,0.06); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; padding: 0.28rem 0.52rem; font-size: 0.68rem; font-weight: 700; cursor: pointer;">🗺️ Road</button>
+                            <span style="color: rgba(255,255,255,0.2);">&bull;</span>
+                            <a id="modal-map-direct-link" href="https://maps.app.goo.gl/bPVKkBG4C4BTdd4Q7" target="_blank" rel="noopener noreferrer" style="font-size: 0.76rem; color: var(--color-gold); text-decoration: underline; font-weight: 600; display: inline-flex; align-items: center; gap: 0.2rem;">
+                                <span>Google Maps</span> &nearr;
+                            </a>
+                            <a id="modal-map-dir-link" href="https://www.google.com/maps/dir/?api=1&destination=6.931839,80.958369" target="_blank" rel="noopener noreferrer" style="font-size: 0.76rem; color: #4ade80; text-decoration: underline; font-weight: 600; display: inline-flex; align-items: center; gap: 0.2rem;">
+                                <span>Directions</span> &nearr;
                             </a>
                         </div>
                     </div>
-                    <div style="width: 100%; height: 320px; position: relative; overflow: hidden; background: #030d07; isolation: isolate; contain: paint;">
-                        <iframe 
-                            src="https://maps.google.com/maps?q=Rock+One+Wild+Tea,+Gannilawaththa,+Wellawela,+Ettampitiya,+Sri+Lanka&t=&z=15&ie=UTF8&iwloc=&output=embed" 
-                            class="estate-map-iframe"
-                            style="width: 100%; height: 100%; border: 0;"
-                            allowfullscreen="" 
-                            loading="lazy" 
-                            referrerpolicy="no-referrer-when-downgrade" 
-                            title="Rock One Wild Tea Estate Location Map">
-                        </iframe>
-                    </div>
+                    <div id="modal-estate-map-canvas" class="estate-leaflet-canvas" style="width: 100%; height: 320px; min-height: 320px; position: relative;"></div>
                 </div>
 
                 <!-- 4. Transit Distance Guide -->
@@ -7600,32 +7761,313 @@ const UIComponents = {
                 </div>
             </div>
         `;
+        if (typeof this.mountGreenLeafletMap === 'function') {
+            this.mountGreenLeafletMap('modal-estate-map-canvas', 'modal-estate', 'garden', 'h');
+        }
+    },
+
+    getEstateLocationCatalog() {
+        const addressText = "Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka";
+        const estateGpsText = "6.931839, 80.958369";
+        return {
+            addressText,
+            estateGpsText,
+            sites: {
+                factory: {
+                    key: 'factory',
+                    lat: 6.925475,
+                    lng: 80.959298,
+                    zoom: 16,
+                    title: 'Rock One Wild Tea Family Factory',
+                    subtitle: 'Gannilawaththa, Wellawela, Ettampitiya 90140',
+                    query: 'Rock+One+Wild+Tea,+Gannilawaththa,+Wellawela,+Ettampitiya,+Sri+Lanka',
+                    mapsUrl: 'https://maps.google.com?ftid=0x3ae4630013bcccbb:0x453d082c477ea3bf',
+                    directionsUrl: 'https://www.google.com/maps/dir/?api=1&destination=Rock+One+Wild+Tea+(Pvt)+Limited&destination_place_id=0x3ae4630013bcccbb:0x453d082c477ea3bf',
+                    ellaUrl: 'https://www.google.com/maps/dir/?api=1&origin=Ella,+Sri+Lanka&destination=Rock+One+Wild+Tea,+Gannilawaththa,+Wellawela,+Ettampitiya,+Sri+Lanka',
+                    badgeHtml: '🏭 <strong>Factory Location (Pin 01):</strong> Rock One Wild Tea Family Factory, Gannilawaththa, Ettampitiya',
+                    openLabel: 'Open Factory on Google Maps',
+                    ellaLabel: 'Directions: Ella &rarr; Factory'
+                },
+                garden: {
+                    key: 'garden',
+                    lat: 6.931839,
+                    lng: 80.958369,
+                    zoom: 16,
+                    title: 'Rock One Wild Tea Estate (Tea Garden)',
+                    subtitle: 'Forest-Edge Sanctuary • 6.931839, 80.958369 • 1,240m',
+                    query: '6.931839,80.958369',
+                    mapsUrl: 'https://maps.app.goo.gl/bPVKkBG4C4BTdd4Q7',
+                    directionsUrl: 'https://www.google.com/maps/dir/?api=1&destination=6.931839,80.958369',
+                    ellaUrl: 'https://www.google.com/maps/dir/?api=1&origin=Ella,+Sri+Lanka&destination=6.931839,80.958369',
+                    badgeHtml: '🌿 <strong>Tea Estate Location (Pin 02):</strong> Two-Acre Forest-Edge Estate (6.931839, 80.958369 &bull; 1,240m)',
+                    openLabel: 'Open Estate on Google Maps',
+                    ellaLabel: 'Directions: Ella &rarr; Estate'
+                }
+            }
+        };
+    },
+
+    mountGreenLeafletMap(canvasId, uid, initialLocKey = 'garden', initialMapType = 'h') {
+        const el = document.getElementById(canvasId);
+        if (!el) return;
+
+        const catalog = this.getEstateLocationCatalog();
+        const sites = catalog.sites;
+        window.__estateMapState = window.__estateMapState || {};
+        window.__estateMapState[uid] = { locKey: initialLocKey, mapType: initialMapType };
+        window.__estateLeafletInstances = window.__estateLeafletInstances || {};
+
+        if (!window.L) {
+            const site = initialLocKey === 'factory' ? sites.factory : sites.garden;
+            el.innerHTML = `<iframe src="https://maps.google.com/maps?q=${site.query}&t=h&z=${site.zoom}&ie=UTF8&iwloc=&output=embed" style="border:0;width:100%;height:100%;min-height:320px;" allowfullscreen="" loading="lazy" title="${site.title}"></iframe>`;
+            return;
+        }
+
+        const prev = window.__estateLeafletInstances[uid];
+        if (prev && prev.resizeObserver) {
+            try { prev.resizeObserver.disconnect(); } catch (e) {}
+        }
+        if (prev && prev.map) {
+            try { prev.map.remove(); } catch (e) {}
+        }
+
+        const activeSite = initialLocKey === 'factory' ? sites.factory : sites.garden;
+        const map = window.L.map(el, {
+            center: [activeSite.lat, activeSite.lng],
+            zoom: activeSite.zoom,
+            maxZoom: 19,
+            zoomControl: true,
+            scrollWheelZoom: false
+        });
+
+        const satelliteBase = window.L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            maxNativeZoom: 18,
+            maxZoom: 19,
+            attribution: 'Esri Satellite'
+        });
+        const satelliteRoads = window.L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', {
+            maxNativeZoom: 18,
+            maxZoom: 19
+        });
+        const satellitePlaces = window.L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+            maxNativeZoom: 18,
+            maxZoom: 19
+        });
+        const layers = {
+            h: window.L.layerGroup([satelliteBase, satelliteRoads, satellitePlaces]),
+            p: window.L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+                subdomains: ['a', 'b', 'c'],
+                maxNativeZoom: 17,
+                maxZoom: 19,
+                attribution: '&copy; OpenTopoMap (CC-BY-SA)'
+            }),
+            m: window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxNativeZoom: 19,
+                maxZoom: 19,
+                attribution: '&copy; OpenStreetMap'
+            })
+        };
+
+        let currentLayer = layers[initialMapType] || layers.h;
+        currentLayer.addTo(map);
+
+        const buildPopupHtml = (site, emoji) => `
+            <div style="min-width: 195px; font-family: 'Plus Jakarta Sans', sans-serif; padding: 2px;">
+                <div style="font-size: 0.82rem; font-weight: 800; color: #111827; margin-bottom: 3px;">${emoji} ${site.title}</div>
+                <div style="font-size: 0.72rem; color: #4b5563; line-height: 1.4; margin-bottom: 7px;">${site.subtitle}</div>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                    <a href="${site.mapsUrl}" target="_blank" rel="noopener noreferrer" style="background: #14532d; color: #ffffff; text-decoration: none; font-size: 0.68rem; font-weight: 700; padding: 4px 8px; border-radius: 5px;">Google Maps &nearr;</a>
+                    <a href="${site.directionsUrl}" target="_blank" rel="noopener noreferrer" style="background: #fdfbf7; color: #855b05; border: 1px solid #d4af37; text-decoration: none; font-size: 0.68rem; font-weight: 700; padding: 4px 8px; border-radius: 5px;">Directions &nearr;</a>
+                </div>
+            </div>
+        `;
+
+        const gardenMarker = window.L.marker([sites.garden.lat, sites.garden.lng], {
+            icon: window.L.divIcon({
+                className: 'estate-leaflet-pin-wrap',
+                html: '<div class="estate-leaflet-pin is-estate"><span>🌿</span></div>',
+                iconSize: [36, 36],
+                iconAnchor: [18, 36],
+                popupAnchor: [0, -34]
+            })
+        }).addTo(map).bindPopup(buildPopupHtml(sites.garden, '🌿'), { className: 'estate-map-popup' });
+
+        const factoryMarker = window.L.marker([sites.factory.lat, sites.factory.lng], {
+            icon: window.L.divIcon({
+                className: 'estate-leaflet-pin-wrap',
+                html: '<div class="estate-leaflet-pin is-factory"><span>🏭</span></div>',
+                iconSize: [36, 36],
+                iconAnchor: [18, 36],
+                popupAnchor: [0, -34]
+            })
+        }).addTo(map).bindPopup(buildPopupHtml(sites.factory, '🏭'), { className: 'estate-map-popup' });
+
+        window.L.polyline(
+            [[sites.factory.lat, sites.factory.lng], [sites.garden.lat, sites.garden.lng]],
+            { color: '#16a34a', weight: 2.5, dashArray: '6 6', opacity: 0.8 }
+        ).addTo(map);
+
+        gardenMarker.on('click', () => {
+            if (uid === 'modal-estate' && window.switchModalEstateMap) {
+                window.switchModalEstateMap('garden', true);
+            } else if (window.updateEstateMapView) {
+                window.updateEstateMapView(uid, 'garden', null, true);
+            }
+        });
+        factoryMarker.on('click', () => {
+            if (uid === 'modal-estate' && window.switchModalEstateMap) {
+                window.switchModalEstateMap('factory', true);
+            } else if (window.updateEstateMapView) {
+                window.updateEstateMapView(uid, 'factory', null, true);
+            }
+        });
+
+        let resizeObserver = null;
+        if (typeof ResizeObserver !== 'undefined') {
+            resizeObserver = new ResizeObserver(() => {
+                if (el.offsetWidth > 0 && el.offsetHeight > 0) {
+                    map.invalidateSize({ animate: false });
+                }
+            });
+            resizeObserver.observe(el);
+        }
+
+        window.__estateLeafletInstances[uid] = {
+            map,
+            layers,
+            getCurrentLayer: () => currentLayer,
+            setCurrentLayer: (layer) => { currentLayer = layer; },
+            markers: { garden: gardenMarker, factory: factoryMarker },
+            resizeObserver
+        };
     },
 
     renderLocationMapSection(containerId) {
         const container = document.getElementById(containerId);
         if (!container) return;
 
-        const addressText = "Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka";
-        const factoryEmbedUrl = "https://maps.google.com/maps?q=Rock+One+Wild+Tea,+Gannilawaththa,+Wellawela,+Ettampitiya,+Sri+Lanka&t=&z=15&ie=UTF8&iwloc=&output=embed";
-        const gardenEmbedUrl = "https://maps.google.com/maps?q=Wellawela,+Ettampitiya+90140,+Uva,+Sri+Lanka&t=k&z=15&ie=UTF8&iwloc=&output=embed";
-        const googleMapsDirectUrl = "https://maps.google.com?ftid=0x3ae4630013bcccbb:0x453d082c477ea3bf";
-        const directionsUrl = "https://www.google.com/maps/dir/?api=1&destination=Rock+One+Wild+Tea+(Pvt)+Limited&destination_place_id=0x3ae4630013bcccbb:0x453d082c477ea3bf";
-        const ellaDirectionsUrl = "https://www.google.com/maps/dir/?api=1&origin=Ella,+Sri+Lanka&destination=Rock+One+Wild+Tea,+Gannilawaththa,+Wellawela,+Ettampitiya,+Sri+Lanka";
-        const gardenMapsUrl = "https://www.google.com/maps/search/?api=1&query=Wellawela,+Ettampitiya+90140,+Sri+Lanka";
-        const whatsappTourUrl = "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20would%20like%20to%20book%20a%20Tea%20Experience%20Tour%20and%20confirm%20directions%20to%20your%20Factory%20and%20Tea%20Garden.";
+        const catalog = this.getEstateLocationCatalog();
+        const addressText = catalog.addressText;
+        const estateGpsText = catalog.estateGpsText;
+        const siteCatalog = catalog.sites;
+        const whatsappTourUrl = "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20would%20like%20to%20book%20a%20Tea%20Experience%20Tour%20and%20confirm%20directions%20to%20your%20Factory%20and%20Tea%20Estate.";
         const mapUid = containerId.replace(/[^a-zA-Z0-9_-]/g, '');
 
-        window.switchEstateMapPin = function(uid, locKey) {
-            const iframe = document.getElementById(`estate-map-iframe-${uid}`);
+        const applyLayerButtonsStyle = (uid, activeMode, isDarkBar) => {
+            ['h', 'p', 'm'].forEach(mode => {
+                const modeBtn = document.getElementById(`btn-map-layer-${mode}-${uid}`);
+                if (!modeBtn) return;
+                const active = activeMode === mode;
+                if (isDarkBar) {
+                    modeBtn.style.background = active ? '#15803d' : 'rgba(255,255,255,0.06)';
+                    modeBtn.style.color = active ? '#ffffff' : '#cbd5e1';
+                    modeBtn.style.borderColor = active ? '#22c55e' : 'rgba(255,255,255,0.18)';
+                } else {
+                    modeBtn.style.background = active ? '#15803d' : '#ffffff';
+                    modeBtn.style.color = active ? '#ffffff' : '#14532d';
+                    modeBtn.style.borderColor = active ? '#15803d' : '#bbf7d0';
+                }
+            });
+        };
+
+        const applyLeafletChange = (uid, locKey, mapType, skipFly) => {
+            const inst = window.__estateLeafletInstances && window.__estateLeafletInstances[uid];
+            if (!inst || !inst.map) return;
+            if (mapType && inst.layers[mapType]) {
+                const prevLayer = inst.getCurrentLayer();
+                const nextLayer = inst.layers[mapType];
+                if (prevLayer !== nextLayer) {
+                    if (prevLayer && inst.map.hasLayer(prevLayer)) inst.map.removeLayer(prevLayer);
+                    nextLayer.addTo(inst.map);
+                    inst.setCurrentLayer(nextLayer);
+                }
+            }
+            if (locKey && !skipFly) {
+                const site = locKey === 'factory' ? siteCatalog.factory : siteCatalog.garden;
+                inst.map.flyTo([site.lat, site.lng], site.zoom, { duration: 0.65 });
+                const marker = inst.markers[locKey];
+                if (marker) marker.openPopup();
+            }
+            inst.map.invalidateSize({ animate: false });
+        };
+
+        window.switchModalEstateMap = function(locKey, skipFly) {
+            const state = (window.__estateMapState && window.__estateMapState['modal-estate']) || { locKey: 'garden', mapType: 'h' };
+            state.locKey = locKey;
+            if (window.__estateMapState) window.__estateMapState['modal-estate'] = state;
+
+            const site = locKey === 'factory' ? siteCatalog.factory : siteCatalog.garden;
+            const titleEl = document.getElementById('modal-map-title');
+            const coordsEl = document.getElementById('modal-map-coords');
+            const directEl = document.getElementById('modal-map-direct-link');
+            const dirEl = document.getElementById('modal-map-dir-link');
+            const btnEstate = document.getElementById('modal-pin-estate-btn');
+            const btnFactory = document.getElementById('modal-pin-factory-btn');
+
+            if (directEl) directEl.href = site.mapsUrl;
+            if (dirEl) dirEl.href = site.directionsUrl;
+            if (locKey === 'factory') {
+                if (titleEl) titleEl.textContent = site.title;
+                if (coordsEl) coordsEl.textContent = '(Gannilawaththa, Ettampitiya 90140)';
+                if (btnFactory) {
+                    btnFactory.style.background = '#855b05';
+                    btnFactory.style.color = '#ffffff';
+                    btnFactory.style.borderColor = '#d4af37';
+                }
+                if (btnEstate) {
+                    btnEstate.style.background = 'rgba(255,255,255,0.06)';
+                    btnEstate.style.color = '#86efac';
+                    btnEstate.style.borderColor = 'rgba(34,197,94,0.45)';
+                }
+            } else {
+                if (titleEl) titleEl.textContent = site.title;
+                if (coordsEl) coordsEl.textContent = `(${estateGpsText} • 1,240m)`;
+                if (btnEstate) {
+                    btnEstate.style.background = '#15803d';
+                    btnEstate.style.color = '#ffffff';
+                    btnEstate.style.borderColor = '#22c55e';
+                }
+                if (btnFactory) {
+                    btnFactory.style.background = 'rgba(255,255,255,0.06)';
+                    btnFactory.style.color = '#fde68a';
+                    btnFactory.style.borderColor = 'rgba(212,175,55,0.45)';
+                }
+            }
+            applyLeafletChange('modal-estate', locKey, null, skipFly);
+        };
+
+        window.updateEstateMapView = function(uid, nextLocKey, nextMapType, skipFly) {
+            const state = (window.__estateMapState && window.__estateMapState[uid]) || { locKey: 'garden', mapType: 'h' };
+            if (nextLocKey) state.locKey = nextLocKey;
+            if (nextMapType) state.mapType = nextMapType;
+            if (window.__estateMapState) window.__estateMapState[uid] = state;
+
+            if (uid === 'modal-estate') {
+                applyLayerButtonsStyle(uid, state.mapType, true);
+                applyLeafletChange(uid, nextLocKey, nextMapType, skipFly);
+                return;
+            }
+
+            const site = state.locKey === 'factory' ? siteCatalog.factory : siteCatalog.garden;
             const badge = document.getElementById(`estate-map-pin-badge-${uid}`);
             const btnFactory = document.getElementById(`btn-map-factory-${uid}`);
             const btnGarden = document.getElementById(`btn-map-garden-${uid}`);
-            if (!iframe) return;
+            const ctaOpen = document.getElementById(`estate-cta-open-${uid}`);
+            const ctaElla = document.getElementById(`estate-cta-ella-${uid}`);
 
-            if (locKey === 'garden') {
-                iframe.src = gardenEmbedUrl;
-                if (badge) badge.innerHTML = '🌿 <strong>Tea Garden Location:</strong> Two-Acre Forest-Edge Tea Garden, Wellawela Foothills (1,240m)';
+            if (badge) badge.innerHTML = site.badgeHtml;
+            if (ctaOpen) {
+                ctaOpen.href = site.mapsUrl;
+                const span = ctaOpen.querySelector('.cta-open-text');
+                if (span) span.textContent = site.openLabel;
+            }
+            if (ctaElla) {
+                ctaElla.href = site.ellaUrl;
+                const span = ctaElla.querySelector('.cta-ella-text');
+                if (span) span.innerHTML = site.ellaLabel;
+            }
+
+            if (state.locKey === 'garden') {
                 if (btnGarden) {
                     btnGarden.style.background = '#14532d';
                     btnGarden.style.color = '#ffffff';
@@ -7637,8 +8079,6 @@ const UIComponents = {
                     btnFactory.style.borderColor = '#d4af37';
                 }
             } else {
-                iframe.src = factoryEmbedUrl;
-                if (badge) badge.innerHTML = '🏭 <strong>Factory Location:</strong> Rock One Wild Tea Family Factory, Gannilawaththa, Ettampitiya';
                 if (btnFactory) {
                     btnFactory.style.background = '#855b05';
                     btnFactory.style.color = '#ffffff';
@@ -7650,6 +8090,17 @@ const UIComponents = {
                     btnGarden.style.borderColor = '#86efac';
                 }
             }
+
+            applyLayerButtonsStyle(uid, state.mapType, false);
+            applyLeafletChange(uid, nextLocKey, nextMapType, skipFly);
+        };
+
+        window.switchEstateMapPin = function(uid, locKey) {
+            window.updateEstateMapView(uid, locKey, null, false);
+        };
+
+        window.switchEstateMapLayer = function(uid, mapType) {
+            window.updateEstateMapView(uid, null, mapType, true);
         };
 
         const nearbyCities = [
@@ -7783,7 +8234,7 @@ const UIComponents = {
                                 <div style="background: #fdfbf7; border: 1.5px solid #d4af37; border-radius: 12px; padding: 0.95rem 1.05rem; display: flex; flex-direction: column; justify-content: space-between; gap: 0.55rem;">
                                     <div>
                                         <span style="display: inline-block; font-size: 0.64rem; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: #855b05; background: #fef3c7; border: 1px solid #f5d080; padding: 0.14rem 0.5rem; border-radius: 5px; margin-bottom: 0.4rem;">
-                                            🏭 Factory Location • Pin 01
+                                            🏭 Factory Location &bull; Pin 01
                                         </span>
                                         <strong style="display: block; color: #111827; font-size: 0.9rem; margin-bottom: 0.2rem;">Family Tea Factory &amp; Tasting Room</strong>
                                         <div style="font-size: 0.76rem; color: #4b5563; line-height: 1.45;">
@@ -7793,31 +8244,31 @@ const UIComponents = {
                                     </div>
                                     <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
                                         <button type="button" onclick="window.switchEstateMapPin && window.switchEstateMapPin('${mapUid}', 'factory')" style="background: #855b05; color: #ffffff; border: none; border-radius: 6px; padding: 0.35rem 0.65rem; font-size: 0.7rem; font-weight: 700; cursor: pointer;">
-                                            Pin on Map
+                                            Pin on Green Map
                                         </button>
-                                        <a href="${googleMapsDirectUrl}" target="_blank" rel="noopener noreferrer" style="color: #855b05; border: 1px solid #d4af37; border-radius: 6px; padding: 0.32rem 0.6rem; font-size: 0.7rem; font-weight: 700; text-decoration: none;">
+                                        <a href="${siteCatalog.factory.mapsUrl}" target="_blank" rel="noopener noreferrer" style="color: #855b05; border: 1px solid #d4af37; border-radius: 6px; padding: 0.32rem 0.6rem; font-size: 0.7rem; font-weight: 700; text-decoration: none;">
                                             Google Maps &nearr;
                                         </a>
                                     </div>
                                 </div>
 
-                                <!-- Pin 2: Tea Garden Location -->
-                                <div style="background: #f4fbf6; border: 1.5px solid #86efac; border-radius: 12px; padding: 0.95rem 1.05rem; display: flex; flex-direction: column; justify-content: space-between; gap: 0.55rem;">
+                                <!-- Pin 2: Tea Estate / Garden Location -->
+                                <div style="background: #f1fbf4; border: 1.5px solid #22c55e; border-radius: 12px; padding: 0.95rem 1.05rem; display: flex; flex-direction: column; justify-content: space-between; gap: 0.55rem;">
                                     <div>
-                                        <span style="display: inline-block; font-size: 0.64rem; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: #166534; background: #dcfce7; border: 1px solid #86efac; padding: 0.14rem 0.5rem; border-radius: 5px; margin-bottom: 0.4rem;">
-                                            🌿 Tea Garden Location • Pin 02
+                                        <span style="display: inline-block; font-size: 0.64rem; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: #14532d; background: #dcfce7; border: 1px solid #4ade80; padding: 0.14rem 0.5rem; border-radius: 5px; margin-bottom: 0.4rem;">
+                                            🌿 Tea Estate Location &bull; Pin 02
                                         </span>
-                                        <strong style="display: block; color: #111827; font-size: 0.9rem; margin-bottom: 0.2rem;">Two-Acre Forest-Edge Tea Garden</strong>
-                                        <div style="font-size: 0.76rem; color: #4b5563; line-height: 1.45;">
-                                            Wellawela Foothills, Ettampitiya 90140 (1,240m Elevation)<br>
-                                            <em>Separate forest-edge plot where the garden walk &amp; leaf plucking take place.</em>
+                                        <strong style="display: block; color: #111827; font-size: 0.9rem; margin-bottom: 0.2rem;">Rock One Wild Tea Estate (Tea Garden)</strong>
+                                        <div style="font-size: 0.76rem; color: #374151; line-height: 1.45;">
+                                            Forest-Edge Sanctuary &bull; <strong>GPS: ${estateGpsText}</strong> (1,240m)<br>
+                                            <em>Exact two-acre highland forest plot where tea bushes grow &amp; leaf plucking begins.</em>
                                         </div>
                                     </div>
                                     <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
                                         <button type="button" onclick="window.switchEstateMapPin && window.switchEstateMapPin('${mapUid}', 'garden')" style="background: #14532d; color: #ffffff; border: none; border-radius: 6px; padding: 0.35rem 0.65rem; font-size: 0.7rem; font-weight: 700; cursor: pointer;">
-                                            Pin on Map
+                                            Pin on Green Map
                                         </button>
-                                        <a href="${gardenMapsUrl}" target="_blank" rel="noopener noreferrer" style="color: #166534; border: 1px solid #86efac; border-radius: 6px; padding: 0.32rem 0.6rem; font-size: 0.7rem; font-weight: 700; text-decoration: none;">
+                                        <a href="${siteCatalog.garden.mapsUrl}" target="_blank" rel="noopener noreferrer" style="color: #14532d; border: 1px solid #22c55e; border-radius: 6px; padding: 0.32rem 0.6rem; font-size: 0.7rem; font-weight: 700; text-decoration: none;">
                                             Google Maps &nearr;
                                         </a>
                                     </div>
@@ -7830,7 +8281,7 @@ const UIComponents = {
                                     <strong style="font-size: 0.84rem; color: #111827; display: inline-flex; align-items: center; gap: 0.4rem;">
                                         <span>🧭</span> Directions from Ella to Ettampitiya (~45 Mins / 29 km)
                                     </strong>
-                                    <a href="${ellaDirectionsUrl}" target="_blank" rel="noopener noreferrer" style="font-size: 0.72rem; font-weight: 700; color: #855b05; text-decoration: underline;">
+                                    <a href="${siteCatalog.factory.ellaUrl}" target="_blank" rel="noopener noreferrer" style="font-size: 0.72rem; font-weight: 700; color: #855b05; text-decoration: underline;">
                                         Open Ella Route &rarr;
                                     </a>
                                 </div>
@@ -7861,50 +8312,50 @@ const UIComponents = {
 
                         <!-- Direct GPS Navigation Buttons -->
                         <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
-                            <a href="${googleMapsDirectUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="flex: 1; min-width: 170px; text-decoration: none; font-size: 0.82rem; padding: 0.78rem 1.1rem; display: flex; align-items: center; justify-content: center; gap: 0.45rem; font-weight: 700;">
+                            <a id="estate-cta-open-${mapUid}" href="${siteCatalog.garden.mapsUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="flex: 1; min-width: 170px; text-decoration: none; font-size: 0.82rem; padding: 0.78rem 1.1rem; display: flex; align-items: center; justify-content: center; gap: 0.45rem; font-weight: 700;">
                                 <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-                                Open in Google Maps
+                                <span class="cta-open-text">${siteCatalog.garden.openLabel}</span>
                             </a>
-                            <a href="${ellaDirectionsUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="flex: 1; min-width: 170px; text-decoration: none; font-size: 0.82rem; padding: 0.78rem 1.1rem; color: #7a5a06; border-color: #b8860b; display: flex; align-items: center; justify-content: center; gap: 0.45rem; font-weight: 700;">
+                            <a id="estate-cta-ella-${mapUid}" href="${siteCatalog.garden.ellaUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="flex: 1; min-width: 170px; text-decoration: none; font-size: 0.82rem; padding: 0.78rem 1.1rem; color: #14532d; border-color: #22c55e; display: flex; align-items: center; justify-content: center; gap: 0.45rem; font-weight: 700;">
                                 <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"></polygon></svg>
-                                Directions from Ella
+                                <span class="cta-ella-text">${siteCatalog.garden.ellaLabel}</span>
                             </a>
                         </div>
                     </div>
 
-                    <!-- Right: Embedded Interactive Google Maps View with Factory & Tea Garden Pin Toggle -->
-                    <div style="display: flex; flex-direction: column; gap: 0.65rem; min-height: 440px;">
-                        <!-- Interactive Pin Switcher Bar -->
-                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; background: #faf8f4; border: 1px solid #ebd9b8; border-radius: 12px; padding: 0.5rem 0.65rem;">
-                            <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
-                                <button type="button" id="btn-map-factory-${mapUid}" onclick="window.switchEstateMapPin && window.switchEstateMapPin('${mapUid}', 'factory')" style="background: #855b05; color: #ffffff; border: 1.5px solid #855b05; border-radius: 8px; padding: 0.42rem 0.8rem; font-size: 0.75rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem;">
+                    <!-- Right: Embedded Interactive Real Green Satellite & Terrain Map with Factory & Estate Pin Toggle -->
+                    <div style="display: flex; flex-direction: column; gap: 0.6rem; min-height: 455px;">
+                        <!-- Interactive Pin & Green Map Layer Switcher Bar -->
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; background: #f2fbf5; border: 1.5px solid #86efac; border-radius: 12px; padding: 0.55rem 0.7rem;">
+                            <div style="display: flex; gap: 0.4rem; flex-wrap: wrap;">
+                                <button type="button" id="btn-map-garden-${mapUid}" onclick="window.switchEstateMapPin && window.switchEstateMapPin('${mapUid}', 'garden')" style="background: #14532d; color: #ffffff; border: 1.5px solid #14532d; border-radius: 8px; padding: 0.42rem 0.78rem; font-size: 0.74rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem;">
+                                    <span>🌿</span> Tea Estate Location
+                                </button>
+                                <button type="button" id="btn-map-factory-${mapUid}" onclick="window.switchEstateMapPin && window.switchEstateMapPin('${mapUid}', 'factory')" style="background: #ffffff; color: #7a5a06; border: 1.5px solid #d4af37; border-radius: 8px; padding: 0.42rem 0.78rem; font-size: 0.74rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem;">
                                     <span>🏭</span> Factory Location
                                 </button>
-                                <button type="button" id="btn-map-garden-${mapUid}" onclick="window.switchEstateMapPin && window.switchEstateMapPin('${mapUid}', 'garden')" style="background: #ffffff; color: #14532d; border: 1.5px solid #86efac; border-radius: 8px; padding: 0.42rem 0.8rem; font-size: 0.75rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem;">
-                                    <span>🌿</span> Tea Garden Location
+                            </div>
+                            <div style="display: flex; gap: 0.3rem; flex-wrap: wrap; align-items: center;">
+                                <button type="button" id="btn-map-layer-h-${mapUid}" onclick="window.switchEstateMapLayer && window.switchEstateMapLayer('${mapUid}', 'h')" style="background: #15803d; color: #ffffff; border: 1px solid #15803d; border-radius: 7px; padding: 0.32rem 0.58rem; font-size: 0.69rem; font-weight: 700; cursor: pointer;">
+                                    🛰️ Green Satellite
+                                </button>
+                                <button type="button" id="btn-map-layer-p-${mapUid}" onclick="window.switchEstateMapLayer && window.switchEstateMapLayer('${mapUid}', 'p')" style="background: #ffffff; color: #14532d; border: 1px solid #bbf7d0; border-radius: 7px; padding: 0.32rem 0.58rem; font-size: 0.69rem; font-weight: 700; cursor: pointer;">
+                                    ⛰️ Terrain
+                                </button>
+                                <button type="button" id="btn-map-layer-m-${mapUid}" onclick="window.switchEstateMapLayer && window.switchEstateMapLayer('${mapUid}', 'm')" style="background: #ffffff; color: #14532d; border: 1px solid #bbf7d0; border-radius: 7px; padding: 0.32rem 0.58rem; font-size: 0.69rem; font-weight: 700; cursor: pointer;">
+                                    🗺️ Road
                                 </button>
                             </div>
-                            <span style="font-size: 0.68rem; color: #6b7280; font-weight: 600;">2 Separate Sites &bull; Toggle Pin</span>
                         </div>
 
                         <!-- Live Pinned Location Status Strip -->
-                        <div id="estate-map-pin-badge-${mapUid}" style="background: #fdfbf7; border: 1px solid #ebd9b8; border-radius: 8px; padding: 0.45rem 0.75rem; font-size: 0.75rem; color: #374151;">
-                            🏭 <strong>Factory Location:</strong> Rock One Wild Tea Family Factory, Gannilawaththa, Ettampitiya
+                        <div id="estate-map-pin-badge-${mapUid}" style="background: #f0fdf4; border: 1px solid #86efac; border-radius: 8px; padding: 0.48rem 0.75rem; font-size: 0.75rem; color: #14532d;">
+                            ${siteCatalog.garden.badgeHtml}
                         </div>
 
-                        <!-- Embedded Google Maps Iframe -->
-                        <div style="position: relative; flex: 1; border-radius: 16px; overflow: hidden; border: 1.5px solid #ebd9b8; box-shadow: 0 6px 20px rgba(0,0,0,0.06); min-height: 360px; display: flex;">
-                            <iframe 
-                                id="estate-map-iframe-${mapUid}"
-                                src="${factoryEmbedUrl}" 
-                                width="100%" 
-                                height="100%" 
-                                style="border:0; min-height: 360px; width: 100%; border-radius: 16px; filter: contrast(1.02) saturate(1.1);" 
-                                allowfullscreen="" 
-                                loading="lazy" 
-                                referrerpolicy="no-referrer-when-downgrade"
-                                title="Rock One Wild Tea Factory & Tea Garden Map">
-                            </iframe>
+                        <!-- Real Interactive 3-Layer Green Map (Satellite / Terrain / Road) -->
+                        <div style="position: relative; flex: 1; border-radius: 16px; overflow: hidden; border: 2px solid #22c55e; background: #041d0f; box-shadow: 0 8px 24px rgba(20, 83, 45, 0.14); min-height: 375px; display: flex;">
+                            <div id="estate-map-canvas-${mapUid}" class="estate-leaflet-canvas"></div>
                         </div>
                     </div>
                 </div>
@@ -8007,6 +8458,7 @@ const UIComponents = {
                 </div>
             </div>
         `;
+        this.mountGreenLeafletMap(`estate-map-canvas-${mapUid}`, mapUid, 'garden', 'h');
     },
 
     // ── Connoisseur Flavor Profile Radar Chart Generator ──

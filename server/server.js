@@ -88,6 +88,7 @@ app.use('/api/paypal', require('./routes/paypal'));
 app.use('/api/coupons', require('./routes/coupons'));
 app.use('/api/traceability', require('./routes/traceability').router);
 app.use('/api/hero-slides', require('./routes/hero_slides'));
+app.use('/api/gallery', require('./routes/gallery'));
 
 // Public Product Traceability Route (/traceability/:batch_number)
 app.use('/traceability', require('./routes/traceability_page'));

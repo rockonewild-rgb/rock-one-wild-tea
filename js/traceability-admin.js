@@ -297,7 +297,7 @@
                                     </div>
                                     <div class="form-group" style="margin-bottom: 0.9rem;">
                                         <label class="form-label" for="trace-gps">GPS Coordinates (Lat, Long or Google Maps Link)</label>
-                                        <input type="text" id="trace-gps" class="form-input" value="${esc(formVal.gps_coordinates || defaults.gps_coordinates)}" placeholder="6.9824, 80.9632">
+                                        <input type="text" id="trace-gps" class="form-input" value="${esc(formVal.gps_coordinates || defaults.gps_coordinates)}" placeholder="6.931839, 80.958369">
                                     </div>
                                     <div class="form-group" style="margin-bottom: 0.9rem;">
                                         <label class="form-label">Garden Photos (Multiple Upload or URL)</label>

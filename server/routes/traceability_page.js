@@ -30,10 +30,20 @@ function formatReadableDate(raw) {
 
 function buildMapsHref(gps) {
     const raw = String(gps || '').trim();
-    if (!raw) return 'https://maps.google.com?ftid=0x3ae4630013bcccbb:0x453d082c477ea3bf';
+    if (!raw || raw === '6.931839, 80.958369' || raw === '6.9824, 80.9632') {
+        return 'https://maps.app.goo.gl/bPVKkBG4C4BTdd4Q7';
+    }
     if (/^https?:\/\//i.test(raw)) return raw;
     const cleaned = raw.replace(/[°NSEW]/gi, '').replace(/\s+/g, ' ').trim();
-    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cleaned || '6.9824, 80.9632')}`;
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cleaned || '6.931839, 80.958369')}`;
+}
+
+function buildGreenMapEmbedSrc(gps) {
+    const raw = String(gps || '').trim();
+    const cleaned = (!raw || raw === '6.9824, 80.9632' || /^https?:\/\//i.test(raw))
+        ? '6.931839,80.958369'
+        : raw.replace(/[°NSEW]/gi, '').replace(/\s+/g, '');
+    return `https://maps.google.com/maps?q=${encodeURIComponent(cleaned || '6.931839,80.958369')}&t=h&z=17&ie=UTF8&iwloc=&output=embed`;
 }
 
 function renderSharedPageShell({ title, description, bodyHtml, extraScript = '' }) {
@@ -512,6 +522,7 @@ function renderTraceabilityJourneyPage(batch) {
         : ['/images/1 (1).jpeg', '/images/1 (5).jpeg'];
     const familyImg = normalizeAssetUrl(batch.family_photo_url, '/images/hero_slide_1.jpg');
     const mapsHref = buildMapsHref(batch.gps_coordinates);
+    const greenMapEmbedSrc = buildGreenMapEmbedSrc(batch.gps_coordinates);
 
     const bodyHtml = `
         <header class="trace-topbar">
@@ -590,11 +601,23 @@ function renderTraceabilityJourneyPage(batch) {
                     <div class="trace-gps-strip">
                         <div>
                             <div class="trace-kv-label" style="color: #6ee7b7;">Estate GPS Coordinates</div>
-                            <div style="font-size: 0.9rem; font-weight: 700; color: #ffffff;">📍 ${escHtml(batch.gps_coordinates || '6.9824, 80.9632')}</div>
+                            <div style="font-size: 0.9rem; font-weight: 700; color: #ffffff;">📍 ${escHtml((!batch.gps_coordinates || batch.gps_coordinates === '6.9824, 80.9632') ? '6.931839, 80.958369' : batch.gps_coordinates)}</div>
                         </div>
                         <a href="${escHtml(mapsHref)}" target="_blank" rel="noopener noreferrer" class="trace-pill-btn">
-                            Open Interactive Map &nearr;
+                            Open Green Estate Map &nearr;
                         </a>
+                    </div>
+
+                    <div style="margin: 0.9rem 0 1.25rem; border-radius: 14px; overflow: hidden; border: 1.5px solid rgba(52, 211, 153, 0.38); background: #04190d; box-shadow: 0 8px 24px rgba(0,0,0,0.3);">
+                        <iframe
+                            src="${escHtml(greenMapEmbedSrc)}"
+                            width="100%"
+                            height="250"
+                            style="border: 0; display: block; width: 100%; height: 250px; filter: contrast(1.04) saturate(1.16);"
+                            loading="lazy"
+                            referrerpolicy="no-referrer-when-downgrade"
+                            title="Rock One Wild Tea Estate Green Satellite Map">
+                        </iframe>
                     </div>
 
                     <div class="trace-gallery-grid">
