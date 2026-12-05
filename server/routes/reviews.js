@@ -96,13 +96,12 @@ router.post('/', async (req, res) => {
 
         // 1. Turso Cloud (Primary)
         if (isTursoAvailable()) {
-            try {
-                await executeTurso(`
-                    INSERT OR REPLACE INTO reviews (id, author, role, location, rating, title, content, date_str, is_verified)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
-                `, [id, author, role, location, cleanRating, title || '', content, dateStr]);
-            } catch (te) {
-                console.warn('⚠️ [Turso Cloud] insert review error:', te.message);
+            const tursoRes = await executeTurso(`
+                INSERT OR REPLACE INTO reviews (id, author, role, location, rating, title, content, date_str, is_verified)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+            `, [id, author, role, location, cleanRating, title || '', content, dateStr]);
+            if (!tursoRes) {
+                return res.status(503).json({ success: false, error: 'Could not save review to Turso cloud database.' });
             }
         }
 
@@ -133,10 +132,9 @@ router.delete('/:id', async (req, res) => {
 
         // 1. Turso Cloud (Primary)
         if (isTursoAvailable()) {
-            try {
-                await executeTurso('DELETE FROM reviews WHERE id = ?', [reviewId]);
-            } catch (te) {
-                console.warn('⚠️ [Turso Cloud] delete review error:', te.message);
+            const tursoRes = await executeTurso('DELETE FROM reviews WHERE id = ?', [reviewId]);
+            if (!tursoRes) {
+                return res.status(503).json({ success: false, error: 'Could not delete review from Turso cloud database.' });
             }
         }
 

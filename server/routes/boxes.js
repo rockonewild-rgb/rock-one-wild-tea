@@ -44,13 +44,12 @@ router.post('/', async (req, res) => {
 
         // 1. Insert into Turso
         if (isTursoAvailable()) {
-            try {
-                await executeTurso(`
-                    INSERT OR REPLACE INTO boxes (number, name, reserve_flush, price_usd, status, allocated_to, gold_seal_code, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-                `, [boxNumber, name, flush, price, status, allocated_to, seal]);
-            } catch (te) {
-                console.warn('⚠️ [Turso] Box create notice:', te.message);
+            const tursoRes = await executeTurso(`
+                INSERT OR REPLACE INTO boxes (number, name, reserve_flush, price_usd, status, allocated_to, gold_seal_code, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            `, [boxNumber, name, flush, price, status, allocated_to, seal]);
+            if (!tursoRes) {
+                return res.status(503).json({ success: false, error: 'Could not save box to Turso cloud database.' });
             }
         }
 
@@ -137,10 +136,9 @@ router.delete('/:number', async (req, res) => {
 
         // 1. Delete from Turso Cloud
         if (isTursoAvailable()) {
-            try {
-                await executeTurso('DELETE FROM boxes WHERE number = ?', [boxNumber]);
-            } catch (te) {
-                console.warn('⚠️ [Turso] Box delete notice:', te.message);
+            const tursoRes = await executeTurso('DELETE FROM boxes WHERE number = ?', [boxNumber]);
+            if (!tursoRes) {
+                return res.status(503).json({ success: false, error: 'Could not delete box from Turso cloud database.' });
             }
         }
 

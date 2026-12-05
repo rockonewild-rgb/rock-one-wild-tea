@@ -443,10 +443,9 @@ router.delete('/bookings/:id', async (req, res) => {
 
         // 1. Delete from Turso Cloud
         if (isTursoAvailable()) {
-            try {
-                await executeTurso('DELETE FROM tour_bookings WHERE id = ?', [bookId]);
-            } catch (te) {
-                console.warn('⚠️ [Turso] Tour booking delete error:', te.message);
+            const tursoRes = await executeTurso('DELETE FROM tour_bookings WHERE id = ?', [bookId]);
+            if (!tursoRes) {
+                return res.status(503).json({ success: false, error: 'Could not delete tour booking from Turso cloud database.' });
             }
         }
 

@@ -67,25 +67,24 @@ router.post('/', async (req, res) => {
 
         // 1. Insert into Turso Cloud (Primary)
         if (isTursoAvailable()) {
-            try {
-                await executeTurso(`
-                    INSERT OR REPLACE INTO orders (id, customer_name, customer_email, customer_phone, shipping_address, subtotal_usd, shipping_usd, discount_usd, total_usd, currency_code, currency_rate, total_in_currency, payment_method, payment_status, fulfillment_status, bespoke_notes, slip_image)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                `, [
-                    orderId, customer_name, customer_email, customer_phone,
-                    shipping_address, subtotal, shippingFee, discount, total, currency_code,
-                    currRate, totalCurr, payment_method,
-                    orderRecord.payment_status, 'processing', bespoke_notes || '', slip_image || ''
-                ]);
+            const tursoRes = await executeTurso(`
+                INSERT OR REPLACE INTO orders (id, customer_name, customer_email, customer_phone, shipping_address, subtotal_usd, shipping_usd, discount_usd, total_usd, currency_code, currency_rate, total_in_currency, payment_method, payment_status, fulfillment_status, bespoke_notes, slip_image)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            `, [
+                orderId, customer_name, customer_email, customer_phone,
+                shipping_address, subtotal, shippingFee, discount, total, currency_code,
+                currRate, totalCurr, payment_method,
+                orderRecord.payment_status, 'processing', bespoke_notes || '', slip_image || ''
+            ]);
+            if (!tursoRes) {
+                return res.status(503).json({ success: false, error: 'Could not save order to Turso cloud database.' });
+            }
 
-                for (const it of itemRecords) {
-                    await executeTurso(`
-                        INSERT OR REPLACE INTO order_items (id, order_id, product_id, product_name, quantity, unit_price_usd, total_price_usd, gift_options)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                    `, [it.id, orderId, it.product_id, it.product_name, it.quantity, it.unit_price_usd, it.total_price_usd, JSON.stringify(it.gift_options)]);
-                }
-            } catch (te) {
-                console.warn('⚠️ [Turso] Orders insert error:', te.message);
+            for (const it of itemRecords) {
+                await executeTurso(`
+                    INSERT OR REPLACE INTO order_items (id, order_id, product_id, product_name, quantity, unit_price_usd, total_price_usd, gift_options)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                `, [it.id, orderId, it.product_id, it.product_name, it.quantity, it.unit_price_usd, it.total_price_usd, JSON.stringify(it.gift_options)]);
             }
         }
 
@@ -284,11 +283,10 @@ router.delete('/:id', async (req, res) => {
     try {
         const orderId = req.params.id;
         if (isTursoAvailable()) {
-            try {
-                await executeTurso('DELETE FROM order_items WHERE order_id = ?', [orderId]);
-                await executeTurso('DELETE FROM orders WHERE id = ?', [orderId]);
-            } catch (te) {
-                console.warn('⚠️ [Turso] Order delete notice:', te.message);
+            await executeTurso('DELETE FROM order_items WHERE order_id = ?', [orderId]);
+            const delRes = await executeTurso('DELETE FROM orders WHERE id = ?', [orderId]);
+            if (!delRes) {
+                return res.status(503).json({ success: false, error: 'Could not delete order from Turso cloud database.' });
             }
         }
 

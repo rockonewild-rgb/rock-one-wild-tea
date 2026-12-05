@@ -25,12 +25,31 @@ app.use(compression({
 // Middleware
 app.use(cors({
     origin: '*',
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization']
 }));
 app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 app.use(morgan('dev'));
+
+// Ensure Turso schema is initialized even on serverless cold starts (e.g. Vercel /api/index.js)
+let tursoSchemaInitPromise = null;
+function ensureTursoSchemaInitialized() {
+    if (!isTursoAvailable()) return Promise.resolve(false);
+    if (!tursoSchemaInitPromise) {
+        tursoSchemaInitPromise = initTursoSchema().catch(err => {
+            tursoSchemaInitPromise = null;
+            console.warn('⚠️ [Turso] Deferred schema init warning:', err.message);
+            return false;
+        });
+    }
+    return tursoSchemaInitPromise;
+}
+
+app.use(['/api', '/traceability'], async (req, res, next) => {
+    await ensureTursoSchemaInitialized();
+    next();
+});
 
 // Static files with optimized HTTP caching headers
 app.use(express.static(path.join(__dirname, '..'), {

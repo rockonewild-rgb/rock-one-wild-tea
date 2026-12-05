@@ -39,13 +39,12 @@ router.post('/', async (req, res) => {
 
         // 1. Turso Cloud (Primary)
         if (isTursoAvailable()) {
-            try {
-                await executeTurso(`
-                    INSERT OR REPLACE INTO inquiries (id, full_name, email, phone, service_interested, budget_range, message, status)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, 'new')
-                `, [id, full_name, email, phone, service_interested, budget_range, message]);
-            } catch (te) {
-                console.warn('⚠️ [Turso] Inquiry insert notice:', te.message);
+            const tursoRes = await executeTurso(`
+                INSERT OR REPLACE INTO inquiries (id, full_name, email, phone, service_interested, budget_range, message, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'new')
+            `, [id, full_name, email, phone, service_interested, budget_range, message]);
+            if (!tursoRes) {
+                return res.status(503).json({ success: false, error: 'Could not save inquiry to Turso cloud database.' });
             }
         }
 
@@ -168,10 +167,9 @@ router.delete('/:id', async (req, res) => {
         const inqId = req.params.id;
 
         if (isTursoAvailable()) {
-            try {
-                await executeTurso('DELETE FROM inquiries WHERE id = ?', [inqId]);
-            } catch (te) {
-                console.warn('⚠️ [Turso] Inquiry delete notice:', te.message);
+            const tursoRes = await executeTurso('DELETE FROM inquiries WHERE id = ?', [inqId]);
+            if (!tursoRes) {
+                return res.status(503).json({ success: false, error: 'Could not delete inquiry from Turso cloud database.' });
             }
         }
 

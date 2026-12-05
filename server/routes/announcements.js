@@ -8,6 +8,7 @@ const { isTursoAvailable, queryTurso, executeTurso } = require('../db/turso');
  * Fetch active announcements (Turso Primary)
  */
 router.get('/', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     try {
         // 1. Turso Cloud (Primary)
         if (isTursoAvailable()) {
@@ -30,6 +31,7 @@ router.get('/', async (req, res) => {
  * Create an announcement
  */
 router.post('/', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     try {
         const { id: customId, tag, heading, title, content, image = 'images/luxury_tea_estate.jpg', link = '#home', premium = false } = req.body;
         const finalHeading = heading || title;
@@ -57,13 +59,12 @@ router.post('/', async (req, res) => {
 
         // 1. Turso Cloud (Primary)
         if (isTursoAvailable()) {
-            try {
-                await executeTurso(`
-                    INSERT OR REPLACE INTO announcements (id, tag, date_str, heading, content, image, link, is_active)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, 1)
-                `, [id, tag, dateStr, finalHeading, content, image, link]);
-            } catch (te) {
-                console.warn('⚠️ [Turso] Announcement insert error:', te.message);
+            const tursoRes = await executeTurso(`
+                INSERT OR REPLACE INTO announcements (id, tag, date_str, heading, content, image, link, is_active)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 1)
+            `, [id, tag, dateStr, finalHeading, content, image, link]);
+            if (!tursoRes) {
+                return res.status(503).json({ success: false, error: 'Could not save announcement to Turso cloud database.' });
             }
         }
 
@@ -85,15 +86,15 @@ router.post('/', async (req, res) => {
  * DELETE /api/announcements/:id
  */
 router.delete('/:id', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     try {
         const annId = req.params.id;
 
         // 1. Turso Cloud
         if (isTursoAvailable()) {
-            try {
-                await executeTurso('DELETE FROM announcements WHERE id = ?', [annId]);
-            } catch (te) {
-                console.warn('⚠️ [Turso] Announcement delete error:', te.message);
+            const tursoRes = await executeTurso('DELETE FROM announcements WHERE id = ?', [annId]);
+            if (!tursoRes) {
+                return res.status(503).json({ success: false, error: 'Could not delete announcement from Turso cloud database.' });
             }
         }
 

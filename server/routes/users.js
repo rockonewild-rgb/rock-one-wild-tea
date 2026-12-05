@@ -141,15 +141,14 @@ router.post('/', async (req, res) => {
             `).run(userId, fullName, rawEmail, phone, passwordHash, role, status, now);
         } catch (e) {}
 
-        // 2. Insert into Turso Cloud
+        // 2. Insert into Turso Cloud (Primary)
         if (isTursoAvailable()) {
-            try {
-                await executeTurso(`
-                    INSERT INTO customer_users (id, full_name, email, phone, password_hash, role, status, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                `, [userId, fullName, rawEmail, phone, passwordHash, role, status, now]);
-            } catch (te) {
-                console.warn('⚠️ Turso insert user notice:', te.message);
+            const tursoRes = await executeTurso(`
+                INSERT INTO customer_users (id, full_name, email, phone, password_hash, role, status, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            `, [userId, fullName, rawEmail, phone, passwordHash, role, status, now]);
+            if (!tursoRes) {
+                return res.status(503).json({ success: false, error: 'Could not save user account to Turso cloud database.' });
             }
         }
 
@@ -238,14 +237,13 @@ const handleUpdateUser = async (req, res) => {
         } catch (e) {}
 
         if (isTursoAvailable()) {
-            try {
-                await executeTurso(`
-                    UPDATE customer_users 
-                    SET full_name = ?, phone = ?, role = ?, status = ?, password_hash = ?
-                    WHERE id = ?
-                `, [newName, newPhone, newRole, newStatus, newHash, userId]);
-            } catch (te) {
-                console.warn('⚠️ Turso update user notice:', te.message);
+            const tursoRes = await executeTurso(`
+                UPDATE customer_users 
+                SET full_name = ?, phone = ?, role = ?, status = ?, password_hash = ?
+                WHERE id = ?
+            `, [newName, newPhone, newRole, newStatus, newHash, userId]);
+            if (!tursoRes) {
+                return res.status(503).json({ success: false, error: 'Could not update user in Turso cloud database.' });
             }
         }
 
@@ -370,9 +368,10 @@ router.delete('/:id', async (req, res) => {
         } catch (e) {}
 
         if (isTursoAvailable()) {
-            try {
-                await executeTurso('DELETE FROM customer_users WHERE id = ?', [userId]);
-            } catch (te) {}
+            const tursoRes = await executeTurso('DELETE FROM customer_users WHERE id = ?', [userId]);
+            if (!tursoRes) {
+                return res.status(503).json({ success: false, error: 'Could not delete user from Turso cloud database.' });
+            }
         }
 
         res.json({
