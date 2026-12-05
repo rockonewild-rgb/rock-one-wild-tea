@@ -158,10 +158,9 @@ router.delete('/:id', async (req, res) => {
 router.delete('/', async (req, res) => {
     try {
         if (isTursoAvailable()) {
-            try {
-                await executeTurso('DELETE FROM reviews');
-            } catch (te) {
-                console.warn('⚠️ [Turso Cloud] clear all reviews error:', te.message);
+            const tursoRes = await executeTurso('DELETE FROM reviews');
+            if (!tursoRes) {
+                return res.status(503).json({ success: false, error: 'Could not clear reviews in Turso cloud database.' });
             }
         }
         try {

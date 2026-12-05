@@ -234,18 +234,23 @@ router.put('/:id', async (req, res) => {
     try {
         const slideId = String(req.params.id || '').trim();
         const raw = req.body && req.body.slide ? req.body.slide : req.body;
-        if (!slideId || !raw || !raw.image) {
-            return res.status(400).json({ success: false, error: 'slide id and image are required.' });
+        if (!slideId || !raw) {
+            return res.status(400).json({ success: false, error: 'slide id and update fields are required.' });
+        }
+
+        const existing = await fetchOrderedSlides();
+        const existingSlide = existing.rows.find(r => r.id === slideId);
+        const mergedInput = existingSlide ? { ...existingSlide, ...raw, id: slideId } : { ...raw, id: slideId };
+        if (!mergedInput.image) {
+            return res.status(400).json({ success: false, error: 'slide image is required.' });
         }
 
         const now = new Date().toISOString();
         let sortOrder = raw.sort_order;
         if (sortOrder === undefined || sortOrder === null) {
-            const existing = await fetchOrderedSlides();
-            const foundIdx = existing.rows.findIndex(r => r.id === slideId);
-            sortOrder = foundIdx >= 0 ? existing.rows[foundIdx].sort_order : existing.rows.length;
+            sortOrder = existingSlide ? existingSlide.sort_order : existing.rows.length;
         }
-        const slide = normalizeSlideInput({ ...raw, id: slideId }, Number(sortOrder) || 0, now);
+        const slide = normalizeSlideInput(mergedInput, Number(sortOrder) || 0, now);
 
         if (isTursoAvailable()) {
             const tursoRes = await executeTurso(UPSERT_SLIDE_SQL, slideArgs(slide));

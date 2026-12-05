@@ -82,18 +82,17 @@ router.put('/:number', async (req, res) => {
 
         // 1. Update Turso Cloud (Primary)
         if (isTursoAvailable()) {
-            try {
-                await executeTurso(`
-                    UPDATE boxes
-                    SET status = COALESCE(?, status),
-                        allocated_to = ?,
-                        reserve_flush = COALESCE(?, reserve_flush),
-                        price_usd = COALESCE(?, price_usd),
-                        updated_at = CURRENT_TIMESTAMP
-                    WHERE number = ?
-                `, [status || null, allocated_to !== undefined ? allocated_to : null, reserve_flush || null, price_usd !== undefined ? Number(price_usd) : null, boxNumber]);
-            } catch (te) {
-                console.warn('⚠️ [Turso] Box update notice:', te.message);
+            const tursoRes = await executeTurso(`
+                UPDATE boxes
+                SET status = COALESCE(?, status),
+                    allocated_to = ?,
+                    reserve_flush = COALESCE(?, reserve_flush),
+                    price_usd = COALESCE(?, price_usd),
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE number = ?
+            `, [status || null, allocated_to !== undefined ? allocated_to : null, reserve_flush || null, price_usd !== undefined ? Number(price_usd) : null, boxNumber]);
+            if (!tursoRes) {
+                return res.status(503).json({ success: false, error: 'Could not update box in Turso cloud database.' });
             }
         }
 
@@ -161,10 +160,9 @@ router.delete('/', async (req, res) => {
     try {
         // 1. Clear Turso Cloud
         if (isTursoAvailable()) {
-            try {
-                await executeTurso('DELETE FROM boxes');
-            } catch (te) {
-                console.warn('⚠️ [Turso] Clear boxes notice:', te.message);
+            const tursoRes = await executeTurso('DELETE FROM boxes');
+            if (!tursoRes) {
+                return res.status(503).json({ success: false, error: 'Could not clear boxes in Turso cloud database.' });
             }
         }
 

@@ -296,16 +296,17 @@ router.post('/:id/reset-password', async (req, res) => {
         const newPassword = req.body.password ? String(req.body.password).trim() : generateRandomPassword(10);
         const newHash = hashPassword(newPassword);
 
-        // Update SQLite & Turso Cloud
+        // Update Turso Cloud (Primary) & SQLite
+        if (isTursoAvailable()) {
+            const tursoRes = await executeTurso('UPDATE customer_users SET password_hash = ? WHERE id = ?', [newHash, userId]);
+            if (!tursoRes) {
+                return res.status(503).json({ success: false, error: 'Could not reset password in Turso cloud database.' });
+            }
+        }
+
         try {
             db.prepare('UPDATE customer_users SET password_hash = ? WHERE id = ?').run(newHash, userId);
         } catch (e) {}
-
-        if (isTursoAvailable()) {
-            try {
-                await executeTurso('UPDATE customer_users SET password_hash = ? WHERE id = ?', [newHash, userId]);
-            } catch (te) {}
-        }
 
         // Dispatch credentials email
         let emailDelivery = null;

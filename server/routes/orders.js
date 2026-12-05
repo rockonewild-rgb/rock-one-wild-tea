@@ -218,14 +218,13 @@ router.post('/:id/confirm', async (req, res) => {
             };
 
             if (isTursoAvailable()) {
-                try {
-                    await executeTurso(`
-                        UPDATE tour_bookings 
-                        SET status = 'confirmed', validated_at = ?, validation_note = ? 
-                        WHERE id = ?
-                    `, [nowIso, note, orderId]);
-                } catch (te) {
-                    console.warn('⚠️ [Turso] Tour booking confirm update notice:', te.message);
+                const tTourRes = await executeTurso(`
+                    UPDATE tour_bookings 
+                    SET status = 'confirmed', validated_at = ?, validation_note = ? 
+                    WHERE id = ?
+                `, [nowIso, note, orderId]);
+                if (!tTourRes) {
+                    return res.status(503).json({ success: false, error: 'Could not confirm tour booking in Turso cloud database.' });
                 }
             }
 
@@ -246,14 +245,13 @@ router.post('/:id/confirm', async (req, res) => {
 
         // Update orders table in Turso & SQLite
         if (isTursoAvailable()) {
-            try {
-                await executeTurso(`
-                    UPDATE orders 
-                    SET payment_status = 'paid', validated_at = ?, validation_note = ? 
-                    WHERE id = ?
-                `, [nowIso, note, orderId]);
-            } catch (te) {
-                console.warn('⚠️ [Turso] Order confirm update notice:', te.message);
+            const tOrdRes = await executeTurso(`
+                UPDATE orders 
+                SET payment_status = 'paid', validated_at = ?, validation_note = ? 
+                WHERE id = ?
+            `, [nowIso, note, orderId]);
+            if (!tOrdRes) {
+                return res.status(503).json({ success: false, error: 'Could not confirm order payment in Turso cloud database.' });
             }
         }
 

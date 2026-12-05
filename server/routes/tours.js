@@ -58,11 +58,10 @@ router.post('/settings', async (req, res) => {
         }
 
         if (isTursoAvailable()) {
-            try {
-                await executeTurso('CREATE TABLE IF NOT EXISTS tour_settings (key TEXT PRIMARY KEY, value TEXT, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)');
-                await executeTurso('INSERT OR REPLACE INTO tour_settings (key, value, updated_at) VALUES (?, ?, ?)', ['main_tour_config', valStr, nowIso]);
-            } catch (te) {
-                console.warn('Turso tour_settings save notice:', te.message);
+            await executeTurso('CREATE TABLE IF NOT EXISTS tour_settings (key TEXT PRIMARY KEY, value TEXT, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)');
+            const tursoRes = await executeTurso('INSERT OR REPLACE INTO tour_settings (key, value, updated_at) VALUES (?, ?, ?)', ['main_tour_config', valStr, nowIso]);
+            if (!tursoRes) {
+                return res.status(503).json({ success: false, error: 'Could not persist tour configuration in Turso cloud database.' });
             }
         }
 
@@ -181,20 +180,19 @@ router.post('/book', async (req, res) => {
 
         // 1. Insert into Turso Cloud (Primary)
         if (isTursoAvailable()) {
-            try {
-                await executeTurso(`
-                    INSERT OR REPLACE INTO tour_bookings (id, tour_slot_id, tour_date, time_slot, guest_name, guest_email, guest_phone, guest_count, notes, slip_image, status, total_price, currency_code, total_in_currency, package_name, payment_method)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                `, [
-                    bookingId, tour_slot_id || null, tour_date, time_slot, guest_name, guest_email, guest_phone || '', count,
-                    notes, slip_image || '', initialStatus, bookingRecord.total_price, bookingRecord.currency_code,
-                    bookingRecord.total_in_currency, bookingRecord.package_name, bookingRecord.payment_method
-                ]);
-                if (tour_slot_id) {
-                    await executeTurso('UPDATE tour_slots SET booked_seats = booked_seats + ? WHERE id = ?', [count, tour_slot_id]);
-                }
-            } catch (te) {
-                console.warn('⚠️ [Turso] Tour booking insert notice:', te.message);
+            const tursoRes = await executeTurso(`
+                INSERT OR REPLACE INTO tour_bookings (id, tour_slot_id, tour_date, time_slot, guest_name, guest_email, guest_phone, guest_count, notes, slip_image, status, total_price, currency_code, total_in_currency, package_name, payment_method)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            `, [
+                bookingId, tour_slot_id || null, tour_date, time_slot, guest_name, guest_email, guest_phone || '', count,
+                notes, slip_image || '', initialStatus, bookingRecord.total_price, bookingRecord.currency_code,
+                bookingRecord.total_in_currency, bookingRecord.package_name, bookingRecord.payment_method
+            ]);
+            if (!tursoRes) {
+                return res.status(503).json({ success: false, error: 'Could not save tour booking to Turso cloud database.' });
+            }
+            if (tour_slot_id) {
+                await executeTurso('UPDATE tour_slots SET booked_seats = booked_seats + ? WHERE id = ?', [count, tour_slot_id]);
             }
         }
 
@@ -311,20 +309,19 @@ router.post('/bookings/:id/confirm', async (req, res) => {
 
         // Update Turso Cloud (Primary)
         if (isTursoAvailable()) {
-            try {
-                await executeTurso(`
-                    UPDATE tour_bookings 
-                    SET status = 'confirmed', validated_at = ?, validation_note = ? 
-                    WHERE id = ?
-                `, [nowIso, note, bookingId]);
-                await executeTurso(`
-                    UPDATE orders 
-                    SET payment_status = 'paid', validated_at = ?, validation_note = ? 
-                    WHERE id = ?
-                `, [nowIso, note, bookingId]);
-            } catch (te) {
-                console.warn('Turso tour confirmation update notice:', te.message);
+            const tursoRes = await executeTurso(`
+                UPDATE tour_bookings 
+                SET status = 'confirmed', validated_at = ?, validation_note = ? 
+                WHERE id = ?
+            `, [nowIso, note, bookingId]);
+            if (!tursoRes) {
+                return res.status(503).json({ success: false, error: 'Could not confirm tour booking in Turso cloud database.' });
             }
+            await executeTurso(`
+                UPDATE orders 
+                SET payment_status = 'paid', validated_at = ?, validation_note = ? 
+                WHERE id = ?
+            `, [nowIso, note, bookingId]);
         }
 
         // Update SQLite (Offline Fallback)

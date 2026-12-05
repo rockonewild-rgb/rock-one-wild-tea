@@ -22,13 +22,12 @@ router.post('/subscribe', async (req, res) => {
 
         // 1. Turso Cloud (Primary)
         if (isTursoAvailable()) {
-            try {
-                await executeTurso(`
-                    INSERT OR IGNORE INTO newsletter_subscribers (id, email, source, subscribed_at)
-                    VALUES (?, ?, ?, CURRENT_TIMESTAMP)
-                `, [id, normalizedEmail, source]);
-            } catch (te) {
-                console.warn('⚠️ [Turso] Newsletter subscription error:', te.message);
+            const tursoRes = await executeTurso(`
+                INSERT OR IGNORE INTO newsletter_subscribers (id, email, source, subscribed_at)
+                VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+            `, [id, normalizedEmail, source]);
+            if (!tursoRes) {
+                return res.status(503).json({ success: false, error: 'Could not save newsletter subscriber to Turso cloud database.' });
             }
         }
 

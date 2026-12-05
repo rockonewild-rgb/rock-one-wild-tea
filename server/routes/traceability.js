@@ -620,7 +620,10 @@ router.delete('/:id', async (req, res) => {
     try {
         const batchId = req.params.id;
         if (isTursoAvailable()) {
-            await executeTurso('DELETE FROM traceability_batches WHERE id = ?', [batchId]);
+            const tursoRes = await executeTurso('DELETE FROM traceability_batches WHERE id = ?', [batchId]);
+            if (!tursoRes) {
+                return res.status(503).json({ success: false, error: 'Could not delete traceability batch from Turso cloud database.' });
+            }
         }
         try {
             db.prepare('DELETE FROM traceability_batches WHERE id = ?').run(batchId);

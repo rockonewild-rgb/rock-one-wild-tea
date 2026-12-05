@@ -47,6 +47,11 @@ function ensureTursoSchemaInitialized() {
 }
 
 app.use(['/api', '/traceability'], async (req, res, next) => {
+    if (req.baseUrl === '/api' || req.originalUrl.startsWith('/api')) {
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+        res.setHeader('Pragma', 'no-cache');
+        res.setHeader('Expires', '0');
+    }
     await ensureTursoSchemaInitialized();
     next();
 });

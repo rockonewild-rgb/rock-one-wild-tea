@@ -113,18 +113,19 @@ router.patch('/:id', async (req, res) => {
         if (status) updatePayload.status = status;
         if (message || notes) updatePayload.message = message || notes;
 
-        if (isTursoAvailable() && status) {
-            try {
-                await executeTurso('UPDATE inquiries SET status = ? WHERE id = ?', [status, inqId]);
-            } catch (te) {
-                console.warn('⚠️ [Turso] Inquiry update notice:', te.message);
+        if (isTursoAvailable()) {
+            const tursoRes = await executeTurso(
+                'UPDATE inquiries SET status = COALESCE(?, status), message = COALESCE(?, message) WHERE id = ?',
+                [status || null, (message || notes) || null, inqId]
+            );
+            if (!tursoRes) {
+                return res.status(503).json({ success: false, error: 'Could not update inquiry in Turso cloud database.' });
             }
         }
 
         try {
-            if (status) {
-                db.prepare('UPDATE inquiries SET status = ? WHERE id = ?').run(status, inqId);
-            }
+            db.prepare('UPDATE inquiries SET status = COALESCE(?, status), message = COALESCE(?, message) WHERE id = ?')
+                .run(status || null, (message || notes) || null, inqId);
         } catch (e) {}
 
         res.json({ success: true, message: 'Inquiry updated successfully', id: inqId, data: updatePayload });
@@ -142,10 +143,9 @@ router.put('/:id', async (req, res) => {
         const { status } = req.body;
 
         if (isTursoAvailable()) {
-            try {
-                await executeTurso('UPDATE inquiries SET status = ? WHERE id = ?', [status || 'new', inqId]);
-            } catch (te) {
-                console.warn('⚠️ [Turso] Inquiry update notice:', te.message);
+            const tursoRes = await executeTurso('UPDATE inquiries SET status = ? WHERE id = ?', [status || 'new', inqId]);
+            if (!tursoRes) {
+                return res.status(503).json({ success: false, error: 'Could not update inquiry in Turso cloud database.' });
             }
         }
 
