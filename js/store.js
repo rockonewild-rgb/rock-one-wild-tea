@@ -4805,13 +4805,66 @@ const TeaFactoryAPI = {
         }
     },
 
-    async createProduct(product) {
+    async _prepareProductPayload(product) {
+        const wire = { ...(product || {}) };
+        // Remove duplicate image arrays from wire body (server restores gallery & brewing_guide.images from images)
+        delete wire.gallery;
+        if (wire.brewing_guide && typeof wire.brewing_guide === 'object') {
+            const bgCopy = { ...wire.brewing_guide };
+            delete bgCopy.images;
+            wire.brewing_guide = bgCopy;
+        }
+
+        const imgs = Array.isArray(wire.images) ? [...wire.images] : (wire.image ? [wire.image] : []);
+        const VERCEL_SAFE_BYTES = 3.0 * 1024 * 1024;
+        let payloadStr = JSON.stringify(wire);
+
+        if (payloadStr.length > VERCEL_SAFE_BYTES && typeof window !== 'undefined' && typeof window.optimizeDataUrlImage === 'function') {
+            const dataIndices = imgs.map((s, idx) => (typeof s === 'string' && s.startsWith('data:image/')) ? idx : -1).filter(i => i >= 0);
+            if (dataIndices.length > 0) {
+                const perImgTarget = Math.max(45 * 1024, Math.floor((2.5 * 1024 * 1024) / (dataIndices.length + 1)));
+                const oldCover = wire.image;
+                let coverMapped = false;
+                for (const idx of dataIndices) {
+                    try {
+                        const shrunk = await window.optimizeDataUrlImage(imgs[idx], {
+                            maxW: 840,
+                            maxH: 840,
+                            targetBytes: perImgTarget,
+                            hardMaxBytes: Math.max(perImgTarget * 2, 180 * 1024)
+                        });
+                        if (!coverMapped && imgs[idx] === oldCover) {
+                            wire.image = shrunk;
+                            coverMapped = true;
+                        }
+                        imgs[idx] = shrunk;
+                    } catch (_) {}
+                }
+                if (!coverMapped && typeof wire.image === 'string' && wire.image.startsWith('data:image/')) {
+                    try {
+                        wire.image = await window.optimizeDataUrlImage(wire.image, {
+                            maxW: 840,
+                            maxH: 840,
+                            targetBytes: perImgTarget,
+                            hardMaxBytes: Math.max(perImgTarget * 2, 180 * 1024)
+                        });
+                    } catch (_) {}
+                }
+                wire.images = imgs;
+                payloadStr = JSON.stringify(wire);
+            }
+        }
+        return payloadStr;
+    },
+
+    async _sendProductRequest(method, path, product) {
         try {
-            const res = await fetch(`${this.baseUrl}/products`, {
-                method: 'POST',
+            const bodyStr = await this._prepareProductPayload(product);
+            const res = await fetch(`${this.baseUrl}${path}`, {
+                method,
                 headers: { 'Content-Type': 'application/json' },
                 cache: 'no-store',
-                body: JSON.stringify(product)
+                body: bodyStr
             });
             const text = await res.text();
             try {
@@ -4821,6 +4874,12 @@ const TeaFactoryAPI = {
                 }
                 return json;
             } catch (_) {
+                if (res.status === 413) {
+                    return {
+                        success: false,
+                        error: 'Product photos total size exceeds the 4.5MB Vercel upload limit. Please remove a few extra photos or upload smaller images.'
+                    };
+                }
                 return { success: false, error: `Server returned HTTP ${res.status}` };
             }
         } catch (e) {
@@ -4828,27 +4887,12 @@ const TeaFactoryAPI = {
         }
     },
 
+    async createProduct(product) {
+        return this._sendProductRequest('POST', '/products', product);
+    },
+
     async updateProduct(id, product) {
-        try {
-            const res = await fetch(`${this.baseUrl}/products/${encodeURIComponent(id)}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                cache: 'no-store',
-                body: JSON.stringify(product)
-            });
-            const text = await res.text();
-            try {
-                const json = JSON.parse(text);
-                if (!res.ok && json.success === undefined) {
-                    return { success: false, error: json.error || `Server error (${res.status})` };
-                }
-                return json;
-            } catch (_) {
-                return { success: false, error: `Server returned HTTP ${res.status}` };
-            }
-        } catch (e) {
-            return { success: false, error: e.message };
-        }
+        return this._sendProductRequest('PUT', `/products/${encodeURIComponent(id)}`, product);
     },
 
     async deleteProduct(id) {

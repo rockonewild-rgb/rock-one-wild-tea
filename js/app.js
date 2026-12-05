@@ -1467,10 +1467,85 @@ document.addEventListener('DOMContentLoaded', () => {
      * Optimize any uploaded image (Hero Slide, Estate Gallery, or Product Photo)
      * into a compact JPEG data URL that persists reliably in Turso Cloud and localStorage.
      */
-    function optimizeUploadedImageFile(file, opts = {}) {
+    function optimizeDataUrlImage(rawDataUrl, opts = {}) {
         const maxW = opts.maxW || 1400;
         const maxH = opts.maxH || 840;
         const targetBytes = opts.targetBytes || (320 * 1024);
+        const hardMaxBytes = opts.hardMaxBytes || (480 * 1024);
+
+        return new Promise((resolve, reject) => {
+            if (!rawDataUrl || typeof rawDataUrl !== 'string') {
+                return reject(new Error('Empty image data.'));
+            }
+            if (!rawDataUrl.startsWith('data:image/')) {
+                return resolve(rawDataUrl);
+            }
+            const img = new Image();
+            img.onerror = () => {
+                if (rawDataUrl.length <= hardMaxBytes) {
+                    resolve(rawDataUrl);
+                } else {
+                    reject(new Error('Unsupported or oversized image format. Please use JPG, PNG, or WebP.'));
+                }
+            };
+            img.onload = () => {
+                try {
+                    const natW = img.naturalWidth || img.width || maxW;
+                    const natH = img.naturalHeight || img.height || maxH;
+                    const encodeAt = (limW, limH, quality) => {
+                        let w = natW;
+                        let h = natH;
+                        if (w > limW || h > limH) {
+                            const scale = Math.min(limW / w, limH / h);
+                            w = Math.max(1, Math.round(w * scale));
+                            h = Math.max(1, Math.round(h * scale));
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d');
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(0, 0, w, h);
+                        ctx.drawImage(img, 0, 0, w, h);
+                        return canvas.toDataURL('image/jpeg', quality);
+                    };
+
+                    const attempts = [
+                        [maxW, maxH, 0.78],
+                        [Math.min(maxW, 1280), Math.min(maxH, 860), 0.68],
+                        [Math.min(maxW, 960), Math.min(maxH, 960), 0.58],
+                        [800, 800, 0.50],
+                        [680, 680, 0.42],
+                        [560, 560, 0.36]
+                    ];
+                    let best = '';
+                    for (const [mw, mh, q] of attempts) {
+                        best = encodeAt(mw, mh, q);
+                        if (best && best.length <= targetBytes) {
+                            return resolve(best);
+                        }
+                    }
+                    if (best && best.length <= hardMaxBytes) {
+                        return resolve(best);
+                    }
+                    if (best && best.length <= rawDataUrl.length) {
+                        return resolve(best);
+                    }
+                    reject(new Error('Image remains too large after compression. Please choose a smaller photo.'));
+                } catch (err) {
+                    if (rawDataUrl.length <= hardMaxBytes) {
+                        resolve(rawDataUrl);
+                    } else {
+                        reject(new Error('Could not optimize this image for cloud storage.'));
+                    }
+                }
+            };
+            img.src = rawDataUrl;
+        });
+    }
+    window.optimizeDataUrlImage = optimizeDataUrlImage;
+
+    function optimizeUploadedImageFile(file, opts = {}) {
         const hardMaxBytes = opts.hardMaxBytes || (480 * 1024);
 
         return new Promise((resolve, reject) => {
@@ -1483,61 +1558,7 @@ document.addEventListener('DOMContentLoaded', () => {
             reader.onload = (e) => {
                 const rawDataUrl = e.target && e.target.result ? String(e.target.result) : '';
                 if (!rawDataUrl) return reject(new Error('Empty image data.'));
-                const img = new Image();
-                img.onerror = () => {
-                    if (rawDataUrl.length <= 350 * 1024) {
-                        resolve(rawDataUrl);
-                    } else {
-                        reject(new Error('Unsupported or oversized image format. Please use JPG, PNG, or WebP.'));
-                    }
-                };
-                img.onload = () => {
-                    try {
-                        const natW = img.naturalWidth || img.width || maxW;
-                        const natH = img.naturalHeight || img.height || maxH;
-                        const encodeAt = (limW, limH, quality) => {
-                            let w = natW;
-                            let h = natH;
-                            if (w > limW || h > limH) {
-                                const scale = Math.min(limW / w, limH / h);
-                                w = Math.max(1, Math.round(w * scale));
-                                h = Math.max(1, Math.round(h * scale));
-                            }
-                            const canvas = document.createElement('canvas');
-                            canvas.width = w;
-                            canvas.height = h;
-                            const ctx = canvas.getContext('2d');
-                            ctx.drawImage(img, 0, 0, w, h);
-                            return canvas.toDataURL('image/jpeg', quality);
-                        };
-
-                        const attempts = [
-                            [maxW, maxH, 0.80],
-                            [Math.min(maxW, 1280), Math.min(maxH, 860), 0.72],
-                            [Math.min(maxW, 1200), Math.min(maxH, 800), 0.60],
-                            [1024, 680, 0.55],
-                            [900, 600, 0.48]
-                        ];
-                        let best = '';
-                        for (const [mw, mh, q] of attempts) {
-                            best = encodeAt(mw, mh, q);
-                            if (best && best.length <= targetBytes) {
-                                return resolve(best);
-                            }
-                        }
-                        if (best && best.length <= hardMaxBytes) {
-                            return resolve(best);
-                        }
-                        reject(new Error('Image remains too large after compression. Please choose a smaller photo.'));
-                    } catch (err) {
-                        if (rawDataUrl.length <= 350 * 1024) {
-                            resolve(rawDataUrl);
-                        } else {
-                            reject(new Error('Could not optimize this image for cloud storage.'));
-                        }
-                    }
-                };
-                img.src = rawDataUrl;
+                optimizeDataUrlImage(rawDataUrl, { ...opts, hardMaxBytes }).then(resolve, reject);
             };
             reader.readAsDataURL(file);
         });
@@ -12364,7 +12385,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 productPayload.image = primaryImage;
                 productPayload.images = imagesList;
-                productPayload.gallery = imagesList;
 
                 const prodSaveBtn = document.getElementById('btn-save-prod');
                 const origBtnLabel = prodSaveBtn ? prodSaveBtn.innerText : (editId ? 'Update Product' : 'Publish Product');
@@ -14370,10 +14390,10 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             try {
                 const optimizedSrc = await optimizeUploadedImageFile(file, {
-                    maxW: 1200,
-                    maxH: 1200,
-                    targetBytes: 260 * 1024,
-                    hardMaxBytes: 420 * 1024
+                    maxW: 960,
+                    maxH: 960,
+                    targetBytes: 120 * 1024,
+                    hardMaxBytes: 220 * 1024
                 });
                 selectedProdImages.push({
                     src: optimizedSrc,
