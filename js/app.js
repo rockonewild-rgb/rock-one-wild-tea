@@ -6330,9 +6330,22 @@ document.addEventListener('DOMContentLoaded', () => {
                                         currency_code: currInfo.code,
                                         total_in_currency: grandTotalUSD,
                                         payment_method: 'paypal',
+                                        payment_status: 'paid',
                                         bespoke_notes: (activeProdPromo ? `Promo: ${activeProdPromo.code} (${activeProdPromo.percent}% off) | ` : '') + notes,
                                         items: [{ id: product.id, name: product.name, quantity: currentQuickQty, price: unitPriceUSD, shippingCharge: shippingUSD }]
-                                    }).catch(e => console.warn('Order sync:', e.message));
+                                    }).then(() => fetch(`/api/orders/${encodeURIComponent(order.id)}/confirm`, {
+                                        method: 'POST',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({
+                                            note: `Paid via PayPal (Ref: ${paypalOrderId})`,
+                                            customer_name: customerName,
+                                            customer_email: email,
+                                            total_usd: grandTotalUSD,
+                                            total_in_currency: grandTotalUSD,
+                                            currency_code: currInfo.code,
+                                            items: [{ id: product.id, name: product.name, quantity: currentQuickQty, price: unitPriceUSD }]
+                                        })
+                                    })).catch(e => console.warn('Order sync:', e.message));
                                 }
 
                                 showToast("Order Confirmed!", `Allocation Certificate for ${order.id} is certified and ready!`, "success");
@@ -6478,6 +6491,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                     currency_code: currInfo.code,
                                     total_in_currency: grandTotalUSD,
                                     payment_method: 'card',
+                                    payment_status: 'paid',
                                     bespoke_notes: (activeProdPromo ? `Promo: ${activeProdPromo.code} (${activeProdPromo.percent}% off) | ` : '') + notes,
                                     items: [{ id: product.id, name: product.name, quantity: currentQuickQty, price: unitPriceUSD, shippingCharge: shippingUSD }]
                                 }).catch(e => console.warn('Order sync:', e.message));
@@ -9260,15 +9274,63 @@ document.addEventListener('DOMContentLoaded', () => {
         modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
 
         const confirmBtn = modal.querySelector('#btn-modal-confirm-approval');
-        confirmBtn.addEventListener('click', () => {
+        confirmBtn.addEventListener('click', async () => {
             const noteInput = modal.querySelector('#modal-approval-note');
             const note = noteInput ? noteInput.value.trim() : '';
+            const origBtnHtml = confirmBtn.innerHTML;
+            confirmBtn.disabled = true;
+            confirmBtn.innerHTML = `<span style="display:inline-block;width:12px;height:12px;border:2px solid #fff;border-top-color:transparent;border-radius:50%;animation:spin 0.6s linear infinite;"></span> Confirming &amp; Sending Email...`;
+
             const res = window.TeaFactoryStore.validateDepositSlip(transactionId, true, note);
+            const isTour = target.type === 'tour' || target.category === 'tour' || transactionId.startsWith('TR-') || transactionId.startsWith('TB-');
+
+            // Sync payment confirmation to backend & dispatch Step 2 Customer Email
+            let emailDeliveryRes = null;
+            try {
+                const endpoint = isTour
+                    ? `/api/tours/bookings/${encodeURIComponent(transactionId)}/confirm`
+                    : `/api/orders/${encodeURIComponent(transactionId)}/confirm`;
+                const payload = isTour
+                    ? {
+                        note: note || 'Deposit slip approved by Admin',
+                        guest_name: custName,
+                        guest_email: custEmail !== 'Not provided' ? custEmail : '',
+                        tour_date: target.tourDate || target.tour_date || 'Confirmed Date',
+                        time_slot: target.timeSlot || target.time_slot || '09:30 AM',
+                        guest_count: target.guests || target.guest_count || 1,
+                        package_name: itemName
+                    }
+                    : {
+                        note: note || 'Deposit slip approved by Admin',
+                        customer_name: custName,
+                        customer_email: custEmail !== 'Not provided' ? custEmail : '',
+                        total_usd: target.price || target.total_usd || 0,
+                        total_in_currency: target.convertedTotal || target.total_in_currency || target.price || 0,
+                        currency_code: target.currency || target.currency_code || 'USD',
+                        shipping_address: target.address || target.shipping_address || '',
+                        items: Array.isArray(target.items) ? target.items : []
+                    };
+                const apiRes = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const apiJson = await apiRes.json();
+                emailDeliveryRes = isTour ? apiJson.gate_pass_delivery : apiJson.email_delivery;
+            } catch (apiErr) {
+                console.warn('Payment confirm backend sync error:', apiErr.message);
+                confirmBtn.disabled = false;
+                confirmBtn.innerHTML = origBtnHtml;
+            }
+
             closeModal();
             if (res.success) {
-                const isTour = target.type === 'tour' || target.category === 'tour' || transactionId.startsWith('TR-') || transactionId.startsWith('TB-');
-                if (isTour) {
-                    showToast("Payment Confirmed & Gate Pass Emailed!", `Payment verified for ${transactionId}. Official Estate Gate Pass has been automatically dispatched to ${custEmail}!`, "success");
+                if (emailDeliveryRes && emailDeliveryRes.needsDomainVerification) {
+                    showToast("Confirmed (Email Sandbox Notice)", `Payment confirmed in DB, but Resend sandbox blocked sending to ${custEmail}. Verify rockonewild.com in Resend Domains to deliver customer emails.`, "warning", 7000);
+                } else if (isTour) {
+                    showToast("Payment Confirmed & Gate Pass Emailed!", `Payment verified for ${transactionId}. Confirmation & Gate Pass dispatched to ${custEmail}!`, "success");
+                } else if (emailDeliveryRes && emailDeliveryRes.customerEmailSent) {
+                    showToast("Payment Confirmed & Emailed!", `Payment verified for ${transactionId}. Receipt email sent to ${custEmail}!`, "success");
                 } else {
                     showToast("Payment Approved & Confirmed", `Transaction ${transactionId} has been verified and marked as Paid.`, "success");
                 }
@@ -17275,10 +17337,22 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                                         currency_rate: 1.0,
                                         total_in_currency: order.price,
                                         payment_method: 'paypal',
-                                        payment_status: 'Paid & Confirmed',
+                                        payment_status: 'paid',
                                         bespoke_notes: `PayPal Ref: ${paypalOrderId}${notes ? ' | ' + notes : ''}`,
                                         items: order.items || []
-                                    }).catch(err => console.warn('API order dispatch notice:', err.message));
+                                    }).then(() => fetch(`/api/orders/${encodeURIComponent(order.id)}/confirm`, {
+                                        method: 'POST',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({
+                                            note: `Paid via PayPal (Ref: ${paypalOrderId})`,
+                                            customer_name: order.customerName,
+                                            customer_email: order.email,
+                                            total_usd: order.price,
+                                            total_in_currency: order.price,
+                                            currency_code: 'USD',
+                                            items: order.items || []
+                                        })
+                                    })).catch(err => console.warn('API order dispatch notice:', err.message));
                                 }
 
                                 renderOrderConfirmationSuccess(body, order, 'paypal', paypalOrderId);

@@ -4,6 +4,7 @@ const { db } = require('../db/database');
 const { isTursoAvailable, queryTurso, executeTurso } = require('../db/turso');
 const { 
     sendTourDepositReceivedAdminAlert, 
+    sendTourPlacedCustomerEmail,
     sendTourGatePassEmail, 
     sendTourConfirmationEmails 
 } = require('../services/email');
@@ -212,13 +213,13 @@ router.post('/book', async (req, res) => {
             }
         } catch (e) {}
 
-        // Dispatch Tour Deposit Received Notification to rockonewild@gmail.com
-        let emailStatus = null;
+        // Dispatch Step 1 (Admin + Customer Tour Booking Placed) + if instantly paid with card, Step 2 (Gate Pass)
+        let emailStatus = { admin: null, customerStep1: null, customerStep2: null };
         try {
-            emailStatus = await sendTourDepositReceivedAdminAlert(bookingRecord);
-            // If instantly paid with card, also send Gate Pass
+            emailStatus.admin = await sendTourDepositReceivedAdminAlert(bookingRecord);
+            emailStatus.customerStep1 = await sendTourPlacedCustomerEmail(bookingRecord);
             if (isCard) {
-                await sendTourGatePassEmail(bookingRecord);
+                emailStatus.customerStep2 = await sendTourGatePassEmail(bookingRecord);
             }
         } catch (mailErr) {
             console.error('⚠️ Tour deposit email dispatch error:', mailErr.message);

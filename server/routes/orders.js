@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { db } = require('../db/database');
 const { isTursoAvailable, queryTurso, executeTurso } = require('../db/turso');
-const { sendOrderConfirmationEmails, sendTourGatePassEmail } = require('../services/email');
+const { sendOrderPlacedEmails, sendOrderPaymentConfirmedEmail, sendTourGatePassEmail } = require('../services/email');
 
 /**
  * POST /api/orders
@@ -34,6 +34,9 @@ router.post('/', async (req, res) => {
         const currRate = Number(currency_rate || 1.0);
         const totalCurr = Number(total_in_currency || total || 0);
 
+        const isInstantPaid = ['card', 'paypal'].includes(String(payment_method || '').toLowerCase()) ||
+            ['paid', 'paid & confirmed'].includes(String(req.body.payment_status || '').toLowerCase());
+
         const orderRecord = {
             id: orderId,
             customer_name,
@@ -48,7 +51,7 @@ router.post('/', async (req, res) => {
             currency_rate: currRate,
             total_in_currency: totalCurr,
             payment_method,
-            payment_status: payment_method === 'bank' || payment_method === 'slip' ? 'pending_deposit' : (payment_method === 'cod' ? 'pending_cod' : 'paid'),
+            payment_status: isInstantPaid ? 'paid' : (payment_method === 'cod' ? 'pending_cod' : 'pending_deposit'),
             fulfillment_status: 'processing',
             slip_image,
             bespoke_notes: bespoke_notes || ''
@@ -110,13 +113,19 @@ router.post('/', async (req, res) => {
             });
         } catch (e) {}
 
-        // Dispatch Email confirmation
-        let emailStatus = null;
+        // Dispatch 2-Step Emails: Step 1 (Order Placed) + if instantly paid by Card, Step 2 (Payment Confirmed)
+        let emailStatus = { step1: null, step2: null };
         try {
-            emailStatus = await sendOrderConfirmationEmails({
+            emailStatus.step1 = await sendOrderPlacedEmails({
                 ...orderRecord,
                 items: itemRecords
             });
+            if (isInstantPaid && String(payment_method || '').toLowerCase() !== 'paypal') {
+                emailStatus.step2 = await sendOrderPaymentConfirmedEmail({
+                    ...orderRecord,
+                    items: itemRecords
+                });
+            }
         } catch (mailErr) {
             console.error('⚠️ Order email dispatch error:', mailErr.message);
         }
@@ -243,6 +252,28 @@ router.post('/:id/confirm', async (req, res) => {
             }
         }
 
+        // Fetch existing order + items before updating so we can email Step 2 Payment Confirmation to customer
+        let existingOrder = null;
+        let existingItems = [];
+        if (!isTourRef) {
+            if (isTursoAvailable()) {
+                try {
+                    const oRows = await queryTurso('SELECT * FROM orders WHERE id = ? LIMIT 1', [orderId]);
+                    if (Array.isArray(oRows) && oRows[0]) existingOrder = oRows[0];
+                    const iRows = await queryTurso('SELECT * FROM order_items WHERE order_id = ?', [orderId]);
+                    if (Array.isArray(iRows)) existingItems = iRows;
+                } catch (_) {}
+            }
+            if (!existingOrder) {
+                try {
+                    existingOrder = db.prepare('SELECT * FROM orders WHERE id = ? OR booking_id = ?').get(orderId, orderId);
+                    if (existingOrder) {
+                        existingItems = db.prepare('SELECT * FROM order_items WHERE order_id = ?').all(existingOrder.id || orderId);
+                    }
+                } catch (_) {}
+            }
+        }
+
         // Update orders table in Turso & SQLite
         if (isTursoAvailable()) {
             const tOrdRes = await executeTurso(`
@@ -263,11 +294,38 @@ router.post('/:id/confirm', async (req, res) => {
             `).run(nowIso, note, orderId, orderId);
         } catch (e) {}
 
+        // Dispatch Step 2 Payment Confirmation Email to Product Order Customer
+        let orderEmailDelivery = null;
+        if (!isTourRef) {
+            try {
+                const mergedOrderForEmail = {
+                    ...(existingOrder || {}),
+                    id: orderId,
+                    customer_name: (existingOrder && existingOrder.customer_name) || req.body.customer_name || req.body.customerName || 'Valued Patron',
+                    customer_email: (existingOrder && existingOrder.customer_email) || req.body.customer_email || req.body.email || '',
+                    customer_phone: (existingOrder && existingOrder.customer_phone) || req.body.customer_phone || req.body.phone || '',
+                    shipping_address: (existingOrder && existingOrder.shipping_address) || req.body.shipping_address || req.body.address || 'Standard International Delivery',
+                    total_usd: (existingOrder && existingOrder.total_usd !== undefined) ? existingOrder.total_usd : (req.body.total_usd || 0),
+                    total_in_currency: (existingOrder && existingOrder.total_in_currency !== undefined) ? existingOrder.total_in_currency : (req.body.total_in_currency || req.body.total_usd || 0),
+                    currency_code: (existingOrder && existingOrder.currency_code) || req.body.currency_code || 'USD',
+                    currency_rate: (existingOrder && existingOrder.currency_rate) || req.body.currency_rate || 1,
+                    validation_note: note,
+                    items: existingItems.length > 0 ? existingItems : (Array.isArray(req.body.items) ? req.body.items : [])
+                };
+                if (mergedOrderForEmail.customer_email) {
+                    orderEmailDelivery = await sendOrderPaymentConfirmedEmail(mergedOrderForEmail);
+                }
+            } catch (mailErr) {
+                console.error('❌ Order Payment Confirmation email error:', mailErr.message);
+            }
+        }
+
         res.json({
             success: true,
-            message: `Payment confirmed for ${orderId}. ${isTourRef ? 'Official Gate Pass automatically dispatched to guest.' : ''}`,
+            message: `Payment confirmed for ${orderId}. ${isTourRef ? 'Official Gate Pass dispatched to guest.' : 'Payment confirmation email dispatched to customer.'}`,
             id: orderId,
-            gate_pass_delivery: gatePassDelivery
+            gate_pass_delivery: gatePassDelivery,
+            email_delivery: orderEmailDelivery
         });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });

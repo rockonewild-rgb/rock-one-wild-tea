@@ -24,6 +24,27 @@ const resend = rawResend ? {
 const SENDER_EMAIL = process.env.RESEND_FROM_EMAIL || 'Rock One Wild Tea <onboarding@resend.dev>';
 const CONCIERGE_INBOX = process.env.CONCIERGE_EMAIL || 'rockonewild@gmail.com';
 
+function isSandboxDomainError(err) {
+    if (!err) return false;
+    const status = err.resendError && err.resendError.statusCode;
+    const msg = String(err.message || '');
+    return status === 403 || /only send testing emails|verify a domain|not verified/i.test(msg);
+}
+
+async function sendEmailSafe(payload, label = 'email') {
+    if (!resend) {
+        return { sent: false, data: null, error: 'RESEND_API_KEY not configured', needsDomainVerification: false };
+    }
+    try {
+        const data = await resend.emails.send(payload);
+        return { sent: true, data, error: null, needsDomainVerification: false };
+    } catch (err) {
+        const needsDomainVerification = isSandboxDomainError(err);
+        console.warn(`⚠️ [Email Service] ${label} failed (${payload.to}):`, err.message);
+        return { sent: false, data: null, error: err.message, needsDomainVerification };
+    }
+}
+
 /**
  * Send Concierge Inquiry Email Notification to Estate Owner & Customer
  */
@@ -162,93 +183,182 @@ async function sendInquiryEmails(inquiry) {
     return { success: true, results };
 }
 
-/**
- * Send Order Confirmation Email Notification to Customer & Estate Owner
- */
-async function sendOrderConfirmationEmails(order) {
-    if (!resend) {
-        console.log('🌿 [Email Service] RESEND_API_KEY not set. Logged order to database:', order.id);
-        return { success: false, reason: 'RESEND_API_KEY not configured' };
-    }
+function buildOrderItemsRowsHtml(order) {
+    const items = Array.isArray(order.items) ? order.items : [];
+    const currCode = order.currency_code || order.currency || 'USD';
+    const rawTotalUsd = Number(order.total_usd || order.price || 0);
+    const rawTotalCurr = Number(order.total_in_currency || order.convertedTotal || rawTotalUsd || 0);
+    const explicitRate = Number(order.currency_rate || 1);
+    const effectiveRate = currCode === 'USD'
+        ? 1
+        : (explicitRate > 0 && explicitRate !== 1
+            ? explicitRate
+            : (rawTotalUsd > 0 && rawTotalCurr > 0 ? (rawTotalCurr / rawTotalUsd) : 1));
+    const formattedTotal = `${currCode} ${rawTotalCurr.toFixed(2)}`;
 
-    const results = { adminEmail: null, customerEmail: null };
-    const isCOD = (order.payment_method || '').toLowerCase() === 'cod';
-    const isBank = (order.payment_method || '').toLowerCase().includes('bank') || (order.payment_method || '').toLowerCase().includes('deposit');
-    const paymentModeLabel = isCOD ? 'Cash on Delivery (COD) - Sri Lanka Post EMS' : (isBank ? 'Bank Cash Deposit / Wire Transfer' : 'Online Payment Gateway (PayPal / Cards)');
-    const cleanPhone = (order.customer_phone || order.phone || '').replace(/[^0-9+]/g, '');
-    const custName = order.customer_name || order.customerName || 'Valued Patron';
-    const custEmail = order.customer_email || order.email || '';
-    const items = order.items || [];
-    const formattedTotal = `${order.currency_code || 'USD'} ${Number(order.total_in_currency || order.total_usd || order.price || 0).toFixed(2)}`;
-
-    // Build items HTML table rows
-    const itemsRowsHtml = items.length > 0 ? items.map((it, idx) => `
+    const itemsRowsHtml = items.length > 0 ? items.map((it) => {
+        const qty = Number(it.quantity || 1);
+        const unitUsd = Number(it.unit_price_usd || it.price_usd || it.price || 0);
+        const lineUsd = Number(it.total_price_usd || (unitUsd * qty));
+        const displayUnit = (unitUsd * effectiveRate).toFixed(2);
+        const displayLine = (lineUsd * effectiveRate).toFixed(2);
+        return `
         <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
             <td style="padding: 10px 8px; color: #ffffff; font-weight: 500;">
                 ${it.product_name || it.name || 'Single-Estate Tea Item'}
                 ${it.gift_options || it.giftOptions ? `<div style="font-size: 11px; color: #d4af37; margin-top: 3px;">Bespoke Gift Packaging Included</div>` : ''}
             </td>
-            <td style="padding: 10px 8px; text-align: center; color: #d1d5db;">${it.quantity || 1}</td>
-            <td style="padding: 10px 8px; text-align: right; color: #d1d5db;">${order.currency_code || 'USD'} ${Number(it.unit_price_usd || it.price || 0).toFixed(2)}</td>
-            <td style="padding: 10px 8px; text-align: right; color: #ffd875; font-weight: bold;">${order.currency_code || 'USD'} ${Number(it.total_price_usd || ((it.unit_price_usd || it.price || 0) * (it.quantity || 1))).toFixed(2)}</td>
+            <td style="padding: 10px 8px; text-align: center; color: #d1d5db;">${qty}</td>
+            <td style="padding: 10px 8px; text-align: right; color: #d1d5db;">${currCode} ${displayUnit}</td>
+            <td style="padding: 10px 8px; text-align: right; color: #ffd875; font-weight: bold;">${currCode} ${displayLine}</td>
         </tr>
-    `).join('') : `
+    `;
+    }).join('') : `
         <tr>
             <td colspan="4" style="padding: 12px 8px; color: #ffd875;">${order.boxName || 'Connoisseur Reserve Tea Order'} (1 Allocation)</td>
         </tr>
     `;
 
+    return { itemsRowsHtml, formattedTotal, currCode };
+}
+
+/**
+ * Step 1: Send Order Placed Notification to Estate Owner & Customer
+ * Triggered immediately when an order is placed (before payment confirmation for Bank/COD, or before Step 2 for instant payments).
+ */
+async function sendOrderPlacedEmails(order) {
+    if (!resend) {
+        console.log('🌿 [Email Service] RESEND_API_KEY not set. Logged order to database:', order.id);
+        return { success: false, adminEmailSent: false, customerEmailSent: false, reason: 'RESEND_API_KEY not configured' };
+    }
+
+    const results = { adminEmail: null, customerEmail: null };
+    const methodStr = String(order.payment_method || '').toLowerCase();
+    const isCOD = methodStr === 'cod';
+    const isBank = methodStr.includes('bank') || methodStr.includes('deposit');
+    const isPaidNow = ['paid', 'paid & confirmed'].includes(String(order.payment_status || '').toLowerCase());
+    const paymentModeLabel = isCOD ? 'Cash on Delivery (COD) - Sri Lanka Post EMS' : (isBank ? 'Bank Cash Deposit / Wire Transfer' : 'Online Payment Gateway (PayPal / Cards)');
+    const cleanPhone = (order.customer_phone || order.phone || '').replace(/[^0-9+]/g, '');
+    const custName = order.customer_name || order.customerName || 'Valued Patron';
+    const custEmail = order.customer_email || order.email || '';
+    const { itemsRowsHtml, formattedTotal } = buildOrderItemsRowsHtml(order);
+
     // 1. Send Admin Order Notification to Estate Concierge Desk
-    try {
-        const adminSubject = `[New Order ${order.id}] ${custName} - ${formattedTotal} (${paymentModeLabel})`;
-        const adminEmail = await resend.emails.send({
+    const adminRes = await sendEmailSafe({
+        from: SENDER_EMAIL,
+        to: CONCIERGE_INBOX,
+        replyTo: custEmail || undefined,
+        subject: `[New Order ${order.id}] ${custName} - ${formattedTotal} (${paymentModeLabel})`,
+        html: `
+            <div style="background-color: #040e08; font-family: 'Helvetica Neue', Arial, sans-serif; color: #f5f5f5; padding: 40px 20px; max-width: 650px; margin: 0 auto; border-radius: 12px; border: 1px solid #d4af37;">
+                <div style="text-align: center; padding-bottom: 25px; border-bottom: 1px solid rgba(212, 175, 55, 0.3);">
+                    <span style="color: #d4af37; font-size: 11px; text-transform: uppercase; letter-spacing: 3px; font-weight: bold;">Rock One Wild Tea Estate &bull; Dispatch Desk</span>
+                    <h1 style="color: #ffffff; font-size: 22px; margin: 10px 0 0 0; font-family: Georgia, serif;">New Tea Allocation Order</h1>
+                    <p style="color: #86efac; font-size: 13px; margin: 5px 0 0 0;">Order Reference: <strong style="color:#ffd875;">${order.id}</strong></p>
+                </div>
+
+                <div style="background: rgba(255, 255, 255, 0.04); border-radius: 8px; padding: 20px; margin: 20px 0; border: 1px solid rgba(255, 255, 255, 0.1);">
+                    <h3 style="color: #d4af37; font-size: 13px; margin-top: 0; text-transform: uppercase; letter-spacing: 1.5px; border-bottom: 1px solid rgba(212,175,55,0.2); padding-bottom: 8px;">Customer &amp; Dispatch Information</h3>
+                    <table style="width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px;">
+                        <tr>
+                            <td style="padding: 6px 0; color: #9ca3af; width: 38%;"><strong>Customer Name:</strong></td>
+                            <td style="padding: 6px 0; color: #ffffff; font-weight: bold;">${custName}</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 6px 0; color: #9ca3af;"><strong>Email:</strong></td>
+                            <td style="padding: 6px 0;"><a href="mailto:${custEmail}" style="color: #86efac; text-decoration: none; font-weight: bold;">${custEmail}</a></td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 6px 0; color: #9ca3af;"><strong>Phone / WhatsApp:</strong></td>
+                            <td style="padding: 6px 0; color: #ffffff;">${order.customer_phone || order.phone || 'Not provided'}</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 6px 0; color: #9ca3af;"><strong>Shipping Address:</strong></td>
+                            <td style="padding: 6px 0; color: #ffffff;">${order.shipping_address || order.address || 'Standard International Delivery'}</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 6px 0; color: #9ca3af;"><strong>Payment Method:</strong></td>
+                            <td style="padding: 6px 0; color: ${isBank ? '#ffd875' : '#86efac'}; font-weight: bold;">${paymentModeLabel}</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 6px 0; color: #9ca3af;"><strong>Payment Status:</strong></td>
+                            <td style="padding: 6px 0; color: #ffffff;"><span style="background: rgba(212,175,55,0.2); color: #ffd875; padding: 2px 8px; border-radius: 12px; font-size: 12px;">${order.payment_status || 'Pending Verification'}</span></td>
+                        </tr>
+                    </table>
+                </div>
+
+                <div style="background: rgba(255, 255, 255, 0.04); border-radius: 8px; padding: 20px; margin: 20px 0; border: 1px solid rgba(255, 255, 255, 0.1);">
+                    <h3 style="color: #d4af37; font-size: 13px; margin-top: 0; text-transform: uppercase; letter-spacing: 1.5px; border-bottom: 1px solid rgba(212,175,55,0.2); padding-bottom: 8px;">Ordered Harvests &amp; Items</h3>
+                    <table style="width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px;">
+                        <thead>
+                            <tr style="border-bottom: 1px solid rgba(212,175,55,0.3); color: #d4af37; text-align: left;">
+                                <th style="padding: 8px 8px;">Item</th>
+                                <th style="padding: 8px 8px; text-align: center;">Qty</th>
+                                <th style="padding: 8px 8px; text-align: right;">Unit Price</th>
+                                <th style="padding: 8px 8px; text-align: right;">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>${itemsRowsHtml}</tbody>
+                        <tfoot>
+                            <tr>
+                                <td colspan="3" style="padding: 12px 8px; text-align: right; color: #ffffff; font-weight: bold; font-size: 15px;">Total Payable:</td>
+                                <td style="padding: 12px 8px; text-align: right; color: #ffd875; font-weight: bold; font-size: 16px;">${formattedTotal}</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                ${order.bespoke_notes || order.ownerNote ? `
+                    <div style="background: rgba(4, 28, 14, 0.9); border-left: 3px solid #d4af37; padding: 14px 18px; margin: 20px 0; border-radius: 4px;">
+                        <h4 style="color: #d4af37; margin: 0 0 6px 0; font-size: 12px; text-transform: uppercase;">Patron Notes:</h4>
+                        <p style="color: #f3f4f6; font-size: 13px; margin: 0;">${order.bespoke_notes || order.ownerNote}</p>
+                    </div>
+                ` : ''}
+
+                <div style="text-align: center; margin-top: 30px; padding-top: 20px; border-top: 1px solid rgba(255, 255, 255, 0.1);">
+                    <a href="mailto:${custEmail}?subject=Rock One Wild Tea Order [${order.id}] Confirmation" style="background: #d4af37; color: #040a06; text-decoration: none; padding: 12px 24px; border-radius: 25px; font-weight: bold; font-size: 13px; display: inline-block; margin-right: 10px;">Reply to Customer</a>
+                    ${cleanPhone ? `<a href="https://wa.me/${cleanPhone.replace('+', '')}?text=Hello%20${encodeURIComponent(custName)},%20regarding%20your%20Rock%20One%20Wild%20Tea%20order%20[${order.id}]..." style="background: #25D366; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 25px; font-weight: bold; font-size: 13px; display: inline-block;">WhatsApp Customer</a>` : ''}
+                </div>
+
+                <div style="text-align: center; margin-top: 30px; color: #888; font-size: 11px;">
+                    <p>Rock One Wild Tea Estate &bull; Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka</p>
+                </div>
+            </div>
+        `
+    }, 'Admin order placed alert');
+    results.adminEmail = adminRes.data;
+    if (adminRes.sent) console.log('🌿 [Email Service] Admin order alert dispatched to:', CONCIERGE_INBOX);
+
+    // 2. Send Step 1 Customer Order Placed Email
+    let custRes = { sent: false, data: null, error: 'Customer email is required', needsDomainVerification: false };
+    if (custEmail) {
+        const custSubject = `[Order Placed ${order.id}] Thank You for Your Rock One Wild Tea Order`;
+        const headingTitle = isPaidNow ? 'Order Placed &amp; Recorded' : 'Order Placed &amp; Awaiting Payment Confirmation';
+        const stepSummary = isBank
+            ? 'We have received your order reservation. Please complete the bank deposit / transfer below (or await our team verifying your uploaded slip). Once payment is confirmed, you will receive your official Payment Confirmation &amp; Dispatch Receipt email.'
+            : isCOD
+                ? 'We have received your Cash on Delivery order. Our estate dispatch team will verify your delivery details and send a confirmation email before courier dispatch.'
+                : 'We have received your order in our estate ledger. Your payment confirmation email will follow shortly as soon as settlement completes.';
+
+        custRes = await sendEmailSafe({
             from: SENDER_EMAIL,
-            to: CONCIERGE_INBOX,
-            replyTo: custEmail,
-            subject: adminSubject,
+            to: custEmail,
+            subject: custSubject,
             html: `
-                <div style="background-color: #040e08; font-family: 'Helvetica Neue', Arial, sans-serif; color: #f5f5f5; padding: 40px 20px; max-width: 650px; margin: 0 auto; border-radius: 12px; border: 1px solid #d4af37;">
-                    <!-- Header -->
+                <div style="background-color: #040e08; font-family: 'Helvetica Neue', Arial, sans-serif; color: #f5f5f5; padding: 40px 20px; max-width: 620px; margin: 0 auto; border-radius: 12px; border: 1px solid #d4af37;">
                     <div style="text-align: center; padding-bottom: 25px; border-bottom: 1px solid rgba(212, 175, 55, 0.3);">
-                        <span style="color: #d4af37; font-size: 11px; text-transform: uppercase; letter-spacing: 3px; font-weight: bold;">Rock One Wild Tea Estate &bull; Dispatch Desk</span>
-                        <h1 style="color: #ffffff; font-size: 22px; margin: 10px 0 0 0; font-family: Georgia, serif;">New Tea Allocation Order</h1>
+                        <span style="color: #d4af37; font-size: 11px; text-transform: uppercase; letter-spacing: 3px; font-weight: bold;">Step 1 of 2 &bull; Order Received</span>
+                        <h1 style="color: #ffffff; font-size: 24px; margin: 10px 0 0 0; font-family: Georgia, serif;">${headingTitle}</h1>
                         <p style="color: #86efac; font-size: 13px; margin: 5px 0 0 0;">Order Reference: <strong style="color:#ffd875;">${order.id}</strong></p>
                     </div>
 
-                    <!-- Customer & Shipping Summary -->
-                    <div style="background: rgba(255, 255, 255, 0.04); border-radius: 8px; padding: 20px; margin: 20px 0; border: 1px solid rgba(255, 255, 255, 0.1);">
-                        <h3 style="color: #d4af37; font-size: 13px; margin-top: 0; text-transform: uppercase; letter-spacing: 1.5px; border-bottom: 1px solid rgba(212,175,55,0.2); padding-bottom: 8px;">Customer &amp; Dispatch Information</h3>
-                        <table style="width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px;">
-                            <tr>
-                                <td style="padding: 6px 0; color: #9ca3af; width: 38%;"><strong>Customer Name:</strong></td>
-                                <td style="padding: 6px 0; color: #ffffff; font-weight: bold;">${custName}</td>
-                            </tr>
-                            <tr>
-                                <td style="padding: 6px 0; color: #9ca3af;"><strong>Email:</strong></td>
-                                <td style="padding: 6px 0;"><a href="mailto:${custEmail}" style="color: #86efac; text-decoration: none; font-weight: bold;">${custEmail}</a></td>
-                            </tr>
-                            <tr>
-                                <td style="padding: 6px 0; color: #9ca3af;"><strong>Phone / WhatsApp:</strong></td>
-                                <td style="padding: 6px 0; color: #ffffff;">${order.customer_phone || order.phone || 'Not provided'}</td>
-                            </tr>
-                            <tr>
-                                <td style="padding: 6px 0; color: #9ca3af;"><strong>Shipping Address:</strong></td>
-                                <td style="padding: 6px 0; color: #ffffff;">${order.shipping_address || order.address || 'Standard International Delivery'}</td>
-                            </tr>
-                            <tr>
-                                <td style="padding: 6px 0; color: #9ca3af;"><strong>Payment Method:</strong></td>
-                                <td style="padding: 6px 0; color: ${isBank ? '#ffd875' : '#86efac'}; font-weight: bold;">${paymentModeLabel}</td>
-                            </tr>
-                            <tr>
-                                <td style="padding: 6px 0; color: #9ca3af;"><strong>Payment Status:</strong></td>
-                                <td style="padding: 6px 0; color: #ffffff;"><span style="background: rgba(212,175,55,0.2); color: #ffd875; padding: 2px 8px; border-radius: 12px; font-size: 12px;">${order.payment_status || 'Pending Verification'}</span></td>
-                            </tr>
-                        </table>
+                    <div style="padding: 25px 5px 15px 5px;">
+                        <p style="font-size: 16px; color: #ffffff; line-height: 1.6; margin-top: 0;">Dear <strong>${custName}</strong>,</p>
+                        <p style="font-size: 14px; color: #d1d5db; line-height: 1.8;">${stepSummary}</p>
                     </div>
 
-                    <!-- Items Table -->
-                    <div style="background: rgba(255, 255, 255, 0.04); border-radius: 8px; padding: 20px; margin: 20px 0; border: 1px solid rgba(255, 255, 255, 0.1);">
-                        <h3 style="color: #d4af37; font-size: 13px; margin-top: 0; text-transform: uppercase; letter-spacing: 1.5px; border-bottom: 1px solid rgba(212,175,55,0.2); padding-bottom: 8px;">Ordered Harvests &amp; Items</h3>
+                    <div style="background: rgba(255, 255, 255, 0.04); border-radius: 8px; padding: 20px; margin: 15px 0; border: 1px solid rgba(255, 255, 255, 0.1);">
+                        <h3 style="color: #d4af37; font-size: 13px; margin-top: 0; text-transform: uppercase; letter-spacing: 1.5px; border-bottom: 1px solid rgba(212,175,55,0.2); padding-bottom: 8px;">Order Summary</h3>
                         <table style="width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px;">
                             <thead>
                                 <tr style="border-bottom: 1px solid rgba(212,175,55,0.3); color: #d4af37; text-align: left;">
@@ -258,167 +368,192 @@ async function sendOrderConfirmationEmails(order) {
                                     <th style="padding: 8px 8px; text-align: right;">Total</th>
                                 </tr>
                             </thead>
-                            <tbody>
-                                ${itemsRowsHtml}
-                            </tbody>
+                            <tbody>${itemsRowsHtml}</tbody>
                             <tfoot>
                                 <tr>
-                                    <td colspan="3" style="padding: 12px 8px; text-align: right; color: #ffffff; font-weight: bold; font-size: 15px;">Total Payable:</td>
+                                    <td colspan="3" style="padding: 12px 8px; text-align: right; color: #ffffff; font-weight: bold; font-size: 14px;">Total Payable:</td>
                                     <td style="padding: 12px 8px; text-align: right; color: #ffd875; font-weight: bold; font-size: 16px;">${formattedTotal}</td>
                                 </tr>
                             </tfoot>
                         </table>
                     </div>
 
-                    <!-- Order Notes if present -->
-                    ${order.bespoke_notes || order.ownerNote ? `
-                        <div style="background: rgba(4, 28, 14, 0.9); border-left: 3px solid #d4af37; padding: 14px 18px; margin: 20px 0; border-radius: 4px;">
-                            <h4 style="color: #d4af37; margin: 0 0 6px 0; font-size: 12px; text-transform: uppercase;">Patron Notes:</h4>
-                            <p style="color: #f3f4f6; font-size: 13px; margin: 0;">${order.bespoke_notes || order.ownerNote}</p>
+                    ${isBank ? `
+                        <div style="background: rgba(212, 175, 55, 0.08); border: 1px solid #d4af37; border-radius: 8px; padding: 20px; margin: 25px 0;">
+                            <h4 style="color: #ffd875; margin: 0 0 10px 0; font-size: 14px; text-transform: uppercase; letter-spacing: 1px;">
+                                Bank Cash Deposit &amp; Wire Transfer Details
+                            </h4>
+                            <p style="font-size: 13px; color: #d1d5db; margin: 0 0 12px 0;">If you have not yet sent your deposit slip, please transfer to:</p>
+                            <table style="width: 100%; border-collapse: collapse; font-size: 13px; color: #ffffff;">
+                                <tr><td style="padding: 4px 0; color: #9ca3af; width: 40%;"><strong>Bank Name:</strong></td><td>Bank of Ceylon</td></tr>
+                                <tr><td style="padding: 4px 0; color: #9ca3af;"><strong>Account Name:</strong></td><td>Rock one wild tea</td></tr>
+                                <tr><td style="padding: 4px 0; color: #9ca3af;"><strong>Account Number:</strong></td><td style="font-family: monospace; font-size: 15px; color: #ffd875; font-weight: bold;">94945708</td></tr>
+                                <tr><td style="padding: 4px 0; color: #9ca3af;"><strong>Branch:</strong></td><td>Ettampitiya branch</td></tr>
+                                <tr><td style="padding: 4px 0; color: #9ca3af;"><strong>Payment Reference:</strong></td><td style="font-family: monospace; color: #86efac; font-weight: bold;">${order.id}</td></tr>
+                            </table>
+                            <div style="margin-top: 14px; padding-top: 10px; border-top: 1px dashed rgba(212,175,55,0.3); font-size: 12px; color: #d1d5db;">
+                                <strong>Slip Verification:</strong> You may also WhatsApp your deposit receipt to <strong style="color:#ffffff;">+94 77 320 9950</strong> referencing <strong style="color:#ffd875;">${order.id}</strong>.
+                            </div>
                         </div>
                     ` : ''}
 
-                    <!-- Action Buttons -->
-                    <div style="text-align: center; margin-top: 30px; padding-top: 20px; border-top: 1px solid rgba(255, 255, 255, 0.1);">
-                        <a href="mailto:${custEmail}?subject=Rock One Wild Tea Order [${order.id}] Confirmation" style="background: #d4af37; color: #040a06; text-decoration: none; padding: 12px 24px; border-radius: 25px; font-weight: bold; font-size: 13px; display: inline-block; margin-right: 10px;">Reply to Customer</a>
-                        ${cleanPhone ? `<a href="https://wa.me/${cleanPhone.replace('+', '')}?text=Hello%20${encodeURIComponent(custName)},%20regarding%20your%20Rock%20One%20Wild%20Tea%20order%20[${order.id}]..." style="background: #25D366; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 25px; font-weight: bold; font-size: 13px; display: inline-block;">WhatsApp Customer</a>` : ''}
+                    <div style="background: rgba(255, 255, 255, 0.03); border-radius: 8px; padding: 16px; margin: 20px 0; border: 1px solid rgba(255,255,255,0.08); font-size: 13px;">
+                        <div style="color: #d4af37; font-weight: bold; margin-bottom: 6px;">Delivery Destination</div>
+                        <div style="color: #d1d5db; line-height: 1.6;">
+                            <strong style="color:#ffffff;">${order.shipping_address || order.address || 'Standard International Delivery'}</strong>
+                        </div>
                     </div>
 
-                    <!-- Footer -->
-                    <div style="text-align: center; margin-top: 30px; color: #888; font-size: 11px;">
-                        <p>Rock One Wild Tea Estate &bull; Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka</p>
+                    <div style="text-align: center; margin: 30px 0 10px 0;">
+                        <a href="https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20have%20placed%20Order%20${order.id}." style="background: #25D366; color: #ffffff; text-decoration: none; padding: 14px 28px; border-radius: 25px; font-weight: bold; font-size: 14px; display: inline-block;">
+                            Contact Concierge Desk on WhatsApp
+                        </a>
+                    </div>
+
+                    <div style="text-align: center; padding-top: 25px; border-top: 1px solid rgba(255, 255, 255, 0.1); color: #888; font-size: 11px; line-height: 1.6;">
+                        <p style="color: #d4af37; font-weight: bold; margin-bottom: 4px;">ROCK ONE WILD TEA ESTATE</p>
+                        <p>Gannilawaththa, Wellawela, Ettampitiya 90140, Badulla District, Sri Lanka<br>Direct Voice Hotline: +94 76 789 7817 &bull; WhatsApp Desk: +94 77 320 9950</p>
                     </div>
                 </div>
             `
-        });
-        results.adminEmail = adminEmail;
-        console.log('🌿 [Email Service] Admin order alert dispatched to:', CONCIERGE_INBOX);
-    } catch (err) {
-        console.error('❌ [Email Service] Admin order email failed:', err.message);
+        }, 'Customer Step 1 order placed');
+        results.customerEmail = custRes.data;
+        if (custRes.sent) console.log('🌿 [Email Service] Step 1 order placed email sent to:', custEmail);
     }
 
-    // 2. Send Customer Order Confirmation & Deposit Receipt Email
-    try {
-        if (custEmail) {
-            const custSubject = `[Order Confirmed ${order.id}] Rock One Wild Tea Estate Allocation Receipt`;
-            const customerEmail = await resend.emails.send({
-                from: SENDER_EMAIL,
-                to: custEmail,
-                subject: custSubject,
-                html: `
-                    <div style="background-color: #040e08; font-family: 'Helvetica Neue', Arial, sans-serif; color: #f5f5f5; padding: 40px 20px; max-width: 620px; margin: 0 auto; border-radius: 12px; border: 1px solid #d4af37;">
-                        <!-- Header -->
-                        <div style="text-align: center; padding-bottom: 25px; border-bottom: 1px solid rgba(212, 175, 55, 0.3);">
-                            <span style="color: #d4af37; font-size: 11px; text-transform: uppercase; letter-spacing: 3px; font-weight: bold;">Highland Sanctuary &bull; Single Estate</span>
-                            <h1 style="color: #ffffff; font-size: 24px; margin: 10px 0 0 0; font-family: Georgia, serif;">Order &amp; Allocation Confirmed</h1>
-                            <p style="color: #86efac; font-size: 13px; margin: 5px 0 0 0;">Official Order Reference: <strong style="color:#ffd875;">${order.id}</strong></p>
-                        </div>
-
-                        <!-- Greeting -->
-                        <div style="padding: 25px 5px 15px 5px;">
-                            <p style="font-size: 16px; color: #ffffff; line-height: 1.6; margin-top: 0;">Dear <strong>${custName}</strong>,</p>
-                            <p style="font-size: 14px; color: #d1d5db; line-height: 1.8;">
-                                Thank you for acquiring your artisanal single-estate tea allocation from <strong>Rock One Wild Tea Estate</strong>. Your order has been recorded in our master estate ledger.
-                            </p>
-                        </div>
-
-                        <!-- Ordered Items Table -->
-                        <div style="background: rgba(255, 255, 255, 0.04); border-radius: 8px; padding: 20px; margin: 15px 0; border: 1px solid rgba(255, 255, 255, 0.1);">
-                            <h3 style="color: #d4af37; font-size: 13px; margin-top: 0; text-transform: uppercase; letter-spacing: 1.5px; border-bottom: 1px solid rgba(212,175,55,0.2); padding-bottom: 8px;">Order Details</h3>
-                            <table style="width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px;">
-                                <thead>
-                                    <tr style="border-bottom: 1px solid rgba(212,175,55,0.3); color: #d4af37; text-align: left;">
-                                        <th style="padding: 8px 8px;">Item</th>
-                                        <th style="padding: 8px 8px; text-align: center;">Qty</th>
-                                        <th style="padding: 8px 8px; text-align: right;">Total</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    ${itemsRowsHtml}
-                                </tbody>
-                                <tfoot>
-                                    <tr>
-                                        <td colspan="2" style="padding: 12px 8px; text-align: right; color: #ffffff; font-weight: bold; font-size: 14px;">Total Amount:</td>
-                                        <td style="padding: 12px 8px; text-align: right; color: #ffd875; font-weight: bold; font-size: 16px;">${formattedTotal}</td>
-                                    </tr>
-                                </tfoot>
-                            </table>
-                        </div>
-
-                        <!-- Bank Deposit Instructions if Bank Deposit / Wire selected -->
-                        ${isBank ? `
-                            <div style="background: rgba(212, 175, 55, 0.08); border: 1px solid #d4af37; border-radius: 8px; padding: 20px; margin: 25px 0;">
-                                <h4 style="color: #ffd875; margin: 0 0 10px 0; font-size: 14px; text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; gap: 6px;">
-                                    Bank Cash Deposit &amp; Wire Transfer Details
-                                </h4>
-                                <p style="font-size: 13px; color: #d1d5db; margin: 0 0 12px 0;">Please transfer the total amount using the banking instructions below:</p>
-                                <table style="width: 100%; border-collapse: collapse; font-size: 13px; color: #ffffff;">
-                                    <tr><td style="padding: 4px 0; color: #9ca3af; width: 40%;"><strong>Bank Name:</strong></td><td>Bank of Ceylon</td></tr>
-                                    <tr><td style="padding: 4px 0; color: #9ca3af;"><strong>Account Name:</strong></td><td>Rock one wild tea</td></tr>
-                                    <tr><td style="padding: 4px 0; color: #9ca3af;"><strong>Account Number:</strong></td><td style="font-family: monospace; font-size: 15px; color: #ffd875; font-weight: bold;">94945708</td></tr>
-                                    <tr><td style="padding: 4px 0; color: #9ca3af;"><strong>Branch:</strong></td><td>Ettampitiya branch</td></tr>
-                                    <tr><td style="padding: 4px 0; color: #9ca3af;"><strong>Payment Reference:</strong></td><td style="font-family: monospace; color: #86efac; font-weight: bold;">${order.id}</td></tr>
-                                </table>
-                                <div style="margin-top: 14px; padding-top: 10px; border-top: 1px dashed rgba(212,175,55,0.3); font-size: 12px; color: #d1d5db;">
-                                    <strong>Slip Verification:</strong> Please WhatsApp a photo or screenshot of your deposit slip to <strong style="color:#ffffff;">+94 77 320 9950</strong> for instant priority dispatch approval.
-                                </div>
-                            </div>
-                        ` : `
-                            <div style="background: rgba(37, 211, 102, 0.08); border: 1px solid rgba(37, 211, 102, 0.3); border-radius: 8px; padding: 16px; margin: 20px 0; text-align: center;">
-                                <p style="margin: 0; font-size: 13px; color: #86efac; font-weight: bold;">Payment Gateway Processed</p>
-                                <p style="margin: 4px 0 0 0; font-size: 12px; color: #d1d5db;">Your payment is confirmed. Your artisanal tea batch has entered our climate-controlled vault for packing.</p>
-                            </div>
-                        `}
-
-                        <!-- Dispatch & Shipping Info -->
-                        <div style="background: rgba(255, 255, 255, 0.03); border-radius: 8px; padding: 16px; margin: 20px 0; border: 1px solid rgba(255,255,255,0.08); font-size: 13px;">
-                            <div style="color: #d4af37; font-weight: bold; margin-bottom: 6px;">Dispatch &amp; Delivery Notice</div>
-                            <div style="color: #d1d5db; line-height: 1.6;">
-                                Destination: <strong style="color:#ffffff;">${order.shipping_address || order.address || 'Standard International Delivery'}</strong><br>
-                                Estimated Dispatch: <strong style="color:#ffffff;">3–7 business days via Express Priority Courier</strong> with live tracking.
-                            </div>
-                        </div>
-
-                        <!-- Executive Director & CEO Attestation -->
-                        <div style="margin: 25px 0; padding: 20px 16px; border: 1px dashed rgba(212,175,55,0.4); border-radius: 8px; text-align: center; background: rgba(0,0,0,0.35);">
-                            <div style="font-size: 10px; text-transform: uppercase; letter-spacing: 2px; color: #ffd875; margin-bottom: 6px; font-weight: bold;">Artisanal Allocation Attestation</div>
-                            <p style="font-size: 12px; color: #d1d5db; margin: 0 0 10px 0; font-style: italic;">
-                                "Every single leaf in this allocation has been harvested and prepared to our highest estate standards."
-                            </p>
-                            <div style="margin: 8px auto; display: inline-block;">
-                                <img src="https://rockonewildtea.com/images/ceo_signature_gold.png" alt="Director &amp; CEO Signature" style="height: 44px; object-fit: contain; display: block; margin: 0 auto;" />
-                            </div>
-                            <div style="border-top: 1px solid rgba(212,175,55,0.35); width: 190px; margin: 6px auto; padding-top: 5px;">
-                                <div style="font-size: 13px; font-weight: bold; color: #ffffff; letter-spacing: 0.5px;">Prasanga</div>
-                                <div style="font-size: 11px; color: #d4af37; font-weight: 600;">Managing Director &amp; CEO</div>
-                                <div style="font-size: 10px; color: #9ca3af;">Rock One Wild Tea Estate (Pvt) Ltd</div>
-                            </div>
-                        </div>
-
-                        <!-- Direct WhatsApp Concierge Button -->
-                        <div style="text-align: center; margin: 30px 0 10px 0;">
-                            <a href="https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20have%20placed%20Order%20${order.id}.%20Please%20confirm%20my%20order." style="background: #25D366; color: #ffffff; text-decoration: none; padding: 14px 28px; border-radius: 25px; font-weight: bold; font-size: 14px; display: inline-block; box-shadow: 0 4px 15px rgba(37,211,102,0.3);">
-                                Contact Concierge Desk on WhatsApp
-                            </a>
-                        </div>
-
-                        <!-- Footer -->
-                        <div style="text-align: center; padding-top: 25px; border-top: 1px solid rgba(255, 255, 255, 0.1); color: #888; font-size: 11px; line-height: 1.6;">
-                            <p style="color: #d4af37; font-weight: bold; margin-bottom: 4px;">ROCK ONE WILD TEA ESTATE</p>
-                            <p>Gannilawaththa, Wellawela, Ettampitiya 90140, Badulla District, Sri Lanka<br>Direct Voice Hotline: +94 76 789 7817 &bull; WhatsApp Desk: +94 77 320 9950</p>
-                        </div>
-                    </div>
-                `
-            });
-            results.customerEmail = customerEmail;
-            console.log('🌿 [Email Service] Customer order confirmation sent to:', custEmail);
-        }
-    } catch (err) {
-        console.warn('Notice on customer order confirmation in sandbox mode:', err.message);
-    }
-
-    return { success: true, results };
+    return {
+        success: adminRes.sent || custRes.sent,
+        adminEmailSent: adminRes.sent,
+        customerEmailSent: custRes.sent,
+        customerEmailError: custRes.error,
+        needsDomainVerification: custRes.needsDomainVerification,
+        results
+    };
 }
+
+/**
+ * Step 2: Send Payment Confirmed & Official Allocation Receipt Email to Customer
+ * Triggered AFTER payment is confirmed (Admin slip verification, PayPal capture, or instant Card settlement).
+ */
+async function sendOrderPaymentConfirmedEmail(order) {
+    if (!resend) {
+        console.log('🌿 [Email Service] RESEND_API_KEY not set. Logged order confirmation:', order.id);
+        return { success: false, customerEmailSent: false, reason: 'RESEND_API_KEY not configured' };
+    }
+
+    const custName = order.customer_name || order.customerName || 'Valued Patron';
+    const custEmail = order.customer_email || order.email || '';
+    if (!custEmail) {
+        return { success: false, customerEmailSent: false, reason: 'Customer email is required' };
+    }
+
+    const { itemsRowsHtml, formattedTotal } = buildOrderItemsRowsHtml(order);
+    const confirmedDateStr = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+    const paymentNote = order.validation_note || order.payment_method || 'Verified & Settled';
+
+    const custRes = await sendEmailSafe({
+        from: SENDER_EMAIL,
+        to: custEmail,
+        subject: `[Payment Confirmed ${order.id}] Official Receipt - Rock One Wild Tea Estate`,
+        html: `
+            <div style="background-color: #040e08; font-family: 'Helvetica Neue', Arial, sans-serif; color: #f5f5f5; padding: 40px 20px; max-width: 620px; margin: 0 auto; border-radius: 12px; border: 1px solid #d4af37;">
+                <div style="text-align: center; padding-bottom: 25px; border-bottom: 1px solid rgba(212, 175, 55, 0.3);">
+                    <span style="color: #86efac; font-size: 11px; text-transform: uppercase; letter-spacing: 3px; font-weight: bold;">Step 2 of 2 &bull; Payment Confirmed</span>
+                    <h1 style="color: #ffffff; font-size: 24px; margin: 10px 0 0 0; font-family: Georgia, serif;">Payment Confirmed &amp; Dispatch Authorized</h1>
+                    <p style="color: #86efac; font-size: 13px; margin: 5px 0 0 0;">Official Order Reference: <strong style="color:#ffd875;">${order.id}</strong></p>
+                </div>
+
+                <div style="padding: 25px 5px 15px 5px;">
+                    <p style="font-size: 16px; color: #ffffff; line-height: 1.6; margin-top: 0;">Dear <strong>${custName}</strong>,</p>
+                    <p style="font-size: 14px; color: #d1d5db; line-height: 1.8;">
+                        We are pleased to confirm that your payment for <strong>Rock One Wild Tea Estate</strong> order <strong style="color:#ffd875;">${order.id}</strong> has been verified and approved. Your artisanal tea batch has now entered our estate packing &amp; dispatch queue.
+                    </p>
+                </div>
+
+                <div style="background: rgba(37, 211, 102, 0.08); border: 1px solid rgba(37, 211, 102, 0.35); border-radius: 8px; padding: 16px; margin: 15px 0;">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+                        <tr>
+                            <td style="padding: 4px 0; color: #9ca3af; width: 42%;"><strong>Payment Status:</strong></td>
+                            <td style="padding: 4px 0; color: #86efac; font-weight: bold;">PAID &amp; CONFIRMED</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 4px 0; color: #9ca3af;"><strong>Verification Details:</strong></td>
+                            <td style="padding: 4px 0; color: #ffffff;">${paymentNote}</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 4px 0; color: #9ca3af;"><strong>Confirmation Date:</strong></td>
+                            <td style="padding: 4px 0; color: #d1d5db;">${confirmedDateStr}</td>
+                        </tr>
+                    </table>
+                </div>
+
+                <div style="background: rgba(255, 255, 255, 0.04); border-radius: 8px; padding: 20px; margin: 15px 0; border: 1px solid rgba(255, 255, 255, 0.1);">
+                    <h3 style="color: #d4af37; font-size: 13px; margin-top: 0; text-transform: uppercase; letter-spacing: 1.5px; border-bottom: 1px solid rgba(212,175,55,0.2); padding-bottom: 8px;">Confirmed Allocation Receipt</h3>
+                    <table style="width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px;">
+                        <thead>
+                            <tr style="border-bottom: 1px solid rgba(212,175,55,0.3); color: #d4af37; text-align: left;">
+                                <th style="padding: 8px 8px;">Item</th>
+                                <th style="padding: 8px 8px; text-align: center;">Qty</th>
+                                <th style="padding: 8px 8px; text-align: right;">Unit Price</th>
+                                <th style="padding: 8px 8px; text-align: right;">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>${itemsRowsHtml}</tbody>
+                        <tfoot>
+                            <tr>
+                                <td colspan="3" style="padding: 12px 8px; text-align: right; color: #ffffff; font-weight: bold; font-size: 14px;">Total Paid:</td>
+                                <td style="padding: 12px 8px; text-align: right; color: #ffd875; font-weight: bold; font-size: 16px;">${formattedTotal}</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <div style="background: rgba(255, 255, 255, 0.03); border-radius: 8px; padding: 16px; margin: 20px 0; border: 1px solid rgba(255,255,255,0.08); font-size: 13px;">
+                    <div style="color: #d4af37; font-weight: bold; margin-bottom: 6px;">Dispatch &amp; Delivery Notice</div>
+                    <div style="color: #d1d5db; line-height: 1.6;">
+                        Destination: <strong style="color:#ffffff;">${order.shipping_address || order.address || 'Standard International Delivery'}</strong><br>
+                        Estimated Dispatch: <strong style="color:#ffffff;">3–7 business days via Express Priority Courier</strong>.
+                    </div>
+                </div>
+
+                <div style="margin: 25px 0; padding: 20px 16px; border: 1px dashed rgba(212,175,55,0.4); border-radius: 8px; text-align: center; background: rgba(0,0,0,0.35);">
+                    <div style="font-size: 10px; text-transform: uppercase; letter-spacing: 2px; color: #ffd875; margin-bottom: 6px; font-weight: bold;">Artisanal Allocation Attestation</div>
+                    <p style="font-size: 12px; color: #d1d5db; margin: 0 0 10px 0; font-style: italic;">
+                        "Every single leaf in this allocation has been harvested and prepared to our highest estate standards."
+                    </p>
+                    <div style="border-top: 1px solid rgba(212,175,55,0.35); width: 190px; margin: 6px auto; padding-top: 5px;">
+                        <div style="font-size: 13px; font-weight: bold; color: #ffffff; letter-spacing: 0.5px;">Prasanga</div>
+                        <div style="font-size: 11px; color: #d4af37; font-weight: 600;">Managing Director &amp; CEO</div>
+                        <div style="font-size: 10px; color: #9ca3af;">Rock One Wild Tea Estate (Pvt) Ltd</div>
+                    </div>
+                </div>
+
+                <div style="text-align: center; margin: 30px 0 10px 0;">
+                    <a href="https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20my%20payment%20for%20Order%20${order.id}%20is%20confirmed." style="background: #25D366; color: #ffffff; text-decoration: none; padding: 14px 28px; border-radius: 25px; font-weight: bold; font-size: 14px; display: inline-block;">
+                        Contact Concierge Desk on WhatsApp
+                    </a>
+                </div>
+
+                <div style="text-align: center; padding-top: 25px; border-top: 1px solid rgba(255, 255, 255, 0.1); color: #888; font-size: 11px; line-height: 1.6;">
+                    <p style="color: #d4af37; font-weight: bold; margin-bottom: 4px;">ROCK ONE WILD TEA ESTATE</p>
+                    <p>Gannilawaththa, Wellawela, Ettampitiya 90140, Badulla District, Sri Lanka<br>Direct Voice Hotline: +94 76 789 7817 &bull; WhatsApp Desk: +94 77 320 9950</p>
+                </div>
+            </div>
+        `
+    }, 'Customer Step 2 order payment confirmed');
+
+    if (custRes.sent) console.log('🌿 [Email Service] Step 2 payment confirmation emailed to:', custEmail);
+    return {
+        success: custRes.sent,
+        customerEmailSent: custRes.sent,
+        customerEmailError: custRes.error,
+        needsDomainVerification: custRes.needsDomainVerification,
+        customerEmail: custRes.data
+    };
+}
+
+// Backward-compatible alias
+const sendOrderConfirmationEmails = sendOrderPlacedEmails;
 
 /**
  * Send Factory Tour Deposit Received Notification to Estate Concierge Desk (rockonewild@gmail.com)
@@ -437,7 +572,7 @@ async function sendTourDepositReceivedAdminAlert(booking) {
     const tourDate = booking.tour_date || booking.tourDate || 'Selected Date';
     const timeSlot = booking.time_slot || booking.timeSlot || '10:00 AM - 11:30 AM';
     const guestCount = Number(booking.guest_count || booking.guests || 1);
-    const packageName = booking.package_name || booking.packageName || '01. Gongfu-Style Black Tea Brewing Experience';
+    const packageName = booking.package_name || booking.packageName || 'Gongfu-Style Black Tea Brewing Experience';
     const notes = booking.notes || booking.dietaryNotes || '';
     const slipImage = booking.slip_image || booking.slipImage || '';
     
@@ -565,13 +700,107 @@ async function sendTourDepositReceivedAdminAlert(booking) {
 }
 
 /**
- * Send Official Factory Tour Gate Pass to Guest
- * Triggered automatically AFTER the admin reviews and confirms the tour deposit payment in Admin Panel.
+ * Step 1: Send Tour Booking Received Confirmation to Guest
+ * Triggered immediately when a guest places a tour booking.
+ */
+async function sendTourPlacedCustomerEmail(booking) {
+    if (!resend) {
+        console.log('🌿 [Email Service] RESEND_API_KEY not set. Logged Step 1 tour email:', booking.id);
+        return { success: false, customerEmailSent: false, reason: 'RESEND_API_KEY not configured' };
+    }
+
+    const guestName = booking.guest_name || booking.name || booking.customerName || 'Valued Guest';
+    const guestEmail = booking.guest_email || booking.email || '';
+    if (!guestEmail) {
+        return { success: false, customerEmailSent: false, reason: 'Guest email is required' };
+    }
+
+    const tourDate = booking.tour_date || booking.tourDate || 'Selected Date';
+    const timeSlot = booking.time_slot || booking.timeSlot || '10:00 AM - 11:30 AM';
+    const guestCount = Number(booking.guest_count || booking.guests || 1);
+    const packageName = booking.package_name || booking.packageName || 'Gongfu-Style Black Tea Brewing Experience';
+    const usdAmount = Number(booking.total_price || booking.totalPrice || booking.deposit_paid || booking.depositPaid || (guestCount * 4.754)).toFixed(2);
+    const lkrAmount = (guestCount * 1450).toLocaleString();
+    const formattedAmount = `LKR ${lkrAmount} (approx. $${usdAmount} USD)`;
+    const methodStr = String(booking.payment_method || '').toLowerCase();
+    const isCardOrPaid = methodStr === 'card' || methodStr === 'paypal' || String(booking.status || '').toLowerCase() === 'confirmed';
+
+    const res = await sendEmailSafe({
+        from: SENDER_EMAIL,
+        to: guestEmail,
+        subject: `[Tour Booking Placed ${booking.id}] Rock One Wild Tea Estate Reservation`,
+        html: `
+            <div style="background-color: #040e08; font-family: 'Helvetica Neue', Arial, sans-serif; color: #f5f5f5; padding: 40px 20px; max-width: 650px; margin: 0 auto; border-radius: 12px; border: 1px solid #d4af37;">
+                <div style="text-align: center; padding-bottom: 25px; border-bottom: 1px solid rgba(212, 175, 55, 0.3);">
+                    <span style="color: #d4af37; font-size: 11px; text-transform: uppercase; letter-spacing: 3px; font-weight: bold;">Step 1 of 2 &bull; Reservation Recorded</span>
+                    <h1 style="color: #ffffff; font-size: 24px; margin: 10px 0 0 0; font-family: Georgia, serif;">Factory Tour Request Received</h1>
+                    <p style="color: #86efac; font-size: 13px; margin: 5px 0 0 0;">Booking Reference: <strong style="color:#ffd875;">${booking.id}</strong></p>
+                </div>
+
+                <div style="padding: 25px 5px 15px 5px;">
+                    <p style="font-size: 16px; color: #ffffff; line-height: 1.6; margin-top: 0;">Dear <strong>${guestName}</strong>,</p>
+                    <p style="font-size: 14px; color: #d1d5db; line-height: 1.8;">
+                        ${isCardOrPaid
+                            ? 'Thank you for reserving your visit to <strong>Rock One Wild Tea Estate</strong>. Your payment is being finalized and your Official Tour Gate Pass will follow immediately.'
+                            : 'Thank you for submitting your tour reservation at <strong>Rock One Wild Tea Estate</strong>. Our Concierge Desk is reviewing your deposit details; once your payment is verified and approved, your <strong>Official Tour Gate Pass</strong> will be emailed to you automatically.'}
+                    </p>
+                </div>
+
+                <div style="background: rgba(255, 255, 255, 0.04); border-radius: 8px; padding: 22px; margin: 20px 0; border: 1px solid rgba(255, 255, 255, 0.1);">
+                    <h3 style="color: #d4af37; font-size: 13px; margin-top: 0; text-transform: uppercase; letter-spacing: 1.5px; border-bottom: 1px solid rgba(212,175,55,0.2); padding-bottom: 8px;">Requested Tour Details</h3>
+                    <table style="width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px;">
+                        <tr><td style="padding: 6px 0; color: #9ca3af; width: 38%;"><strong>Experience:</strong></td><td style="padding: 6px 0; color: #ffd875; font-weight: bold;">${packageName}</td></tr>
+                        <tr><td style="padding: 6px 0; color: #9ca3af;"><strong>Tour Date:</strong></td><td style="padding: 6px 0; color: #ffffff; font-weight: bold;">${tourDate}</td></tr>
+                        <tr><td style="padding: 6px 0; color: #9ca3af;"><strong>Time Slot:</strong></td><td style="padding: 6px 0; color: #86efac; font-weight: bold;">${timeSlot}</td></tr>
+                        <tr><td style="padding: 6px 0; color: #9ca3af;"><strong>Party Size:</strong></td><td style="padding: 6px 0; color: #ffffff;">${guestCount} ${guestCount === 1 ? 'Guest' : 'Guests'}</td></tr>
+                        <tr><td style="padding: 6px 0; color: #9ca3af;"><strong>Total Payable:</strong></td><td style="padding: 6px 0; color: #ffd875; font-weight: bold;">${formattedAmount}</td></tr>
+                    </table>
+                </div>
+
+                ${!isCardOrPaid ? `
+                    <div style="background: rgba(212, 175, 55, 0.08); border: 1px solid #d4af37; border-radius: 8px; padding: 18px; margin: 20px 0;">
+                        <h4 style="color: #ffd875; margin: 0 0 8px 0; font-size: 13px; text-transform: uppercase;">Bank Deposit Instructions</h4>
+                        <table style="width: 100%; border-collapse: collapse; font-size: 13px; color: #ffffff;">
+                            <tr><td style="padding: 3px 0; color: #9ca3af; width: 40%;"><strong>Bank:</strong></td><td>Bank of Ceylon (Ettampitiya Branch)</td></tr>
+                            <tr><td style="padding: 3px 0; color: #9ca3af;"><strong>Account Name:</strong></td><td>Rock one wild tea</td></tr>
+                            <tr><td style="padding: 3px 0; color: #9ca3af;"><strong>Account Number:</strong></td><td style="font-family: monospace; color: #ffd875; font-weight: bold;">94945708</td></tr>
+                            <tr><td style="padding: 3px 0; color: #9ca3af;"><strong>Reference:</strong></td><td style="font-family: monospace; color: #86efac; font-weight: bold;">${booking.id}</td></tr>
+                        </table>
+                    </div>
+                ` : ''}
+
+                <div style="text-align: center; margin: 30px 0 10px 0;">
+                    <a href="https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20have%20placed%20Tour%20Booking%20${booking.id}." style="background: #25D366; color: #ffffff; text-decoration: none; padding: 14px 28px; border-radius: 25px; font-weight: bold; font-size: 14px; display: inline-block;">
+                        Contact Concierge Desk on WhatsApp
+                    </a>
+                </div>
+
+                <div style="text-align: center; padding-top: 25px; border-top: 1px solid rgba(255, 255, 255, 0.1); color: #888; font-size: 11px; line-height: 1.6;">
+                    <p style="color: #d4af37; font-weight: bold; margin-bottom: 4px;">ROCK ONE WILD TEA ESTATE</p>
+                    <p>Gannilawaththa, Wellawela, Ettampitiya 90140, Badulla District, Sri Lanka<br>Direct Voice Hotline: +94 76 789 7817 &bull; Direct WhatsApp Concierge: +94 77 320 9950</p>
+                </div>
+            </div>
+        `
+    }, 'Guest Step 1 tour placed');
+
+    if (res.sent) console.log('🌿 [Email Service] Step 1 tour placed email sent to guest:', guestEmail);
+    return {
+        success: res.sent,
+        customerEmailSent: res.sent,
+        customerEmailError: res.error,
+        needsDomainVerification: res.needsDomainVerification,
+        customerEmail: res.data
+    };
+}
+
+/**
+ * Step 2: Send Official Factory Tour Gate Pass to Guest
+ * Triggered automatically AFTER payment is confirmed (Admin slip verification, PayPal capture, or instant Card settlement).
  */
 async function sendTourGatePassEmail(booking) {
     if (!resend) {
         console.log('🌿 [Email Service] RESEND_API_KEY not set. Logged tour gate pass dispatch to database:', booking.id);
-        return { success: false, reason: 'RESEND_API_KEY not configured' };
+        return { success: false, customerEmailSent: false, reason: 'RESEND_API_KEY not configured' };
     }
 
     const guestName = booking.guest_name || booking.name || booking.customerName || 'Valued Guest';
@@ -579,144 +808,117 @@ async function sendTourGatePassEmail(booking) {
     const tourDate = booking.tour_date || booking.tourDate || 'Selected Date';
     const timeSlot = booking.time_slot || booking.timeSlot || '10:00 AM - 11:30 AM';
     const guestCount = Number(booking.guest_count || booking.guests || 1);
-    const packageName = booking.package_name || booking.packageName || '01. Gongfu-Style Black Tea Brewing Experience';
+    const packageName = booking.package_name || booking.packageName || 'Gongfu-Style Black Tea Brewing Experience';
     const confirmedDateStr = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
 
     if (!guestEmail) {
         console.warn('⚠️ [Email Service] Cannot send Gate Pass: guest email is empty.');
-        return { success: false, reason: 'Guest email is required' };
+        return { success: false, customerEmailSent: false, reason: 'Guest email is required' };
     }
 
-    try {
-        const guestSubject = `[Official Gate Pass ${booking.id}] Rock One Wild Tea Factory Tour & Sommelier Cupping Pass`;
-        const customerEmail = await resend.emails.send({
-            from: SENDER_EMAIL,
-            to: guestEmail,
-            subject: guestSubject,
-            html: `
-                <div style="background-color: #040e08; font-family: 'Helvetica Neue', Arial, sans-serif; color: #f5f5f5; padding: 40px 20px; max-width: 650px; margin: 0 auto; border-radius: 12px; border: 1px solid #d4af37;">
-                    <!-- Header -->
-                    <div style="text-align: center; padding-bottom: 25px; border-bottom: 1px solid rgba(212, 175, 55, 0.3);">
-                        <span style="color: #d4af37; font-size: 11px; text-transform: uppercase; letter-spacing: 3px; font-weight: bold;">Highland Sanctuary &bull; Elevation 1,240m</span>
-                        <h1 style="color: #ffffff; font-size: 24px; margin: 10px 0 0 0; font-family: Georgia, serif;">Estate Tour Gate Pass &bull; Confirmed</h1>
-                        <p style="color: #86efac; font-size: 13px; margin: 5px 0 0 0;">Official Tour Gate Pass: <strong style="color:#ffd875;">${booking.id}</strong></p>
+    const guestSubject = `[Official Gate Pass ${booking.id}] Rock One Wild Tea Factory Tour & Sommelier Cupping Pass`;
+    const res = await sendEmailSafe({
+        from: SENDER_EMAIL,
+        to: guestEmail,
+        subject: guestSubject,
+        html: `
+            <div style="background-color: #040e08; font-family: 'Helvetica Neue', Arial, sans-serif; color: #f5f5f5; padding: 40px 20px; max-width: 650px; margin: 0 auto; border-radius: 12px; border: 1px solid #d4af37;">
+                <div style="text-align: center; padding-bottom: 25px; border-bottom: 1px solid rgba(212, 175, 55, 0.3);">
+                    <span style="color: #86efac; font-size: 11px; text-transform: uppercase; letter-spacing: 3px; font-weight: bold;">Step 2 of 2 &bull; Payment Confirmed &bull; Elevation 1,240m</span>
+                    <h1 style="color: #ffffff; font-size: 24px; margin: 10px 0 0 0; font-family: Georgia, serif;">Estate Tour Gate Pass &bull; Confirmed</h1>
+                    <p style="color: #86efac; font-size: 13px; margin: 5px 0 0 0;">Official Tour Gate Pass: <strong style="color:#ffd875;">${booking.id}</strong></p>
+                </div>
+
+                <div style="padding: 25px 5px 15px 5px;">
+                    <p style="font-size: 16px; color: #ffffff; line-height: 1.6; margin-top: 0;">Dear <strong>${guestName}</strong>,</p>
+                    <p style="font-size: 14px; color: #d1d5db; line-height: 1.8;">
+                        We are delighted to inform you that your payment has been <strong>reviewed and confirmed</strong> by our Estate Concierge Desk. Your reservation for the <strong>Rock One Wild Tea Estate Factory Tour &amp; Tea Experience</strong> is officially approved.
+                    </p>
+                </div>
+
+                <div style="background: linear-gradient(135deg, rgba(212,175,55,0.12) 0%, rgba(4,28,14,0.85) 100%); border: 1px solid #d4af37; border-radius: 10px; padding: 22px; margin: 20px 0;">
+                    <div style="border-bottom: 1px dashed rgba(212,175,55,0.4); padding-bottom: 12px; margin-bottom: 14px;">
+                        <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #d4af37;">Confirmed Experience</span>
+                        <h2 style="color: #ffffff; font-size: 17px; margin: 2px 0 0 0; font-family: Georgia, serif;">${packageName}</h2>
+                        <div style="color: #86efac; font-weight: bold; font-size: 13px; margin-top: 4px;">Security Clearance: Authorized &bull; Paid</div>
                     </div>
 
-                    <!-- Greeting & Payment Approval Notification -->
-                    <div style="padding: 25px 5px 15px 5px;">
-                        <p style="font-size: 16px; color: #ffffff; line-height: 1.6; margin-top: 0;">Dear <strong>${guestName}</strong>,</p>
-                        <p style="font-size: 14px; color: #d1d5db; line-height: 1.8;">
-                            We are delighted to inform you that your payment deposit has been <strong>reviewed and confirmed</strong> by our Estate Concierge Desk. Your exclusive reservation for the <strong>Rock One Wild Tea Estate Factory Tour &amp; Master Sommelier Cupping</strong> is officially approved.
-                        </p>
+                    <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+                        <tr>
+                            <td style="padding: 6px 0; color: #9ca3af; width: 38%;"><strong>Gate Pass Ref:</strong></td>
+                            <td style="padding: 6px 0; font-family: monospace; color: #ffd875; font-weight: bold; font-size: 15px;">${booking.id}</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 6px 0; color: #9ca3af;"><strong>Lead Guest:</strong></td>
+                            <td style="padding: 6px 0; color: #ffffff; font-weight: bold;">${guestName}</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 6px 0; color: #9ca3af;"><strong>Confirmed Date:</strong></td>
+                            <td style="padding: 6px 0; color: #ffd875; font-weight: bold; font-size: 15px;">${tourDate}</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 6px 0; color: #9ca3af;"><strong>Time Slot:</strong></td>
+                            <td style="padding: 6px 0; color: #86efac; font-weight: bold; font-size: 15px;">${timeSlot}</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 6px 0; color: #9ca3af;"><strong>Party Size:</strong></td>
+                            <td style="padding: 6px 0; color: #ffffff; font-weight: bold;">${guestCount} ${guestCount === 1 ? 'Guest' : 'Guests'}</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 6px 0; color: #9ca3af;"><strong>Approval Date:</strong></td>
+                            <td style="padding: 6px 0; color: #d1d5db;">${confirmedDateStr}</td>
+                        </tr>
+                    </table>
+                </div>
+
+                <div style="background: rgba(212, 175, 55, 0.06); border: 1px solid rgba(212, 175, 55, 0.3); border-radius: 8px; padding: 20px; margin: 20px 0;">
+                    <h4 style="color: #ffd875; margin: 0 0 8px 0; font-size: 14px; text-transform: uppercase; letter-spacing: 1px;">Estate Location &amp; Gate Access Guidance</h4>
+                    <p style="font-size: 13px; color: #ffffff; margin: 0 0 6px 0;">
+                        <strong>Address:</strong> Gannilawaththa, Wellawela, Ettampitiya 90140, Badulla District, Central Highlands, Sri Lanka
+                    </p>
+                    <p style="font-size: 12px; color: #d1d5db; margin: 0; line-height: 1.6;">
+                        &bull; <strong>Arrival Time:</strong> Please arrive 10–15 minutes prior to your scheduled time slot.<br>
+                        &bull; <strong>Gate Check:</strong> Present this email or state Gate Pass Reference <strong style="color:#ffd875;">${booking.id}</strong> at the security lodge.<br>
+                        &bull; <strong>Attire:</strong> Comfortable footwear suitable for plantation terrain and a light layer for highland mountain breeze.
+                    </p>
+                </div>
+
+                <div style="margin: 25px 0; padding: 22px 18px; border: 1px dashed rgba(212,175,55,0.45); border-radius: 8px; text-align: center; background: rgba(0,0,0,0.4);">
+                    <div style="font-size: 10px; text-transform: uppercase; letter-spacing: 2px; color: #ffd875; margin-bottom: 6px; font-weight: bold;">
+                        Official Gate Pass Authorization &bull; Executive Sign-Off
                     </div>
-
-                    <!-- VIP Boarding Card -->
-                    <div style="background: linear-gradient(135deg, rgba(212,175,55,0.12) 0%, rgba(4,28,14,0.85) 100%); border: 1px solid #d4af37; border-radius: 10px; padding: 22px; margin: 20px 0; box-shadow: 0 4px 20px rgba(0,0,0,0.5);">
-                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed rgba(212,175,55,0.4); padding-bottom: 12px; margin-bottom: 14px;">
-                            <div>
-                                <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #d4af37;">Confirmed Experience</span>
-                                <h2 style="color: #ffffff; font-size: 17px; margin: 2px 0 0 0; font-family: Georgia, serif;">${packageName}</h2>
-                            </div>
-                            <div style="text-align: right;">
-                                <span style="font-size: 10px; color: #9ca3af; text-transform: uppercase;">Security Clearance</span>
-                                <div style="color: #86efac; font-weight: bold; font-size: 13px;">Authorized &bull; Paid</div>
-                            </div>
-                        </div>
-
-                        <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
-                            <tr>
-                                <td style="padding: 6px 0; color: #9ca3af; width: 38%;"><strong>Gate Pass Ref:</strong></td>
-                                <td style="padding: 6px 0; font-family: monospace; color: #ffd875; font-weight: bold; font-size: 15px;">${booking.id}</td>
-                            </tr>
-                            <tr>
-                                <td style="padding: 6px 0; color: #9ca3af;"><strong>Lead Guest:</strong></td>
-                                <td style="padding: 6px 0; color: #ffffff; font-weight: bold;">${guestName}</td>
-                            </tr>
-                            <tr>
-                                <td style="padding: 6px 0; color: #9ca3af;"><strong>Confirmed Date:</strong></td>
-                                <td style="padding: 6px 0; color: #ffd875; font-weight: bold; font-size: 15px;">${tourDate}</td>
-                            </tr>
-                            <tr>
-                                <td style="padding: 6px 0; color: #9ca3af;"><strong>Time Slot:</strong></td>
-                                <td style="padding: 6px 0; color: #86efac; font-weight: bold; font-size: 15px;">${timeSlot}</td>
-                            </tr>
-                            <tr>
-                                <td style="padding: 6px 0; color: #9ca3af;"><strong>Party Size:</strong></td>
-                                <td style="padding: 6px 0; color: #ffffff; font-weight: bold;">${guestCount} ${guestCount === 1 ? 'Guest' : 'Guests'}</td>
-                            </tr>
-                            <tr>
-                                <td style="padding: 6px 0; color: #9ca3af;"><strong>Approval Date:</strong></td>
-                                <td style="padding: 6px 0; color: #d1d5db;">${confirmedDateStr}</td>
-                            </tr>
-                        </table>
-                    </div>
-
-                    <!-- What to Expect -->
-                    <div style="background: rgba(255, 255, 255, 0.04); border-radius: 8px; padding: 20px; margin: 20px 0; border: 1px solid rgba(255, 255, 255, 0.08);">
-                        <h3 style="color: #d4af37; font-size: 13px; margin-top: 0; text-transform: uppercase; letter-spacing: 1.5px; border-bottom: 1px solid rgba(212,175,55,0.2); padding-bottom: 8px;">What Is Included in Your Visit</h3>
-                        <ul style="color: #d1d5db; font-size: 13px; line-height: 1.8; margin: 10px 0 0 0; padding-left: 20px;">
-                            <li><strong>Wild Arbor Walk:</strong> Guided exploration through 100-year-old deep-taproot arbor tea trees.</li>
-                            <li><strong>Factory Process Demonstration:</strong> Live demonstration of withering, orthodox rolling, slow oxidation, and wood-fired drying.</li>
-                            <li><strong>Master Sommelier Cupping Session:</strong> Comparative tasting flight of 5 reserve grades (Imperial Golden Needle, Silver Tips, Equinox Flush).</li>
-                            <li><strong>Highland Estate Refreshments:</strong> Artisanal estate pairings and fresh mountain spring-water infusions.</li>
-                        </ul>
-                    </div>
-
-                    <!-- Location & Directions Guide -->
-                    <div style="background: rgba(212, 175, 55, 0.06); border: 1px solid rgba(212, 175, 55, 0.3); border-radius: 8px; padding: 20px; margin: 20px 0;">
-                        <h4 style="color: #ffd875; margin: 0 0 8px 0; font-size: 14px; text-transform: uppercase; letter-spacing: 1px;">
-                            Estate Location &amp; Gate Access Guidance
-                        </h4>
-                        <p style="font-size: 13px; color: #ffffff; margin: 0 0 6px 0;">
-                            <strong>Address:</strong> Gannilawaththa, Wellawela, Ettampitiya 90140, Badulla District, Central Highlands, Sri Lanka
-                        </p>
-                        <p style="font-size: 12px; color: #d1d5db; margin: 0; line-height: 1.6;">
-                            &bull; <strong>Arrival Time:</strong> Please arrive 10–15 minutes prior to your scheduled time slot.<br>
-                            &bull; <strong>Gate Check:</strong> Please present this email or state your Gate Pass Reference: <strong style="color:#ffd875;">${booking.id}</strong> at the main security lodge.<br>
-                            &bull; <strong>Attire:</strong> Comfortable footwear suitable for plantation terrain and a light layer for highland mountain breeze.<br>
-                            &bull; <strong>Chauffeur &amp; Parking:</strong> Secure private parking and chauffeur lounge are available at the main estate entrance.
-                        </p>
-                    </div>
-
-                    <!-- Executive Admission Authorization & Director & CEO Signature -->
-                    <div style="margin: 25px 0; padding: 22px 18px; border: 1px dashed rgba(212,175,55,0.45); border-radius: 8px; text-align: center; background: rgba(0,0,0,0.4);">
-                        <div style="font-size: 10px; text-transform: uppercase; letter-spacing: 2px; color: #ffd875; margin-bottom: 6px; font-weight: bold;">
-                            Official Gate Pass Authorization &bull; Executive Sign-Off
-                        </div>
-                        <p style="font-size: 12px; color: #d1d5db; margin: 0 0 10px 0; font-style: italic;">
-                            "We look forward to personally welcoming you to our highland sanctuary and sharing the living heritage of Ceylon arbor tea."
-                        </p>
-                        <div style="margin: 8px auto; display: inline-block;">
-                            <img src="https://rockonewildtea.com/images/ceo_signature_gold.png" alt="Director &amp; CEO Signature" style="height: 48px; object-fit: contain; display: block; margin: 0 auto;" />
-                        </div>
-                        <div style="border-top: 1px solid rgba(212,175,55,0.35); width: 200px; margin: 6px auto; padding-top: 5px;">
-                            <div style="font-size: 14px; font-weight: bold; color: #ffffff; letter-spacing: 0.5px;">Prasanga</div>
-                            <div style="font-size: 11px; color: #d4af37; font-weight: 600;">Managing Director &amp; CEO</div>
-                            <div style="font-size: 10px; color: #9ca3af;">Rock One Wild Tea Estate (Pvt) Ltd</div>
-                        </div>
-                    </div>
-
-                    <!-- Direct WhatsApp Concierge Button -->
-                    <div style="text-align: center; margin: 30px 0 10px 0;">
-                        <a href="https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20have%20Gate%20Pass%20${booking.id}%20for%20${tourDate}.%20Please%20assist%20with%20arrival." style="background: #25D366; color: #ffffff; text-decoration: none; padding: 14px 28px; border-radius: 25px; font-weight: bold; font-size: 14px; display: inline-block; box-shadow: 0 4px 15px rgba(37,211,102,0.3);">
-                            Contact Concierge on WhatsApp (+94 77 320 9950)
-                        </a>
-                    </div>
-
-                    <!-- Footer -->
-                    <div style="text-align: center; padding-top: 25px; border-top: 1px solid rgba(255, 255, 255, 0.1); color: #888; font-size: 11px; line-height: 1.6;">
-                        <p style="color: #d4af37; font-weight: bold; margin-bottom: 4px;">ROCK ONE WILD TEA ESTATE</p>
-                        <p>Gannilawaththa, Wellawela, Ettampitiya 90140, Badulla District, Sri Lanka<br>Direct Voice Hotline: +94 76 789 7817 &bull; Direct WhatsApp Concierge: +94 77 320 9950</p>
+                    <p style="font-size: 12px; color: #d1d5db; margin: 0 0 10px 0; font-style: italic;">
+                        "We look forward to personally welcoming you to our highland sanctuary and sharing the living heritage of Ceylon arbor tea."
+                    </p>
+                    <div style="border-top: 1px solid rgba(212,175,55,0.35); width: 200px; margin: 6px auto; padding-top: 5px;">
+                        <div style="font-size: 14px; font-weight: bold; color: #ffffff; letter-spacing: 0.5px;">Prasanga</div>
+                        <div style="font-size: 11px; color: #d4af37; font-weight: 600;">Managing Director &amp; CEO</div>
+                        <div style="font-size: 10px; color: #9ca3af;">Rock One Wild Tea Estate (Pvt) Ltd</div>
                     </div>
                 </div>
-            `
-        });
-        console.log('🌿 [Email Service] Official Gate Pass emailed to guest:', guestEmail);
-        return { success: true, customerEmail };
-    } catch (err) {
-        console.warn('Notice on customer Gate Pass email delivery:', err.message);
-        return { success: false, error: err.message };
-    }
+
+                <div style="text-align: center; margin: 30px 0 10px 0;">
+                    <a href="https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20have%20Gate%20Pass%20${booking.id}%20for%20${tourDate}." style="background: #25D366; color: #ffffff; text-decoration: none; padding: 14px 28px; border-radius: 25px; font-weight: bold; font-size: 14px; display: inline-block;">
+                        Contact Concierge on WhatsApp (+94 77 320 9950)
+                    </a>
+                </div>
+
+                <div style="text-align: center; padding-top: 25px; border-top: 1px solid rgba(255, 255, 255, 0.1); color: #888; font-size: 11px; line-height: 1.6;">
+                    <p style="color: #d4af37; font-weight: bold; margin-bottom: 4px;">ROCK ONE WILD TEA ESTATE</p>
+                    <p>Gannilawaththa, Wellawela, Ettampitiya 90140, Badulla District, Sri Lanka<br>Direct Voice Hotline: +94 76 789 7817 &bull; Direct WhatsApp Concierge: +94 77 320 9950</p>
+                </div>
+            </div>
+        `
+    }, 'Customer Step 2 tour Gate Pass');
+
+    if (res.sent) console.log('🌿 [Email Service] Official Gate Pass emailed to guest:', guestEmail);
+    return {
+        success: res.sent,
+        customerEmailSent: res.sent,
+        customerEmailError: res.error,
+        needsDomainVerification: res.needsDomainVerification,
+        customerEmail: res.data
+    };
 }
 
 /**
@@ -831,8 +1033,11 @@ async function sendUserAccountWelcomeEmail({ email, full_name, role, password, o
 
 module.exports = {
     sendInquiryEmails,
+    sendOrderPlacedEmails,
+    sendOrderPaymentConfirmedEmail,
     sendOrderConfirmationEmails,
     sendTourDepositReceivedAdminAlert,
+    sendTourPlacedCustomerEmail,
     sendTourGatePassEmail,
     sendTourConfirmationEmails,
     sendUserAccountWelcomeEmail

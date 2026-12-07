@@ -11,7 +11,7 @@ const express = require('express');
 const router = express.Router();
 const { db } = require('../db/database');
 const { isTursoAvailable, executeTurso } = require('../db/turso');
-const { sendOrderConfirmationEmails, sendTourGatePassEmail } = require('../services/email');
+const { sendOrderPaymentConfirmedEmail, sendTourGatePassEmail } = require('../services/email');
 
 // Environment configuration
 const PAYPAL_CLIENT_ID = process.env.PAYPAL_CLIENT_ID || '';
@@ -252,18 +252,21 @@ router.post('/capture-order', async (req, res) => {
             } else {
                 const orderObj = {
                     id: internalOrderId,
-                    customer_name: req.body.customerName || (payer && payer.name ? `${payer.name.given_name || ''} ${payer.name.surname || ''}`.trim() : 'Valued Patron'),
-                    customer_email: req.body.email || (payer ? payer.email_address : ''),
+                    customer_name: req.body.customerName || req.body.customer_name || (payer && payer.name ? `${payer.name.given_name || ''} ${payer.name.surname || ''}`.trim() : 'Valued Patron'),
+                    customer_email: req.body.email || req.body.customer_email || (payer ? payer.email_address : ''),
                     customer_phone: req.body.phone || '',
                     shipping_address: req.body.address || 'Standard International Delivery',
                     total_usd: req.body.amount || req.body.price || 0,
-                    currency_code: 'USD',
+                    total_in_currency: req.body.total_in_currency || req.body.amount || req.body.price || 0,
+                    currency_code: req.body.currency_code || 'USD',
                     payment_method: 'PayPal',
-                    deliveryRange: req.body.deliveryRange || '3–7 business days via Express Priority Courier',
+                    validation_note: note,
                     items: req.body.items || []
                 };
-                emailDispatch = await sendOrderConfirmationEmails(orderObj);
-                console.log(`🌿 [PayPal] Order Confirmation & Certificate email dispatched to ${orderObj.customer_email}`);
+                if (orderObj.customer_email) {
+                    emailDispatch = await sendOrderPaymentConfirmedEmail(orderObj);
+                    console.log(`🌿 [PayPal] Step 2 Order Payment Confirmed email dispatched to ${orderObj.customer_email}`);
+                }
             }
         } catch (mailErr) {
             console.warn('⚠️ [PayPal] Notice on transactional email dispatch:', mailErr.message);
