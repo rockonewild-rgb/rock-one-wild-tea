@@ -1610,7 +1610,16 @@ class TeaFactoryStore {
                 p.shipping_lkr = finalSL;
                 p.shippingCharge_lkr = finalSL;
                 p.weight = '50g';
-                p.image = 'images/products/rock_one_black_tea_7.jpg';
+                const existingProdImg = String(p.image || p.image_url || '').trim();
+                const firstGalleryImg = Array.isArray(p.images) && p.images.length > 0 ? String(p.images[0] || '').trim() : '';
+                p.image = (existingProdImg && existingProdImg !== 'images/Product.jpeg')
+                    ? existingProdImg
+                    : (firstGalleryImg || 'images/products/rock_one_black_tea_7.jpg');
+                if (Array.isArray(p.images) && p.images.length > 0) {
+                    const cleanImgs = p.images.map(s => String(s || '').trim()).filter(Boolean);
+                    p.images = [p.image, ...cleanImgs.filter(s => s !== p.image)];
+                    p.gallery = p.images;
+                }
                 p.desc = 'Discover our handcrafted premium Ceylon black tea, grown in our family-owned tea garden surrounded by natural forest landscapes in Sri Lanka’s Uva Medium Growing Region. Made from TRI 2025 tea cultivar, each small batch is carefully hand-rolled and traditionally crafted by our family. Experience a smooth, naturally sweet cup with delicate floral notes, a gentle honey-like aroma and distinctive citrus character.';
                 p.description = p.desc;
                 p.about = p.desc;
@@ -3024,8 +3033,12 @@ class TeaFactoryStore {
             ? ((updatedData.donationCause || '').trim() || 'Cancer Hospital, Sri Lanka')
             : (current.donationCause || 'Cancer Hospital, Sri Lanka');
 
-        const updatedImages = updatedData.images !== undefined ? updatedData.images : (current.images || [current.image || 'images/Product.jpeg']);
-        const updatedPrimaryImg = updatedData.image !== undefined ? updatedData.image : (updatedImages[0] || current.image);
+        const rawUpdatedImages = updatedData.images !== undefined ? updatedData.images : (current.images || [current.image || 'images/Product.jpeg']);
+        const updatedPrimaryImg = String(updatedData.image !== undefined ? updatedData.image : (rawUpdatedImages[0] || current.image || 'images/Product.jpeg')).trim();
+        const cleanedUpdatedImages = Array.isArray(rawUpdatedImages) ? rawUpdatedImages.map(s => String(s || '').trim()).filter(Boolean) : [];
+        const updatedImages = updatedPrimaryImg
+            ? [updatedPrimaryImg, ...cleanedUpdatedImages.filter(s => s !== updatedPrimaryImg)]
+            : cleanedUpdatedImages;
         const updated = {
             ...current,
             ...updatedData,
@@ -3545,6 +3558,11 @@ Direct Desk: +94 76 789 7817 (Voice) | +94 77 320 9950 (WhatsApp) | rockonewild@
             }
             const matched = liveProducts.find(p => p && String(p.id) === String(ci.id));
             if (matched) {
+                const liveCoverImg = String(matched.image || matched.image_url || (Array.isArray(matched.images) && matched.images[0]) || '').trim();
+                if (liveCoverImg && ci.image !== liveCoverImg) {
+                    ci.image = liveCoverImg;
+                    changed = true;
+                }
                 const livePct = Number(matched.donationPercent ?? 5);
                 const liveCause = matched.donationCause || 'Cancer Hospital, Sri Lanka';
                 if (ci.donationPercent !== livePct) {

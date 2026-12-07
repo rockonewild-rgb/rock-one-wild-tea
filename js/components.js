@@ -4889,10 +4889,12 @@ const UIComponents = {
                                         const donationPerPackLkr = Math.round(donationPerPackUsd * 305);
 
                                         let prodImg = prod.image || prod.image_url || 'images/Product.jpeg';
-                                        if (prodImg.includes('silver_tips')) prodImg = 'images/Product.jpeg';
-                                        else if (prodImg.includes('black_tea')) prodImg = 'images/luxury_tea_tin.jpg';
-                                        else if (prodImg.includes('green_tea')) prodImg = 'images/luxury_tea_chest.jpg';
-                                        else if (prodImg.includes('tea_box')) prodImg = 'images/Gift Box.jpeg';
+                                        if (!prodImg.startsWith('data:') && !prodImg.startsWith('images/products/') && !prodImg.includes('rock_one_')) {
+                                            if (prodImg.includes('silver_tips')) prodImg = 'images/Product.jpeg';
+                                            else if (prodImg.includes('black_tea')) prodImg = 'images/luxury_tea_tin.jpg';
+                                            else if (prodImg.includes('green_tea')) prodImg = 'images/luxury_tea_chest.jpg';
+                                            else if (prodImg.includes('tea_box')) prodImg = 'images/Gift Box.jpeg';
+                                        }
 
                                         const prodImagesArr = Array.isArray(prod.images) && prod.images.length > 0 ? prod.images : [prodImg];
                                         const prodImagesCount = prodImagesArr.length;

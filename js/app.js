@@ -12378,10 +12378,13 @@ document.addEventListener('DOMContentLoaded', () => {
                     benefits
                 };
 
-                // Resolve cover image and full images gallery
+                // Resolve cover image and full images gallery (Main Cover always placed first at index 0)
                 const coverObj = selectedProdImages.find(img => img.isCover) || selectedProdImages[0];
                 const primaryImage = coverObj ? coverObj.src : (selectedProdImageBase64 || 'images/Product.jpeg');
-                const imagesList = selectedProdImages.length > 0 ? selectedProdImages.map(img => img.src) : [primaryImage];
+                const otherImages = selectedProdImages.filter(img => img !== coverObj).map(img => img.src).filter(Boolean);
+                const imagesList = primaryImage
+                    ? [primaryImage, ...otherImages.filter(src => src !== primaryImage)]
+                    : otherImages;
 
                 productPayload.image = primaryImage;
                 productPayload.images = imagesList;
@@ -12700,10 +12703,14 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (image) parsedImages = [image];
                 }
 
-                selectedProdImages = parsedImages.filter(Boolean).map((src, idx) => ({
+                const cleanParsedImages = parsedImages.filter(Boolean);
+                const exactCoverIdx = image
+                    ? cleanParsedImages.findIndex(src => String(src).trim() === String(image).trim())
+                    : -1;
+                selectedProdImages = cleanParsedImages.map((src, idx) => ({
                     src: src,
                     name: src.startsWith('data:') ? `Uploaded Photo ${idx + 1}` : (src.split('/').pop() || `Photo ${idx + 1}`),
-                    isCover: (src === image) || (idx === 0)
+                    isCover: exactCoverIdx >= 0 ? (idx === exactCoverIdx) : (idx === 0)
                 }));
                 if (!selectedProdImages.some(img => img.isCover) && selectedProdImages.length > 0) {
                     selectedProdImages[0].isCover = true;

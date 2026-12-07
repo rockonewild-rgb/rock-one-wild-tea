@@ -37,7 +37,12 @@ function formatProductRow(r) {
     const stockQty = typeof r.stock === 'number' ? r.stock : (stockStatus === 'Low Stock' ? 5 : 15);
     const steepSec = bg.steepSeconds || (parseInt(bg.time, 10) ? parseInt(bg.time, 10) * 60 : 180);
     const normImg = normalizeProductImage(r.image);
-    const imgList = Array.isArray(r.images) && r.images.length > 0 ? r.images : (Array.isArray(bg.images) && bg.images.length > 0 ? bg.images : [normImg]);
+    const rawImgList = Array.isArray(r.images) && r.images.length > 0
+        ? r.images
+        : (Array.isArray(bg.images) && bg.images.length > 0 ? bg.images : [normImg]);
+    const imgList = (normImg && normImg !== 'images/Product.jpeg')
+        ? [normImg, ...rawImgList.map(s => String(s || '').trim()).filter(s => s && s !== normImg)]
+        : rawImgList;
     const donationPercentVal = bg.donationPercent !== undefined && bg.donationPercent !== null ? Number(bg.donationPercent) : (r.donationPercent !== undefined && r.donationPercent !== null ? Number(r.donationPercent) : 5);
     const donationCauseVal = bg.donationCause || r.donationCause || 'Cancer Hospital, Sri Lanka';
 
