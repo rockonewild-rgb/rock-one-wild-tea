@@ -18324,6 +18324,11 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
             }
 
             switchAuthTab(initialTab);
+            if (authGoogleBtn) {
+                authGoogleBtn.disabled = false;
+                authGoogleBtn.style.opacity = '1';
+            }
+            setError(authGoogleErr, '');
             modal.classList.add('active');
             modal.setAttribute('aria-hidden', 'false');
             document.body.style.overflow = 'hidden';
@@ -18609,6 +18614,8 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
         window.logoutPatron = handleCustomerSignOut;
 
         // Google Identity Services (GIS) One-Tap / Popup Setup
+        let gisInitialized = false;
+
         async function initGoogleIdentityServices() {
             try {
                 if (!window.TeaFactoryAPI || typeof window.TeaFactoryAPI.getGoogleConfig !== 'function') return;
@@ -18617,36 +18624,53 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
 
                 const clientId = cfg.clientId;
 
-                const checkGIS = setInterval(() => {
-                    if (window.google && window.google.accounts && window.google.accounts.id) {
-                        clearInterval(checkGIS);
-                        window.google.accounts.id.initialize({
-                            client_id: clientId,
-                            callback: async (response) => {
-                                if (response && response.credential) {
-                                    showToast('Google Sign In', 'Authenticating Google Patron...', 'info');
-                                    const res = await window.TeaFactoryAPI.verifyGoogleCredential(response.credential);
-                                    if (res && res.success && res.user) {
-                                        completeAuthentication({ ...res.user, token: response.credential }, 'Welcome');
-                                        showToast('Signed In', `Welcome back to Rock One Wild Tea, ${res.user.full_name}.`, 'success');
-                                        closeModal();
-                                    } else {
-                                        showToast('Sign In Failed', (res && res.error) || 'Could not verify Google account.', 'warning');
-                                    }
-                                }
-                            },
-                            auto_select: false,
-                            cancel_on_tap_outside: true
-                        });
+                const setupGIS = () => {
+                    if (!window.google || !window.google.accounts || !window.google.accounts.id || gisInitialized) {
+                        return false;
                     }
-                }, 300);
+                    gisInitialized = true;
+                    window.google.accounts.id.initialize({
+                        client_id: clientId,
+                        callback: async (response) => {
+                            if (response && response.credential) {
+                                showToast('Google Sign In', 'Authenticating Google Patron...', 'info');
+                                const res = await window.TeaFactoryAPI.verifyGoogleCredential(response.credential);
+                                if (res && res.success && res.user) {
+                                    completeAuthentication({ ...res.user, token: response.credential }, 'Welcome');
+                                } else {
+                                    if (authGoogleBtn) {
+                                        authGoogleBtn.disabled = false;
+                                        authGoogleBtn.style.opacity = '1';
+                                    }
+                                    showToast('Sign In Failed', (res && res.error) || 'Could not verify Google account.', 'warning');
+                                }
+                            }
+                        },
+                        auto_select: false,
+                        cancel_on_tap_outside: true,
+                        use_fedcm_for_prompt: true
+                    });
+                    return true;
+                };
 
-                setTimeout(() => clearInterval(checkGIS), 8000);
+                if (!setupGIS()) {
+                    const checkGIS = setInterval(() => {
+                        if (setupGIS()) clearInterval(checkGIS);
+                    }, 300);
+                    setTimeout(() => clearInterval(checkGIS), 8000);
+                }
             } catch (e) {
                 console.warn('GIS init exception:', e);
             }
         }
         initGoogleIdentityServices();
+
+        window.addEventListener('pageshow', () => {
+            if (authGoogleBtn) {
+                authGoogleBtn.disabled = false;
+                authGoogleBtn.style.opacity = '1';
+            }
+        });
 
         // Google Sign In Trigger
         authGoogleBtn?.addEventListener('click', async () => {
@@ -18655,29 +18679,6 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                 authGoogleBtn.disabled = true;
                 authGoogleBtn.style.opacity = '0.75';
             }
-
-            // If GIS prompt is available, try prompt first
-            if (window.google && window.google.accounts && window.google.accounts.id) {
-                try {
-                    let prompted = false;
-                    window.google.accounts.id.prompt((notification) => {
-                        prompted = true;
-                        if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
-                            fallbackToGoogleRedirect();
-                        }
-                    });
-                    setTimeout(() => {
-                        if (!prompted && authGoogleBtn && authGoogleBtn.disabled) {
-                            fallbackToGoogleRedirect();
-                        }
-                    }, 2500);
-                    return;
-                } catch (e) {
-                    // Fall through to redirect
-                }
-            }
-
-            fallbackToGoogleRedirect();
 
             async function fallbackToGoogleRedirect() {
                 try {
@@ -18701,6 +18702,50 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                     setError(authGoogleErr, err.message || 'Google Sign In error.');
                 }
             }
+
+            // If GIS is ready, try One-Tap / FedCM prompt first with clean fallback & dismiss handling
+            if (gisInitialized && window.google && window.google.accounts && window.google.accounts.id) {
+                try {
+                    let resolved = false;
+                    const finishFallback = () => {
+                        if (resolved) return;
+                        resolved = true;
+                        fallbackToGoogleRedirect();
+                    };
+
+                    window.google.accounts.id.prompt((notification) => {
+                        if (resolved) return;
+                        if (notification.isNotDisplayed && notification.isNotDisplayed()) {
+                            finishFallback();
+                        } else if (notification.isSkippedMoment && notification.isSkippedMoment()) {
+                            finishFallback();
+                        } else if (notification.isDismissedMoment && notification.isDismissedMoment()) {
+                            const reason = typeof notification.getDismissedReason === 'function'
+                                ? notification.getDismissedReason()
+                                : '';
+                            if (reason !== 'credential_returned') {
+                                resolved = true;
+                                if (authGoogleBtn) {
+                                    authGoogleBtn.disabled = false;
+                                    authGoogleBtn.style.opacity = '1';
+                                }
+                            } else {
+                                resolved = true;
+                            }
+                        }
+                    });
+                    setTimeout(() => {
+                        if (!resolved && authGoogleBtn && authGoogleBtn.disabled) {
+                            finishFallback();
+                        }
+                    }, 1800);
+                    return;
+                } catch (e) {
+                    // Fall through to OAuth redirect
+                }
+            }
+
+            fallbackToGoogleRedirect();
         });
 
         // Check for Google OAuth redirect callback in URL hash or search params
@@ -18714,7 +18759,8 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
 
                 const hashParams = new URLSearchParams(hash.replace(/^#/, ''));
                 const searchParams = new URLSearchParams(search.replace(/^\?/, ''));
-                const accessToken = hashParams.get('access_token') || hashParams.get('id_token') || searchParams.get('access_token');
+                const idToken = hashParams.get('id_token') || searchParams.get('id_token') || '';
+                const accessToken = hashParams.get('access_token') || searchParams.get('access_token') || '';
                 const errorDesc = hashParams.get('error_description') || hashParams.get('error') || searchParams.get('error_description') || searchParams.get('error');
 
                 if (errorDesc) {
@@ -18724,12 +18770,15 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                     return;
                 }
 
-                if (accessToken) {
+                if (idToken || accessToken) {
                     showToast('Authenticating', 'Verifying Google Patron access...', 'info');
-                    const res = await window.TeaFactoryAPI.verifyAuthToken(accessToken);
+                    const res = await window.TeaFactoryAPI.verifyAuthToken({
+                        id_token: idToken,
+                        access_token: accessToken,
+                        token: idToken || accessToken
+                    });
                     if (res && res.success && res.user) {
-                        completeAuthentication({ ...res.user, token: accessToken }, 'Welcome');
-                        showToast('Signed In', `Welcome back to Rock One Wild Tea, ${res.user.full_name}.`, 'success');
+                        completeAuthentication({ ...res.user, token: idToken || accessToken }, 'Welcome');
                     } else {
                         showToast('Authentication Failed', (res && res.error) || 'Could not verify Google credentials.', 'warning');
                     }

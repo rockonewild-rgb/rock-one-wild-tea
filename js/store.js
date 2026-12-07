@@ -4987,12 +4987,15 @@ const TeaFactoryAPI = {
         }
     },
 
-    async verifyAuthToken(token) {
+    async verifyAuthToken(tokenOrPayload) {
         try {
+            const payload = (tokenOrPayload && typeof tokenOrPayload === 'object')
+                ? tokenOrPayload
+                : { token: tokenOrPayload };
             const res = await fetch(`${this.baseUrl}/auth/verify-token`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ token })
+                body: JSON.stringify(payload)
             });
             return await res.json();
         } catch (e) {

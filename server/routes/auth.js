@@ -21,32 +21,59 @@ function verifyPassword(password, storedHash) {
     return crypto.timingSafeEqual(keyBuf, derivedBuf);
 }
 
+const GOOGLE_ALLOWED_ORIGINS = [
+    'https://www.rockonewild.com',
+    'https://rockonewild.com'
+];
+
+function getGoogleClientId() {
+    return (process.env.GOOGLE_CLIENT_ID || '25319114091-3dfpdlddbi971fmmcrlepjq2ppkaqqet.apps.googleusercontent.com').trim();
+}
+
+function isJwtFormat(token) {
+    return /^[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+$/.test(String(token || '').trim());
+}
+
 /**
- * Synchronize user record across Turso Cloud (authoritative) and local SQLite
+ * Synchronize user record across Turso Cloud (authoritative) and local SQLite.
+ * Preserves existing user ID & password_hash if the email already exists.
  */
 async function syncUserToDatabase({ id, full_name, email, phone = '', password_hash = 'OAUTH_GOOGLE', role = 'patron', status = 'active' }) {
     const now = new Date().toISOString();
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const existing = cleanEmail ? await findUserByEmail(cleanEmail) : null;
+    const effectiveId = existing ? existing.id : id;
+    const effectiveRole = existing ? (existing.role || role) : role;
+    const effectivePhone = existing ? (existing.phone || phone) : phone;
 
-    // 1. Local SQLite cache
-    try {
-        db.prepare(`
-            INSERT INTO customer_users (id, full_name, email, phone, password_hash, role, status, created_at, last_login)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(id) DO UPDATE SET
-                full_name = excluded.full_name,
-                email = excluded.email,
-                phone = excluded.phone,
-                password_hash = excluded.password_hash,
-                last_login = excluded.last_login
-        `).run(id, full_name, email, phone, password_hash, role, status, now, now);
-    } catch (e) {
-        console.warn('⚠️ [Auth] SQLite cache sync notice:', e.message);
-    }
-
-    // 2. Turso Cloud (Primary authoritative database)
-    if (isTursoAvailable()) {
+    if (existing) {
+        // Update existing patron profile safely without violating email UNIQUE constraint
         try {
-            await executeTurso(`
+            db.prepare(`
+                UPDATE customer_users
+                SET full_name = COALESCE(NULLIF(?, ''), full_name),
+                    last_login = ?
+                WHERE id = ?
+            `).run(full_name, now, effectiveId);
+        } catch (e) {
+            console.warn('⚠️ [Auth] SQLite user update notice:', e.message);
+        }
+        if (isTursoAvailable()) {
+            try {
+                await executeTurso(`
+                    UPDATE customer_users
+                    SET full_name = COALESCE(NULLIF(?, ''), full_name),
+                        last_login = ?
+                    WHERE id = ?
+                `, [full_name, now, effectiveId]);
+            } catch (te) {
+                console.warn('⚠️ [Auth] Turso user update notice:', te.message);
+            }
+        }
+    } else {
+        // 1. Local SQLite cache
+        try {
+            db.prepare(`
                 INSERT INTO customer_users (id, full_name, email, phone, password_hash, role, status, created_at, last_login)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET
@@ -55,11 +82,37 @@ async function syncUserToDatabase({ id, full_name, email, phone = '', password_h
                     phone = excluded.phone,
                     password_hash = excluded.password_hash,
                     last_login = excluded.last_login
-            `, [id, full_name, email, phone, password_hash, role, status, now, now]);
-        } catch (te) {
-            console.warn('⚠️ [Auth] Turso user sync notice:', te.message);
+            `).run(effectiveId, full_name, cleanEmail, effectivePhone, password_hash, effectiveRole, status, now, now);
+        } catch (e) {
+            console.warn('⚠️ [Auth] SQLite cache sync notice:', e.message);
+        }
+
+        // 2. Turso Cloud (Primary authoritative database)
+        if (isTursoAvailable()) {
+            try {
+                await executeTurso(`
+                    INSERT INTO customer_users (id, full_name, email, phone, password_hash, role, status, created_at, last_login)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(id) DO UPDATE SET
+                        full_name = excluded.full_name,
+                        email = excluded.email,
+                        phone = excluded.phone,
+                        password_hash = excluded.password_hash,
+                        last_login = excluded.last_login
+                `, [effectiveId, full_name, cleanEmail, effectivePhone, password_hash, effectiveRole, status, now, now]);
+            } catch (te) {
+                console.warn('⚠️ [Auth] Turso user sync notice:', te.message);
+            }
         }
     }
+
+    return {
+        id: effectiveId,
+        full_name: full_name || (existing && existing.full_name) || cleanEmail.split('@')[0],
+        email: cleanEmail,
+        phone: effectivePhone,
+        role: effectiveRole
+    };
 }
 
 /**
@@ -90,7 +143,7 @@ async function findUserByEmail(email) {
  * Return the configured Google Client ID for Google Identity Services (GIS)
  */
 router.get('/google/config', (req, res) => {
-    const clientId = (process.env.GOOGLE_CLIENT_ID || '25319114091-3dfpdlddbi971fmmcrlepjq2ppkaqqet.apps.googleusercontent.com').trim();
+    const clientId = getGoogleClientId();
     res.json({
         success: true,
         clientId
@@ -106,9 +159,13 @@ router.get('/google/url', async (req, res) => {
     try {
         let clientOrigin = req.query.origin || req.headers.origin || `${req.protocol}://${req.get('host')}`;
         clientOrigin = String(clientOrigin).replace(/\/+$/, '');
+        // Canonicalize un-whitelisted Vercel preview URLs to primary live domain so Google redirect_uri succeeds
+        if (/\.vercel\.app$/i.test(clientOrigin) && !GOOGLE_ALLOWED_ORIGINS.includes(clientOrigin)) {
+            clientOrigin = 'https://www.rockonewild.com';
+        }
         const redirectTo = `${clientOrigin}/?auth_provider=google`;
 
-        const clientId = (process.env.GOOGLE_CLIENT_ID || '25319114091-3dfpdlddbi971fmmcrlepjq2ppkaqqet.apps.googleusercontent.com').trim();
+        const clientId = getGoogleClientId();
         if (!clientId) {
             return res.status(500).json({ success: false, error: 'Google Client ID is not configured.' });
         }
@@ -116,9 +173,9 @@ router.get('/google/url', async (req, res) => {
         const params = new URLSearchParams({
             client_id: clientId,
             redirect_uri: redirectTo,
-            response_type: 'token id_token',
+            response_type: 'id_token token',
             scope: 'openid email profile',
-            prompt: 'select_account consent',
+            prompt: 'select_account',
             nonce: crypto.randomBytes(16).toString('hex')
         });
 
@@ -137,32 +194,77 @@ router.get('/google/url', async (req, res) => {
 
 /**
  * POST /api/auth/verify-token
- * Direct Google token verification endpoint (using Google's official tokeninfo API)
+ * Direct Google token verification endpoint (supports both id_token JWT and OAuth2 access_token)
  * Saves authenticated patron directly into Turso Cloud
  */
 router.post('/verify-token', async (req, res) => {
     try {
-        const token = (req.body.access_token || req.body.token || req.body.credential || '').trim();
-        if (!token) {
+        const rawToken = (req.body.token || req.body.credential || '').trim();
+        const idToken = (req.body.id_token || (isJwtFormat(rawToken) ? rawToken : '') || '').trim();
+        const accessToken = (req.body.access_token || (!isJwtFormat(rawToken) ? rawToken : '') || '').trim();
+
+        if (!idToken && !accessToken) {
             return res.status(400).json({ success: false, error: 'Access token or credential is required.' });
         }
 
+        const expectedClientId = getGoogleClientId();
         let userObj = null;
 
-        // Verify token directly with Google official tokeninfo endpoint
-        try {
-            const gRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(token)}`);
-            const gData = await gRes.json();
-            if (gData && gData.email && !gData.error) {
-                userObj = {
-                    id: 'G-' + (gData.sub || Date.now().toString(36)),
-                    email: gData.email.toLowerCase(),
-                    full_name: gData.name || gData.given_name || gData.email.split('@')[0],
-                    phone: ''
-                };
+        // 1. Verify Google ID Token (JWT) via tokeninfo?id_token=
+        if (idToken) {
+            try {
+                const gRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`);
+                const gData = await gRes.json();
+                const audMatches = !gData.aud || gData.aud === expectedClientId;
+                if (gRes.ok && gData && gData.email && !gData.error && audMatches) {
+                    userObj = {
+                        id: 'G-' + (gData.sub || Date.now().toString(36)),
+                        email: gData.email.toLowerCase(),
+                        full_name: gData.name || gData.given_name || gData.email.split('@')[0],
+                        phone: ''
+                    };
+                }
+            } catch (gErr) {
+                console.warn('⚠️ Google id_token tokeninfo error:', gErr.message);
             }
-        } catch (gErr) {
-            console.warn('⚠️ Google tokeninfo error:', gErr.message);
+        }
+
+        // 2. Fallback: Verify OAuth2 access_token via Google UserInfo / tokeninfo?access_token=
+        if (!userObj && accessToken) {
+            try {
+                const uRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+                    headers: { Authorization: `Bearer ${accessToken}` }
+                });
+                const uData = await uRes.json();
+                if (uRes.ok && uData && uData.email && !uData.error) {
+                    userObj = {
+                        id: 'G-' + (uData.sub || Date.now().toString(36)),
+                        email: uData.email.toLowerCase(),
+                        full_name: uData.name || uData.given_name || uData.email.split('@')[0],
+                        phone: ''
+                    };
+                }
+            } catch (uErr) {
+                console.warn('⚠️ Google userinfo error:', uErr.message);
+            }
+        }
+
+        if (!userObj && accessToken) {
+            try {
+                const tRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(accessToken)}`);
+                const tData = await tRes.json();
+                const audMatches = !tData.aud || tData.aud === expectedClientId;
+                if (tRes.ok && tData && tData.email && !tData.error && audMatches) {
+                    userObj = {
+                        id: 'G-' + (tData.sub || Date.now().toString(36)),
+                        email: tData.email.toLowerCase(),
+                        full_name: tData.email.split('@')[0],
+                        phone: ''
+                    };
+                }
+            } catch (tErr) {
+                console.warn('⚠️ Google access_token tokeninfo error:', tErr.message);
+            }
         }
 
         if (!userObj) {
@@ -172,8 +274,8 @@ router.post('/verify-token', async (req, res) => {
             });
         }
 
-        // Save patron directly into Turso Cloud database
-        await syncUserToDatabase({
+        // Save patron directly into Turso Cloud database (preserving existing user ID if email exists)
+        const syncedUser = await syncUserToDatabase({
             id: userObj.id,
             full_name: userObj.full_name,
             email: userObj.email,
@@ -184,9 +286,9 @@ router.post('/verify-token', async (req, res) => {
         res.json({
             success: true,
             source: 'google-direct',
-            message: `Welcome to Rock One Wild Tea, ${userObj.full_name}.`,
-            user: userObj,
-            token
+            message: `Welcome to Rock One Wild Tea, ${syncedUser.full_name}.`,
+            user: syncedUser,
+            token: idToken || accessToken
         });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message || 'Token verification failed.' });
@@ -204,27 +306,22 @@ router.post('/google/verify-credential', async (req, res) => {
             return res.status(400).json({ success: false, error: 'Google credential token is required.' });
         }
 
+        const expectedClientId = getGoogleClientId();
         const gRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`);
         const gData = await gRes.json();
-        if (gData.error || !gData.email) {
+        const audMatches = !gData.aud || gData.aud === expectedClientId;
+        if (!gRes.ok || gData.error || !gData.email || !audMatches) {
             return res.status(401).json({
                 success: false,
                 error: gData.error_description || 'Invalid Google credential token.'
             });
         }
 
-        const userObj = {
-            id: 'G-' + (gData.sub || Date.now().toString(36)),
-            email: gData.email.toLowerCase(),
-            full_name: gData.name || gData.given_name || gData.email.split('@')[0],
-            phone: ''
-        };
-
         // Save patron directly into Turso Cloud database
-        await syncUserToDatabase({
-            id: userObj.id,
-            full_name: userObj.full_name,
-            email: userObj.email,
+        const syncedUser = await syncUserToDatabase({
+            id: 'G-' + (gData.sub || Date.now().toString(36)),
+            full_name: gData.name || gData.given_name || gData.email.split('@')[0],
+            email: gData.email.toLowerCase(),
             phone: '',
             password_hash: 'OAUTH_GOOGLE'
         });
@@ -232,8 +329,8 @@ router.post('/google/verify-credential', async (req, res) => {
         res.json({
             success: true,
             source: 'google-identity-services',
-            message: `Welcome to Rock One Wild Tea, ${userObj.full_name}.`,
-            user: userObj,
+            message: `Welcome to Rock One Wild Tea, ${syncedUser.full_name}.`,
+            user: syncedUser,
             token: credential
         });
     } catch (err) {
