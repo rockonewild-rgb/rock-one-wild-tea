@@ -407,6 +407,60 @@ function renderSharedPageShell({ title, description, bodyHtml, extraScript = '' 
             transition: transform 0.35s ease;
         }
         .trace-gallery-item:hover img { transform: scale(1.04); }
+        .trace-section-visual {
+            position: relative;
+            border-radius: 14px;
+            overflow: hidden;
+            border: 1px solid rgba(212, 175, 55, 0.3);
+            background: #030b06;
+            aspect-ratio: 16 / 9;
+            max-height: 290px;
+            width: 100%;
+            margin-bottom: 1rem;
+            cursor: zoom-in;
+            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+        }
+        .trace-section-visual img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            transition: transform 0.35s ease;
+        }
+        .trace-section-visual:hover img { transform: scale(1.03); }
+        .trace-section-visual-cap {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            padding: 1.35rem 0.95rem 0.65rem 0.95rem;
+            background: linear-gradient(0deg, rgba(2, 10, 5, 0.92) 0%, transparent 100%);
+            color: var(--gold-light);
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.6px;
+            pointer-events: none;
+        }
+        .trace-env-intro {
+            color: var(--text-soft);
+            font-size: 0.92rem;
+            line-height: 1.7;
+            margin: 0 0 1rem 0;
+        }
+        .trace-env-motto {
+            margin-top: 0.95rem;
+            padding: 0.85rem 1.05rem;
+            border-radius: 12px;
+            background: linear-gradient(135deg, rgba(212, 175, 55, 0.12), rgba(16, 185, 129, 0.08));
+            border: 1px solid rgba(212, 175, 55, 0.32);
+            text-align: center;
+            font-family: 'Cormorant Garamond', serif;
+            font-style: italic;
+            font-size: 1.15rem;
+            font-weight: 600;
+            color: var(--gold-light);
+            letter-spacing: 0.3px;
+        }
         .trace-mfg-grid {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
@@ -470,6 +524,82 @@ function renderSharedPageShell({ title, description, bodyHtml, extraScript = '' 
             border-radius: 18px;
             background: rgba(9, 28, 17, 0.72);
         }
+        .trace-ritual-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+            gap: 0.85rem;
+            margin-top: 1rem;
+        }
+        .trace-ritual-card {
+            background: rgba(4, 14, 8, 0.76);
+            border: 1px solid rgba(212, 175, 55, 0.25);
+            border-top: 3px solid var(--gold);
+            border-radius: 14px;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.42rem;
+        }
+        .trace-ritual-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.45rem;
+            flex-wrap: wrap;
+        }
+        .trace-ritual-time-pill {
+            font-size: 0.66rem;
+            font-weight: 700;
+            color: #6ee7b7;
+            background: rgba(16, 185, 129, 0.14);
+            border: 1px solid rgba(52, 211, 153, 0.35);
+            border-radius: 999px;
+            padding: 0.14rem 0.55rem;
+        }
+        .trace-ritual-card h4 {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.15rem;
+            color: var(--gold-light);
+            margin: 0.1rem 0 0 0;
+        }
+        .trace-ritual-card p {
+            margin: 0;
+            font-size: 0.84rem;
+            color: var(--text-soft);
+            line-height: 1.58;
+        }
+        .trace-timer-panel {
+            margin-top: 1rem;
+            background: rgba(4, 14, 8, 0.78);
+            border: 1px solid rgba(212, 175, 55, 0.35);
+            border-radius: 16px;
+            padding: 1.15rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.8rem;
+        }
+        .trace-preset-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.45rem;
+            justify-content: center;
+        }
+        .trace-preset-btn {
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--text);
+            border: 1px solid rgba(212, 175, 55, 0.32);
+            border-radius: 999px;
+            padding: 0.34rem 0.78rem;
+            font-size: 0.72rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .trace-preset-btn.active {
+            background: linear-gradient(135deg, #e2c15a, #b8860b);
+            color: #041009;
+            border-color: transparent;
+        }
         .trace-lightbox {
             position: fixed;
             inset: 0;
@@ -516,10 +646,25 @@ function renderSharedPageShell({ title, description, bodyHtml, extraScript = '' 
 </html>`;
 }
 
+function renderSectionVisual(imgSrc, altText, caption) {
+    if (!imgSrc) return '';
+    return `
+        <div class="trace-section-visual" data-lightbox-src="${escHtml(imgSrc)}">
+            <img src="${escHtml(imgSrc)}" alt="${escHtml(altText)}" loading="lazy">
+            ${caption ? `<div class="trace-section-visual-cap">${escHtml(caption)}</div>` : ''}
+        </div>
+    `;
+}
+
 function renderTraceabilityJourneyPage(batch) {
     const gardenImgs = Array.isArray(batch.garden_images) && batch.garden_images.length > 0
         ? batch.garden_images.map(src => normalizeAssetUrl(src))
         : ['/images/1 (1).jpeg', '/images/1 (5).jpeg'];
+    const cultivationImg = normalizeAssetUrl(batch.cultivation_image, '/images/1 (1).jpeg');
+    const pluckingImg = normalizeAssetUrl(batch.plucking_image, '/images/1 (20).jpeg');
+    const harvestEnvImg = normalizeAssetUrl(batch.harvest_env_image, '/images/1 (7).jpeg');
+    const manufacturingImg = normalizeAssetUrl(batch.manufacturing_image, '/images/Tour/web/IMG_3816.HEIC.jpg');
+    const productInfoImg = normalizeAssetUrl(batch.product_info_image || batch.product_image, '/images/products/rock_one_black_tea_7.jpg');
     const familyImg = normalizeAssetUrl(batch.family_photo_url, '/images/hero_slide_1.jpg');
     const mapsHref = buildMapsHref(batch.gps_coordinates);
     const greenMapEmbedSrc = buildGreenMapEmbedSrc(batch.gps_coordinates);
@@ -569,9 +714,11 @@ function renderTraceabilityJourneyPage(batch) {
                 <a href="#sec-garden" class="trace-jump-chip">🌿 01. Tea Garden</a>
                 <a href="#sec-cultivation" class="trace-jump-chip">🌱 02. Cultivation</a>
                 <a href="#sec-plucking" class="trace-jump-chip">🍃 03. Plucking</a>
-                <a href="#sec-manufacturing" class="trace-jump-chip">🏭 04. Manufacturing</a>
-                <a href="#sec-product" class="trace-jump-chip">📦 05. Product Specs</a>
-                <a href="#sec-family" class="trace-jump-chip">👨‍🌾 06. Our Family</a>
+                <a href="#sec-environment" class="trace-jump-chip">🌦️ 04. Harvest Weather</a>
+                <a href="#sec-manufacturing" class="trace-jump-chip">🏭 05. Manufacturing</a>
+                <a href="#sec-product" class="trace-jump-chip">📦 06. Product Specs</a>
+                <a href="#sec-family" class="trace-jump-chip">👨‍🌾 07. Our Family</a>
+                <a href="#sec-brewing" class="trace-jump-chip">🫖 08. Brewing Ritual</a>
             </nav>
 
             <div class="trace-timeline">
@@ -657,6 +804,8 @@ function renderTraceabilityJourneyPage(batch) {
                         </div>
                     </div>
 
+                    ${renderSectionVisual(cultivationImg, 'Forest-Edge Tea Cultivation Sanctuary', 'Two-Acre Forest-Edge Tea Cultivation • Uva Medium Region')}
+
                     <div style="display: grid; gap: 0.85rem;">
                         <div class="trace-story-box">
                             <strong>Cultivation Approach</strong>
@@ -681,6 +830,8 @@ function renderTraceabilityJourneyPage(batch) {
                         </div>
                     </div>
 
+                    ${renderSectionVisual(pluckingImg, 'Hand-Plucked Tender Ceylon Tea Leaves', 'Morning Hand-Plucking of Tender Two Leaves and a Bud')}
+
                     <div class="trace-kv-grid">
                         <div class="trace-kv-box">
                             <div class="trace-kv-label">Plucking Date</div>
@@ -697,18 +848,64 @@ function renderTraceabilityJourneyPage(batch) {
                     </div>
                 </section>
 
-                <!-- 04. Manufacturing -->
+                <!-- 04. Harvest Day Environmental Record -->
+                <section id="sec-environment" class="trace-card">
+                    <div class="trace-card-head">
+                        <div class="trace-card-head-left">
+                            <div class="trace-sec-icon">🌦️</div>
+                            <div>
+                                <span class="trace-sec-step">Section 04</span>
+                                <h2 class="trace-sec-title">04. Harvest Day Environmental Record</h2>
+                            </div>
+                        </div>
+                        <span class="trace-meta-pill">Harvested: ${escHtml(formatReadableDate(batch.plucking_date))}</span>
+                    </div>
+
+                    <p class="trace-env-intro">
+                        Discover the natural conditions of our wild forest tea garden on the day of harvest, including temperature, humidity, rainfall and surrounding environmental observations.
+                    </p>
+
+                    ${renderSectionVisual(harvestEnvImg, 'Harvest Day Forest Canopy & Highland Climate Conditions', 'Natural Microclimate Around Our Wild Forest Tea Garden on Harvest Day')}
+
+                    <div class="trace-kv-grid">
+                        <div class="trace-kv-box">
+                            <div class="trace-kv-label">🌡️ Temperature</div>
+                            <div class="trace-kv-val" style="color: var(--gold-light);">${escHtml(batch.harvest_temperature || '21°C – 24°C (Cool Highland Morning)')}</div>
+                        </div>
+                        <div class="trace-kv-box">
+                            <div class="trace-kv-label">💧 Humidity</div>
+                            <div class="trace-kv-val" style="color: #a7f3d0;">${escHtml(batch.harvest_humidity || '78% – 85% Relative Humidity')}</div>
+                        </div>
+                        <div class="trace-kv-box">
+                            <div class="trace-kv-label">🌧️ Rainfall</div>
+                            <div class="trace-kv-val">${escHtml(batch.harvest_rainfall || 'Light Overnight Dew • Clear Dry Morning')}</div>
+                        </div>
+                    </div>
+
+                    <div class="trace-story-box" style="border-left-color: #34d399; background: rgba(16, 185, 129, 0.06);">
+                        <strong style="color: #6ee7b7;">Surrounding Environmental Observations</strong>
+                        ${escHtml(batch.harvest_environmental_observations || 'Soft highland mist clearing over our forest-edge tea garden at sunrise, fresh mountain breezes from surrounding woodland, and rich natural biodiversity.')}
+                    </div>
+
+                    <div class="trace-env-motto">
+                        &ldquo;Every batch has its own story, shaped by nature.&rdquo;
+                    </div>
+                </section>
+
+                <!-- 05. Manufacturing -->
                 <section id="sec-manufacturing" class="trace-card">
                     <div class="trace-card-head">
                         <div class="trace-card-head-left">
                             <div class="trace-sec-icon">🏭</div>
                             <div>
-                                <span class="trace-sec-step">Section 04</span>
-                                <h2 class="trace-sec-title">04. Manufacturing</h2>
+                                <span class="trace-sec-step">Section 05</span>
+                                <h2 class="trace-sec-title">05. Manufacturing</h2>
                             </div>
                         </div>
                         <span class="trace-meta-pill">Crafted: ${escHtml(formatReadableDate(batch.manufacturing_date))}</span>
                     </div>
+
+                    ${renderSectionVisual(manufacturingImg, 'Small-Batch Family Factory Orthodox Processing', 'Traditional Handcrafted Orthodox Tea Production at Our Family Factory')}
 
                     ${batch.manufacturing_process_overview ? `
                         <div class="trace-story-box" style="margin-bottom: 0.35rem;">
@@ -741,17 +938,19 @@ function renderTraceabilityJourneyPage(batch) {
                     </div>
                 </section>
 
-                <!-- 05. Product Information -->
+                <!-- 06. Product Information -->
                 <section id="sec-product" class="trace-card">
                     <div class="trace-card-head">
                         <div class="trace-card-head-left">
                             <div class="trace-sec-icon">📦</div>
                             <div>
-                                <span class="trace-sec-step">Section 05</span>
-                                <h2 class="trace-sec-title">05. Product Information</h2>
+                                <span class="trace-sec-step">Section 06</span>
+                                <h2 class="trace-sec-title">06. Product Information</h2>
                             </div>
                         </div>
                     </div>
+
+                    ${renderSectionVisual(productInfoImg, 'Packed Artisanal Ceylon Tea Reserve', `${batch.product_name || 'Rock One Wild Tea'} • Sealed at Estate (${batch.net_weight || '50g'})`)}
 
                     <div class="trace-kv-grid">
                         <div class="trace-kv-box">
@@ -777,14 +976,14 @@ function renderTraceabilityJourneyPage(batch) {
                     </div>
                 </section>
 
-                <!-- 06. Our Family -->
+                <!-- 07. Our Family -->
                 <section id="sec-family" class="trace-card">
                     <div class="trace-card-head">
                         <div class="trace-card-head-left">
                             <div class="trace-sec-icon">👨‍🌾</div>
                             <div>
-                                <span class="trace-sec-step">Section 06</span>
-                                <h2 class="trace-sec-title">06. Our Family</h2>
+                                <span class="trace-sec-step">Section 07</span>
+                                <h2 class="trace-sec-title">07. Our Family</h2>
                             </div>
                         </div>
                     </div>
@@ -803,6 +1002,139 @@ function renderTraceabilityJourneyPage(batch) {
                                 ${escHtml(batch.estate_family_story || 'Two family members tending our wild two-acre tea garden in the Uva highlands.')}
                             </div>
                         </div>
+                    </div>
+                </section>
+
+                <!-- 08. The Rock One Aromatic Tea Brewing Ritual -->
+                <section id="sec-brewing" class="trace-card">
+                    <div class="trace-card-head">
+                        <div class="trace-card-head-left">
+                            <div class="trace-sec-icon">🫖</div>
+                            <div>
+                                <span class="trace-sec-step">Section 08 &bull; Experience the Art of Tea</span>
+                                <h2 class="trace-sec-title">08. THE ROCK ONE AROMATIC TEA BREWING RITUAL</h2>
+                            </div>
+                        </div>
+                        <span class="trace-meta-pill">5g / 250ml &bull; 95&deg;C &bull; 3 Mins</span>
+                    </div>
+
+                    <p class="trace-env-intro">
+                        <strong>ROCK ONE WILD TEA</strong> &mdash; Handcrafted Premium Ceylon Black Tea. Follow our step-by-step preparation ritual and calibrated timer below to awaken the wild forest aroma and savour every infusion of this batch.
+                    </p>
+
+                    ${renderSectionVisual('/images/products/rock_one_black_tea_3.jpg', 'The Rock One Aromatic Tea Brewing Ritual', '5g Tea Leaves • 5s Warm Rinse • 250ml Fresh Water at 95°C • 3 Minutes Brew')}
+
+                    <div class="trace-kv-grid">
+                        <div class="trace-kv-box">
+                            <div class="trace-kv-label">Measure &amp; Water</div>
+                            <div class="trace-kv-val" style="color: var(--gold-light);">5g / 250ml</div>
+                        </div>
+                        <div class="trace-kv-box">
+                            <div class="trace-kv-label">Awaken Rinse (Step 02)</div>
+                            <div class="trace-kv-val" style="color: #a7f3d0;">5 Seconds</div>
+                        </div>
+                        <div class="trace-kv-box">
+                            <div class="trace-kv-label">Water Temperature</div>
+                            <div class="trace-kv-val" style="color: var(--gold-light);">95&deg;C</div>
+                        </div>
+                        <div class="trace-kv-box">
+                            <div class="trace-kv-label">Brewing Time (Step 04)</div>
+                            <div class="trace-kv-val" style="color: #a7f3d0;" id="trace-brew-duration-stat">3 Minutes</div>
+                        </div>
+                        <div class="trace-kv-box">
+                            <div class="trace-kv-label">Repeat Experience</div>
+                            <div class="trace-kv-val">2&ndash;3 Infusions</div>
+                        </div>
+                    </div>
+
+                    <!-- Interactive Batch Brewing Timer -->
+                    <div class="trace-timer-panel">
+                        <div class="trace-preset-row" role="group" aria-label="Brewing Stage Timer Presets">
+                            <button type="button" class="trace-preset-btn" data-seconds="5" data-duration="5 Seconds" data-stage="Step 02 • Awaken Rinse (5s)">02. Rinse (5s)</button>
+                            <button type="button" class="trace-preset-btn active" data-seconds="180" data-duration="3 Minutes" data-stage="Step 04 • 1st Brew (3 Min)">04. Brew (3:00)</button>
+                            <button type="button" class="trace-preset-btn" data-seconds="210" data-duration="3m 30s" data-stage="Step 07 • 2nd Infusion (3m 30s)">07. 2nd Steep (3:30)</button>
+                            <button type="button" class="trace-preset-btn" data-seconds="240" data-duration="4 Minutes" data-stage="Step 07 • 3rd Infusion (4 Min)">07. 3rd Steep (4:00)</button>
+                        </div>
+                        <div id="trace-timer-stage" style="font-size: 0.78rem; font-weight: 700; color: var(--gold-light); letter-spacing: 0.4px;">Step 04 &bull; 1st Brew (3 Min)</div>
+                        <div style="display: flex; align-items: center; gap: 1.15rem; flex-wrap: wrap; justify-content: center;">
+                            <div id="trace-timer-digits" style="font-family: monospace; font-size: 2.15rem; font-weight: 800; color: #ffffff; letter-spacing: 1px;">03:00</div>
+                            <div style="display: flex; gap: 0.55rem; flex-wrap: wrap;">
+                                <button type="button" id="trace-timer-start" class="trace-pill-btn primary">Start Timer</button>
+                                <button type="button" id="trace-timer-reset" class="trace-pill-btn">Reset</button>
+                            </div>
+                        </div>
+                        <div id="trace-timer-status" style="font-size: 0.7rem; font-weight: 800; letter-spacing: 1.6px; color: #6ee7b7; text-transform: uppercase;">STANDBY</div>
+                    </div>
+
+                    <!-- 7 Verbatim Preparation Steps -->
+                    <div class="trace-ritual-grid">
+                        <div class="trace-ritual-card">
+                            <div class="trace-ritual-head">
+                                <span class="trace-mfg-num">STEP 01</span>
+                                <span class="trace-ritual-time-pill">5g Tea Leaves</span>
+                            </div>
+                            <h4>01. MEASURE</h4>
+                            <p>Take 5g of Rock One Wild Tea leaves and place them in your brewing cup.</p>
+                        </div>
+                        <div class="trace-ritual-card">
+                            <div class="trace-ritual-head">
+                                <span class="trace-mfg-num">STEP 02</span>
+                                <span class="trace-ritual-time-pill">⏱ 5 Seconds</span>
+                            </div>
+                            <h4>02. AWAKEN THE LEAVES</h4>
+                            <p>Pour hot water over the tea leaves and rinse for 5 seconds. Discard the water.</p>
+                        </div>
+                        <div class="trace-ritual-card">
+                            <div class="trace-ritual-head">
+                                <span class="trace-mfg-num">STEP 03</span>
+                                <span class="trace-ritual-time-pill">10% Lid Open</span>
+                            </div>
+                            <h4>03. INHALE THE FIRST AROMA</h4>
+                            <p>Close the lid, leaving approximately 10% open. Bring the cup close to your nose and gently inhale the natural aroma released by the warmed tea leaves.</p>
+                        </div>
+                        <div class="trace-ritual-card">
+                            <div class="trace-ritual-head">
+                                <span class="trace-mfg-num">STEP 04</span>
+                                <span class="trace-ritual-time-pill">⏱ 3 Minutes &bull; 95&deg;C</span>
+                            </div>
+                            <h4>04. BREW</h4>
+                            <p>Pour 250ml of fresh water at 95&deg;C into the same cup.</p>
+                            <p>Allow the tea to brew for 3 minutes.</p>
+                        </div>
+                        <div class="trace-ritual-card">
+                            <div class="trace-ritual-head">
+                                <span class="trace-mfg-num">STEP 05</span>
+                                <span class="trace-ritual-time-pill">Strain &amp; Enjoy</span>
+                            </div>
+                            <h4>05. TASTE &amp; ENJOY</h4>
+                            <p>Strain the tea into your drinking cup and enjoy its natural flavour, aroma and character.</p>
+                        </div>
+                        <div class="trace-ritual-card">
+                            <div class="trace-ritual-head">
+                                <span class="trace-mfg-num">STEP 06</span>
+                                <span class="trace-ritual-time-pill">Evolved Aroma</span>
+                            </div>
+                            <h4>06. DISCOVER THE LEAVES AGAIN</h4>
+                            <p>After pouring, gently open the brewing cup and inhale the aroma of the infused tea leaves once more.</p>
+                            <p>Notice how their fragrance has evolved.</p>
+                        </div>
+                        <div class="trace-ritual-card">
+                            <div class="trace-ritual-head">
+                                <span class="trace-mfg-num">STEP 07</span>
+                                <span class="trace-ritual-time-pill">⏱ 2&ndash;3 Infusions</span>
+                            </div>
+                            <h4>07. REPEAT THE EXPERIENCE</h4>
+                            <p>Repeat the brewing process with the same tea leaves two or three times, discovering the changing character of each infusion.</p>
+                        </div>
+                    </div>
+
+                    <div class="trace-story-box" style="margin-top: 1rem; border-left-color: #34d399; background: rgba(16, 185, 129, 0.06);">
+                        <strong style="color: #6ee7b7;">💧 Use Fresh, Filtered Water</strong>
+                        Always use fresh, clean, filtered water to bring out the natural flavour and delicate aroma of Rock One Wild Tea. Avoid chlorinated water, as it may affect the tea’s true character.
+                    </div>
+
+                    <div class="trace-env-motto">
+                        &ldquo;Every infusion tells a different part of the story.&rdquo; &mdash; From Our Wild Forest Tea Garden to Your Cup. &bull; ROCK ONE WILD TEA | UVA, SRI LANKA
                     </div>
                 </section>
             </div>
@@ -863,6 +1195,77 @@ function renderTraceabilityJourneyPage(batch) {
                         }
                     });
                 }
+
+                // Brewing Ritual Timer on Traceability Page
+                var timerDigits = document.getElementById('trace-timer-digits');
+                var timerStatus = document.getElementById('trace-timer-status');
+                var timerStage = document.getElementById('trace-timer-stage');
+                var timerStart = document.getElementById('trace-timer-start');
+                var timerReset = document.getElementById('trace-timer-reset');
+                var durStat = document.getElementById('trace-brew-duration-stat');
+                var presetBtns = document.querySelectorAll('.trace-preset-btn');
+                var tTotal = 180;
+                var tRemain = 180;
+                var tInt = null;
+                var tRunning = false;
+
+                function renderTraceTimer() {
+                    if (!timerDigits) return;
+                    var m = String(Math.floor(tRemain / 60)).padStart(2, '0');
+                    var s = String(tRemain % 60).padStart(2, '0');
+                    timerDigits.textContent = m + ':' + s;
+                }
+                function stopTraceTimer() {
+                    if (tInt) { clearInterval(tInt); tInt = null; }
+                    tRunning = false;
+                }
+                if (timerStart && timerDigits) {
+                    timerStart.addEventListener('click', function() {
+                        if (tRunning) {
+                            stopTraceTimer();
+                            if (timerStatus) timerStatus.textContent = 'PAUSED';
+                            timerStart.textContent = 'Resume Timer';
+                            return;
+                        }
+                        if (tRemain <= 0) tRemain = tTotal;
+                        tRunning = true;
+                        if (timerStatus) timerStatus.textContent = (tTotal === 5 ? 'RINSING...' : 'STEEPING...');
+                        timerStart.textContent = 'Pause';
+                        tInt = setInterval(function() {
+                            if (tRemain > 0) {
+                                tRemain--;
+                                renderTraceTimer();
+                            } else {
+                                stopTraceTimer();
+                                if (timerStatus) timerStatus.textContent = 'READY TO ENJOY';
+                                timerStart.textContent = 'Steep Again';
+                            }
+                        }, 1000);
+                    });
+                }
+                if (timerReset && timerDigits) {
+                    timerReset.addEventListener('click', function() {
+                        stopTraceTimer();
+                        tRemain = tTotal;
+                        renderTraceTimer();
+                        if (timerStatus) timerStatus.textContent = 'STANDBY';
+                        if (timerStart) timerStart.textContent = 'Start Timer';
+                    });
+                }
+                presetBtns.forEach(function(btn) {
+                    btn.addEventListener('click', function() {
+                        presetBtns.forEach(function(b) { b.classList.remove('active'); });
+                        btn.classList.add('active');
+                        stopTraceTimer();
+                        tTotal = parseInt(btn.getAttribute('data-seconds'), 10) || 180;
+                        tRemain = tTotal;
+                        renderTraceTimer();
+                        if (durStat) durStat.textContent = btn.getAttribute('data-duration') || '3 Minutes';
+                        if (timerStage) timerStage.textContent = btn.getAttribute('data-stage') || 'Step 04 • 1st Brew (3 Min)';
+                        if (timerStatus) timerStatus.textContent = 'STANDBY';
+                        if (timerStart) timerStart.textContent = 'Start Timer';
+                    });
+                });
             })();
         </script>
     `;

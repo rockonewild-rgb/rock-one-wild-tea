@@ -504,7 +504,7 @@ const DEFAULT_HERO_SLIDES = [
 ];
 
 const DEFAULT_TOUR_SETTINGS = {
-    packageName: "01. Gongfu-Style Black Tea Brewing Experience",
+    packageName: "Gongfu-Style Black Tea Brewing Experience",
     packageSubtitle: "Handcrafted Ceylon Black Tea from our wild forest garden in Sri Lanka’s Uva Medium Region.",
     priceLkr: 1450,
     priceUsd: 4.75,
@@ -1936,7 +1936,11 @@ class TeaFactoryStore {
             subtitle: slideData.subtitle || "Rock One Wild Tea (Pvt) Limited",
             title: slideData.title || "From Our Wild Forest Garden <span>to Your Cup.</span>",
             description: slideData.description || "Hand made with Care, Crafted from Ceylon — small-batch processing in our family factory.",
-            enabled: slideData.enabled !== false
+            enabled: slideData.enabled !== false,
+            ctaPrimaryText: slideData.ctaPrimaryText || "Explore Tea Shop &rarr;",
+            ctaPrimaryTarget: slideData.ctaPrimaryTarget || "catalog",
+            ctaSecondaryText: slideData.ctaSecondaryText || "Book Estate Tour",
+            ctaSecondaryTarget: slideData.ctaSecondaryTarget || "tours"
         };
         this.state.heroSlides.push(newSlide);
         this._persistHeroSlides(true, () => {
@@ -2624,7 +2628,7 @@ class TeaFactoryStore {
         const cfg = this.getTourSettings();
         const pLkr = cfg.priceLkr || 1450;
         const pUsd = cfg.priceUsd || 4.75;
-        const pkg = cfg.packageName || "01. Gongfu-Style Black Tea Brewing Experience";
+        const pkg = String(cfg.packageName || "Gongfu-Style Black Tea Brewing Experience").replace(/^\s*0?1\.\s*/, '');
         this.state.tourSlots = [
             { id: 1, timeSlot: "09:30 AM", slotTitle: "Morning Mist Pluck", status: "Available", booking: null, package: pkg, max_capacity: cfg.maxCapacity || 10, price: pUsd, price_lkr: pLkr },
             { id: 2, timeSlot: "11:00 AM", slotTitle: "Midday Factory Craft", status: "Available", booking: null, package: pkg, max_capacity: cfg.maxCapacity || 10, price: pUsd, price_lkr: pLkr },
@@ -2799,8 +2803,8 @@ class TeaFactoryStore {
             id: maxId + 1,
             timeSlot: slotData.timeSlot || slotData.time_slot || "09:30 AM",
             time_slot: slotData.timeSlot || slotData.time_slot || "09:30 AM",
-            package: slotData.package || slotData.name || "01. Gongfu-Style Black Tea Brewing Experience",
-            name: slotData.package || slotData.name || "01. Gongfu-Style Black Tea Brewing Experience",
+            package: String(slotData.package || slotData.name || "Gongfu-Style Black Tea Brewing Experience").replace(/^\s*0?1\.\s*/, ''),
+            name: String(slotData.package || slotData.name || "Gongfu-Style Black Tea Brewing Experience").replace(/^\s*0?1\.\s*/, ''),
             status: slotData.status || "Available",
             booking: null,
             max_capacity: slotData.max_capacity !== undefined ? slotData.max_capacity : 10,
@@ -4022,14 +4026,23 @@ Rock One Wild Tea Sanctuary Concierge Team
             tea_variety: 'TRI 2025 (Sri Lanka Tea Research Institute Cultivar)',
             cultivation_method: 'Small-batch, shade-sheltered forest-edge cultivation grown in mineral-rich highland soil alongside native canopy flora.',
             eco_friendly_practices: 'Zero chemical pesticides, zero synthetic herbicides, natural forest-edge mulching, rainwater watershed conservation, and hand-weeded beds.',
+            cultivation_image: 'images/1 (1).jpeg',
             plucking_method: 'Hand-plucked tender two leaves and an unopened bud',
             harvested_quantity: '45 kg fresh green leaf',
+            plucking_image: 'images/1 (20).jpeg',
+            harvest_temperature: '21°C – 24°C (Cool Highland Morning)',
+            harvest_humidity: '78% – 85% Relative Humidity',
+            harvest_rainfall: 'Light Overnight Dew • Clear Dry Morning',
+            harvest_environmental_observations: 'Soft highland mist clearing over our two-acre forest-edge tea garden at sunrise, fresh mountain breeze drifting from the surrounding woodland canopy, rich natural soil moisture, and wild birdlife active around the terraces.',
+            harvest_env_image: 'images/1 (7).jpeg',
             manufacturing_process_overview: 'Crafted entirely in small family batches at our Ettampitiya home factory, following calm, unhurried orthodox Ceylon tea artistry to preserve honeyed floral aromatics.',
             withering_details: 'Slow, natural trough withering for 14–16 hours on breathable racks under cool mountain breezes until leaves reach supple pliability.',
             hand_rolling_details: 'Gentle small-batch artisanal rolling that twists whole leaves without shredding, releasing delicate essential oils and golden sap.',
             fermentation_details: 'Monitored ambient oxidation for 2.5–3 hours in cool stone-walled rooms until the leaves shift to a warm russet copper tone and sweet floral aroma.',
             drying_details: 'Controlled low-temperature gentle firing to lock in natural sweetness, warm honey-citrus notes, and optimal keeping crispness.',
+            manufacturing_image: 'images/Tour/web/IMG_3816.HEIC.jpg',
             net_weight: '50g',
+            product_info_image: 'images/products/rock_one_black_tea_7.jpg',
             producer_story: 'Every leaf in this batch was personally tended, hand-plucked at dawn, rolled in our small family workshop, and sealed with care. When you brew this cup, you taste the calm mountain mist of our home in Ettampitiya.',
             family_photo_url: 'images/hero_slide_1.jpg',
             estate_family_story: 'Rock One Wild Tea (Pvt) Limited is operated personally by our husband-and-wife family team in the Uva Medium highlands. Alongside crafting single-estate artisanal tea, a dedicated portion of every pack directly supports cancer care at Maharagama Apeksha Cancer Hospital in Sri Lanka.'
@@ -4391,7 +4404,7 @@ Rock One Wild Tea Sanctuary Concierge Team
                     phone: b.guest_phone || '',
                     guestCount: b.guest_count || 1,
                     guests: b.guest_count || 1,
-                    packageName: b.package_name || '01. Gongfu-Style Black Tea Brewing Experience',
+                    packageName: String(b.package_name || 'Gongfu-Style Black Tea Brewing Experience').replace(/^\s*0?1\.\s*/, ''),
                     totalPrice: Number(b.total_price) || 0,
                     price: Number(b.total_price) || 0,
                     currencyCode: b.currency_code || 'USD',

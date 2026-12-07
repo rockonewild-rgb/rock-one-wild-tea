@@ -233,18 +233,27 @@ function initSchema() {
             tea_variety TEXT,
             cultivation_method TEXT,
             eco_friendly_practices TEXT,
+            cultivation_image TEXT,
             plucking_date TEXT,
             plucking_method TEXT,
             harvested_quantity TEXT,
+            plucking_image TEXT,
+            harvest_temperature TEXT,
+            harvest_humidity TEXT,
+            harvest_rainfall TEXT,
+            harvest_environmental_observations TEXT,
+            harvest_env_image TEXT,
             manufacturing_date TEXT,
             manufacturing_process_overview TEXT,
             withering_details TEXT,
             hand_rolling_details TEXT,
             fermentation_details TEXT,
             drying_details TEXT,
+            manufacturing_image TEXT,
             net_weight TEXT,
             packing_date TEXT,
             best_before_date TEXT,
+            product_info_image TEXT,
             producer_story TEXT,
             family_photo_url TEXT,
             estate_family_story TEXT,
@@ -327,6 +336,23 @@ function initSchema() {
         const cpnCols = db.prepare("PRAGMA table_info(coupons)").all().map(c => c.name);
         if (!cpnCols.includes('start_date')) db.prepare("ALTER TABLE coupons ADD COLUMN start_date TEXT").run();
         if (!cpnCols.includes('visibility')) db.prepare("ALTER TABLE coupons ADD COLUMN visibility TEXT DEFAULT 'private'").run();
+
+        const traceCols = db.prepare("PRAGMA table_info(traceability_batches)").all().map(c => c.name);
+        [
+            'cultivation_image',
+            'plucking_image',
+            'harvest_temperature',
+            'harvest_humidity',
+            'harvest_rainfall',
+            'harvest_environmental_observations',
+            'harvest_env_image',
+            'manufacturing_image',
+            'product_info_image'
+        ].forEach(col => {
+            if (!traceCols.includes(col)) {
+                db.prepare(`ALTER TABLE traceability_batches ADD COLUMN ${col} TEXT`).run();
+            }
+        });
     } catch (e) {
         console.warn('SQLite schema column check notice:', e.message);
     }
@@ -432,10 +458,10 @@ function seedInitialData() {
         `);
 
         const defaultTourSlots = [
-            { id: 'tour-01', tour_date: '2026-09-05', time_slot: '09:30 AM', name: '01. Gongfu-Style Black Tea Brewing Experience', category: 'gongfu_experience', max_capacity: 10, booked_seats: 2, price_usd: 4.75 },
-            { id: 'tour-02', tour_date: '2026-09-05', time_slot: '11:00 AM', name: '01. Gongfu-Style Black Tea Brewing Experience', category: 'gongfu_experience', max_capacity: 10, booked_seats: 0, price_usd: 4.75 },
-            { id: 'tour-03', tour_date: '2026-09-05', time_slot: '01:30 PM', name: '01. Gongfu-Style Black Tea Brewing Experience', category: 'gongfu_experience', max_capacity: 10, booked_seats: 1, price_usd: 4.75 },
-            { id: 'tour-04', tour_date: '2026-09-05', time_slot: '03:30 PM', name: '01. Gongfu-Style Black Tea Brewing Experience', category: 'gongfu_experience', max_capacity: 10, booked_seats: 0, price_usd: 4.75 }
+            { id: 'tour-01', tour_date: '2026-09-05', time_slot: '09:30 AM', name: 'Gongfu-Style Black Tea Brewing Experience', category: 'gongfu_experience', max_capacity: 10, booked_seats: 2, price_usd: 4.75 },
+            { id: 'tour-02', tour_date: '2026-09-05', time_slot: '11:00 AM', name: 'Gongfu-Style Black Tea Brewing Experience', category: 'gongfu_experience', max_capacity: 10, booked_seats: 0, price_usd: 4.75 },
+            { id: 'tour-03', tour_date: '2026-09-05', time_slot: '01:30 PM', name: 'Gongfu-Style Black Tea Brewing Experience', category: 'gongfu_experience', max_capacity: 10, booked_seats: 1, price_usd: 4.75 },
+            { id: 'tour-04', tour_date: '2026-09-05', time_slot: '03:30 PM', name: 'Gongfu-Style Black Tea Brewing Experience', category: 'gongfu_experience', max_capacity: 10, booked_seats: 0, price_usd: 4.75 }
         ];
 
         defaultTourSlots.forEach(t => {
@@ -590,20 +616,22 @@ function seedInitialData() {
                     INSERT OR IGNORE INTO traceability_batches (
                         id, batch_number, product_id, is_active_on_shop,
                         estate_name, region, gps_coordinates, garden_images, forest_connection_story,
-                        cultivation_area, tea_variety, cultivation_method, eco_friendly_practices,
-                        plucking_date, plucking_method, harvested_quantity,
-                        manufacturing_date, manufacturing_process_overview, withering_details, hand_rolling_details, fermentation_details, drying_details,
-                        net_weight, packing_date, best_before_date,
+                        cultivation_area, tea_variety, cultivation_method, eco_friendly_practices, cultivation_image,
+                        plucking_date, plucking_method, harvested_quantity, plucking_image,
+                        harvest_temperature, harvest_humidity, harvest_rainfall, harvest_environmental_observations, harvest_env_image,
+                        manufacturing_date, manufacturing_process_overview, withering_details, hand_rolling_details, fermentation_details, drying_details, manufacturing_image,
+                        net_weight, packing_date, best_before_date, product_info_image,
                         producer_story, family_photo_url, estate_family_story,
                         created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 `).run(
                     seed.id, seed.batch_number, seed.product_id, seed.is_active_on_shop ? 1 : 0,
                     seed.estate_name, seed.region, seed.gps_coordinates, JSON.stringify(seed.garden_images), seed.forest_connection_story,
-                    seed.cultivation_area, seed.tea_variety, seed.cultivation_method, seed.eco_friendly_practices,
-                    seed.plucking_date, seed.plucking_method, seed.harvested_quantity,
-                    seed.manufacturing_date, seed.manufacturing_process_overview, seed.withering_details, seed.hand_rolling_details, seed.fermentation_details, seed.drying_details,
-                    seed.net_weight, seed.packing_date, seed.best_before_date,
+                    seed.cultivation_area, seed.tea_variety, seed.cultivation_method, seed.eco_friendly_practices, seed.cultivation_image,
+                    seed.plucking_date, seed.plucking_method, seed.harvested_quantity, seed.plucking_image,
+                    seed.harvest_temperature, seed.harvest_humidity, seed.harvest_rainfall, seed.harvest_environmental_observations, seed.harvest_env_image,
+                    seed.manufacturing_date, seed.manufacturing_process_overview, seed.withering_details, seed.hand_rolling_details, seed.fermentation_details, seed.drying_details, seed.manufacturing_image,
+                    seed.net_weight, seed.packing_date, seed.best_before_date, seed.product_info_image,
                     seed.producer_story, seed.family_photo_url, seed.estate_family_story,
                     seed.created_at, seed.updated_at
                 );

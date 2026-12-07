@@ -205,18 +205,27 @@ async function initTursoSchema() {
                 tea_variety TEXT,
                 cultivation_method TEXT,
                 eco_friendly_practices TEXT,
+                cultivation_image TEXT,
                 plucking_date TEXT,
                 plucking_method TEXT,
                 harvested_quantity TEXT,
+                plucking_image TEXT,
+                harvest_temperature TEXT,
+                harvest_humidity TEXT,
+                harvest_rainfall TEXT,
+                harvest_environmental_observations TEXT,
+                harvest_env_image TEXT,
                 manufacturing_date TEXT,
                 manufacturing_process_overview TEXT,
                 withering_details TEXT,
                 hand_rolling_details TEXT,
                 fermentation_details TEXT,
                 drying_details TEXT,
+                manufacturing_image TEXT,
                 net_weight TEXT,
                 packing_date TEXT,
                 best_before_date TEXT,
+                product_info_image TEXT,
                 producer_story TEXT,
                 family_photo_url TEXT,
                 estate_family_story TEXT,
@@ -250,6 +259,36 @@ async function initTursoSchema() {
             )`
         ], 'write');
 
+        // Idempotent column upgrades for existing Turso traceability_batches tables
+        try {
+            const infoRes = await turso.execute('PRAGMA table_info(traceability_batches)');
+            const existingCols = (infoRes.rows || []).map(r => r.name);
+            const newTraceCols = [
+                'cultivation_image',
+                'plucking_image',
+                'harvest_temperature',
+                'harvest_humidity',
+                'harvest_rainfall',
+                'harvest_environmental_observations',
+                'harvest_env_image',
+                'manufacturing_image',
+                'product_info_image'
+            ];
+            for (const col of newTraceCols) {
+                if (!existingCols.includes(col)) {
+                    try {
+                        await turso.execute(`ALTER TABLE traceability_batches ADD COLUMN ${col} TEXT`);
+                    } catch (colErr) {
+                        if (!/duplicate column/i.test(String(colErr.message || ''))) {
+                            console.warn(`ℹ️ [Turso Cloud] Column migration (${col}):`, colErr.message);
+                        }
+                    }
+                }
+            }
+        } catch (migErr) {
+            console.warn('ℹ️ [Turso Cloud] Traceability schema column migration note:', migErr.message);
+        }
+
         // Seed 1 default authentic batch on first-ever initialization (respects deletion afterwards)
         try {
             const flagCheck = await turso.execute({ sql: "SELECT value FROM tour_settings WHERE key = ?", args: ['traceability_seeded_v1'] });
@@ -263,20 +302,22 @@ async function initTursoSchema() {
                         sql: `INSERT OR IGNORE INTO traceability_batches (
                             id, batch_number, product_id, is_active_on_shop,
                             estate_name, region, gps_coordinates, garden_images, forest_connection_story,
-                            cultivation_area, tea_variety, cultivation_method, eco_friendly_practices,
-                            plucking_date, plucking_method, harvested_quantity,
-                            manufacturing_date, manufacturing_process_overview, withering_details, hand_rolling_details, fermentation_details, drying_details,
-                            net_weight, packing_date, best_before_date,
+                            cultivation_area, tea_variety, cultivation_method, eco_friendly_practices, cultivation_image,
+                            plucking_date, plucking_method, harvested_quantity, plucking_image,
+                            harvest_temperature, harvest_humidity, harvest_rainfall, harvest_environmental_observations, harvest_env_image,
+                            manufacturing_date, manufacturing_process_overview, withering_details, hand_rolling_details, fermentation_details, drying_details, manufacturing_image,
+                            net_weight, packing_date, best_before_date, product_info_image,
                             producer_story, family_photo_url, estate_family_story,
                             created_at, updated_at
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                         args: [
                             seed.id, seed.batch_number, seed.product_id, seed.is_active_on_shop ? 1 : 0,
                             seed.estate_name, seed.region, seed.gps_coordinates, JSON.stringify(seed.garden_images), seed.forest_connection_story,
-                            seed.cultivation_area, seed.tea_variety, seed.cultivation_method, seed.eco_friendly_practices,
-                            seed.plucking_date, seed.plucking_method, seed.harvested_quantity,
-                            seed.manufacturing_date, seed.manufacturing_process_overview, seed.withering_details, seed.hand_rolling_details, seed.fermentation_details, seed.drying_details,
-                            seed.net_weight, seed.packing_date, seed.best_before_date,
+                            seed.cultivation_area, seed.tea_variety, seed.cultivation_method, seed.eco_friendly_practices, seed.cultivation_image,
+                            seed.plucking_date, seed.plucking_method, seed.harvested_quantity, seed.plucking_image,
+                            seed.harvest_temperature, seed.harvest_humidity, seed.harvest_rainfall, seed.harvest_environmental_observations, seed.harvest_env_image,
+                            seed.manufacturing_date, seed.manufacturing_process_overview, seed.withering_details, seed.hand_rolling_details, seed.fermentation_details, seed.drying_details, seed.manufacturing_image,
+                            seed.net_weight, seed.packing_date, seed.best_before_date, seed.product_info_image,
                             seed.producer_story, seed.family_photo_url, seed.estate_family_story,
                             seed.created_at, seed.updated_at
                         ]

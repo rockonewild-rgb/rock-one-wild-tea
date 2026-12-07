@@ -170,7 +170,7 @@ router.post('/book', async (req, res) => {
             guest_count: count,
             notes: notes || '',
             slip_image: slip_image || '',
-            package_name: package_name || '01. Gongfu-Style Black Tea Brewing Experience',
+            package_name: String(package_name || 'Gongfu-Style Black Tea Brewing Experience').replace(/^\s*0?1\.\s*/, '').trim(),
             total_price: Number(total_price) || (count * 4.754),
             currency_code: currency_code || 'USD',
             total_in_currency: Number(total_in_currency) || (currency_code === 'LKR' ? count * 1450 : (count * 4.754)),

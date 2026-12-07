@@ -263,12 +263,6 @@ const UIComponents = {
                 <div class="page-hero-overlay"></div>
                 <div class="page-hero-content">
                     <div class="page-hero-text">
-                        ${badge ? `
-                            <span class="page-hero-pill-badge">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2C6.5 2 2 6.5 2 12c0 3.5 1.8 6.6 4.6 8.4C6.2 19 6 17.5 6 16c0-5 4-9 9-9 1.5 0 3 .2 4.4.6C17.6 3.8 14.5 2 12 2z"/></svg>
-                                <span>${esc(badge)}</span>
-                            </span>
-                        ` : ''}
                         <span class="page-hero-pretitle">${esc(pretitle)}</span>
                         <h1 class="page-hero-title">${esc(title)}</h1>
                         <p class="page-hero-tagline">${esc(tagline)}</p>
@@ -736,6 +730,21 @@ const UIComponents = {
                         grid-template-columns: 1fr !important;
                     }
                 }
+                .artisanal-process-grid {
+                    display: grid;
+                    grid-template-columns: repeat(3, minmax(0, 1fr));
+                    gap: 1.35rem;
+                }
+                @media (max-width: 900px) {
+                    .artisanal-process-grid {
+                        grid-template-columns: repeat(2, minmax(0, 1fr));
+                    }
+                }
+                @media (max-width: 560px) {
+                    .artisanal-process-grid {
+                        grid-template-columns: 1fr;
+                    }
+                }
             </style>
 
             ${UIComponents.renderPageHeroBanner({
@@ -992,31 +1001,48 @@ const UIComponents = {
                                 <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 14px; padding: 1.25rem; text-align: center;">
                                     <div id="home-brew-stat-ratio" style="font-size: 1.75rem; font-weight: 800; color: #96700a; font-family: var(--font-serif);">5g / 250ml</div>
                                     <div style="font-size: 0.76rem; text-transform: uppercase; color: #6b7280; margin-top: 0.28rem; letter-spacing: 1px; font-weight: 700;">Measure &amp; Water</div>
-                                    <div style="font-size: 0.76rem; color: #4b5563; margin-top: 0.35rem;">5g leaves &bull; 250ml fresh water.</div>
+                                    <div style="font-size: 0.76rem; color: #4b5563; margin-top: 0.35rem;">5g tea leaves &bull; 250ml fresh water.</div>
                                 </div>
                                 <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 14px; padding: 1.25rem; text-align: center;">
                                     <div id="home-brew-stat-temp" style="font-size: 1.75rem; font-weight: 800; color: #96700a; font-family: var(--font-serif);">95°C</div>
                                     <div style="font-size: 0.76rem; text-transform: uppercase; color: #6b7280; margin-top: 0.28rem; letter-spacing: 1px; font-weight: 700;">Water Temperature</div>
-                                    <div style="font-size: 0.76rem; color: #4b5563; margin-top: 0.35rem;">5-sec warm rinse then 95°C brew.</div>
+                                    <div style="font-size: 0.76rem; color: #4b5563; margin-top: 0.35rem;">5-sec hot rinse, then 95°C brew.</div>
                                 </div>
                                 <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 14px; padding: 1.25rem; text-align: center;">
                                     <div id="home-brew-stat-duration" style="font-size: 1.75rem; font-weight: 800; color: #96700a; font-family: var(--font-serif);">3 Minutes</div>
-                                    <div style="font-size: 0.76rem; text-transform: uppercase; color: #6b7280; margin-top: 0.28rem; letter-spacing: 1px; font-weight: 700;">Steep Duration</div>
-                                    <div style="font-size: 0.76rem; color: #4b5563; margin-top: 0.35rem;">Balanced clarity, body &amp; sweetness.</div>
+                                    <div style="font-size: 0.76rem; text-transform: uppercase; color: #6b7280; margin-top: 0.28rem; letter-spacing: 1px; font-weight: 700;">Brewing Time</div>
+                                    <div style="font-size: 0.76rem; color: #4b5563; margin-top: 0.35rem;">5s rinse (Step 02) &bull; 3 min brew (Step 04).</div>
                                 </div>
                                 <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 14px; padding: 1.25rem; text-align: center;">
                                     <div id="home-brew-stat-vessel" style="font-size: 1.55rem; font-weight: 800; color: #96700a; font-family: var(--font-serif); padding-top: 0.15rem;">2–3 Infusions</div>
                                     <div style="font-size: 0.76rem; text-transform: uppercase; color: #6b7280; margin-top: 0.28rem; letter-spacing: 1px; font-weight: 700;">Multi-Steep Craft</div>
-                                    <div style="font-size: 0.76rem; color: #4b5563; margin-top: 0.35rem;">Covered tasting cup (10% lid vent).</div>
+                                    <div style="font-size: 0.76rem; color: #4b5563; margin-top: 0.35rem;">Lid ~10% open &bull; Re-steep 2–3 times.</div>
                                 </div>
                             </div>
 
-                            <!-- Right: Live Steep Timer -->
-                            <div style="display: flex; flex-direction: column; align-items: center; background: #faf8f5; border: 1px solid #ede8e1; border-radius: 18px; padding: 2rem 1.75rem;">
-                                <div style="position: relative; width: 160px; height: 160px; display: flex; align-items: center; justify-content: center; margin-bottom: 1.4rem;">
+                            <!-- Right: Live Ritual Timer with Correct Stage Presets -->
+                            <div style="display: flex; flex-direction: column; align-items: center; background: #faf8f5; border: 1px solid #ede8e1; border-radius: 18px; padding: 1.5rem 1.35rem;">
+                                <div style="display: flex; flex-wrap: wrap; gap: 0.4rem; justify-content: center; margin-bottom: 0.9rem;" role="group" aria-label="Brewing Ritual Time Presets">
+                                    <button type="button" class="shop-timer-preset-btn" data-seconds="5" data-duration-label="5 Seconds" data-stage="Step 02 • Awaken Rinse (5s)" style="background: #ffffff; color: #7c5c0c; border: 1px solid #dfc99b; border-radius: 999px; padding: 0.32rem 0.72rem; font-size: 0.72rem; font-weight: 700; cursor: pointer;">
+                                        02. Rinse (5s)
+                                    </button>
+                                    <button type="button" class="shop-timer-preset-btn active" data-seconds="180" data-duration-label="3 Minutes" data-stage="Step 04 • 1st Brew (3 Min)" style="background: #0b2416; color: #f3d98b; border: 1px solid #d4af37; border-radius: 999px; padding: 0.32rem 0.72rem; font-size: 0.72rem; font-weight: 700; cursor: pointer;">
+                                        04. Brew (3:00)
+                                    </button>
+                                    <button type="button" class="shop-timer-preset-btn" data-seconds="210" data-duration-label="3m 30s" data-stage="Step 07 • 2nd Infusion (3m 30s)" style="background: #ffffff; color: #7c5c0c; border: 1px solid #dfc99b; border-radius: 999px; padding: 0.32rem 0.72rem; font-size: 0.72rem; font-weight: 700; cursor: pointer;">
+                                        07. 2nd Steep (3:30)
+                                    </button>
+                                    <button type="button" class="shop-timer-preset-btn" data-seconds="240" data-duration-label="4 Minutes" data-stage="Step 07 • 3rd Infusion (4 Min)" style="background: #ffffff; color: #7c5c0c; border: 1px solid #dfc99b; border-radius: 999px; padding: 0.32rem 0.72rem; font-size: 0.72rem; font-weight: 700; cursor: pointer;">
+                                        07. 3rd Steep (4:00)
+                                    </button>
+                                </div>
+                                <div id="home-timer-stage-label" style="font-size: 0.74rem; font-weight: 700; color: #7c5c0c; letter-spacing: 0.4px; margin-bottom: 0.65rem; text-align: center;">
+                                    Step 04 • 1st Brew (3 Min)
+                                </div>
+                                <div style="position: relative; width: 160px; height: 160px; display: flex; align-items: center; justify-content: center; margin-bottom: 1.15rem;">
                                     <svg width="160" height="160" viewBox="0 0 160 160" style="transform: rotate(-90deg);">
                                         <circle cx="80" cy="80" r="70" fill="none" stroke="#ede8e1" stroke-width="7"></circle>
-                                        <circle id="home-timer-progress-ring" cx="80" cy="80" r="70" fill="none" stroke="#b8860b" stroke-width="7" stroke-dasharray="440" stroke-dashoffset="0" style="transition: stroke-dashoffset 1s linear;"></circle>
+                                        <circle id="home-timer-progress-ring" cx="80" cy="80" r="70" fill="none" stroke="#b8860b" stroke-width="7" stroke-dasharray="440" stroke-dashoffset="0" stroke-linecap="round" style="transition: stroke-dashoffset 0.8s linear;"></circle>
                                     </svg>
                                     <div style="position: absolute; text-align: center;">
                                         <div id="home-timer-digits" style="font-size: 2rem; font-weight: 800; color: #18201b; font-family: monospace;">03:00</div>
@@ -1039,44 +1065,57 @@ const UIComponents = {
                             ${[
                                 {
                                     num: '01',
+                                    badge: '5g Tea Leaves',
                                     title: '01. MEASURE',
                                     lines: ['Take 5g of Rock One Wild Tea leaves and place them in your brewing cup.']
                                 },
                                 {
                                     num: '02',
+                                    badge: '⏱ 5 Seconds',
+                                    presetSec: 5,
                                     title: '02. AWAKEN THE LEAVES',
                                     lines: ['Pour hot water over the tea leaves and rinse for 5 seconds. Discard the water.']
                                 },
                                 {
                                     num: '03',
+                                    badge: '10% Lid Open',
                                     title: '03. INHALE THE FIRST AROMA',
                                     lines: ['Close the lid, leaving approximately 10% open. Bring the cup close to your nose and gently inhale the natural aroma released by the warmed tea leaves.']
                                 },
                                 {
                                     num: '04',
+                                    badge: '⏱ 3 Minutes • 95°C',
+                                    presetSec: 180,
                                     title: '04. BREW',
                                     lines: ['Pour 250ml of fresh water at 95°C into the same cup.', 'Allow the tea to brew for 3 minutes.']
                                 },
                                 {
                                     num: '05',
+                                    badge: 'Strain & Enjoy',
                                     title: '05. TASTE & ENJOY',
                                     lines: ['Strain the tea into your drinking cup and enjoy its natural flavour, aroma and character.']
                                 },
                                 {
                                     num: '06',
+                                    badge: 'Evolved Aroma',
                                     title: '06. DISCOVER THE LEAVES AGAIN',
                                     lines: ['After pouring, gently open the brewing cup and inhale the aroma of the infused tea leaves once more.', 'Notice how their fragrance has evolved.']
                                 },
                                 {
                                     num: '07',
+                                    badge: '⏱ 2–3 Infusions',
+                                    presetSec: 210,
                                     title: '07. REPEAT THE EXPERIENCE',
                                     lines: ['Repeat the brewing process with the same tea leaves two or three times, discovering the changing character of each infusion.']
                                 }
                             ].map(step => `
                                 <div style="background: #fbf9f5; border: 1px solid #e9e0cf; border-top: 3px solid #b8860b; border-radius: 14px; padding: 1.2rem 1.25rem; display: flex; flex-direction: column; gap: 0.45rem;">
-                                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;">
+                                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;">
                                         <span style="font-size: 0.72rem; font-weight: 800; letter-spacing: 1px; color: #96700a; background: #fef3c7; border: 1px solid #f5d080; padding: 0.14rem 0.55rem; border-radius: 999px;">
                                             STEP ${step.num}
+                                        </span>
+                                        <span style="font-size: 0.7rem; font-weight: 700; color: #14532d; background: #ecfdf5; border: 1px solid #bbf7d0; padding: 0.14rem 0.55rem; border-radius: 999px;">
+                                            ${step.badge}
                                         </span>
                                     </div>
                                     <h4 style="font-family: var(--font-serif); font-size: 1.02rem; font-weight: 700; color: #18201b; margin: 0.15rem 0 0 0; letter-spacing: 0.3px;">
@@ -1103,6 +1142,31 @@ const UIComponents = {
                                 </p>
                             </div>
                         </div>
+
+                        ${activeTraceBatch ? `
+                        <!-- Ritual-Linked Batch Traceability Strip -->
+                        <div id="shop-ritual-traceability-strip" style="margin-bottom: 1.5rem; background: #fdfbf7; border: 1px solid #e2ca96; border-left: 4px solid #b8860b; border-radius: 14px; padding: 1.05rem 1.3rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
+                            <div style="display: flex; align-items: center; gap: 0.85rem; flex: 1; min-width: 220px;">
+                                <div style="width: 58px; height: 58px; border-radius: 8px; background: #ffffff; border: 1px solid #d4af37; padding: 0.22rem; flex-shrink: 0;">
+                                    <img src="/api/traceability/qr?format=svg&batch=${encodeURIComponent(activeTraceBatch.batch_number)}&baseUrl=${encodeURIComponent(shopOriginBase)}" alt="Traceability QR for Batch ${escHtml(activeTraceBatch.batch_number)}" style="width: 100%; height: 100%; display: block;">
+                                </div>
+                                <div>
+                                    <div style="font-size: 0.7rem; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: #855b05;">
+                                        🌿 Traceability &bull; Batch ${escHtml(activeTraceBatch.batch_number)}
+                                    </div>
+                                    <div style="font-family: var(--font-serif); font-size: 1.02rem; font-weight: 700; color: #18201b; margin: 0.12rem 0;">
+                                        Track Harvest Origin &amp; Brewing Record
+                                    </div>
+                                    <div style="font-size: 0.8rem; color: #4b5563;">
+                                        View the full garden-to-cup traceability ledger including harvest weather, manufacturing, and this brewing ritual.
+                                    </div>
+                                </div>
+                            </div>
+                            <a href="/traceability/${encodeURIComponent(activeTraceBatch.batch_number)}#sec-brewing" target="_blank" rel="noopener noreferrer" style="background: linear-gradient(135deg, #d4af37 0%, #b8860b 100%); color: #04140a; text-decoration: none; font-size: 0.78rem; font-weight: 800; padding: 0.58rem 1rem; border-radius: 8px; white-space: nowrap; box-shadow: 0 3px 10px rgba(184, 134, 11, 0.24);">
+                                Open Batch Traceability &rarr;
+                            </a>
+                        </div>
+                        ` : ''}
 
                         <!-- Closing Estate Ritual Signature -->
                         <div id="shop-ritual-signature" style="background: linear-gradient(135deg, #0b2416 0%, #143524 100%); border: 1.5px solid #d4af37; border-radius: 14px; padding: 1.4rem 1.5rem; text-align: center; color: #ffffff;">
@@ -1214,73 +1278,85 @@ const UIComponents = {
                     <!-- TAB 3: FROM GARDEN TO CUP -->
                     <div id="shop-tab-panel-craft" class="shop-tab-panel" style="display: none; background: #ffffff; border: 1px solid #e8e4df; border-radius: 20px; padding: 2.75rem 2.25rem; box-shadow: 0 10px 30px rgba(0,0,0,0.04);">
                         <div style="text-align: center; margin-bottom: 2.25rem;">
-                            <span style="color: #96700a; font-weight: 700; letter-spacing: 2px; font-size: 0.8rem; text-transform: uppercase;">AUTHENTIC ARTISANAL PROCESS</span>
+                            <span style="color: #96700a; font-weight: 700; letter-spacing: 2px; font-size: 0.8rem; text-transform: uppercase;">OUR AUTHENTIC ARTISANAL PROCESS</span>
                             <h3 style="font-family: var(--font-serif); font-size: clamp(1.6rem, 2.5vw, 2.2rem); color: #18201b; margin: 0.4rem 0 0.6rem 0; font-weight: 700;">
-                                From Our Wild Forest Tea Garden to Your Cup
+                                From Our Wild Forest Tea Garden to Your Cup.
                             </h3>
-                            <p style="color: #4b5563; font-size: 0.98rem; max-width: 680px; margin: 0 auto; line-height: 1.7;">
-                                Every single batch follows a gentle, unhurried traditional path — personally cared for by our family from our mountain slopes to your cup.
+                            <p style="color: #4b5563; font-size: 0.98rem; max-width: 720px; margin: 0 auto; line-height: 1.7;">
+                                Every batch is carefully crafted by our family, following traditional Ceylon black tea-making techniques, from fresh tea leaves to a beautifully finished cup.
                             </p>
                         </div>
 
-                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.25rem;">
+                        <div class="artisanal-process-grid">
                             <!-- Step 1 -->
                             <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column;">
-                                <div style="height: 145px; position: relative;">
-                                    <img src="images/1 (5).jpeg" alt="Harvest" style="width: 100%; height: 100%; object-fit: cover;">
-                                    <span style="position: absolute; top: 0.6rem; left: 0.6rem; background: rgba(255,255,255,0.92); color: #96700a; font-size: 0.72rem; font-weight: 700; padding: 0.25rem 0.55rem; border-radius: 4px; box-shadow: 0 2px 6px rgba(0,0,0,0.08);">01. HARVEST</span>
+                                <div style="height: 165px; position: relative; overflow: hidden;">
+                                    <img src="images/1 (5).jpeg" alt="01. Fresh Leaf Selection — Careful Selection" style="width: 100%; height: 100%; object-fit: cover;">
+                                    <span style="position: absolute; top: 0.6rem; left: 0.6rem; max-width: calc(100% - 1.2rem); background: rgba(255,255,255,0.94); color: #96700a; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.35px; padding: 0.25rem 0.55rem; border-radius: 5px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); line-height: 1.25;">01. FRESH LEAF SELECTION</span>
                                 </div>
-                                <div style="padding: 1.2rem; flex-grow: 1;">
-                                    <h5 style="font-family: var(--font-serif); color: #18201b; font-size: 1.05rem; margin-bottom: 0.35rem; font-weight: 700;">Tender Selection</h5>
-                                    <p style="color: #4b5563; font-size: 0.82rem; line-height: 1.6; margin: 0;">Carefully hand-plucking tender green leaves at dawn in our wild garden.</p>
+                                <div style="padding: 1.25rem; flex-grow: 1;">
+                                    <h5 style="font-family: var(--font-serif); color: #18201b; font-size: 1.08rem; margin: 0 0 0.45rem 0; font-weight: 700;">Careful Selection</h5>
+                                    <p style="color: #4b5563; font-size: 0.85rem; line-height: 1.65; margin: 0;">Fresh tea leaves are carefully selected from our family-owned tea garden in the Uva highlands of Sri Lanka.</p>
                                 </div>
                             </div>
 
                             <!-- Step 2 -->
                             <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column;">
-                                <div style="height: 145px; position: relative;">
-                                    <img src="images/1 (9).jpeg" alt="Withering" style="width: 100%; height: 100%; object-fit: cover;">
-                                    <span style="position: absolute; top: 0.6rem; left: 0.6rem; background: rgba(255,255,255,0.92); color: #96700a; font-size: 0.72rem; font-weight: 700; padding: 0.25rem 0.55rem; border-radius: 4px; box-shadow: 0 2px 6px rgba(0,0,0,0.08);">02. WITHERING</span>
+                                <div style="height: 165px; position: relative; overflow: hidden;">
+                                    <img src="images/1 (9).jpeg" alt="02. Withering — Natural Withering" style="width: 100%; height: 100%; object-fit: cover;">
+                                    <span style="position: absolute; top: 0.6rem; left: 0.6rem; max-width: calc(100% - 1.2rem); background: rgba(255,255,255,0.94); color: #96700a; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.35px; padding: 0.25rem 0.55rem; border-radius: 5px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); line-height: 1.25;">02. WITHERING</span>
                                 </div>
-                                <div style="padding: 1.2rem; flex-grow: 1;">
-                                    <h5 style="font-family: var(--font-serif); color: #18201b; font-size: 1.05rem; margin-bottom: 0.35rem; font-weight: 700;">Cedar Withering</h5>
-                                    <p style="color: #4b5563; font-size: 0.82rem; line-height: 1.6; margin: 0;">Slow natural withering in fragrant cedar troughs with mountain air.</p>
+                                <div style="padding: 1.25rem; flex-grow: 1;">
+                                    <h5 style="font-family: var(--font-serif); color: #18201b; font-size: 1.08rem; margin: 0 0 0.45rem 0; font-weight: 700;">Natural Withering</h5>
+                                    <p style="color: #4b5563; font-size: 0.85rem; line-height: 1.65; margin: 0;">Fresh leaves are gently withered under carefully monitored conditions to reduce moisture and prepare them for rolling.</p>
                                 </div>
                             </div>
 
                             <!-- Step 3 -->
                             <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column;">
-                                <div style="height: 145px; position: relative;">
-                                    <img src="images/1 (10).jpeg" alt="Rolling" style="width: 100%; height: 100%; object-fit: cover;">
-                                    <span style="position: absolute; top: 0.6rem; left: 0.6rem; background: rgba(255,255,255,0.92); color: #96700a; font-size: 0.72rem; font-weight: 700; padding: 0.25rem 0.55rem; border-radius: 4px; box-shadow: 0 2px 6px rgba(0,0,0,0.08);">03. ROLLING</span>
+                                <div style="height: 165px; position: relative; overflow: hidden;">
+                                    <img src="images/1 (10).jpeg" alt="03. Rolling — Traditional Tea Rolling" style="width: 100%; height: 100%; object-fit: cover;">
+                                    <span style="position: absolute; top: 0.6rem; left: 0.6rem; max-width: calc(100% - 1.2rem); background: rgba(255,255,255,0.94); color: #96700a; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.35px; padding: 0.25rem 0.55rem; border-radius: 5px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); line-height: 1.25;">03. ROLLING</span>
                                 </div>
-                                <div style="padding: 1.2rem; flex-grow: 1;">
-                                    <h5 style="font-family: var(--font-serif); color: #18201b; font-size: 1.05rem; margin-bottom: 0.35rem; font-weight: 700;">Orthodox Rolling</h5>
-                                    <p style="color: #4b5563; font-size: 0.82rem; line-height: 1.6; margin: 0;">Traditional brass table hand-rolling to gently twist leaves and release aroma.</p>
+                                <div style="padding: 1.25rem; flex-grow: 1;">
+                                    <h5 style="font-family: var(--font-serif); color: #18201b; font-size: 1.08rem; margin: 0 0 0.45rem 0; font-weight: 700;">Traditional Tea Rolling</h5>
+                                    <p style="color: #4b5563; font-size: 0.85rem; line-height: 1.65; margin: 0;">Tea leaves are carefully rolled using both traditional hand-rolling techniques and specialised tea-rolling machinery. This process helps release the natural juices and prepares the leaves for oxidation, developing their distinctive character and aroma.</p>
                                 </div>
                             </div>
 
                             <!-- Step 4 -->
                             <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column;">
-                                <div style="height: 145px; position: relative;">
-                                    <img src="images/1 (12).jpeg" alt="Curing" style="width: 100%; height: 100%; object-fit: cover;">
-                                    <span style="position: absolute; top: 0.6rem; left: 0.6rem; background: rgba(255,255,255,0.92); color: #96700a; font-size: 0.72rem; font-weight: 700; padding: 0.25rem 0.55rem; border-radius: 4px; box-shadow: 0 2px 6px rgba(0,0,0,0.08);">04. CURING</span>
+                                <div style="height: 165px; position: relative; overflow: hidden;">
+                                    <img src="images/1 (14).jpeg" alt="04. Fermentation — Natural Oxidation" style="width: 100%; height: 100%; object-fit: cover;">
+                                    <span style="position: absolute; top: 0.6rem; left: 0.6rem; max-width: calc(100% - 1.2rem); background: rgba(255,255,255,0.94); color: #96700a; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.35px; padding: 0.25rem 0.55rem; border-radius: 5px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); line-height: 1.25;">04. FERMENTATION</span>
                                 </div>
-                                <div style="padding: 1.2rem; flex-grow: 1;">
-                                    <h5 style="font-family: var(--font-serif); color: #18201b; font-size: 1.05rem; margin-bottom: 0.35rem; font-weight: 700;">Wood-Fired Pan</h5>
-                                    <p style="color: #4b5563; font-size: 0.82rem; line-height: 1.6; margin: 0;">Careful orthodox pan firing locking in natural sweetness and floral character.</p>
+                                <div style="padding: 1.25rem; flex-grow: 1;">
+                                    <h5 style="font-family: var(--font-serif); color: #18201b; font-size: 1.08rem; margin: 0 0 0.45rem 0; font-weight: 700;">Natural Oxidation</h5>
+                                    <p style="color: #4b5563; font-size: 0.85rem; line-height: 1.65; margin: 0;">The rolled leaves undergo carefully controlled oxidation, developing the tea&rsquo;s distinctive colour, aroma and rich flavour.</p>
                                 </div>
                             </div>
 
                             <!-- Step 5 -->
                             <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column;">
-                                <div style="height: 145px; position: relative;">
-                                    <img src="images/products/rock_one_black_tea_7.jpg" alt="Packaging" style="width: 100%; height: 100%; object-fit: cover;">
-                                    <span style="position: absolute; top: 0.6rem; left: 0.6rem; background: rgba(255,255,255,0.92); color: #96700a; font-size: 0.72rem; font-weight: 700; padding: 0.25rem 0.55rem; border-radius: 4px; box-shadow: 0 2px 6px rgba(0,0,0,0.08);">05. PACKAGING</span>
+                                <div style="height: 165px; position: relative; overflow: hidden;">
+                                    <img src="images/1 (12).jpeg" alt="05. Final Drying — Gentle Hot-Air Drying" style="width: 100%; height: 100%; object-fit: cover;">
+                                    <span style="position: absolute; top: 0.6rem; left: 0.6rem; max-width: calc(100% - 1.2rem); background: rgba(255,255,255,0.94); color: #96700a; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.35px; padding: 0.25rem 0.55rem; border-radius: 5px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); line-height: 1.25;">05. FINAL DRYING</span>
                                 </div>
-                                <div style="padding: 1.2rem; flex-grow: 1;">
-                                    <h5 style="font-family: var(--font-serif); color: #18201b; font-size: 1.05rem; margin-bottom: 0.35rem; font-weight: 700;">Direct to Cup</h5>
-                                    <p style="color: #4b5563; font-size: 0.82rem; line-height: 1.6; margin: 0;">Sealed in limited 50g packs directly at our estate, delivering pure Ceylon character.</p>
+                                <div style="padding: 1.25rem; flex-grow: 1;">
+                                    <h5 style="font-family: var(--font-serif); color: #18201b; font-size: 1.08rem; margin: 0 0 0.45rem 0; font-weight: 700;">Gentle Hot-Air Drying</h5>
+                                    <p style="color: #4b5563; font-size: 0.85rem; line-height: 1.65; margin: 0;">The fermented leaves are gently dried to stop oxidation and preserve their distinctive aroma, flavour and character.</p>
+                                </div>
+                            </div>
+
+                            <!-- Step 6 -->
+                            <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column;">
+                                <div style="height: 165px; position: relative; overflow: hidden;">
+                                    <img src="images/products/rock_one_black_tea_7.jpg" alt="06. Hand Selection &amp; Packaging — From Our Hands to Yours" style="width: 100%; height: 100%; object-fit: cover;">
+                                    <span style="position: absolute; top: 0.6rem; left: 0.6rem; max-width: calc(100% - 1.2rem); background: rgba(255,255,255,0.94); color: #96700a; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.35px; padding: 0.25rem 0.55rem; border-radius: 5px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); line-height: 1.25;">06. HAND SELECTION &amp; PACKAGING</span>
+                                </div>
+                                <div style="padding: 1.25rem; flex-grow: 1;">
+                                    <h5 style="font-family: var(--font-serif); color: #18201b; font-size: 1.08rem; margin: 0 0 0.45rem 0; font-weight: 700;">From Our Hands to Yours</h5>
+                                    <p style="color: #4b5563; font-size: 0.85rem; line-height: 1.65; margin: 0;">Each batch is carefully inspected and packed in limited quantities to preserve the quality of our handcrafted Ceylon black tea.</p>
                                 </div>
                             </div>
                         </div>
@@ -2052,7 +2128,7 @@ const UIComponents = {
         const tourSettings = (window.TeaFactoryStore && typeof window.TeaFactoryStore.getTourSettings === 'function')
             ? window.TeaFactoryStore.getTourSettings()
             : {
-                packageName: "01. Gongfu-Style Black Tea Brewing Experience",
+                packageName: "Gongfu-Style Black Tea Brewing Experience",
                 packageSubtitle: "Handcrafted Ceylon Black Tea from our wild forest garden in Sri Lanka’s Uva Medium Region.",
                 priceLkr: 1450,
                 priceUsd: 4.75,
@@ -2063,6 +2139,8 @@ const UIComponents = {
                 highlandTerroir: "1,240m Elevation",
                 locationSummary: "Ettampitiya • 29 km (~45 min) from Ella"
             };
+
+        const displayPackageName = String(tourSettings.packageName || 'Gongfu-Style Black Tea Brewing Experience').replace(/^\s*0?1\.\s*/, '').trim() || 'Gongfu-Style Black Tea Brewing Experience';
 
         const pricePerGuestLkr = Number(tourSettings.priceLkr) || 1450;
         const pricePerGuestUsd = Number(tourSettings.priceUsd) || 4.75;
@@ -2206,8 +2284,8 @@ const UIComponents = {
 
                     <div class="tour-overview-action">
                         <a href="#tour-booking" class="tour-strip-book-btn">
-                            <span class="tour-strip-book-title">Reserve Slot</span>
-                            <span class="tour-strip-book-fee">${formattedPerGuest} &bull; All-Inclusive</span>
+                            <span class="tour-strip-book-title">Tour Bookings</span>
+                            <span class="tour-strip-book-fee">Coming Soon</span>
                         </a>
                     </div>
                 </div>
@@ -2216,7 +2294,7 @@ const UIComponents = {
                 <nav class="tour-editorial-nav" aria-label="Tour Page Sections">
                     <a href="#tour-featured-attraction" class="tour-editorial-link">The Experience</a>
                     <span class="tour-editorial-dot">&bull;</span>
-                    <a href="#tour-booking" class="tour-editorial-link">Reserve Your Pass</a>
+                    <a href="#tour-booking" class="tour-editorial-link">Booking &amp; Slots (Coming Soon)</a>
                     <span class="tour-editorial-dot">&bull;</span>
                     <a href="#tour-journey" class="tour-editorial-link">What You'll Do</a>
                     <span class="tour-editorial-dot">&bull;</span>
@@ -2277,107 +2355,98 @@ const UIComponents = {
 
                         <div class="tour-attraction-cta-bar">
                             <a href="#tour-booking" class="btn btn-primary btn-tour-reserve">
-                                <span>Reserve Your Tour Slot (${formattedPerGuest})</span>
+                                <span>Tour Bookings &amp; Time Slots — Coming Soon</span>
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
                             </a>
                             <span class="tour-guarantee-pill">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                                Max 10 Guests &bull; All-Inclusive Pass &bull; No Hidden Fees
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#b8860b" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                                Tours Opening Soon &bull; Max 10 Guests &bull; Experience Preview
                             </span>
                         </div>
                     </div>
                 </section>
 
-                <!-- 3. SECTION: INTERACTIVE TOUR BOOKING SUITE & CALCULATOR (FOCAL POINT) -->
+                <!-- 3. SECTION: EXPERIENCE PREVIEW & BOOKING STATUS (COMING SOON) -->
                 <section id="tour-booking" class="tour-booking-card">
                     <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1.5rem; flex-wrap: wrap; margin-bottom: 1.75rem;">
                         <div>
-                            <span style="color: #7a5a06; font-size: 0.82rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px;">
-                                Advance Reservation Suite
+                            <span style="display: inline-flex; align-items: center; gap: 0.45rem; color: #7a5a06; font-size: 0.82rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px;">
+                                <span>Tour Booking &amp; Time Slots</span>
+                                <span style="background: rgba(184, 134, 11, 0.14); color: #7a5a06; border: 1px solid rgba(184, 134, 11, 0.35); border-radius: 999px; padding: 0.12rem 0.65rem; font-size: 0.68rem; font-weight: 800; letter-spacing: 1px;">Coming Soon</span>
                             </span>
-                            <h2 style="font-family: var(--font-serif); font-size: 2.1rem; color: #111827; margin: 0.25rem 0 0.4rem 0;">
-                                ${tourSettings.packageName || 'Gongfu-Style Black Tea Brewing Experience'}
+                            <h2 style="font-family: var(--font-serif); font-size: 2.1rem; color: #111827; margin: 0.3rem 0 0.4rem 0;">
+                                ${displayPackageName}
                             </h2>
                             <p style="color: #4b5563; font-size: 0.95rem; margin: 0;">
                                 ${tourSettings.packageSubtitle || 'Handcrafted Ceylon Black Tea from our wild forest garden in Sri Lanka’s Uva Medium Region.'}
                             </p>
                         </div>
                         <div style="background: #fdfbf7; border: 1.5px solid #ebd9b8; border-radius: 14px; padding: 1rem 1.6rem; text-align: right; box-shadow: 0 4px 16px rgba(184,134,11,0.08);">
-                            <span style="font-size: 0.75rem; color: #6b7280; text-transform: uppercase; font-weight: 600; display: block;">Per Person Fee</span>
-                            <div style="font-size: 2rem; font-family: var(--font-serif); font-weight: 700; color: #7a5a06; line-height: 1.1; margin: 0.15rem 0;">
-                                ${formattedPerGuest}
+                            <span style="font-size: 0.72rem; color: #7a5a06; text-transform: uppercase; font-weight: 800; letter-spacing: 1px; display: block;">Tour Reservations</span>
+                            <div style="font-size: 1.65rem; font-family: var(--font-serif); font-weight: 700; color: #7a5a06; line-height: 1.15; margin: 0.15rem 0;">
+                                Coming Soon
                             </div>
-                            <span style="font-size: 0.74rem; color: #6b7280;">(LKR ${pricePerGuestLkr.toLocaleString()} / $${pricePerGuestUsd.toFixed(2)} USD)</span>
+                            <span style="font-size: 0.74rem; color: #6b7280;">Currently preparing guided visitor tours</span>
                         </div>
                     </div>
 
-                    <!-- Interactive Booking Form -->
-                    <form id="tour-booking-suite-form" onsubmit="return false;" style="margin-top: 1.5rem;">
-                        <input type="hidden" id="tour-selected-slot-input" value="09:30 AM">
-                        <input type="hidden" id="tour-guest-count-input" value="1">
-                        <input type="hidden" id="tour-unit-price-lkr" value="${pricePerGuestLkr}">
-                        <input type="hidden" id="tour-unit-price-usd" value="${pricePerGuestUsd}">
-                        <input type="hidden" id="tour-active-currency" value="${activeCurr}">
-
-                        <!-- Step 1: Select Date & Time Slot -->
-                        <div style="background: #fcfaf5; border: 1px solid #ebd9b8; border-radius: 14px; padding: 1.5rem; margin-bottom: 1.5rem;">
-                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.5rem; align-items: flex-end;">
-                                <div>
-                                    <label for="tour-date-picker" style="display: block; font-size: 0.84rem; font-weight: 700; color: #111827; margin-bottom: 0.45rem;">
-                                        1. Select Your Tour Date <span style="color:#dc2626;">*</span>
-                                    </label>
-                                    <input type="date" id="tour-date-picker" value="${tomorrowStr}" min="${todayStr}" required style="width: 100%; padding: 0.65rem 0.85rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem; font-family: inherit; background: #ffffff; color: #111827; outline: none;">
-                                    <span style="font-size: 0.72rem; color: #6b7280; margin-top: 0.35rem; display: block;">Available Monday to Saturday. (Sundays reserved for family production).</span>
-                                </div>
-
-                                <div>
-                                    <label style="display: block; font-size: 0.84rem; font-weight: 700; color: #111827; margin-bottom: 0.45rem;">
-                                        2. Number of Visitors (Max 10) <span style="color:#dc2626;">*</span>
-                                    </label>
-                                    <div style="display: flex; align-items: center; gap: 1rem;">
-                                        <div class="tour-stepper">
-                                            <button type="button" class="tour-stepper-btn" id="tour-guest-minus-btn" aria-label="Decrease guest count">&minus;</button>
-                                            <span class="tour-stepper-val" id="tour-guest-display">1</span>
-                                            <button type="button" class="tour-stepper-btn" id="tour-guest-plus-btn" aria-label="Increase guest count">&plus;</button>
-                                        </div>
-                                        <div style="font-size: 0.85rem; color: #4b5563;">
-                                            Guest<span id="tour-guest-plural"></span> &bull; <strong id="tour-stepper-total-chip" style="color:#7a5a06;">${formattedPerGuest}</strong>
-                                        </div>
-                                    </div>
+                    <!-- Tour Booking Coming Soon Notice & Planned Time Slots -->
+                    <div id="tour-booking-coming-soon-panel" style="margin-top: 1.5rem;">
+                        <div style="background: linear-gradient(135deg, #fdfbf7 0%, #f8f2e4 100%); border: 1.5px solid #e2ca96; border-left: 5px solid #b8860b; border-radius: 14px; padding: 1.5rem; margin-bottom: 1.5rem;">
+                            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap;">
+                                <div style="flex: 1; min-width: 240px;">
+                                    <span style="display: inline-block; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 1.4px; color: #7a5a06; background: rgba(184,134,11,0.12); border: 1px solid rgba(184,134,11,0.3); border-radius: 999px; padding: 0.2rem 0.7rem; margin-bottom: 0.65rem;">
+                                        Tour Booking Status &bull; Coming Soon
+                                    </span>
+                                    <h3 style="font-family: var(--font-serif); font-size: 1.35rem; color: #111827; margin: 0 0 0.45rem 0;">
+                                        Factory Tour Bookings Are Not Open Yet
+                                    </h3>
+                                    <p style="margin: 0; font-size: 0.9rem; color: #374151; line-height: 1.65;">
+                                        We are not currently hosting public factory tours as our family focuses on small-batch artisanal tea production. Online tour booking and daily session reservations will launch soon — meanwhile, feel free to explore everything included in our upcoming experience and order fresh estate teas from our shop.
+                                    </p>
                                 </div>
                             </div>
 
-                            <!-- Slot Choice Cards -->
-                            <div style="margin-top: 1.25rem;">
-                                <label style="display: block; font-size: 0.84rem; font-weight: 700; color: #111827; margin-bottom: 0.4rem;">
-                                    3. Choose a Daily Time Slot <span style="color:#dc2626;">*</span>
-                                </label>
-                                <div class="tour-slot-select-grid" id="tour-slots-picker-grid">
-                                    <div class="tour-slot-option selected" data-slot="09:30 AM">
+                            <!-- Planned Daily Time Slots (Coming Soon) -->
+                            <div style="margin-top: 1.35rem; padding-top: 1.25rem; border-top: 1px dashed #dfcaa0;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem;">
+                                    <span style="font-size: 0.84rem; font-weight: 700; color: #111827;">
+                                        Planned Daily Time Slots
+                                    </span>
+                                    <span style="font-size: 0.74rem; font-weight: 700; color: #7a5a06; text-transform: uppercase; letter-spacing: 0.8px;">
+                                        Schedule Coming Soon
+                                    </span>
+                                </div>
+                                <div class="tour-slot-select-grid" id="tour-slots-coming-soon-grid">
+                                    <div class="tour-slot-option" aria-disabled="true" style="cursor: default; opacity: 0.92; background: #ffffff; border: 1px dashed #d6c39b;">
                                         <span class="tour-slot-time">09:30 AM</span>
                                         <span class="tour-slot-title">Morning Mist Pluck</span>
                                         <span style="font-size: 0.72rem; color: #6b7280; display: block; margin-top: 0.2rem;">Fresh mountain breeze &amp; garden walk</span>
+                                        <span style="display: inline-block; margin-top: 0.45rem; font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: #7a5a06; background: #fef3c7; border: 1px solid #fcd34d; border-radius: 999px; padding: 0.12rem 0.55rem;">Coming Soon</span>
                                     </div>
-                                    <div class="tour-slot-option" data-slot="11:00 AM">
+                                    <div class="tour-slot-option" aria-disabled="true" style="cursor: default; opacity: 0.92; background: #ffffff; border: 1px dashed #d6c39b;">
                                         <span class="tour-slot-time">11:00 AM</span>
                                         <span class="tour-slot-title">Midday Factory Craft</span>
                                         <span style="font-size: 0.72rem; color: #6b7280; display: block; margin-top: 0.2rem;">Artisan rolling &amp; withering loft tour</span>
+                                        <span style="display: inline-block; margin-top: 0.45rem; font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: #7a5a06; background: #fef3c7; border: 1px solid #fcd34d; border-radius: 999px; padding: 0.12rem 0.55rem;">Coming Soon</span>
                                     </div>
-                                    <div class="tour-slot-option" data-slot="01:30 PM">
+                                    <div class="tour-slot-option" aria-disabled="true" style="cursor: default; opacity: 0.92; background: #ffffff; border: 1px dashed #d6c39b;">
                                         <span class="tour-slot-time">01:30 PM</span>
                                         <span class="tour-slot-title">Afternoon Sommelier</span>
                                         <span style="font-size: 0.72rem; color: #6b7280; display: block; margin-top: 0.2rem;">Gongfu masterclass &amp; flavor cupping</span>
+                                        <span style="display: inline-block; margin-top: 0.45rem; font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: #7a5a06; background: #fef3c7; border: 1px solid #fcd34d; border-radius: 999px; padding: 0.12rem 0.55rem;">Coming Soon</span>
                                     </div>
-                                    <div class="tour-slot-option" data-slot="03:30 PM">
+                                    <div class="tour-slot-option" aria-disabled="true" style="cursor: default; opacity: 0.92; background: #ffffff; border: 1px dashed #d6c39b;">
                                         <span class="tour-slot-time">03:30 PM</span>
                                         <span class="tour-slot-title">Highland Golden Hour</span>
                                         <span style="font-size: 0.72rem; color: #6b7280; display: block; margin-top: 0.2rem;">Serene sunset tasting overlooking valley</span>
+                                        <span style="display: inline-block; margin-top: 0.45rem; font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: #7a5a06; background: #fef3c7; border: 1px solid #fcd34d; border-radius: 999px; padding: 0.12rem 0.55rem;">Coming Soon</span>
                                     </div>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Experience Inclusions & Quick Highlights -->
+                        <!-- Experience Inclusions & Quick Highlights (Unchanged Explanation) -->
                         <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 1.25rem 1.5rem; margin-bottom: 1.5rem;">
                             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; flex-wrap: wrap; gap: 0.5rem;">
                                 <span style="font-size: 0.84rem; font-weight: 700; color: #111827; display: inline-flex; align-items: center; gap: 0.4rem;">
@@ -2431,41 +2500,39 @@ const UIComponents = {
                                 </ul>
                             </div>
 
-                            <!-- Seamless Checkout Notice -->
+                            <!-- Coming Soon Notice -->
                             <div style="margin-top: 1rem; padding-top: 0.85rem; border-top: 1px dashed #e2e8f0; display: flex; align-items: center; gap: 0.6rem; font-size: 0.78rem; color: #4b5563;">
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#b8860b" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
-                                <span>Guest contact details, chauffeur transport, and payment options (Pay on Arrival or Bank Transfer) are completed at the next checkout step.</span>
+                                <span>Online tour bookings, calendar dates, and daily time slots are currently paused and will be announced here as soon as tours open.</span>
                             </div>
                         </div>
 
-                        <!-- Price Summary & Submission Bar -->
+                        <!-- Coming Soon Action Bar -->
                         <div style="display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; flex-wrap: wrap; background: #fdfbf7; border: 1.5px solid #d4af37; border-radius: 14px; padding: 1.25rem 1.5rem;">
                             <div>
                                 <span style="font-size: 0.75rem; text-transform: uppercase; color: #7a5a06; font-weight: 700; letter-spacing: 1px; display: block;">
-                                    Total Reservation Amount
+                                    Reservations &amp; Time Slots
                                 </span>
-                                <div style="font-size: 1.85rem; font-family: var(--font-serif); font-weight: 700; color: #111827;">
-                                    <span id="tour-summary-total-display">${formattedPerGuest}</span>
+                                <div style="font-size: 1.65rem; font-family: var(--font-serif); font-weight: 700; color: #111827;">
+                                    Coming Soon
                                 </div>
-                                <span id="tour-summary-subtext" style="font-size: 0.78rem; color: #6b7280;">
-                                    1 Visitor &bull; Slot: 09:30 AM &bull; All-inclusive experience
+                                <span style="font-size: 0.78rem; color: #6b7280;">
+                                    Tour booking is not currently active &bull; Fresh teas remain available to order online
                                 </span>
                             </div>
 
                             <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
-                                <button type="button" id="tour-submit-reservation-btn" class="btn btn-primary" style="padding: 0.95rem 2rem; font-size: 1rem; font-weight: 700; box-shadow: 0 4px 20px rgba(184,134,11,0.25); display: inline-flex; align-items: center; gap: 0.5rem;">
-                                    <span>Proceed to Tour Checkout</span>
+                                <button type="button" onclick="if (typeof navigateToTab === 'function') { navigateToTab('catalog'); } else { const b = document.querySelector('[data-tab=&quot;catalog&quot;]'); if (b) b.click(); }" class="btn btn-primary" style="padding: 0.9rem 1.75rem; font-size: 0.95rem; font-weight: 700; box-shadow: 0 4px 20px rgba(184,134,11,0.25); display: inline-flex; align-items: center; gap: 0.5rem;">
+                                    <span>Explore Tea Shop</span>
                                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
                                 </button>
-                                <a href="https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20would%20like%20to%20inquire%20about%20booking%20an%20Estate%20Tour." target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="border-color: #16a34a; color: #16a34a; font-size: 0.84rem; padding: 0.85rem 1.25rem; display: inline-flex; align-items: center; gap: 0.4rem; background: #f0fdf4;">
+                                <a href="https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20would%20like%20to%20know%20when%20Estate%20Tours%20and%20time%20slots%20open." target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="border-color: #16a34a; color: #16a34a; font-size: 0.84rem; padding: 0.85rem 1.25rem; display: inline-flex; align-items: center; gap: 0.4rem; background: #f0fdf4;">
                                     <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981z"/></svg>
-                                    WhatsApp Support
+                                    WhatsApp Updates
                                 </a>
                             </div>
                         </div>
-
-                        <div id="tour-reservation-feedback" style="margin-top: 1rem; display: none;"></div>
-                    </form>
+                    </div>
                 </section>
 
                 <!-- 4. SECTION: WHAT YOU'LL DO - STREAMLINED 4-STAGE EXPERIENCE JOURNEY -->
@@ -2649,18 +2716,18 @@ const UIComponents = {
                         <div id="tour-advance-booking-note" style="margin-top: 1.5rem; background: #fdfbf7; border: 1px solid #e6d5b2; border-left: 4px solid #b8860b; border-radius: 12px; padding: 1.05rem 1.35rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
                             <div style="flex: 1; min-width: 240px;">
                                 <div style="font-size: 0.72rem; font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase; color: #7a5a06; margin-bottom: 0.25rem;">
-                                    ADVANCE BOOKING
+                                    TOUR BOOKINGS &amp; TIME SLOTS &bull; COMING SOON
                                 </div>
                                 <p style="margin: 0; font-size: 0.86rem; color: #374151; line-height: 1.6;">
-                                    We welcome visitors by advance reservation. Please contact us before your visit to arrange your preferred tea experience and session.
+                                    We are not hosting public tours yet. Online tour booking and daily session schedules are coming soon — contact us on WhatsApp if you would like updates.
                                 </p>
                             </div>
                             <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
                                 <a href="#tour-booking" style="background: #855b05; color: #ffffff; text-decoration: none; font-size: 0.78rem; font-weight: 700; padding: 0.55rem 1rem; border-radius: 8px; white-space: nowrap;">
-                                    Reserve Session
+                                    Coming Soon Notice
                                 </a>
-                                <a href="https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20would%20like%20to%20arrange%20an%20advance%20reservation%20for%20a%20tea%20experience%20session." target="_blank" rel="noopener noreferrer" style="background: #ffffff; color: #15803d; border: 1.5px solid #86efac; text-decoration: none; font-size: 0.78rem; font-weight: 700; padding: 0.52rem 0.95rem; border-radius: 8px; white-space: nowrap;">
-                                    Contact via WhatsApp
+                                <a href="https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20please%20let%20me%20know%20when%20Estate%20Tours%20and%20time%20slots%20open." target="_blank" rel="noopener noreferrer" style="background: #ffffff; color: #15803d; border: 1.5px solid #86efac; text-decoration: none; font-size: 0.78rem; font-weight: 700; padding: 0.52rem 0.95rem; border-radius: 8px; white-space: nowrap;">
+                                    Inquire via WhatsApp
                                 </a>
                             </div>
                         </div>
@@ -2870,7 +2937,7 @@ const UIComponents = {
                         date: dateVal,
                         timeSlot: slotVal,
                         guests: currentGuests,
-                        package: '01. Gongfu-Style Black Tea Brewing Experience',
+                        package: displayPackageName,
                         image: 'images/Tour/web/tourist_plucking_experience.webp',
                         price: pricePerGuestUsd,
                         price_lkr: pricePerGuestLkr
@@ -3008,7 +3075,7 @@ const UIComponents = {
         const tourSettings = (window.TeaFactoryStore && typeof window.TeaFactoryStore.getTourSettings === 'function') 
             ? window.TeaFactoryStore.getTourSettings() 
             : {
-                packageName: "01. Gongfu-Style Black Tea Brewing Experience",
+                packageName: "Gongfu-Style Black Tea Brewing Experience",
                 packageSubtitle: "Handcrafted Ceylon Black Tea from our wild forest garden in Sri Lanka’s Uva Medium Region.",
                 priceLkr: 1450,
                 priceUsd: 4.75,
@@ -4058,7 +4125,7 @@ const UIComponents = {
                         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.25rem;">
                             <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
                                 <label class="form-label" for="tour-cfg-pkg-name" style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--color-gold);">1. Tour Experience Package Name *</label>
-                                <input class="form-input" type="text" id="tour-cfg-pkg-name" value="${tourSettings.packageName || '01. Gongfu-Style Black Tea Brewing Experience'}" required placeholder="e.g. 01. Gongfu-Style Black Tea Brewing Experience">
+                                <input class="form-input" type="text" id="tour-cfg-pkg-name" value="${String(tourSettings.packageName || 'Gongfu-Style Black Tea Brewing Experience').replace(/^\s*0?1\.\s*/, '')}" required placeholder="e.g. Gongfu-Style Black Tea Brewing Experience">
                                 <span class="field-hint" style="font-size: 0.72rem; color: var(--color-text-muted);">Displayed on the Tour booking section, reservation drawer, and Gate Pass.</span>
                             </div>
                             <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
@@ -4255,7 +4322,7 @@ const UIComponents = {
                                         <tr><td colspan="8" class="text-center" style="padding: 2.5rem; color: #888;">No tour time slots configured. Add your first time slot below or reset to defaults.</td></tr>
                                     ` : tourSlots.map(slot => {
                                         const timeStr = slot.timeSlot || slot.time_slot || slot.time || '09:30 AM';
-                                        const pkgName = slot.package || slot.name || '01. Gongfu-Style Black Tea Brewing Experience';
+                                        const pkgName = String(slot.package || slot.name || 'Gongfu-Style Black Tea Brewing Experience').replace(/^\s*0?1\.\s*/, '');
                                         const maxCap = slot.max_capacity || 10;
                                         const bookedSeats = (slot.booking && slot.booking.guests) || slot.booked_seats || 0;
                                         const isBooked = slot.status === 'Booked' || (bookedSeats >= maxCap);
@@ -4364,7 +4431,7 @@ const UIComponents = {
                             <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
                                 <label class="form-label" for="slot-package-input" style="font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: var(--color-gold);">Experience Package *</label>
                                 <select class="form-input" id="slot-package-input" required>
-                                    <option value="01. Gongfu-Style Black Tea Brewing Experience" selected>01. Gongfu-Style Black Tea Brewing Experience (LKR 1,450)</option>
+                                    <option value="Gongfu-Style Black Tea Brewing Experience" selected>Gongfu-Style Black Tea Brewing Experience (LKR 1,450)</option>
                                     <option value="Private Estate Terroir Tour &amp; Masterclass">Private Estate Terroir Tour &amp; Masterclass (Custom)</option>
                                     <option value="Highland Garden Walk &amp; Artisan Cupping">Highland Garden Walk &amp; Artisan Cupping (VIP)</option>
                                 </select>
@@ -8806,7 +8873,7 @@ const UIComponents = {
                 <p class="view-subtitle" style="margin-bottom: 2.25rem; max-width: 650px;">${_t('brew_section_sub', 'Unlock the pure essence of our high-altitude leaves with calibrated water temperatures, leaf ratios, and our interactive live countdown chime.')}</p>
                 
                 <div class="brewing-ritual-tabs">
-                    <button class="brewing-tab-btn active" data-type="black" data-temp="95°C" data-seconds="180" data-ratio="2.5g / 180ml" data-vessel="${_t('brew_vessel_porcelain', 'Porcelain / Clay')}">${_t('brew_tab_black', 'Premium Black Tea')}</button>
+                    <button class="brewing-tab-btn active" data-type="black" data-temp="95°C" data-seconds="180" data-ratio="5g / 250ml" data-vessel="${_t('brew_vessel_porcelain', '2–3 Infusions')}">${_t('brew_tab_black', 'Premium Black Tea')}</button>
                 </div>
                 
                 <!-- Home Live Steep Timer & Parameter Grid -->
@@ -8823,12 +8890,12 @@ const UIComponents = {
                                 <div class="brewing-stat-label">${_t('stat_steep_duration', 'Steep Duration')}</div>
                             </div>
                             <div class="brewing-stat-item">
-                                <div class="brewing-stat-value" id="home-brew-stat-ratio">2.5g / 180ml</div>
+                                <div class="brewing-stat-value" id="home-brew-stat-ratio">5g / 250ml</div>
                                 <div class="brewing-stat-label">${_t('stat_leaf_ratio', 'Leaf Ratio')}</div>
                             </div>
                             <div class="brewing-stat-item">
-                                <div class="brewing-stat-value" id="home-brew-stat-vessel">Porcelain / Clay</div>
-                                <div class="brewing-stat-label">${_t('stat_serving_vessel', 'Serving Vessel')}</div>
+                                <div class="brewing-stat-value" id="home-brew-stat-vessel">2–3 Infusions</div>
+                                <div class="brewing-stat-label">${_t('stat_serving_vessel', 'Infusions')}</div>
                             </div>
                         </div>
                     </div>

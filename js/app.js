@@ -3677,7 +3677,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 ? window.TeaFactoryStore.getTourSettings()
                 : null;
             const selectedPkgCard = document.querySelector('.package-card.selected');
-            const pkgName = (data && data.package) || (tourCfg && tourCfg.packageName) || (selectedPkgCard ? selectedPkgCard.getAttribute('data-package') : '01. Gongfu-Style Black Tea Brewing Experience');
+            const pkgName = String((data && data.package) || (tourCfg && tourCfg.packageName) || (selectedPkgCard ? selectedPkgCard.getAttribute('data-package') : 'Gongfu-Style Black Tea Brewing Experience')).replace(/^\s*0?1\.\s*/, '');
             const lkrPerGuest = Number(data && (data.price_lkr !== undefined ? data.price_lkr : data.unitPriceLkr)) || (tourCfg ? Number(tourCfg.priceLkr) : 1450) || (selectedPkgCard ? (parseFloat(selectedPkgCard.getAttribute('data-price-lkr')) || 1450) : 1450);
             const baseUsdPerGuest = Number(data && (data.price !== undefined ? data.price : data.unitPriceUsd)) || (tourCfg ? Number(tourCfg.priceUsd) : (lkrPerGuest / 305)) || (selectedPkgCard ? parseFloat(selectedPkgCard.getAttribute('data-price')) : (lkrPerGuest / 305)) || (lkrPerGuest / 305);
 
@@ -6970,7 +6970,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         } else if (type === 'tour') {
             const selectedPkgCard = document.querySelector('.package-card.selected');
-            const pkgName = (options && options.package) || (selectedPkgCard ? selectedPkgCard.getAttribute('data-package') : '01. Gongfu-Style Black Tea Brewing Experience');
+            const pkgName = String((options && options.package) || (selectedPkgCard ? selectedPkgCard.getAttribute('data-package') : 'Gongfu-Style Black Tea Brewing Experience')).replace(/^\s*0?1\.\s*/, '');
             const lkrPerGuest = (options && options.price_lkr) || (selectedPkgCard ? (parseFloat(selectedPkgCard.getAttribute('data-price-lkr')) || 1450) : 1450);
             const baseUsdPerGuest = (options && options.price) || (selectedPkgCard ? parseFloat(selectedPkgCard.getAttribute('data-price')) : (lkrPerGuest / 305)) || (lkrPerGuest / 305);
             const timeSlot = (options && options.timeSlot) || '09:30 AM';
@@ -7427,7 +7427,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         const selectedPkgCard = document.querySelector('.package-card.selected');
-        const packageName = selectedPkgCard ? selectedPkgCard.getAttribute('data-package') : '01. Gongfu-Style Black Tea Brewing Experience';
+        const packageName = String(selectedPkgCard ? selectedPkgCard.getAttribute('data-package') : 'Gongfu-Style Black Tea Brewing Experience').replace(/^\s*0?1\.\s*/, '');
         const pkgPrice = parseFloat(selectedPkgCard ? selectedPkgCard.getAttribute('data-price') : 4.754) || 4.754;
         const pkgDeposit = parseFloat(selectedPkgCard ? selectedPkgCard.getAttribute('data-deposit') : 4.754) || 4.754;
 
@@ -8376,7 +8376,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.querySelectorAll('.package-card').forEach(card => {
             card.style.cursor = 'pointer';
             card.addEventListener('click', (e) => {
-                const pkgName = card.getAttribute('data-package') || '01. Gongfu-Style Black Tea Brewing Experience';
+                const pkgName = String(card.getAttribute('data-package') || 'Gongfu-Style Black Tea Brewing Experience').replace(/^\s*0?1\.\s*/, '');
                 const price = parseFloat(card.getAttribute('data-price')) || 4.75;
                 const priceLkr = parseFloat(card.getAttribute('data-price-lkr')) || 1450;
                 window.openProductDetail(1, 'tour', { package: pkgName, price, price_lkr: priceLkr });
@@ -13341,7 +13341,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             tourSettingsForm.addEventListener('submit', (e) => {
                 e.preventDefault();
-                const pkgName = document.getElementById('tour-cfg-pkg-name')?.value.trim() || '01. Gongfu-Style Black Tea Brewing Experience';
+                const pkgName = String(document.getElementById('tour-cfg-pkg-name')?.value.trim() || 'Gongfu-Style Black Tea Brewing Experience').replace(/^\s*0?1\.\s*/, '').trim() || 'Gongfu-Style Black Tea Brewing Experience';
                 const pkgDesc = document.getElementById('tour-cfg-pkg-desc')?.value.trim() || 'Handcrafted Ceylon Black Tea from our wild forest garden in Sri Lanka’s Uva Medium Region.';
                 const priceLkr = parseFloat(pLkrIn?.value) || 1450;
                 const priceUsd = parseFloat(pUsdIn?.value) || (priceLkr / 305);
@@ -15138,21 +15138,13 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
 
     function bindBrewingGuideEvents() {
         const tabs = document.querySelectorAll('.brewing-tab-btn');
+        const presetBtns = document.querySelectorAll('.shop-timer-preset-btn');
         const digitsEl = document.getElementById('home-timer-digits');
         const statusEl = document.getElementById('home-timer-status');
+        const stageLabelEl = document.getElementById('home-timer-stage-label');
         const ringEl = document.getElementById('home-timer-progress-ring');
         const startBtn = document.getElementById('btn-home-timer-start');
         const resetBtn = document.getElementById('btn-home-timer-reset');
-
-        homeTotalSeconds = 180;
-        homeRemainingSeconds = 180;
-        if (digitsEl) digitsEl.innerText = "03:00";
-        if (statusEl) {
-            statusEl.innerText = _t('timer_standby', 'STANDBY');
-            statusEl.style.color = "var(--color-gold)";
-        }
-        if (ringEl) ringEl.style.strokeDashoffset = 0;
-        if (startBtn) startBtn.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" stroke="none" style="vertical-align:middle;margin-right:3px"><polygon points="5,3 19,12 5,21"/></svg> ${_t('btn_start_steep', 'Start Steeping Timer')}`;
 
         const statTemp = document.getElementById('home-brew-stat-temp');
         const statDuration = document.getElementById('home-brew-stat-duration');
@@ -15161,7 +15153,28 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
 
         if (!digitsEl || !startBtn || !ringEl) return;
 
-        const homeCircumference = 408; // 2 * PI * 65
+        // Avoid resetting a running timer when merely switching back into the brewing tab
+        if (startBtn.dataset.timerBound === 'true') {
+            return;
+        }
+        startBtn.dataset.timerBound = 'true';
+        if (homeTimerInterval) {
+            clearInterval(homeTimerInterval);
+            homeTimerInterval = null;
+        }
+        homeTimerRunning = false;
+
+        homeTotalSeconds = 180;
+        homeRemainingSeconds = 180;
+        digitsEl.innerText = "03:00";
+        if (statusEl) {
+            statusEl.innerText = _t('timer_standby', 'STANDBY');
+            statusEl.style.color = "var(--color-gold)";
+        }
+        ringEl.style.strokeDashoffset = 0;
+        startBtn.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" stroke="none" style="vertical-align:middle;margin-right:3px"><polygon points="5,3 19,12 5,21"/></svg> ${_t('btn_start_steep', 'Start Steeping Timer')}`;
+
+        const homeCircumference = parseFloat(ringEl.getAttribute('stroke-dasharray')) || 440;
 
         function updateHomeDisplay() {
             const min = String(Math.floor(homeRemainingSeconds / 60)).padStart(2, '0');
@@ -15183,8 +15196,10 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
         function startHomeTimer() {
             stopHomeTimer();
             homeTimerRunning = true;
-            statusEl.innerText = _t('timer_steeping', 'STEEPING...');
-            statusEl.style.color = "var(--color-gold)";
+            if (statusEl) {
+                statusEl.innerText = homeTotalSeconds === 5 ? 'RINSING...' : _t('timer_steeping', 'STEEPING...');
+                statusEl.style.color = "var(--color-gold)";
+            }
             startBtn.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" stroke="none" style="vertical-align:middle;margin-right:3px"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg> ${_t('btn_pause_steep', 'Pause')}`;
 
             homeTimerInterval = setInterval(() => {
@@ -15193,20 +15208,27 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                     updateHomeDisplay();
                 } else {
                     stopHomeTimer();
-                    statusEl.innerText = _t('timer_ready', 'READY');
-                    statusEl.style.color = "#00e5c9";
+                    if (statusEl) {
+                        statusEl.innerText = _t('timer_ready', 'READY');
+                        statusEl.style.color = "#00e5c9";
+                    }
                     startBtn.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:3px"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3"/></svg> ${_t('btn_steep_again', 'Steep Again')}`;
                     ringEl.style.strokeDashoffset = 0;
                     playSommelierChime();
-                    showToast("Steeping Complete!", "Your tea infusion is perfectly extracted.", "success");
+                    const doneMsg = homeTotalSeconds === 5
+                        ? '5-second rinse complete — discard rinse water and inhale the warm aroma.'
+                        : 'Your tea infusion is ready to strain and enjoy.';
+                    showToast("Timer Complete!", doneMsg, "success");
                 }
             }, 1000);
         }
 
         function pauseHomeTimer() {
             stopHomeTimer();
-            statusEl.innerText = _t('timer_paused', 'PAUSED');
-            statusEl.style.color = "var(--color-text-muted)";
+            if (statusEl) {
+                statusEl.innerText = _t('timer_paused', 'PAUSED');
+                statusEl.style.color = "var(--color-text-muted)";
+            }
             startBtn.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" stroke="none" style="vertical-align:middle;margin-right:3px"><polygon points="5,3 19,12 5,21"/></svg> ${_t('btn_resume_steep', 'Resume')}`;
         }
 
@@ -15222,13 +15244,47 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
             }
         });
 
-        resetBtn.addEventListener('click', () => {
-            stopHomeTimer();
-            homeRemainingSeconds = homeTotalSeconds;
-            updateHomeDisplay();
-            statusEl.innerText = _t('timer_standby', 'STANDBY');
-            statusEl.style.color = "var(--color-gold)";
-            startBtn.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" stroke="none" style="vertical-align:middle;margin-right:3px"><polygon points="5,3 19,12 5,21"/></svg> ${_t('btn_start_steep', 'Start Steep')}`;
+        if (resetBtn) {
+            resetBtn.addEventListener('click', () => {
+                stopHomeTimer();
+                homeRemainingSeconds = homeTotalSeconds;
+                updateHomeDisplay();
+                if (statusEl) {
+                    statusEl.innerText = _t('timer_standby', 'STANDBY');
+                    statusEl.style.color = "var(--color-gold)";
+                }
+                startBtn.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" stroke="none" style="vertical-align:middle;margin-right:3px"><polygon points="5,3 19,12 5,21"/></svg> ${_t('btn_start_steep', 'Start Steeping Timer')}`;
+            });
+        }
+
+        presetBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                presetBtns.forEach(b => {
+                    b.classList.remove('active');
+                    b.style.background = '#ffffff';
+                    b.style.color = '#7c5c0c';
+                    b.style.borderColor = '#dfc99b';
+                });
+                btn.classList.add('active');
+                btn.style.background = '#0b2416';
+                btn.style.color = '#f3d98b';
+                btn.style.borderColor = '#d4af37';
+
+                stopHomeTimer();
+                const sec = parseInt(btn.getAttribute('data-seconds'), 10) || 180;
+                const durLabel = btn.getAttribute('data-duration-label') || '3 Minutes';
+                const stageText = btn.getAttribute('data-stage') || 'Step 04 • 1st Brew (3 Min)';
+                homeTotalSeconds = sec;
+                homeRemainingSeconds = sec;
+                if (statDuration) statDuration.innerText = durLabel;
+                if (stageLabelEl) stageLabelEl.innerText = stageText;
+                updateHomeDisplay();
+                if (statusEl) {
+                    statusEl.innerText = _t('timer_standby', 'STANDBY');
+                    statusEl.style.color = "var(--color-gold)";
+                }
+                startBtn.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" stroke="none" style="vertical-align:middle;margin-right:3px"><polygon points="5,3 19,12 5,21"/></svg> ${_t('btn_start_steep', 'Start Steeping Timer')}`;
+            });
         });
 
         tabs.forEach(tab => {
@@ -15239,8 +15295,8 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                 stopHomeTimer();
                 const temp = tab.getAttribute('data-temp') || '95°C';
                 const sec = parseInt(tab.getAttribute('data-seconds'), 10) || 180;
-                const ratio = tab.getAttribute('data-ratio') || '2.5g / 180ml';
-                const vessel = tab.getAttribute('data-vessel') || 'Porcelain / Clay';
+                const ratio = tab.getAttribute('data-ratio') || '5g / 250ml';
+                const vessel = tab.getAttribute('data-vessel') || '2–3 Infusions';
 
                 if (statTemp) statTemp.innerText = temp;
                 if (statDuration) statDuration.innerText = `${Math.floor(sec / 60)} Min`;
@@ -15250,14 +15306,17 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                 homeTotalSeconds = sec;
                 homeRemainingSeconds = sec;
                 updateHomeDisplay();
-                statusEl.innerText = _t('timer_standby', 'STANDBY');
-                statusEl.style.color = "var(--color-gold)";
-                startBtn.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" stroke="none" style="vertical-align:middle;margin-right:3px"><polygon points="5,3 19,12 5,21"/></svg> ${_t('btn_start_steep', 'Start Steep')}`;
+                if (statusEl) {
+                    statusEl.innerText = _t('timer_standby', 'STANDBY');
+                    statusEl.style.color = "var(--color-gold)";
+                }
+                startBtn.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" stroke="none" style="vertical-align:middle;margin-right:3px"><polygon points="5,3 19,12 5,21"/></svg> ${_t('btn_start_steep', 'Start Steeping Timer')}`;
             });
         });
 
         updateHomeDisplay();
     }
+    window.bindBrewingGuideEvents = bindBrewingGuideEvents;
 
     // 8. Dynamic Rotating Hero Background Image Slideshow from Gallery
     let heroSliderTimer = null;
@@ -15505,6 +15564,77 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
         const slidesWrapper = sliderContainer.querySelector('.hero-slides-wrapper');
         const dotsContainer = document.getElementById('hero-dots');
 
+        const HERO_SLIDE_CTA_PRESETS = {
+            slide_01: { primaryText: 'Book Experience &rarr;', primaryTarget: 'tours', secondaryText: 'Explore Tea Shop', secondaryTarget: 'catalog' },
+            slide_02: { primaryText: 'Explore Tea Shop &rarr;', primaryTarget: 'catalog', secondaryText: 'Our Story', secondaryTarget: 'about' },
+            slide_03: { primaryText: 'Shop Black Tea &rarr;', primaryTarget: 'catalog', secondaryText: 'Science &amp; Lab', secondaryTarget: 'science' },
+            slide_04: { primaryText: 'Our Story &rarr;', primaryTarget: 'about', secondaryText: 'Book Estate Tour', secondaryTarget: 'tours' },
+            slide_05: { primaryText: 'Book Estate Tour &rarr;', primaryTarget: 'tours', secondaryText: 'View Gallery', secondaryTarget: 'gallery' },
+            slide_06: { primaryText: 'Explore Tea Shop &rarr;', primaryTarget: 'catalog', secondaryText: 'Tea Experience', secondaryTarget: 'tours' },
+            slide_07: { primaryText: 'Book Tea Tasting &rarr;', primaryTarget: 'tours', secondaryText: 'Explore Tea Shop', secondaryTarget: 'catalog' },
+            slide_08: { primaryText: 'Shop Tea Gifts &rarr;', primaryTarget: 'catalog', secondaryText: 'Track My Order', secondaryTarget: 'order' },
+            slide_09: { primaryText: 'Shop &amp; Support &rarr;', primaryTarget: 'catalog', secondaryText: 'Our Story', secondaryTarget: 'about' }
+        };
+        const TARGET_DEFAULT_LABELS = {
+            catalog: 'Explore Tea Shop',
+            tours: 'Book Estate Tour',
+            about: 'Our Story',
+            gallery: 'View Gallery',
+            science: 'Science &amp; Lab',
+            announcements: 'Latest Bulletins',
+            order: 'Track My Order'
+        };
+        const COMPLEMENTARY_TARGETS = {
+            catalog: 'tours',
+            tours: 'catalog',
+            about: 'catalog',
+            gallery: 'tours',
+            science: 'catalog',
+            announcements: 'catalog',
+            order: 'tours'
+        };
+        const normalizeCtaTarget = (t, fallback = 'catalog') => {
+            const val = String(t || '').trim().toLowerCase();
+            if (!val) return fallback;
+            return val === 'booking' ? 'tours' : val;
+        };
+        const normalizeCtaLabel = (s) => String(s || '')
+            .replace(/&rarr;|&amp;|&nbsp;|<[^>]*>/gi, ' ')
+            .replace(/[^\w\s]/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .toLowerCase();
+
+        function resolveHeroSlideCtas(slideObj, idx, isHeritage) {
+            const preset = (slideObj && slideObj.id && HERO_SLIDE_CTA_PRESETS[slideObj.id])
+                || HERO_SLIDE_CTA_PRESETS[`slide_0${(idx % 9) + 1}`]
+                || (isHeritage
+                    ? HERO_SLIDE_CTA_PRESETS.slide_01
+                    : { primaryText: 'Explore Tea Shop &rarr;', primaryTarget: 'catalog', secondaryText: 'Book Estate Tour', secondaryTarget: 'tours' });
+
+            const primaryTarget = normalizeCtaTarget(slideObj && slideObj.ctaPrimaryTarget, preset.primaryTarget);
+            const primaryText = (slideObj && String(slideObj.ctaPrimaryText || '').trim())
+                || (primaryTarget === preset.primaryTarget ? preset.primaryText : `${TARGET_DEFAULT_LABELS[primaryTarget] || 'Explore Tea Shop'} &rarr;`);
+
+            let secondaryTarget = normalizeCtaTarget(slideObj && slideObj.ctaSecondaryTarget, preset.secondaryTarget);
+            if (!secondaryTarget || secondaryTarget === primaryTarget) {
+                secondaryTarget = COMPLEMENTARY_TARGETS[primaryTarget] || (primaryTarget === 'catalog' ? 'tours' : 'catalog');
+            }
+
+            let secondaryText = (slideObj && String(slideObj.ctaSecondaryText || '').trim())
+                || (secondaryTarget === preset.secondaryTarget ? preset.secondaryText : (TARGET_DEFAULT_LABELS[secondaryTarget] || 'Learn More'));
+
+            if (normalizeCtaLabel(secondaryText) === normalizeCtaLabel(primaryText)) {
+                secondaryText = TARGET_DEFAULT_LABELS[secondaryTarget] || (secondaryTarget === 'tours' ? 'Book Estate Tour' : 'Our Story');
+                if (normalizeCtaLabel(secondaryText) === normalizeCtaLabel(primaryText)) {
+                    secondaryTarget = COMPLEMENTARY_TARGETS[primaryTarget] || 'about';
+                    secondaryText = TARGET_DEFAULT_LABELS[secondaryTarget] || 'Our Story';
+                }
+            }
+
+            return { primaryText, primaryTarget, secondaryText, secondaryTarget };
+        }
+
         // Dynamically build slides from store hero slides (or fallback to gallery)
         if (slidesWrapper && storeHeroSlides.length > 0) {
             const flagshipProd = (window.TeaFactoryStore && window.TeaFactoryStore.getProducts) ? window.TeaFactoryStore.getProducts()[0] : null;
@@ -15527,26 +15657,16 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                     ? `${liveDonationPctLabel} of Every Sale Donated to ${liveDonationCause}`
                     : slideObj.tagline;
                 const taglineHtml = dynamicTagline ? `<div class="hero-tagline-italic">${dynamicTagline}</div>` : (isHeritage ? `<div class="hero-tagline-italic">Our Family Story</div>` : '');
-                const primaryText = slideObj.ctaPrimaryText || (isHeritage ? 'Book Experience &rarr;' : 'Explore Tea Shop &rarr;');
-                const primaryTarget = slideObj.ctaPrimaryTarget || (isHeritage ? 'tours' : 'catalog');
-                const secondaryText = slideObj.ctaSecondaryText || 'Explore Tea Shop';
-                const secondaryTarget = slideObj.ctaSecondaryTarget || (primaryTarget === 'catalog' ? 'tours' : 'catalog');
+                const { primaryText, primaryTarget, secondaryText, secondaryTarget } = resolveHeroSlideCtas(slideObj, idx, isHeritage);
                 const rawImg = slideObj.image || 'images/hero_slide_1.jpg';
                 const imgSrc = rawImg.startsWith('data:')
                     ? rawImg
                     : encodeURI(rawImg.includes('?v=') ? rawImg : `${rawImg}?v=3.99.5`).replace(/'/g, '%27');
-                const pillIcon = isDonationSlide
-                    ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>'
-                    : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2C6.5 2 2 6.5 2 12c0 3.5 1.8 6.6 4.6 8.4C6.2 19 6 17.5 6 16c0-5 4-9 9-9 1.5 0 3 .2 4.4.6C17.6 3.8 14.5 2 12 2z"/></svg>';
 
                 return `
                     <div class="hero-slide${isActive ? ' active' : ''}${heritageClass}" style="background-image: url('${imgSrc}');">
                         <div class="hero-slide-overlay"></div>
                         <div class="hero-slide-content">
-                            <span class="hero-pill-badge">
-                                ${pillIcon}
-                                <span>${subtitle}</span>
-                            </span>
                             <h1 class="${titleClass}">${title}</h1>
                             ${taglineHtml}
                             <div class="hero-cta">
@@ -15571,13 +15691,9 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                     <div class="hero-slide${isActive ? ' active' : ''}" style="background-image: url('${galleryImgSrc}');">
                         <div class="hero-slide-overlay"></div>
                         <div class="hero-slide-content">
-                            <span class="hero-pill-badge">
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2C6.5 2 2 6.5 2 12c0 3.5 1.8 6.6 4.6 8.4C6.2 19 6 17.5 6 16c0-5 4-9 9-9 1.5 0 3 .2 4.4.6C17.6 3.8 14.5 2 12 2z"/></svg>
-                                <span>${meta.subtitle || 'Authentic Ceylon Tea Experience'}</span>
-                            </span>
                             <h1 class="hero-title">${meta.title || 'Artisanal Wild Tea'}</h1>
                             <div class="hero-cta">
-                                <button type="button" class="btn btn-hero-primary" onclick="window.appSwitchTab ? window.appSwitchTab('booking') : (document.getElementById('nav-booking') && document.getElementById('nav-booking').click());">
+                                <button type="button" class="btn btn-hero-primary" onclick="window.appSwitchTab ? window.appSwitchTab('tours') : (document.getElementById('nav-tours') && document.getElementById('nav-tours').click());">
                                     Book Tea Experience &rarr;
                                 </button>
                                 <button type="button" class="btn btn-hero-outline" onclick="window.appSwitchTab ? window.appSwitchTab('catalog') : (document.getElementById('nav-catalog') && document.getElementById('nav-catalog').click());">
@@ -16291,9 +16407,10 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
 
             // 3. Tea Experience & Factory Tours (Live Admin-Synced Tour Settings)
             if (/tour|visit|factory\s*tour|tasting|cupping|gongfu|slot|timing|hours|days|experience|plucking|walk|private\s*group|group\s*book|availability|booking|book\s*tour/i.test(lower)) {
-                addBotMessage(`**Handcrafted Tea Factory Tours & Sensory Tastings (Tea Experience):**\n\nWalk through our two-acre family-owned tea garden, discover the traditional art of handcrafted Ceylon Black Tea, and enjoy an intimate **Gongfu-style tea tasting** guided personally by our family.\n\n• **Operating Days**: ${live.tourOperatingDays}\n• **Intimate Access**: Maximum ${live.tourMaxGuests} Guests per session\n• **Duration**: ${live.tourDuration}\n• **Highland Terroir**: ${live.tourTerroir}\n• **Location**: ${live.tourLocationSummary}\n• **Experience Fee**: **$${live.tourPriceUsd.toFixed(2)} USD** (LKR ${live.tourPriceLkr.toLocaleString()}) per guest\n\n**Important Notes:**\n• Comfortable walking shoes recommended\n• Advance reservation required\n• Private group bookings available\n• Photography opportunities available (drones require prior approval)`, [
-                    { label: "Book Your Tea Experience", tab: "tours" },
-                    { label: "WhatsApp Booking", href: "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20would%20like%20to%20book%20a%20Tea%20Experience%20Tour%20with%20your%20family." }
+                addBotMessage(`**Handcrafted Tea Factory Tours & Sensory Tastings (Gongfu-Style Black Tea Brewing Experience):**\n\nWalk through our two-acre family-owned tea garden, discover the traditional art of handcrafted Ceylon Black Tea, and explore our **Gongfu-style black tea brewing experience** preview.\n\n• **Tour Booking & Time Slots**: **Coming Soon** *(we are not currently hosting public factory tours)*\n• **Planned Operating Days**: ${live.tourOperatingDays}\n• **Intimate Access**: Maximum ${live.tourMaxGuests} Guests per session\n• **Duration**: ${live.tourDuration}\n• **Highland Terroir**: ${live.tourTerroir}\n• **Location**: ${live.tourLocationSummary}\n\n**Important Notes:**\n• Comfortable walking shoes recommended\n• Online bookings & daily slots are opening soon\n• Meanwhile, you can order our fresh single-estate Ceylon Black Tea directly from the Tea Shop.`, [
+                    { label: "View Tea Experience", tab: "tours" },
+                    { label: "Explore Tea Shop", tab: "catalog" },
+                    { label: "WhatsApp Updates", href: "https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20please%20let%20me%20know%20when%20Estate%20Tours%20and%20time%20slots%20open." }
                 ]);
                 return;
             }

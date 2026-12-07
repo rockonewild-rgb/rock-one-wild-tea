@@ -1,6 +1,6 @@
 /**
  * Product Traceability & Batch QR Code Admin Desk
- * Renders Batch List View, 6-Section Composer Form, and Printable Packaging Label / QR Generator
+ * Renders Batch List View, 7-Section Composer Form, and Printable Packaging Label / QR Generator
  */
 (function(global) {
     'use strict';
@@ -66,6 +66,26 @@
             .replace(/[^A-Z0-9_-]/g, '-')
             .replace(/-{2,}/g, '-')
             .replace(/^-+|-+$/g, '');
+    }
+
+    function renderSectionImageField({ idPrefix, label, value, alt }) {
+        return `
+            <div class="form-group" style="margin: 0.9rem 0 0 0;">
+                <label class="form-label">${esc(label)}</label>
+                <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
+                    <img id="${esc(idPrefix)}-preview" src="${esc(value)}" alt="${esc(alt)}" style="width: 96px; height: 64px; object-fit: cover; border-radius: 8px; border: 1.5px solid #d4af37; background: #faf8f5; flex-shrink: 0;">
+                    <div style="flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 0.4rem;">
+                        <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
+                            <input type="file" id="${esc(idPrefix)}-file" accept="image/*" style="display: none;">
+                            <button type="button" id="${esc(idPrefix)}-upload-btn" class="btn btn-outline" style="font-size: 0.75rem; padding: 0.38rem 0.8rem; border-color: #b8860b; color: #855b05;">
+                                📷 Upload Section Image
+                            </button>
+                        </div>
+                        <input type="text" id="${esc(idPrefix)}-url" class="form-input" value="${esc(value)}" placeholder="Image URL or path (e.g. images/...)" style="font-size: 0.8rem;">
+                    </div>
+                </div>
+            </div>
+        `;
     }
 
     const TraceabilityAdmin = {
@@ -220,7 +240,7 @@
                     ` : `
                         <!-- VIEW 2: CREATE / EDIT BATCH COMPOSER + LIVE QR LABEL PREVIEW -->
                         <div style="display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 0.9fr); gap: 1.5rem; align-items: start;" class="trace-composer-grid">
-                            <!-- LEFT: 6-Section Form -->
+                            <!-- LEFT: 7-Section Form -->
                             <form id="traceability-batch-form" data-editing-id="${esc(editingBatch ? editingBatch.id : '')}" style="display: flex; flex-direction: column; gap: 1.15rem;">
                                 <!-- Master Batch Metadata Card -->
                                 <div style="background: #faf8f5; border: 1.5px solid #e6d5b2; border-radius: 14px; padding: 1.25rem;">
@@ -257,16 +277,17 @@
                                     </label>
                                 </div>
 
-                                <!-- 6-Section Tabs Bar -->
+                                <!-- 7-Section Tabs Bar -->
                                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;">
                                     <div style="display: flex; gap: 0.4rem; flex-wrap: wrap;" id="trace-section-tabs">
                                         ${[
                                             { num: 1, label: '01. Tea Garden' },
                                             { num: 2, label: '02. Cultivation' },
                                             { num: 3, label: '03. Plucking' },
-                                            { num: 4, label: '04. Manufacturing' },
-                                            { num: 5, label: '05. Product Info' },
-                                            { num: 6, label: '06. Our Family' }
+                                            { num: 4, label: '04. Harvest Weather' },
+                                            { num: 5, label: '05. Manufacturing' },
+                                            { num: 6, label: '06. Product Info' },
+                                            { num: 7, label: '07. Our Family' }
                                         ].map(s => `
                                             <button type="button" class="trace-sec-tab-btn ${!this.state.expandAllSections && this.state.activeSection === s.num ? 'active' : ''}" data-sec="${s.num}" style="padding: 0.45rem 0.8rem; border-radius: 8px; font-size: 0.75rem; font-weight: 700; cursor: pointer; border: 1px solid ${this.state.activeSection === s.num ? '#96700a' : '#e5e0d5'}; background: ${this.state.activeSection === s.num ? '#96700a' : '#ffffff'}; color: ${this.state.activeSection === s.num ? '#ffffff' : '#4b5563'};">
                                                 ${s.label}
@@ -275,7 +296,7 @@
                                     </div>
                                     <label style="font-size: 0.74rem; font-weight: 600; color: #4b5563; display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer;">
                                         <input type="checkbox" id="trace-expand-all-toggle" ${this.state.expandAllSections ? 'checked' : ''} style="accent-color: #96700a;">
-                                        Show All 6 Sections
+                                        Show All 7 Sections
                                     </label>
                                 </div>
 
@@ -340,6 +361,12 @@
                                         <label class="form-label" for="trace-eco-practices">Eco-Friendly &amp; Natural Practices</label>
                                         <textarea id="trace-eco-practices" class="form-input" rows="2">${esc(formVal.eco_friendly_practices || defaults.eco_friendly_practices)}</textarea>
                                     </div>
+                                    ${renderSectionImageField({
+                                        idPrefix: 'trace-cultivation-img',
+                                        label: 'Section 02 Matching Image (Tea Cultivation)',
+                                        value: formVal.cultivation_image || defaults.cultivation_image || 'images/1 (1).jpeg',
+                                        alt: 'Cultivation Section Preview'
+                                    })}
                                 </div>
 
                                 <!-- SECTION 03: TEA PLUCKING -->
@@ -361,12 +388,53 @@
                                         <label class="form-label" for="trace-plucking-method">Plucking Method</label>
                                         <input type="text" id="trace-plucking-method" class="form-input" value="${esc(formVal.plucking_method || defaults.plucking_method)}">
                                     </div>
+                                    ${renderSectionImageField({
+                                        idPrefix: 'trace-plucking-img',
+                                        label: 'Section 03 Matching Image (Tea Plucking)',
+                                        value: formVal.plucking_image || defaults.plucking_image || 'images/1 (20).jpeg',
+                                        alt: 'Plucking Section Preview'
+                                    })}
                                 </div>
 
-                                <!-- SECTION 04: MANUFACTURING -->
+                                <!-- SECTION 04: HARVEST DAY ENVIRONMENTAL RECORD -->
                                 <div class="trace-form-section composer-section-card" data-sec="4" style="display: ${this.state.expandAllSections || this.state.activeSection === 4 ? 'block' : 'none'};">
                                     <div class="composer-section-header">
-                                        <h4 class="composer-section-title">🏭 04. Manufacturing</h4>
+                                        <h4 class="composer-section-title">🌦️ 04. Harvest Day Environmental Record</h4>
+                                        <span class="composer-section-badge">Nature &amp; Microclimate</span>
+                                    </div>
+                                    <p style="font-size: 0.8rem; color: #4b5563; line-height: 1.55; margin: 0 0 0.85rem 0; background: #f4f8f5; border-left: 3px solid #15803d; padding: 0.65rem 0.85rem; border-radius: 6px;">
+                                        Discover the natural conditions of our wild forest tea garden on the day of harvest, including temperature, humidity, rainfall and surrounding environmental observations. <em>Every batch has its own story, shaped by nature.</em>
+                                    </p>
+                                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 0.85rem; margin-bottom: 0.9rem;">
+                                        <div class="form-group" style="margin: 0;">
+                                            <label class="form-label" for="trace-harvest-temp">🌡️ Temperature</label>
+                                            <input type="text" id="trace-harvest-temp" class="form-input" value="${esc(formVal.harvest_temperature || defaults.harvest_temperature)}" placeholder="e.g. 21°C – 24°C (Cool Morning)">
+                                        </div>
+                                        <div class="form-group" style="margin: 0;">
+                                            <label class="form-label" for="trace-harvest-humidity">💧 Humidity</label>
+                                            <input type="text" id="trace-harvest-humidity" class="form-input" value="${esc(formVal.harvest_humidity || defaults.harvest_humidity)}" placeholder="e.g. 78% – 85% Relative Humidity">
+                                        </div>
+                                        <div class="form-group" style="margin: 0;">
+                                            <label class="form-label" for="trace-harvest-rainfall">🌧️ Rainfall</label>
+                                            <input type="text" id="trace-harvest-rainfall" class="form-input" value="${esc(formVal.harvest_rainfall || defaults.harvest_rainfall)}" placeholder="e.g. Light Overnight Dew • Dry Morning">
+                                        </div>
+                                    </div>
+                                    <div class="form-group" style="margin: 0;">
+                                        <label class="form-label" for="trace-harvest-observations">Surrounding Environmental Observations</label>
+                                        <textarea id="trace-harvest-observations" class="form-input" rows="3" placeholder="Mist, wind, forest canopy atmosphere, wildlife...">${esc(formVal.harvest_environmental_observations || defaults.harvest_environmental_observations)}</textarea>
+                                    </div>
+                                    ${renderSectionImageField({
+                                        idPrefix: 'trace-harvest-env-img',
+                                        label: 'Section 04 Matching Image (Harvest Day Environment)',
+                                        value: formVal.harvest_env_image || defaults.harvest_env_image || 'images/1 (7).jpeg',
+                                        alt: 'Harvest Environment Preview'
+                                    })}
+                                </div>
+
+                                <!-- SECTION 05: MANUFACTURING -->
+                                <div class="trace-form-section composer-section-card" data-sec="5" style="display: ${this.state.expandAllSections || this.state.activeSection === 5 ? 'block' : 'none'};">
+                                    <div class="composer-section-header">
+                                        <h4 class="composer-section-title">🏭 05. Manufacturing</h4>
                                     </div>
                                     <div class="form-group" style="margin-bottom: 0.9rem;">
                                         <label class="form-label" for="trace-mfg-date">Manufacturing Date</label>
@@ -394,12 +462,18 @@
                                             <textarea id="trace-drying" class="form-input" rows="2">${esc(formVal.drying_details || defaults.drying_details)}</textarea>
                                         </div>
                                     </div>
+                                    ${renderSectionImageField({
+                                        idPrefix: 'trace-mfg-img',
+                                        label: 'Section 05 Matching Image (Manufacturing)',
+                                        value: formVal.manufacturing_image || defaults.manufacturing_image || 'images/Tour/web/IMG_3816.HEIC.jpg',
+                                        alt: 'Manufacturing Section Preview'
+                                    })}
                                 </div>
 
-                                <!-- SECTION 05: PRODUCT INFORMATION -->
-                                <div class="trace-form-section composer-section-card" data-sec="5" style="display: ${this.state.expandAllSections || this.state.activeSection === 5 ? 'block' : 'none'};">
+                                <!-- SECTION 06: PRODUCT INFORMATION -->
+                                <div class="trace-form-section composer-section-card" data-sec="6" style="display: ${this.state.expandAllSections || this.state.activeSection === 6 ? 'block' : 'none'};">
                                     <div class="composer-section-header">
-                                        <h4 class="composer-section-title">📦 05. Product Information</h4>
+                                        <h4 class="composer-section-title">📦 06. Product Information</h4>
                                     </div>
                                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.9rem;">
                                         <div class="form-group" style="margin: 0;">
@@ -415,12 +489,18 @@
                                             <input type="date" id="trace-best-before" class="form-input" value="${esc(formVal.best_before_date || '')}">
                                         </div>
                                     </div>
+                                    ${renderSectionImageField({
+                                        idPrefix: 'trace-product-img',
+                                        label: 'Section 06 Matching Image (Product Pack)',
+                                        value: formVal.product_info_image || defaults.product_info_image || 'images/products/rock_one_black_tea_7.jpg',
+                                        alt: 'Product Section Preview'
+                                    })}
                                 </div>
 
-                                <!-- SECTION 06: OUR FAMILY -->
-                                <div class="trace-form-section composer-section-card" data-sec="6" style="display: ${this.state.expandAllSections || this.state.activeSection === 6 ? 'block' : 'none'};">
+                                <!-- SECTION 07: OUR FAMILY -->
+                                <div class="trace-form-section composer-section-card" data-sec="7" style="display: ${this.state.expandAllSections || this.state.activeSection === 7 ? 'block' : 'none'};">
                                     <div class="composer-section-header">
-                                        <h4 class="composer-section-title">👨‍🌾 06. Our Family</h4>
+                                        <h4 class="composer-section-title">👨‍🌾 07. Our Family</h4>
                                         <span class="composer-section-badge">Pre-filled Story</span>
                                     </div>
                                     <div class="form-group" style="margin-bottom: 0.9rem;">
@@ -935,7 +1015,7 @@
 
             document.getElementById('trace-next-sec-btn')?.addEventListener('click', () => {
                 self.state.expandAllSections = false;
-                self.state.activeSection = Math.min(6, self.state.activeSection + 1);
+                self.state.activeSection = Math.min(7, self.state.activeSection + 1);
                 updateSectionVisibility();
             });
 
@@ -943,6 +1023,11 @@
             document.getElementById('trace-prefill-defaults-btn')?.addEventListener('click', () => {
                 const defs = store.getTraceabilityDefaults();
                 const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+                const setImg = (idPrefix, v) => {
+                    setVal(`${idPrefix}-url`, v);
+                    const prev = document.getElementById(`${idPrefix}-preview`);
+                    if (prev && v) prev.src = v;
+                };
                 setVal('trace-estate-name', defs.estate_name);
                 setVal('trace-region', defs.region);
                 setVal('trace-gps', defs.gps_coordinates);
@@ -951,13 +1036,22 @@
                 setVal('trace-tea-variety', defs.tea_variety);
                 setVal('trace-cultivation-method', defs.cultivation_method);
                 setVal('trace-eco-practices', defs.eco_friendly_practices);
+                setImg('trace-cultivation-img', defs.cultivation_image);
                 setVal('trace-plucking-method', defs.plucking_method);
                 setVal('trace-harvested-qty', defs.harvested_quantity);
+                setImg('trace-plucking-img', defs.plucking_image);
+                setVal('trace-harvest-temp', defs.harvest_temperature);
+                setVal('trace-harvest-humidity', defs.harvest_humidity);
+                setVal('trace-harvest-rainfall', defs.harvest_rainfall);
+                setVal('trace-harvest-observations', defs.harvest_environmental_observations);
+                setImg('trace-harvest-env-img', defs.harvest_env_image);
                 setVal('trace-mfg-overview', defs.manufacturing_process_overview);
                 setVal('trace-withering', defs.withering_details);
                 setVal('trace-hand-rolling', defs.hand_rolling_details);
                 setVal('trace-fermentation', defs.fermentation_details);
                 setVal('trace-drying', defs.drying_details);
+                setImg('trace-mfg-img', defs.manufacturing_image);
+                setImg('trace-product-img', defs.product_info_image);
                 setVal('trace-producer-story', defs.producer_story);
                 setVal('trace-family-photo-url', defs.family_photo_url);
                 setVal('trace-family-story', defs.estate_family_story);
@@ -1015,25 +1109,49 @@
                 }
             });
 
-            // Family photo upload
-            const familyFileIn = document.getElementById('trace-family-file-input');
-            const familyUrlIn = document.getElementById('trace-family-photo-url');
-            const familyPrev = document.getElementById('trace-family-photo-preview');
-            document.getElementById('trace-family-upload-btn')?.addEventListener('click', () => familyFileIn?.click());
-            familyUrlIn?.addEventListener('input', () => {
-                if (familyPrev && familyUrlIn.value.trim()) familyPrev.src = familyUrlIn.value.trim();
-            });
-            familyFileIn?.addEventListener('change', async () => {
-                if (!familyFileIn.files || !familyFileIn.files[0]) return;
-                try {
-                    const dataUrl = await compressImageFile(familyFileIn.files[0], 1100, 820, 0.8);
-                    if (familyUrlIn) familyUrlIn.value = dataUrl;
-                    if (familyPrev) familyPrev.src = dataUrl;
-                    if (showToast) showToast('Family Photo Loaded', 'Photo optimized and attached to batch.', 'info');
-                } catch (err) {
-                    if (showToast) showToast('Image Error', err.message, 'error');
-                }
-                familyFileIn.value = '';
+            // Reusable single-image upload & preview binder across all sections
+            const bindSingleImageField = ({ fileInId, uploadBtnId, urlInId, previewId, toastLabel }) => {
+                const fileIn = document.getElementById(fileInId);
+                const urlIn = document.getElementById(urlInId);
+                const prev = document.getElementById(previewId);
+                document.getElementById(uploadBtnId)?.addEventListener('click', () => fileIn?.click());
+                urlIn?.addEventListener('input', () => {
+                    if (prev && urlIn.value.trim()) prev.src = urlIn.value.trim();
+                });
+                fileIn?.addEventListener('change', async () => {
+                    if (!fileIn.files || !fileIn.files[0]) return;
+                    try {
+                        const dataUrl = await compressImageFile(fileIn.files[0], 1100, 820, 0.8);
+                        if (urlIn) urlIn.value = dataUrl;
+                        if (prev) prev.src = dataUrl;
+                        if (showToast) showToast(`${toastLabel} Loaded`, 'Photo optimized and attached to batch.', 'info');
+                    } catch (err) {
+                        if (showToast) showToast('Image Error', err.message, 'error');
+                    }
+                    fileIn.value = '';
+                });
+            };
+
+            [
+                { prefix: 'trace-cultivation-img', label: 'Cultivation Image' },
+                { prefix: 'trace-plucking-img', label: 'Plucking Image' },
+                { prefix: 'trace-harvest-env-img', label: 'Harvest Environment Image' },
+                { prefix: 'trace-mfg-img', label: 'Manufacturing Image' },
+                { prefix: 'trace-product-img', label: 'Product Image' }
+            ].forEach(cfg => bindSingleImageField({
+                fileInId: `${cfg.prefix}-file`,
+                uploadBtnId: `${cfg.prefix}-upload-btn`,
+                urlInId: `${cfg.prefix}-url`,
+                previewId: `${cfg.prefix}-preview`,
+                toastLabel: cfg.label
+            }));
+
+            bindSingleImageField({
+                fileInId: 'trace-family-file-input',
+                uploadBtnId: 'trace-family-upload-btn',
+                urlInId: 'trace-family-photo-url',
+                previewId: 'trace-family-photo-preview',
+                toastLabel: 'Family Photo'
             });
 
             // Submit Create / Update Batch Form
@@ -1066,18 +1184,27 @@
                     tea_variety: document.getElementById('trace-tea-variety')?.value.trim() || '',
                     cultivation_method: document.getElementById('trace-cultivation-method')?.value.trim() || '',
                     eco_friendly_practices: document.getElementById('trace-eco-practices')?.value.trim() || '',
+                    cultivation_image: document.getElementById('trace-cultivation-img-url')?.value.trim() || '',
                     plucking_date: document.getElementById('trace-plucking-date')?.value || '',
                     plucking_method: document.getElementById('trace-plucking-method')?.value.trim() || '',
                     harvested_quantity: document.getElementById('trace-harvested-qty')?.value.trim() || '',
+                    plucking_image: document.getElementById('trace-plucking-img-url')?.value.trim() || '',
+                    harvest_temperature: document.getElementById('trace-harvest-temp')?.value.trim() || '',
+                    harvest_humidity: document.getElementById('trace-harvest-humidity')?.value.trim() || '',
+                    harvest_rainfall: document.getElementById('trace-harvest-rainfall')?.value.trim() || '',
+                    harvest_environmental_observations: document.getElementById('trace-harvest-observations')?.value.trim() || '',
+                    harvest_env_image: document.getElementById('trace-harvest-env-img-url')?.value.trim() || '',
                     manufacturing_date: document.getElementById('trace-mfg-date')?.value || '',
                     manufacturing_process_overview: document.getElementById('trace-mfg-overview')?.value.trim() || '',
                     withering_details: document.getElementById('trace-withering')?.value.trim() || '',
                     hand_rolling_details: document.getElementById('trace-hand-rolling')?.value.trim() || '',
                     fermentation_details: document.getElementById('trace-fermentation')?.value.trim() || '',
                     drying_details: document.getElementById('trace-drying')?.value.trim() || '',
+                    manufacturing_image: document.getElementById('trace-mfg-img-url')?.value.trim() || '',
                     net_weight: document.getElementById('trace-net-weight')?.value.trim() || '50g',
                     packing_date: document.getElementById('trace-packing-date')?.value || '',
                     best_before_date: document.getElementById('trace-best-before')?.value || '',
+                    product_info_image: document.getElementById('trace-product-img-url')?.value.trim() || '',
                     producer_story: document.getElementById('trace-producer-story')?.value.trim() || '',
                     family_photo_url: document.getElementById('trace-family-photo-url')?.value.trim() || '',
                     estate_family_story: document.getElementById('trace-family-story')?.value.trim() || ''
