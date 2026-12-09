@@ -521,9 +521,9 @@ async function sendOrderPaymentConfirmedEmail(order) {
                     <p style="font-size: 12px; color: #d1d5db; margin: 0 0 10px 0; font-style: italic;">
                         "Every single leaf in this allocation has been harvested and prepared to our highest estate standards."
                     </p>
-                    <div style="border-top: 1px solid rgba(212,175,55,0.35); width: 190px; margin: 6px auto; padding-top: 5px;">
-                        <div style="font-size: 13px; font-weight: bold; color: #ffffff; letter-spacing: 0.5px;">Prasanga</div>
-                        <div style="font-size: 11px; color: #d4af37; font-weight: 600;">Managing Director &amp; CEO</div>
+                    <div style="border-top: 1px solid rgba(212,175,55,0.35); width: 240px; margin: 6px auto; padding-top: 5px;">
+                        <div style="font-size: 13px; font-weight: bold; color: #ffffff; letter-spacing: 0.5px;">A.M. Prasanga Ajith Kumara</div>
+                        <div style="font-size: 11px; color: #d4af37; font-weight: 600;">Owner &amp; Founder &bull; Managing Director &amp; CEO</div>
                         <div style="font-size: 10px; color: #9ca3af;">Rock One Wild Tea Estate (Pvt) Ltd</div>
                     </div>
                 </div>
@@ -890,9 +890,9 @@ async function sendTourGatePassEmail(booking) {
                     <p style="font-size: 12px; color: #d1d5db; margin: 0 0 10px 0; font-style: italic;">
                         "We look forward to personally welcoming you to our highland sanctuary and sharing the living heritage of Ceylon arbor tea."
                     </p>
-                    <div style="border-top: 1px solid rgba(212,175,55,0.35); width: 200px; margin: 6px auto; padding-top: 5px;">
-                        <div style="font-size: 14px; font-weight: bold; color: #ffffff; letter-spacing: 0.5px;">Prasanga</div>
-                        <div style="font-size: 11px; color: #d4af37; font-weight: 600;">Managing Director &amp; CEO</div>
+                    <div style="border-top: 1px solid rgba(212,175,55,0.35); width: 240px; margin: 6px auto; padding-top: 5px;">
+                        <div style="font-size: 14px; font-weight: bold; color: #ffffff; letter-spacing: 0.5px;">A.M. Prasanga Ajith Kumara</div>
+                        <div style="font-size: 11px; color: #d4af37; font-weight: 600;">Owner &amp; Founder &bull; Managing Director &amp; CEO</div>
                         <div style="font-size: 10px; color: #9ca3af;">Rock One Wild Tea Estate (Pvt) Ltd</div>
                     </div>
                 </div>

@@ -6905,7 +6905,7 @@ const UIComponents = {
                             <p style="font-style: italic; color: #ffd875; font-size: 0.95rem; margin: 0; line-height: 1.6; font-weight: 500;">
                                 "Rock One Wild Tea — From the wild, crafted by our hands, to your cup."
                             </p>
-                            <span style="display: block; font-size: 0.75rem; color: var(--color-text-muted); margin-top: 0.4rem;">— Rock One Wild Tea (Pvt) Limited</span>
+                            <span style="display: block; font-size: 0.75rem; color: var(--color-text-muted); margin-top: 0.4rem;">— A.M. Prasanga Ajith Kumara, Owner &amp; Founder &bull; Rock One Wild Tea (Pvt) Limited</span>
                         </div>
                     </div>
                     <div style="position: relative;">
@@ -9167,10 +9167,10 @@ const UIComponents = {
                                 <div style="text-align: right; min-width: 140px;">
                                     <div style="font-size: 0.62rem; text-transform: uppercase; letter-spacing: 1px; color: #9ca3af; margin-bottom: 2px;">Authorized Executive</div>
                                     <div style="display: inline-block; text-align: center;">
-                                        <img src="images/ceo_signature_gold.png" alt="Director &amp; CEO Signature" style="height: 38px; object-fit: contain; display: block; margin: 0 auto;" />
+                                        <img src="images/ceo_signature_gold.png" alt="Owner &amp; Founder Signature" style="height: 38px; object-fit: contain; display: block; margin: 0 auto;" />
                                         <div style="border-top: 1px solid rgba(212,175,55,0.4); padding-top: 2px; margin-top: 2px;">
-                                            <div style="font-size: 0.82rem; font-weight: 700; color: #ffffff; letter-spacing: 0.5px;">Prasanga</div>
-                                            <div style="font-size: 0.68rem; color: var(--color-gold); font-weight: 600;">Director &amp; CEO, Rock One Wild Tea</div>
+                                            <div style="font-size: 0.82rem; font-weight: 700; color: #ffffff; letter-spacing: 0.5px;">A.M. Prasanga Ajith Kumara</div>
+                                            <div style="font-size: 0.68rem; color: var(--color-gold); font-weight: 600;">Owner &amp; Founder &bull; Director &amp; CEO, Rock One Wild Tea</div>
                                         </div>
                                     </div>
                                 </div>
@@ -9235,7 +9235,7 @@ const UIComponents = {
                                 </span>
                             </div>
                             <div style="font-size: 0.8rem; color: var(--color-text-muted); line-height: 1.5; margin-bottom: 1rem;">
-                                Pay securely online in USD. Upon successful payment, your official Estate Tour Gate Pass signed by Director &amp; CEO Prasanga will be certified and released immediately.
+                                Pay securely online in USD. Upon successful payment, your official Estate Tour Gate Pass signed by Owner &amp; Founder A.M. Prasanga Ajith Kumara will be certified and released immediately.
                             </div>
                             <div id="order-detail-paypal-container" class="paypal-smart-container" style="min-height: 44px;"></div>
                         </div>
@@ -9324,10 +9324,10 @@ const UIComponents = {
                         <div style="font-weight: 700; color: #81c784; font-size: 1rem; margin-bottom: 0.25rem;">Payment Confirmed!</div>
                         <div style="font-size: 0.8rem; color: var(--color-text-muted);">Your tea allocation has been reserved. Our concierge team will contact you shortly regarding delivery.</div>
                         <div style="margin-top: 1rem; padding-top: 0.85rem; border-top: 1px dashed rgba(212,175,55,0.3); display: flex; align-items: center; justify-content: center; gap: 1rem; flex-wrap: wrap;">
-                            <img src="images/ceo_signature_gold.png" alt="Director &amp; CEO Signature" style="height: 34px; object-fit: contain;" />
+                            <img src="images/ceo_signature_gold.png" alt="Owner &amp; Founder Signature" style="height: 34px; object-fit: contain;" />
                             <div style="text-align: left; font-size: 0.78rem;">
-                                <div style="font-weight: 700; color: #ffffff;">Prasanga</div>
-                                <div style="color: var(--color-gold); font-size: 0.7rem;">Managing Director &amp; CEO, Rock One Wild Tea</div>
+                                <div style="font-weight: 700; color: #ffffff;">A.M. Prasanga Ajith Kumara</div>
+                                <div style="color: var(--color-gold); font-size: 0.7rem;">Owner &amp; Founder &bull; Managing Director &amp; CEO, Rock One Wild Tea</div>
                             </div>
                         </div>
                     </div>
@@ -9362,7 +9362,7 @@ const UIComponents = {
                             </span>
                         </div>
                         <div style="font-size: 0.8rem; color: var(--color-text-muted); line-height: 1.5; margin-bottom: 1rem;">
-                            Settle instantly in USD via PayPal or international cards (Visa, MasterCard, American Express). Your official Allocation Certificate certified by Director &amp; CEO Prasanga will be unlocked immediately.
+                            Settle instantly in USD via PayPal or international cards (Visa, MasterCard, American Express). Your official Allocation Certificate certified by Owner &amp; Founder A.M. Prasanga Ajith Kumara will be unlocked immediately.
                         </div>
                         <div id="order-detail-paypal-container" class="paypal-smart-container" style="min-height: 44px;"></div>
                     </div>

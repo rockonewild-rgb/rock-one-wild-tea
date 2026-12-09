@@ -3043,9 +3043,9 @@ document.addEventListener('DOMContentLoaded', () => {
                                 <div style="font-size: 0.76rem; color: #d1d5db; margin-top: 2px;">Allocation registered in estate ledger</div>
                             </div>
                             <div style="text-align: right;">
-                                <img src="images/ceo_signature_gold.png" alt="Director &amp; CEO Signature" style="height: 34px; object-fit: contain; display: block; margin: 0 0 2px auto;" onerror="this.onerror=null; this.src='images/ceo_signature.png';" />
-                                <div style="font-size: 0.76rem; font-weight: 700; color: #ffffff;">Prasanga</div>
-                                <div style="font-size: 0.65rem; color: var(--color-gold);">Director &amp; CEO</div>
+                                <img src="images/ceo_signature_gold.png" alt="Owner &amp; Founder Signature" style="height: 34px; object-fit: contain; display: block; margin: 0 0 2px auto;" onerror="this.onerror=null; this.src='images/ceo_signature.png';" />
+                                <div style="font-size: 0.76rem; font-weight: 700; color: #ffffff;">A.M. Prasanga Ajith Kumara</div>
+                                <div style="font-size: 0.65rem; color: var(--color-gold);">Owner &amp; Founder &bull; Director &amp; CEO</div>
                             </div>
                         </div>
 
@@ -4382,9 +4382,9 @@ document.addEventListener('DOMContentLoaded', () => {
                                 <div style="font-size: 0.76rem; color: #d1d5db; margin-top: 2px;">Admit to Rock One Estate &amp; Tasting Pavilion</div>
                             </div>
                             <div style="text-align: right;">
-                                <img src="images/ceo_signature_gold.png" alt="Director &amp; CEO Signature" style="height: 34px; object-fit: contain; display: block; margin: 0 0 2px auto;" onerror="this.onerror=null; this.src='images/ceo_signature.png';" />
-                                <div style="font-size: 0.76rem; font-weight: 700; color: #ffffff;">Prasanga</div>
-                                <div style="font-size: 0.65rem; color: var(--color-gold);">Director &amp; CEO</div>
+                                <img src="images/ceo_signature_gold.png" alt="Owner &amp; Founder Signature" style="height: 34px; object-fit: contain; display: block; margin: 0 0 2px auto;" onerror="this.onerror=null; this.src='images/ceo_signature.png';" />
+                                <div style="font-size: 0.76rem; font-weight: 700; color: #ffffff;">A.M. Prasanga Ajith Kumara</div>
+                                <div style="font-size: 0.65rem; color: var(--color-gold);">Owner &amp; Founder &bull; Director &amp; CEO</div>
                             </div>
                         </div>
 
@@ -5693,9 +5693,9 @@ document.addEventListener('DOMContentLoaded', () => {
                                 <div style="font-size: 0.76rem; color: #d1d5db; margin-top: 2px;">Allocation registered in estate ledger</div>
                             </div>
                             <div style="text-align: right;">
-                                <img src="images/ceo_signature_gold.png" alt="Director &amp; CEO Signature" style="height: 34px; object-fit: contain; display: block; margin: 0 0 2px auto;" onerror="this.onerror=null; this.src='images/ceo_signature.png';" />
-                                <div style="font-size: 0.76rem; font-weight: 700; color: #ffffff;">Prasanga</div>
-                                <div style="font-size: 0.65rem; color: var(--color-gold);">Director &amp; CEO</div>
+                                <img src="images/ceo_signature_gold.png" alt="Owner &amp; Founder Signature" style="height: 34px; object-fit: contain; display: block; margin: 0 0 2px auto;" onerror="this.onerror=null; this.src='images/ceo_signature.png';" />
+                                <div style="font-size: 0.76rem; font-weight: 700; color: #ffffff;">A.M. Prasanga Ajith Kumara</div>
+                                <div style="font-size: 0.65rem; color: var(--color-gold);">Owner &amp; Founder &bull; Director &amp; CEO</div>
                             </div>
                         </div>
 
@@ -10091,17 +10091,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
         .cert-signature-name {
             font-family: 'Cinzel', serif;
-            font-size: 11px;
+            font-size: 10px;
             font-weight: 700;
             color: #1a0f00;
-            letter-spacing: 1.5px;
+            letter-spacing: 0.7px;
             margin-top: 1mm;
             text-transform: uppercase;
+            white-space: nowrap;
         }
 
         .cert-signature-title {
-            font-size: 8.5px;
-            letter-spacing: 1.5px;
+            font-size: 8px;
+            letter-spacing: 0.9px;
+            line-height: 1.35;
             text-transform: uppercase;
             color: #8b6914;
             margin-top: 1mm;
@@ -10327,20 +10329,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
         <div class="cert-signature-block">
             <div class="cert-signature-img-wrap">
-                <img src="${CEO_SIGNATURE_NAVY}" alt="Director &amp; CEO Signature" />
+                <img src="${CEO_SIGNATURE_NAVY}" alt="Owner &amp; Founder Signature" />
             </div>
             <div class="cert-signature-line"></div>
-            <div class="cert-signature-name">Prasanga</div>
-            <div class="cert-signature-title">Managing Director &amp; CEO, Rock One Wild Tea</div>
+            <div class="cert-signature-name">A.M. Prasanga Ajith Kumara</div>
+            <div class="cert-signature-title">Owner &amp; Founder &bull; Managing Director &amp; CEO<br>Rock One Wild Tea (Pvt) Ltd</div>
         </div>
     </div>
 
     <!-- Footer -->
     <div class="cert-footer">
         <p>Rock One Wild Tea (Pvt) Ltd · Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka</p>
-        <p>rockonewild@gmail.com · Call: +94 76 789 7817 · WhatsApp: +94 77 320 9950 · rockonewildtea.com</p>
+        <p>rockonewild@gmail.com · Call: +94 76 789 7817 · WhatsApp: +94 77 320 9950 · www.rockonewild.com</p>
         <p style="margin-top: 3px; font-style: italic; font-size: 8px; color: #b09040;">
-            This certificate is an official allocation record issued by Rock One Wild Tea Estate. It does not constitute a final receipt until payment is fully confirmed.
+            ${isPaid ? 'This certificate and official allocation record is issued and verified by Rock One Wild Tea Estate (Owner &amp; Founder: A.M. Prasanga Ajith Kumara).' : 'This certificate is an official allocation record issued by Rock One Wild Tea Estate (Owner &amp; Founder: A.M. Prasanga Ajith Kumara). It does not constitute a final receipt until payment is fully confirmed.'}
         </p>
     </div>
 
@@ -16533,7 +16535,7 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
 
             // 9. Family Story, Identity & Certifications
             if (/who|story|history|about|founder|family|heritage|origin|wild\s*tea|two\s*acre|acre|tea\s*board|certif/i.test(lower)) {
-                addBotMessage("**About Rock One Wild Tea:**\n\n**Rock One Wild Tea** is a small, **two-acre family-owned forest-edge tea garden** operated personally by **two family members** in **Gannilawaththa, Wellawela, Ettampitiya** (**1,240 Metres Above Sea Level**, Uva Medium-Grown Tea Region, Sri Lanka).\n\nEvery step — from tending our tea plants beside the natural forest to hand-rolling small batches of **TRI 2025** Ceylon Black Tea — is done by hand with care. **Rock One Wild Tea (Pvt) Ltd** is officially approved and certified by the **Sri Lanka Tea Board**.", [
+                addBotMessage("**About Rock One Wild Tea:**\n\nFounded and owned by **A.M. Prasanga Ajith Kumara**, **Rock One Wild Tea** is a small, **two-acre family-owned forest-edge tea garden** operated personally by **two family members** in **Gannilawaththa, Wellawela, Ettampitiya** (**1,240 Metres Above Sea Level**, Uva Medium-Grown Tea Region, Sri Lanka).\n\nEvery step — from tending our tea plants beside the natural forest to hand-rolling small batches of **TRI 2025** Ceylon Black Tea — is done by hand with care. **Rock One Wild Tea (Pvt) Ltd** is officially approved and certified by the **Sri Lanka Tea Board**.", [
                     { label: "Read About Us", tab: "about" },
                     { label: "Open Estate Lookbook", onclick: "if(window.appOpenLookbook){window.appOpenLookbook()}" }
                 ]);
@@ -17234,9 +17236,9 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                                 <div style="font-size: 0.76rem; color: #d1d5db; margin-top: 2px;">Allocation registered in estate ledger</div>
                             </div>
                             <div style="text-align: right;">
-                                <img src="images/ceo_signature_gold.png" alt="Director &amp; CEO Signature" style="height: 34px; object-fit: contain; display: block; margin: 0 0 2px auto;" onerror="this.onerror=null; this.src='images/ceo_signature.png';" />
-                                <div style="font-size: 0.76rem; font-weight: 700; color: #ffffff;">Prasanga</div>
-                                <div style="font-size: 0.65rem; color: var(--color-gold);">Director &amp; CEO</div>
+                                <img src="images/ceo_signature_gold.png" alt="Owner &amp; Founder Signature" style="height: 34px; object-fit: contain; display: block; margin: 0 0 2px auto;" onerror="this.onerror=null; this.src='images/ceo_signature.png';" />
+                                <div style="font-size: 0.76rem; font-weight: 700; color: #ffffff;">A.M. Prasanga Ajith Kumara</div>
+                                <div style="font-size: 0.65rem; color: var(--color-gold);">Owner &amp; Founder &bull; Director &amp; CEO</div>
                             </div>
                         </div>
 
