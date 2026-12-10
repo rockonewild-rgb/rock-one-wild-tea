@@ -2,6 +2,28 @@
  * Tea Factory Luxury Portal - Reusable UI Components
  */
 
+// Central configuration for the Sri Lanka Tea Board Lion Logo asset so it can be swapped or toggled easily
+const CEYLON_TEA_LION_LOGO = {
+    enabled: true,
+    src: 'images/ceylon-tea-lion-logo.jpeg',
+    alt: 'Sri Lanka Tea Board Lion Logo'
+};
+
+function renderCeylonLionLogoMark(variant, title, subtitle = '') {
+    if (!CEYLON_TEA_LION_LOGO.enabled) return '';
+    return `
+        <div class="ceylon-lion-badge ceylon-lion-${variant}" data-ceylon-lion-badge="${variant}">
+            <div class="ceylon-lion-img-frame ceylon-lion-img-frame--${variant}">
+                <img src="${CEYLON_TEA_LION_LOGO.src}" alt="${CEYLON_TEA_LION_LOGO.alt}" loading="lazy" decoding="async" />
+            </div>
+            <div class="ceylon-lion-copy">
+                <div class="ceylon-lion-title">${title}</div>
+                ${subtitle ? `<div class="ceylon-lion-sub">${subtitle}</div>` : ''}
+            </div>
+        </div>
+    `;
+}
+
 const SVG_ICONS = {
     calendar: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>`,
     tag: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>`,
@@ -818,6 +840,9 @@ const UIComponents = {
                                     <span style="background: #ecfdf5; color: #15803d; border: 1px solid #bbf7d0; font-size: 0.74rem; font-weight: 700; padding: 0.18rem 0.55rem; border-radius: 5px;">15% OFF</span>
                                     <span style="margin-left: auto; font-size: 0.84rem; color: #4b5563; font-weight: 600;">50g Sealed Pack</span>
                                 </div>
+
+                                <!-- Sri Lanka Tea Board Lion Logo Origin Seal (Next to Product Photo & Price) -->
+                                ${renderCeylonLionLogoMark('shop-card', '100% Pure Ceylon Tea', 'Packed in Sri Lanka')}
 
                                 <!-- Narrative Copy -->
                                 <p style="margin: 0; color: #374151; font-size: 0.93rem; line-height: 1.65;">
@@ -1897,6 +1922,7 @@ const UIComponents = {
                                         <span>Weight: <strong>50g Pack</strong></span>
                                     </span>
                                 </div>
+                                ${renderCeylonLionLogoMark('catalog-card', '100% Pure Ceylon Tea', 'Packed in Sri Lanka')}
                             </div>
                         </div>
 
@@ -6593,11 +6619,12 @@ const UIComponents = {
                     <p class="story-text" style="color: #4b5563; font-size: 0.92rem; line-height: 1.7; margin-bottom: 1.5rem;">
                         From the beginning, we chose to work on a small scale, personally caring for the tea garden and producing our tea in our family factory. What started as a small family effort has gradually grown into a boutique Ceylon Tea brand, with a vision of sharing the unique character of our tea and its story with tea lovers around the world.
                     </p>
-                    <div style="background: #fbf9f5; border: 1px solid #ebd9b8; border-left: 4px solid #b8860b; padding: 1.1rem 1.35rem; border-radius: 0 12px 12px 0; margin-bottom: 1.75rem; box-shadow: 0 2px 8px rgba(0,0,0,0.03);">
+                    <div style="background: #fbf9f5; border: 1px solid #ebd9b8; border-left: 4px solid #b8860b; padding: 1.1rem 1.35rem; border-radius: 0 12px 12px 0; margin-bottom: 1.35rem; box-shadow: 0 2px 8px rgba(0,0,0,0.03);">
                         <p style="font-style: italic; color: #7a5a06; font-size: 0.95rem; margin: 0; line-height: 1.6; font-weight: 600;">
                             "Rock One Wild Tea — From the wild, crafted by our hands, to your cup."
                         </p>
                     </div>
+                    ${renderCeylonLionLogoMark('intro-badge', '100% Pure Ceylon Tea', 'Sri Lanka Tea Board • Single-Estate Handcrafted Tea')}
                     <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
                         <span class="btn btn-primary" onclick="window.appOpenAboutModal ? window.appOpenAboutModal() : (window.appSwitchTab &amp;&amp; window.appSwitchTab('about'))">
                             <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
@@ -6918,6 +6945,9 @@ const UIComponents = {
                         </div>
                     </div>
                 </div>
+
+                <!-- Below Family Tea Garden Story: Sri Lanka Tea Board Lion Logo -->
+                ${renderCeylonLionLogoMark('about-strip', 'A Symbol of Authentic Ceylon Tea Quality', 'Sri Lanka Tea Board • Handcrafted in Ettampitiya, Uva Medium Region')}
 
                 <!-- 3. Why Rock One Wild Tea Is Different (13 Core Distinction Pillars) -->
                 <div style="margin-bottom: 4.5rem; background: #ffffff; border: 1.5px solid #ebd9b8; border-radius: 20px; padding: 3rem 2.25rem; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);">
