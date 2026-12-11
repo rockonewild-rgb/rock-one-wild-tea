@@ -489,6 +489,23 @@
                                             <input type="date" id="trace-best-before" class="form-input" value="${esc(formVal.best_before_date || '')}">
                                         </div>
                                     </div>
+                                    <div style="margin-top: 1rem; padding-top: 1rem; border-top: 1px dashed #e2e8f0;">
+                                        <div style="font-size: 0.76rem; font-weight: 800; letter-spacing: 0.9px; text-transform: uppercase; color: #855b05; margin-bottom: 0.65rem;">Tasting Profile</div>
+                                        <div style="display: grid; grid-template-columns: 1fr; gap: 0.75rem;">
+                                            <div class="form-group" style="margin: 0;">
+                                                <label class="form-label" for="trace-tasting-aroma">Aroma</label>
+                                                <input type="text" id="trace-tasting-aroma" class="form-input" value="${esc(formVal.tasting_aroma || defaults.tasting_aroma || '')}" placeholder="Wintergreen opening into mint, oak and cedar, edged with honey.">
+                                            </div>
+                                            <div class="form-group" style="margin: 0;">
+                                                <label class="form-label" for="trace-tasting-strength">Strength</label>
+                                                <input type="text" id="trace-tasting-strength" class="form-input" value="${esc(formVal.tasting_strength || defaults.tasting_strength || '')}" placeholder="Balanced, with modest astringency and a light, snappy character.">
+                                            </div>
+                                            <div class="form-group" style="margin: 0;">
+                                                <label class="form-label" for="trace-tasting-finish">Finish</label>
+                                                <input type="text" id="trace-tasting-finish" class="form-input" value="${esc(formVal.tasting_finish || defaults.tasting_finish || '')}" placeholder="Elegant and rewarding, tapering swiftly on the palate.">
+                                            </div>
+                                        </div>
+                                    </div>
                                     ${renderSectionImageField({
                                         idPrefix: 'trace-product-img',
                                         label: 'Section 06 Matching Image (Product Pack)',
@@ -1052,6 +1069,9 @@
                 setVal('trace-drying', defs.drying_details);
                 setImg('trace-mfg-img', defs.manufacturing_image);
                 setImg('trace-product-img', defs.product_info_image);
+                setVal('trace-tasting-aroma', defs.tasting_aroma);
+                setVal('trace-tasting-strength', defs.tasting_strength);
+                setVal('trace-tasting-finish', defs.tasting_finish);
                 setVal('trace-producer-story', defs.producer_story);
                 setVal('trace-family-photo-url', defs.family_photo_url);
                 setVal('trace-family-story', defs.estate_family_story);
@@ -1205,6 +1225,9 @@
                     packing_date: document.getElementById('trace-packing-date')?.value || '',
                     best_before_date: document.getElementById('trace-best-before')?.value || '',
                     product_info_image: document.getElementById('trace-product-img-url')?.value.trim() || '',
+                    tasting_aroma: document.getElementById('trace-tasting-aroma')?.value.trim() || '',
+                    tasting_strength: document.getElementById('trace-tasting-strength')?.value.trim() || '',
+                    tasting_finish: document.getElementById('trace-tasting-finish')?.value.trim() || '',
                     producer_story: document.getElementById('trace-producer-story')?.value.trim() || '',
                     family_photo_url: document.getElementById('trace-family-photo-url')?.value.trim() || '',
                     estate_family_story: document.getElementById('trace-family-story')?.value.trim() || ''

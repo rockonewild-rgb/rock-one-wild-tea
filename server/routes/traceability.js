@@ -97,6 +97,9 @@ function formatBatchRow(row, productMap = {}) {
         packing_date: row.packing_date || '',
         best_before_date: row.best_before_date || '',
         product_info_image: row.product_info_image || '',
+        tasting_aroma: row.tasting_aroma || 'Wintergreen opening into mint, oak and cedar, edged with honey.',
+        tasting_strength: row.tasting_strength || 'Balanced, with modest astringency and a light, snappy character.',
+        tasting_finish: row.tasting_finish || 'Elegant and rewarding, tapering swiftly on the palate.',
         producer_story: row.producer_story || '',
         family_photo_url: row.family_photo_url || '',
         estate_family_story: row.estate_family_story || '',
@@ -422,6 +425,9 @@ function buildBatchPayload(body, existing = null) {
         packing_date: String(body.packing_date ?? (existing ? existing.packing_date : '')).trim(),
         best_before_date: String(body.best_before_date ?? (existing ? existing.best_before_date : '')).trim(),
         product_info_image: String(body.product_info_image ?? (existing ? existing.product_info_image : defaults.product_info_image)).trim(),
+        tasting_aroma: String(body.tasting_aroma ?? (existing ? existing.tasting_aroma : defaults.tasting_aroma)).trim(),
+        tasting_strength: String(body.tasting_strength ?? (existing ? existing.tasting_strength : defaults.tasting_strength)).trim(),
+        tasting_finish: String(body.tasting_finish ?? (existing ? existing.tasting_finish : defaults.tasting_finish)).trim(),
         producer_story: String(body.producer_story ?? (existing ? existing.producer_story : defaults.producer_story)).trim(),
         family_photo_url: String(body.family_photo_url ?? (existing ? existing.family_photo_url : defaults.family_photo_url)).trim(),
         estate_family_story: String(body.estate_family_story ?? (existing ? existing.estate_family_story : defaults.estate_family_story)).trim()
@@ -458,6 +464,7 @@ router.post('/', async (req, res) => {
             data.harvest_temperature, data.harvest_humidity, data.harvest_rainfall, data.harvest_environmental_observations, data.harvest_env_image,
             data.manufacturing_date, data.manufacturing_process_overview, data.withering_details, data.hand_rolling_details, data.fermentation_details, data.drying_details, data.manufacturing_image,
             data.net_weight, data.packing_date, data.best_before_date, data.product_info_image,
+            data.tasting_aroma, data.tasting_strength, data.tasting_finish,
             data.producer_story, data.family_photo_url, data.estate_family_story,
             now, now
         ];
@@ -471,9 +478,10 @@ router.post('/', async (req, res) => {
                 harvest_temperature, harvest_humidity, harvest_rainfall, harvest_environmental_observations, harvest_env_image,
                 manufacturing_date, manufacturing_process_overview, withering_details, hand_rolling_details, fermentation_details, drying_details, manufacturing_image,
                 net_weight, packing_date, best_before_date, product_info_image,
+                tasting_aroma, tasting_strength, tasting_finish,
                 producer_story, family_photo_url, estate_family_story,
                 created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `;
 
         if (isTursoAvailable()) {
@@ -541,6 +549,7 @@ router.put('/:id', async (req, res) => {
                 harvest_temperature = ?, harvest_humidity = ?, harvest_rainfall = ?, harvest_environmental_observations = ?, harvest_env_image = ?,
                 manufacturing_date = ?, manufacturing_process_overview = ?, withering_details = ?, hand_rolling_details = ?, fermentation_details = ?, drying_details = ?, manufacturing_image = ?,
                 net_weight = ?, packing_date = ?, best_before_date = ?, product_info_image = ?,
+                tasting_aroma = ?, tasting_strength = ?, tasting_finish = ?,
                 producer_story = ?, family_photo_url = ?, estate_family_story = ?,
                 updated_at = ?
             WHERE id = ?
@@ -553,6 +562,7 @@ router.put('/:id', async (req, res) => {
             data.harvest_temperature, data.harvest_humidity, data.harvest_rainfall, data.harvest_environmental_observations, data.harvest_env_image,
             data.manufacturing_date, data.manufacturing_process_overview, data.withering_details, data.hand_rolling_details, data.fermentation_details, data.drying_details, data.manufacturing_image,
             data.net_weight, data.packing_date, data.best_before_date, data.product_info_image,
+            data.tasting_aroma, data.tasting_strength, data.tasting_finish,
             data.producer_story, data.family_photo_url, data.estate_family_story,
             now, batchId
         ];

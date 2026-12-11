@@ -12393,6 +12393,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 const flavorProfile = document.getElementById('prod-flavor-profile')?.value?.trim() || '';
                 const tastingNotesRaw = document.getElementById('prod-tasting-notes')?.value?.trim() || '';
+                const tastingAroma = document.getElementById('prod-tasting-aroma')?.value?.trim() || '';
+                const tastingStrength = document.getElementById('prod-tasting-strength')?.value?.trim() || '';
+                const tastingFinish = document.getElementById('prod-tasting-finish')?.value?.trim() || '';
                 const tastingNotes = tastingNotesRaw 
                     ? tastingNotesRaw.split(',').map(s => s.trim()).filter(Boolean) 
                     : (flavorProfile ? flavorProfile.split(',').map(s => s.trim()).filter(Boolean) : ['Single Estate', 'Artisanal Harvest']);
@@ -12431,6 +12434,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     flavorProfile: flavorProfile || (tastingNotes.length > 0 ? tastingNotes.join(', ') : 'Single-Estate Reserve'),
                     tastingNotes,
                     flavor_notes: tastingNotes,
+                    tastingAroma,
+                    tastingStrength,
+                    tastingFinish,
                     elevation,
                     steepSeconds,
                     sensoryRadar,
@@ -12514,6 +12520,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (document.getElementById('prod-caffeine')) document.getElementById('prod-caffeine').value = '';
                 if (document.getElementById('prod-preparation')) document.getElementById('prod-preparation').value = '';
                 if (document.getElementById('prod-benefits')) document.getElementById('prod-benefits').value = '';
+                if (document.getElementById('prod-tasting-aroma')) document.getElementById('prod-tasting-aroma').value = '';
+                if (document.getElementById('prod-tasting-strength')) document.getElementById('prod-tasting-strength').value = '';
+                if (document.getElementById('prod-tasting-finish')) document.getElementById('prod-tasting-finish').value = '';
                 syncProductPricing();
                 const prodImageZoneEl = document.getElementById('prod-image-zone');
                 const prodImagePreviewEl = document.getElementById('prod-image-preview');
@@ -12645,6 +12654,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 const image = btn.getAttribute('data-image');
                 const flavorProfile = btn.getAttribute('data-flavor-profile') || '';
                 const tastingNotes = btn.getAttribute('data-tasting-notes') || '';
+                const tastingAroma = btn.getAttribute('data-tasting-aroma') || '';
+                const tastingStrength = btn.getAttribute('data-tasting-strength') || '';
+                const tastingFinish = btn.getAttribute('data-tasting-finish') || '';
                 const elevation = btn.getAttribute('data-elevation') || '';
                 const headline = btn.getAttribute('data-headline') || '';
                 const about = btn.getAttribute('data-about') || '';
@@ -12719,6 +12731,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (timeInput) timeInput.value = time || (steepSeconds ? `${Math.floor(steepSeconds / 60)} Minutes` : '3-4 Minutes');
                 if (flavorProfileInput) flavorProfileInput.value = flavorProfile;
                 if (tastingNotesInput) tastingNotesInput.value = tastingNotes;
+                if (document.getElementById('prod-tasting-aroma')) document.getElementById('prod-tasting-aroma').value = tastingAroma;
+                if (document.getElementById('prod-tasting-strength')) document.getElementById('prod-tasting-strength').value = tastingStrength;
+                if (document.getElementById('prod-tasting-finish')) document.getElementById('prod-tasting-finish').value = tastingFinish;
                 if (elevationInput) elevationInput.value = elevation;
 
                 const headlineInput = document.getElementById('prod-headline');

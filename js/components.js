@@ -24,6 +24,50 @@ function renderCeylonLionLogoMark(variant, title, subtitle = '') {
     `;
 }
 
+const DEFAULT_TASTING_PROFILE = {
+    aroma: 'Wintergreen opening into mint, oak and cedar, edged with honey.',
+    strength: 'Balanced, with modest astringency and a light, snappy character.',
+    finish: 'Elegant and rewarding, tapering swiftly on the palate.'
+};
+
+function getProductTastingProfile(product) {
+    const p = product || {};
+    const bg = (typeof p.brewing_guide === 'string'
+        ? (() => { try { return JSON.parse(p.brewing_guide); } catch (_) { return {}; } })()
+        : p.brewing_guide) || {};
+    return {
+        aroma: String(p.tastingAroma || bg.tastingAroma || DEFAULT_TASTING_PROFILE.aroma).trim(),
+        strength: String(p.tastingStrength || bg.tastingStrength || DEFAULT_TASTING_PROFILE.strength).trim(),
+        finish: String(p.tastingFinish || bg.tastingFinish || DEFAULT_TASTING_PROFILE.finish).trim()
+    };
+}
+
+function renderTastingProfileCards(product, theme = 'light') {
+    const tp = getProductTastingProfile(product);
+    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const items = [
+        { label: 'Aroma', value: tp.aroma },
+        { label: 'Strength', value: tp.strength },
+        { label: 'Finish', value: tp.finish }
+    ];
+    if (theme === 'compact') {
+        return `<div style="display: grid; gap: 0.35rem; font-size: 0.84rem; line-height: 1.5; color: #5c3d0e;">
+            ${items.map(it => `<div><strong style="color: #855b05; text-transform: uppercase; font-size: 0.72rem; letter-spacing: 0.6px;">${it.label}:</strong> ${esc(it.value)}</div>`).join('')}
+        </div>`;
+    }
+    const isDark = theme === 'dark';
+    const boxBg = isDark ? 'rgba(0,0,0,0.32)' : '#faf8f5';
+    const boxBorder = isDark ? '1px solid rgba(212,175,55,0.28)' : '1px solid #ede8e1';
+    const lblColor = isDark ? '#d4af37' : '#96700a';
+    const valColor = isDark ? '#f8fafc' : '#1f2937';
+    return `<div class="tasting-profile-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.85rem;">
+        ${items.map(it => `<div style="background: ${boxBg}; border: ${boxBorder}; border-radius: 10px; padding: 0.8rem 0.95rem;">
+            <div style="font-size: 0.7rem; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: ${lblColor}; margin-bottom: 0.28rem;">${it.label}</div>
+            <div style="font-size: 0.86rem; line-height: 1.5; color: ${valColor}; font-weight: 500;">${esc(it.value)}</div>
+        </div>`).join('')}
+    </div>`;
+}
+
 const SVG_ICONS = {
     calendar: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>`,
     tag: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>`,
@@ -851,12 +895,10 @@ const UIComponents = {
 
                                 <!-- Tasting Character Strip -->
                                 <div style="background: #fdfbf4; border: 1px solid #efe4c6; border-left: 3.5px solid #b8860b; padding: 0.68rem 0.9rem; border-radius: 8px;">
-                                    <div style="font-size: 0.68rem; text-transform: uppercase; color: #96700a; font-weight: 800; letter-spacing: 0.9px; margin-bottom: 0.18rem;">
-                                        Tasting Notes &amp; Character
+                                    <div style="font-size: 0.68rem; text-transform: uppercase; color: #96700a; font-weight: 800; letter-spacing: 0.9px; margin-bottom: 0.3rem;">
+                                        Tasting Profile &amp; Character
                                     </div>
-                                    <div style="color: #5c3d0e; font-size: 0.88rem; font-weight: 600; line-height: 1.5;">
-                                        Smooth, naturally sweet cup with delicate floral notes, a gentle honey-like aroma, and distinctive citrus character.
-                                    </div>
+                                    ${renderTastingProfileCards(product, 'compact')}
                                 </div>
 
                                 <!-- 4-Spec Grid -->
@@ -1232,6 +1274,13 @@ const UIComponents = {
 
                             <!-- Right: Dimensions & Terroir -->
                             <div style="display: flex; flex-direction: column; gap: 1.15rem;">
+                                <div style="padding: 1rem 1.1rem; background: #fdfbf7; border: 1px solid #ebd9b8; border-radius: 14px;">
+                                    <div style="font-size: 0.72rem; font-weight: 800; letter-spacing: 1.4px; text-transform: uppercase; color: #96700a; margin-bottom: 0.6rem;">
+                                        Tasting Profile
+                                    </div>
+                                    ${renderTastingProfileCards(product, 'light')}
+                                </div>
+
                                 <h4 style="font-family: var(--font-serif); color: #18201b; font-size: 1.2rem; margin-bottom: 0.25rem; font-weight: 700;">
                                     Six Calibrated Taste Dimensions
                                 </h4>
@@ -1240,55 +1289,55 @@ const UIComponents = {
                                     <div>
                                         <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 0.25rem;">
                                             <span style="color: #4b5563; font-weight: 500;">Aroma Intensity</span>
-                                            <span style="color: #96700a; font-weight: 700;">94%</span>
+                                            <span style="color: #96700a; font-weight: 700;">${radar.aroma ?? 94}%</span>
                                         </div>
                                         <div style="height: 8px; background: #ede8e1; border-radius: 4px; overflow: hidden;">
-                                            <div style="width: 94%; height: 100%; background: linear-gradient(90deg, #d4af37, #96700a);"></div>
+                                            <div style="width: ${radar.aroma ?? 94}%; height: 100%; background: linear-gradient(90deg, #d4af37, #96700a);"></div>
                                         </div>
                                     </div>
                                     <div>
                                         <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 0.25rem;">
                                             <span style="color: #4b5563; font-weight: 500;">Floral Notes</span>
-                                            <span style="color: #96700a; font-weight: 700;">92%</span>
+                                            <span style="color: #96700a; font-weight: 700;">${radar.floral ?? 92}%</span>
                                         </div>
                                         <div style="height: 8px; background: #ede8e1; border-radius: 4px; overflow: hidden;">
-                                            <div style="width: 92%; height: 100%; background: linear-gradient(90deg, #d4af37, #96700a);"></div>
+                                            <div style="width: ${radar.floral ?? 92}%; height: 100%; background: linear-gradient(90deg, #d4af37, #96700a);"></div>
                                         </div>
                                     </div>
                                     <div>
                                         <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 0.25rem;">
                                             <span style="color: #4b5563; font-weight: 500;">Natural Sweetness</span>
-                                            <span style="color: #96700a; font-weight: 700;">88%</span>
+                                            <span style="color: #96700a; font-weight: 700;">${radar.sweetness ?? 88}%</span>
                                         </div>
                                         <div style="height: 8px; background: #ede8e1; border-radius: 4px; overflow: hidden;">
-                                            <div style="width: 88%; height: 100%; background: linear-gradient(90deg, #d4af37, #96700a);"></div>
+                                            <div style="width: ${radar.sweetness ?? 88}%; height: 100%; background: linear-gradient(90deg, #d4af37, #96700a);"></div>
                                         </div>
                                     </div>
                                     <div>
                                         <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 0.25rem;">
                                             <span style="color: #4b5563; font-weight: 500;">Liquor Body</span>
-                                            <span style="color: #96700a; font-weight: 700;">82%</span>
+                                            <span style="color: #96700a; font-weight: 700;">${radar.body ?? 82}%</span>
                                         </div>
                                         <div style="height: 8px; background: #ede8e1; border-radius: 4px; overflow: hidden;">
-                                            <div style="width: 82%; height: 100%; background: linear-gradient(90deg, #d4af37, #96700a);"></div>
+                                            <div style="width: ${radar.body ?? 82}%; height: 100%; background: linear-gradient(90deg, #d4af37, #96700a);"></div>
                                         </div>
                                     </div>
                                     <div>
                                         <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 0.25rem;">
                                             <span style="color: #4b5563; font-weight: 500;">Malty Richness</span>
-                                            <span style="color: #96700a; font-weight: 700;">78%</span>
+                                            <span style="color: #96700a; font-weight: 700;">${radar.malty ?? 78}%</span>
                                         </div>
                                         <div style="height: 8px; background: #ede8e1; border-radius: 4px; overflow: hidden;">
-                                            <div style="width: 78%; height: 100%; background: linear-gradient(90deg, #d4af37, #96700a);"></div>
+                                            <div style="width: ${radar.malty ?? 78}%; height: 100%; background: linear-gradient(90deg, #d4af37, #96700a);"></div>
                                         </div>
                                     </div>
                                     <div>
                                         <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 0.25rem;">
                                             <span style="color: #4b5563; font-weight: 500;">Astringency (Smooth Finish)</span>
-                                            <span style="color: #15803d; font-weight: 700;">32% (Gentle &amp; Smooth)</span>
+                                            <span style="color: #15803d; font-weight: 700;">${radar.astringency ?? 32}% (Gentle &amp; Smooth)</span>
                                         </div>
                                         <div style="height: 8px; background: #ede8e1; border-radius: 4px; overflow: hidden;">
-                                            <div style="width: 32%; height: 100%; background: #15803d;"></div>
+                                            <div style="width: ${radar.astringency ?? 32}%; height: 100%; background: #15803d;"></div>
                                         </div>
                                     </div>
                                 </div>
@@ -1657,6 +1706,13 @@ const UIComponents = {
 
                     <!-- Right: Calibrated Spectrum Bars & Technical Specifications -->
                     <div>
+                        <div style="margin-bottom: 1.35rem;">
+                            <div style="font-size: 0.72rem; font-weight: 800; letter-spacing: 1.4px; text-transform: uppercase; color: #d4af37; margin-bottom: 0.6rem;">
+                                Tasting Profile
+                            </div>
+                            ${renderTastingProfileCards(product, 'dark')}
+                        </div>
+
                         <h4 style="font-family: var(--font-serif); color: var(--color-white); font-size: 1.25rem; margin-bottom: 1.25rem;">
                             Calibrated Flavor Dimensions
                         </h4>
@@ -5026,6 +5082,9 @@ const UIComponents = {
                                                             data-images="${encodeURIComponent(JSON.stringify(prodImagesArr))}" 
                                                             data-flavor-profile="${flavorProfileStr.replace(/"/g, '&quot;')}" 
                                                             data-tasting-notes="${tastingNotesStr.replace(/"/g, '&quot;')}" 
+                                                            data-tasting-aroma="${(prod.tastingAroma || '').replace(/"/g, '&quot;')}" 
+                                                            data-tasting-strength="${(prod.tastingStrength || '').replace(/"/g, '&quot;')}" 
+                                                            data-tasting-finish="${(prod.tastingFinish || '').replace(/"/g, '&quot;')}" 
                                                             data-radar-floral="${radar.floral ?? 80}" 
                                                             data-radar-malty="${radar.malty ?? 75}" 
                                                             data-radar-sweetness="${radar.sweetness ?? 80}" 
@@ -5386,6 +5445,22 @@ const UIComponents = {
                                         <label class="form-label" for="prod-tasting-notes">Sommelier Tasting Chords (Comma-Separated) *</label>
                                         <input class="form-input" type="text" id="prod-tasting-notes" required placeholder="e.g. Wild Orchid, Golden Honey, Warm Cocoa, Montane Mineral">
                                         <span class="field-hint">Rendered as tasting tags on catalog and detail screens.</span>
+                                    </div>
+                                </div>
+
+                                <div style="display: grid; grid-template-columns: 1fr; gap: 0.85rem; margin-bottom: 1.15rem; padding: 1rem 1.1rem; background: #fdfbf7; border: 1px solid #ebd9b8; border-radius: 10px;">
+                                    <div style="font-size: 0.74rem; font-weight: 800; letter-spacing: 0.9px; text-transform: uppercase; color: #855b05;">Official Tasting Profile</div>
+                                    <div class="form-group" style="margin: 0;">
+                                        <label class="form-label" for="prod-tasting-aroma">Aroma</label>
+                                        <input class="form-input" type="text" id="prod-tasting-aroma" placeholder="e.g. Wintergreen opening into mint, oak and cedar, edged with honey.">
+                                    </div>
+                                    <div class="form-group" style="margin: 0;">
+                                        <label class="form-label" for="prod-tasting-strength">Strength</label>
+                                        <input class="form-input" type="text" id="prod-tasting-strength" placeholder="e.g. Balanced, with modest astringency and a light, snappy character.">
+                                    </div>
+                                    <div class="form-group" style="margin: 0;">
+                                        <label class="form-label" for="prod-tasting-finish">Finish</label>
+                                        <input class="form-input" type="text" id="prod-tasting-finish" placeholder="e.g. Elegant and rewarding, tapering swiftly on the palate.">
                                     </div>
                                 </div>
 
@@ -8696,8 +8771,11 @@ const UIComponents = {
                         <div style="font-size:0.84rem; color:#374151; font-style:italic; margin-bottom:0.85rem; border-left:2.5px solid #b8860b; padding-left:0.75rem; line-height:1.45; background:#fdfbf7; padding-top:0.4rem; padding-bottom:0.4rem; border-radius:0 8px 8px 0;">
                             "${product.flavorProfile}"
                         </div>` : ''}
-                        <div style="display:flex; flex-wrap:wrap; gap:0.45rem; margin-bottom:1.25rem;">
+                        <div style="display:flex; flex-wrap:wrap; gap:0.45rem; margin-bottom:1.1rem;">
                             ${tastingTags}
+                        </div>
+                        <div style="margin-bottom: 1.1rem;">
+                            ${renderTastingProfileCards(product, 'light')}
                         </div>
 
                         <!-- Sensory Spectrum Horizontal Bars (All 6 Calibrated Sommelier Dimensions) -->
@@ -10868,7 +10946,15 @@ const UIComponents = {
                         </div>
                         <div style="border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 0.35rem;">
                             <span style="color: #94a3b8; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; display: block;">Aroma</span>
-                            <strong style="color: #f1f5f9;">Gentle Floral and Honey-Like Character</strong>
+                            <strong style="color: #f1f5f9;">${getProductTastingProfile(item).aroma}</strong>
+                        </div>
+                        <div style="border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 0.35rem;">
+                            <span style="color: #94a3b8; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; display: block;">Strength</span>
+                            <strong style="color: #f1f5f9;">${getProductTastingProfile(item).strength}</strong>
+                        </div>
+                        <div style="border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 0.35rem;">
+                            <span style="color: #94a3b8; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; display: block;">Finish</span>
+                            <strong style="color: #f1f5f9;">${getProductTastingProfile(item).finish}</strong>
                         </div>
                         <div style="border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 0.35rem;">
                             <span style="color: #94a3b8; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; display: block;">Regional Identity</span>

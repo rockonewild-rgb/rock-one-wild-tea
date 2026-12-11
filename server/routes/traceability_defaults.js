@@ -35,6 +35,9 @@ function getEstateTraceabilityDefaults() {
         manufacturing_image: 'images/Tour/web/IMG_3816.HEIC.jpg',
         net_weight: '50g',
         product_info_image: 'images/products/rock_one_black_tea_7.jpg',
+        tasting_aroma: 'Wintergreen opening into mint, oak and cedar, edged with honey.',
+        tasting_strength: 'Balanced, with modest astringency and a light, snappy character.',
+        tasting_finish: 'Elegant and rewarding, tapering swiftly on the palate.',
         producer_story: 'Every leaf in this batch was personally tended, hand-plucked at dawn, rolled in our small family workshop, and sealed with care. When you brew this cup, you taste the calm mountain mist of our home in Ettampitiya.',
         family_photo_url: 'images/hero_slide_1.jpg',
         estate_family_story: 'Rock One Wild Tea (Pvt) Limited is operated personally by our husband-and-wife family team in the Uva Medium highlands. Alongside crafting single-estate artisanal tea, a dedicated portion of every pack directly supports cancer care at Maharagama Apeksha Cancer Hospital in Sri Lanka.'

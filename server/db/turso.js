@@ -226,6 +226,9 @@ async function initTursoSchema() {
                 packing_date TEXT,
                 best_before_date TEXT,
                 product_info_image TEXT,
+                tasting_aroma TEXT,
+                tasting_strength TEXT,
+                tasting_finish TEXT,
                 producer_story TEXT,
                 family_photo_url TEXT,
                 estate_family_story TEXT,
@@ -272,7 +275,10 @@ async function initTursoSchema() {
                 'harvest_environmental_observations',
                 'harvest_env_image',
                 'manufacturing_image',
-                'product_info_image'
+                'product_info_image',
+                'tasting_aroma',
+                'tasting_strength',
+                'tasting_finish'
             ];
             for (const col of newTraceCols) {
                 if (!existingCols.includes(col)) {
@@ -307,9 +313,10 @@ async function initTursoSchema() {
                             harvest_temperature, harvest_humidity, harvest_rainfall, harvest_environmental_observations, harvest_env_image,
                             manufacturing_date, manufacturing_process_overview, withering_details, hand_rolling_details, fermentation_details, drying_details, manufacturing_image,
                             net_weight, packing_date, best_before_date, product_info_image,
+                            tasting_aroma, tasting_strength, tasting_finish,
                             producer_story, family_photo_url, estate_family_story,
                             created_at, updated_at
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                         args: [
                             seed.id, seed.batch_number, seed.product_id, seed.is_active_on_shop ? 1 : 0,
                             seed.estate_name, seed.region, seed.gps_coordinates, JSON.stringify(seed.garden_images), seed.forest_connection_story,
@@ -318,6 +325,7 @@ async function initTursoSchema() {
                             seed.harvest_temperature, seed.harvest_humidity, seed.harvest_rainfall, seed.harvest_environmental_observations, seed.harvest_env_image,
                             seed.manufacturing_date, seed.manufacturing_process_overview, seed.withering_details, seed.hand_rolling_details, seed.fermentation_details, seed.drying_details, seed.manufacturing_image,
                             seed.net_weight, seed.packing_date, seed.best_before_date, seed.product_info_image,
+                            seed.tasting_aroma, seed.tasting_strength, seed.tasting_finish,
                             seed.producer_story, seed.family_photo_url, seed.estate_family_story,
                             seed.created_at, seed.updated_at
                         ]

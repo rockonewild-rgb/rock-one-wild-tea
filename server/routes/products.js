@@ -71,6 +71,9 @@ function formatProductRow(r) {
         flavor_notes: fNotes,
         flavorProfile: fProfile,
         tastingNotes: tNotes,
+        tastingAroma: r.tastingAroma || bg.tastingAroma || '',
+        tastingStrength: r.tastingStrength || bg.tastingStrength || '',
+        tastingFinish: r.tastingFinish || bg.tastingFinish || '',
         sensoryRadar: radar,
         steepSeconds: steepSec,
         brewing_guide: bg,
@@ -214,6 +217,9 @@ router.post('/', async (req, res) => {
             sensoryRadar: finalRadar,
             flavorProfile: finalFlavorProfile,
             tastingNotes: finalTastingNotes,
+            tastingAroma: req.body.tastingAroma || (brewing_guide && brewing_guide.tastingAroma) || '',
+            tastingStrength: req.body.tastingStrength || (brewing_guide && brewing_guide.tastingStrength) || '',
+            tastingFinish: req.body.tastingFinish || (brewing_guide && brewing_guide.tastingFinish) || '',
             steepSeconds: finalSteepSeconds,
             shippingCharge: finalShipping,
             shippingFee: finalShipping,
@@ -376,7 +382,10 @@ router.put('/:id', async (req, res) => {
             ...(req.body.origin !== undefined ? { origin: req.body.origin } : {}),
             ...(req.body.caffeine !== undefined ? { caffeine: req.body.caffeine } : {}),
             ...(req.body.preparation !== undefined ? { preparation: req.body.preparation } : {}),
-            ...(req.body.benefits !== undefined ? { benefits: req.body.benefits } : {})
+            ...(req.body.benefits !== undefined ? { benefits: req.body.benefits } : {}),
+            ...(req.body.tastingAroma !== undefined ? { tastingAroma: req.body.tastingAroma } : {}),
+            ...(req.body.tastingStrength !== undefined ? { tastingStrength: req.body.tastingStrength } : {}),
+            ...(req.body.tastingFinish !== undefined ? { tastingFinish: req.body.tastingFinish } : {})
         };
         if (is_reserve !== undefined) updates.is_reserve = Boolean(is_reserve);
 

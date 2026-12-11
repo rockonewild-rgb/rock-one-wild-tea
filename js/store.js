@@ -1244,9 +1244,12 @@ class TeaFactoryStore {
                 headline: 'A Distinctive Expression of Sri Lanka’s Uva Region.',
                 tagline: 'A Distinctive Expression of Sri Lanka’s Uva Region.',
                 closingLine: 'From Our Wild Forest Tea Garden to Your Cup.',
-                flavorProfile: 'Smooth & Naturally Sweet • Delicate Floral Notes • Gentle Honey-Like Aroma • Distinctive Citrus Character.',
-                tastingNotes: ['Smooth & Naturally Sweet', 'Delicate Floral Notes', 'Gentle Honey-Like Aroma', 'Distinctive Citrus Character'],
-                flavor_notes: ['Smooth & Naturally Sweet', 'Delicate Floral Notes', 'Gentle Honey-Like Aroma', 'Distinctive Citrus Character'],
+                flavorProfile: 'Wintergreen Aroma • Balanced Strength • Elegant Snappy Finish',
+                tastingNotes: ['Wintergreen & Mint', 'Oak & Cedar', 'Edged with Honey', 'Balanced & Elegant'],
+                flavor_notes: ['Wintergreen & Mint', 'Oak & Cedar', 'Edged with Honey', 'Balanced & Elegant'],
+                tastingAroma: 'Wintergreen opening into mint, oak and cedar, edged with honey.',
+                tastingStrength: 'Balanced, with modest astringency and a light, snappy character.',
+                tastingFinish: 'Elegant and rewarding, tapering swiftly on the palate.',
                 sensoryRadar: { floral: 92, malty: 78, sweetness: 88, astringency: 32, body: 82, aroma: 94 },
                 rating: 0,
                 reviewsCount: 0,
@@ -1625,9 +1628,19 @@ class TeaFactoryStore {
                 p.about = p.desc;
                 p.headline = 'A Distinctive Expression of Sri Lanka’s Uva Region.';
                 p.tagline = 'A Distinctive Expression of Sri Lanka’s Uva Region.';
-                p.flavorProfile = 'Smooth & Naturally Sweet • Delicate Floral Notes • Gentle Honey-Like Aroma • Distinctive Citrus Character.';
-                p.tastingNotes = ['Smooth & Naturally Sweet', 'Delicate Floral Notes', 'Gentle Honey-Like Aroma', 'Distinctive Citrus Character'];
-                p.flavor_notes = ['Smooth & Naturally Sweet', 'Delicate Floral Notes', 'Gentle Honey-Like Aroma', 'Distinctive Citrus Character'];
+                const rockBg = (typeof p.brewing_guide === 'string' ? (() => { try { return JSON.parse(p.brewing_guide); } catch(e) { return {}; } })() : p.brewing_guide) || {};
+                const defTasting = this.getDefaultTastingProfile();
+                p.tastingAroma = (p.tastingAroma || rockBg.tastingAroma || defTasting.tastingAroma).trim();
+                p.tastingStrength = (p.tastingStrength || rockBg.tastingStrength || defTasting.tastingStrength).trim();
+                p.tastingFinish = (p.tastingFinish || rockBg.tastingFinish || defTasting.tastingFinish).trim();
+                if (!p.flavorProfile || /Citrus Character/i.test(p.flavorProfile)) {
+                    p.flavorProfile = 'Wintergreen Aroma • Balanced Strength • Elegant Snappy Finish';
+                }
+                const oldRockNotes = Array.isArray(p.tastingNotes) ? p.tastingNotes : [];
+                if (oldRockNotes.length === 0 || oldRockNotes.some(n => /Citrus Character/i.test(String(n)))) {
+                    p.tastingNotes = ['Wintergreen & Mint', 'Oak & Cedar', 'Edged with Honey', 'Balanced & Elegant'];
+                    p.flavor_notes = [...p.tastingNotes];
+                }
                 p.philosophy = 'Small Batches. Personal Care. Exceptional Ceylon Tea. We believe exceptional tea begins with nature and is perfected through craftsmanship. Our family personally cares for our own tea garden and handcrafts every small batch with dedication and attention to detail. Surrounded by natural forest landscapes in Sri Lanka’s Uva region, our tea reflects our connection to the land and our passion for sharing authentic Ceylon tea with the world. From Our Wild Forest Tea Garden to Your Cup.';
                 p.leafGrade = 'Orthodox Hand-Rolled Black Tea (TRI 2025)';
                 p.elevation = 'Uva Medium, Sri Lanka (3,000–5,000 ft)';
@@ -1672,6 +1685,9 @@ class TeaFactoryStore {
                 if (!p.tastingNotes) p.tastingNotes = notesArr;
                 if (!p.flavorProfile) p.flavorProfile = bg.flavorProfile || (notesArr.length > 0 ? notesArr.join(', ') : 'Single-Estate Reserve');
             }
+            if (!p.tastingAroma) p.tastingAroma = bgObj.tastingAroma || '';
+            if (!p.tastingStrength) p.tastingStrength = bgObj.tastingStrength || '';
+            if (!p.tastingFinish) p.tastingFinish = bgObj.tastingFinish || '';
             if (!p.steepSeconds) {
                 const bg = (typeof p.brewing_guide === 'string' ? JSON.parse(p.brewing_guide) : p.brewing_guide) || {};
                 p.steepSeconds = bg.steepSeconds || (parseInt(p.steepTime, 10) ? parseInt(p.steepTime, 10) * 60 : 180);
@@ -2919,6 +2935,9 @@ class TeaFactoryStore {
         const sensoryRadar = productData.sensoryRadar || { floral: 80, malty: 75, sweetness: 80, astringency: 40, body: 80, aroma: 90 };
         const tastingNotes = Array.isArray(productData.tastingNotes) ? productData.tastingNotes : (Array.isArray(productData.flavor_notes) ? productData.flavor_notes : ['Single Estate', 'Artisanal Harvest']);
         const flavorProfile = productData.flavorProfile || (tastingNotes.length > 0 ? tastingNotes.join(', ') : 'Single-Estate Reserve');
+        const tastingAroma = (productData.tastingAroma || '').trim();
+        const tastingStrength = (productData.tastingStrength || '').trim();
+        const tastingFinish = (productData.tastingFinish || '').trim();
         const steepSeconds = parseInt(productData.steepSeconds, 10) || 180;
         const elevation = productData.elevation || '1,200m Wellawela Slopes';
         const donationPercent = productData.donationPercent !== undefined && productData.donationPercent !== null
@@ -2963,6 +2982,9 @@ class TeaFactoryStore {
             flavorProfile: flavorProfile,
             tastingNotes: tastingNotes,
             flavor_notes: tastingNotes,
+            tastingAroma: tastingAroma,
+            tastingStrength: tastingStrength,
+            tastingFinish: tastingFinish,
             sensoryRadar: sensoryRadar,
             infusions: productData.infusions || [
                 { round: 1, seconds: steepSeconds, label: "1st Infusion (Aroma & Floral)" },
@@ -2977,6 +2999,9 @@ class TeaFactoryStore {
                 sensoryRadar: sensoryRadar,
                 flavorProfile: flavorProfile,
                 tastingNotes: tastingNotes,
+                tastingAroma: tastingAroma,
+                tastingStrength: tastingStrength,
+                tastingFinish: tastingFinish,
                 donationPercent: donationPercent,
                 donationCause: donationCause,
                 shippingCharge: shipUsd,
@@ -3023,6 +3048,9 @@ class TeaFactoryStore {
         const finalShipLkr = (rawShipLkr !== undefined && rawShipLkr !== null && !isNaN(Number(rawShipLkr))) ? Math.max(0, Math.round(Number(rawShipLkr))) : Number(curShipLkr || 500);
         const tastingNotes = updatedData.tastingNotes !== undefined ? updatedData.tastingNotes : (current.tastingNotes || current.flavor_notes || ['Single Estate', 'Artisanal Harvest']);
         const flavorProfile = updatedData.flavorProfile !== undefined ? updatedData.flavorProfile : (current.flavorProfile || (tastingNotes.length > 0 ? tastingNotes.join(', ') : ''));
+        const tastingAroma = updatedData.tastingAroma !== undefined ? String(updatedData.tastingAroma || '').trim() : (current.tastingAroma || '');
+        const tastingStrength = updatedData.tastingStrength !== undefined ? String(updatedData.tastingStrength || '').trim() : (current.tastingStrength || '');
+        const tastingFinish = updatedData.tastingFinish !== undefined ? String(updatedData.tastingFinish || '').trim() : (current.tastingFinish || '');
         const sensoryRadar = updatedData.sensoryRadar !== undefined ? updatedData.sensoryRadar : (current.sensoryRadar || { floral: 80, malty: 75, sweetness: 80, astringency: 40, body: 80, aroma: 90 });
         const steepSeconds = updatedData.steepSeconds !== undefined ? parseInt(updatedData.steepSeconds, 10) : (current.steepSeconds || 180);
         const elevation = updatedData.elevation !== undefined ? updatedData.elevation : (current.elevation || '1,200m Highlands');
@@ -3066,6 +3094,9 @@ class TeaFactoryStore {
             flavorProfile: flavorProfile,
             tastingNotes: tastingNotes,
             flavor_notes: tastingNotes,
+            tastingAroma: tastingAroma,
+            tastingStrength: tastingStrength,
+            tastingFinish: tastingFinish,
             sensoryRadar: sensoryRadar,
             steepSeconds: steepSeconds,
             infusions: updatedData.infusions || current.infusions || [
@@ -3081,6 +3112,9 @@ class TeaFactoryStore {
                 sensoryRadar: sensoryRadar,
                 flavorProfile: flavorProfile,
                 tastingNotes: tastingNotes,
+                tastingAroma: tastingAroma,
+                tastingStrength: tastingStrength,
+                tastingFinish: tastingFinish,
                 donationPercent: donationPercent,
                 donationCause: donationCause,
                 shippingCharge: finalShipUsd,
@@ -4027,8 +4061,17 @@ Rock One Wild Tea Sanctuary Concierge Team
         };
     }
 
+    getDefaultTastingProfile() {
+        return {
+            tastingAroma: 'Wintergreen opening into mint, oak and cedar, edged with honey.',
+            tastingStrength: 'Balanced, with modest astringency and a light, snappy character.',
+            tastingFinish: 'Elegant and rewarding, tapering swiftly on the palate.'
+        };
+    }
+
     // ── Dynamic Product Traceability & QR Batch Methods ──
     getTraceabilityDefaults() {
+        const tp = this.getDefaultTastingProfile();
         return {
             estate_name: 'Rock One Wild Tea Estate',
             region: 'Uva Medium, Sri Lanka (1,240m)',
@@ -4061,6 +4104,9 @@ Rock One Wild Tea Sanctuary Concierge Team
             manufacturing_image: 'images/Tour/web/IMG_3816.HEIC.jpg',
             net_weight: '50g',
             product_info_image: 'images/products/rock_one_black_tea_7.jpg',
+            tasting_aroma: tp.tastingAroma,
+            tasting_strength: tp.tastingStrength,
+            tasting_finish: tp.tastingFinish,
             producer_story: 'Every leaf in this batch was personally tended, hand-plucked at dawn, rolled in our small family workshop, and sealed with care. When you brew this cup, you taste the calm mountain mist of our home in Ettampitiya.',
             family_photo_url: 'images/hero_slide_1.jpg',
             estate_family_story: 'Rock One Wild Tea (Pvt) Limited is operated personally by our husband-and-wife family team in the Uva Medium highlands. Alongside crafting single-estate artisanal tea, a dedicated portion of every pack directly supports cancer care at Maharagama Apeksha Cancer Hospital in Sri Lanka.'
@@ -4231,6 +4277,9 @@ Rock One Wild Tea Sanctuary Concierge Team
                         flavorProfile: fProfile,
                         tastingNotes: fNotes.length > 0 ? fNotes : ['Single Estate', 'Artisanal Harvest'],
                         flavor_notes: fNotes.length > 0 ? fNotes : ['Single Estate', 'Artisanal Harvest'],
+                        tastingAroma: p.tastingAroma || bg.tastingAroma || '',
+                        tastingStrength: p.tastingStrength || bg.tastingStrength || '',
+                        tastingFinish: p.tastingFinish || bg.tastingFinish || '',
                         sensoryRadar: radar,
                         infusions: p.infusions || bg.infusions || [
                             { round: 1, seconds: steepSec, label: "1st Infusion (Aroma & Floral)" },

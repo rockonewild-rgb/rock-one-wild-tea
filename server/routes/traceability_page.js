@@ -2,6 +2,27 @@ const express = require('express');
 const router = express.Router();
 const { findBatchByNumber, listAllBatches, sanitizeBatchSlug } = require('./traceability');
 
+const CEYLON_LION_LOGO = {
+    enabled: true,
+    src: '/images/ceylon-tea-lion-logo.jpeg',
+    alt: 'Sri Lanka Tea Board Lion Logo'
+};
+
+function renderTraceLionBadge(title = 'A Symbol of Authentic Ceylon Tea Quality', subtitle = 'Sri Lanka Tea Board • 100% Pure Ceylon Tea', variantClass = '') {
+    if (!CEYLON_LION_LOGO.enabled) return '';
+    return `
+        <div class="trace-lion-badge ${variantClass}" data-ceylon-lion-badge="traceability">
+            <div class="trace-lion-frame">
+                <img src="${CEYLON_LION_LOGO.src}" alt="${CEYLON_LION_LOGO.alt}" loading="lazy" decoding="async">
+            </div>
+            <div class="trace-lion-copy">
+                <div class="trace-lion-title">${escHtml(title)}</div>
+                ${subtitle ? `<div class="trace-lion-sub">${escHtml(subtitle)}</div>` : ''}
+            </div>
+        </div>
+    `;
+}
+
 function escHtml(str) {
     return String(str ?? '')
         .replace(/&/g, '&amp;')
@@ -632,10 +653,73 @@ function renderSharedPageShell({ title, description, bodyHtml, extraScript = '' 
             font-size: 1.5rem;
             cursor: pointer;
         }
+        .trace-lion-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.8rem;
+            padding: 0.62rem 1rem;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 251, 248, 0.96) 100%);
+            border: 1.5px solid rgba(212, 175, 55, 0.55);
+            border-radius: 12px;
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+            text-align: left;
+            max-width: 100%;
+        }
+        .trace-lion-badge--hero {
+            margin: 0 auto 1rem auto;
+        }
+        .trace-lion-badge--product {
+            display: flex;
+            width: 100%;
+            margin-top: 0.25rem;
+        }
+        .trace-lion-badge--footer {
+            margin: 0 auto 1.15rem auto;
+        }
+        .trace-lion-frame {
+            height: 48px;
+            width: 52px;
+            background: #ffffff;
+            border: 1px solid rgba(21, 128, 61, 0.25);
+            border-radius: 8px;
+            padding: 4px 5px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .trace-lion-frame img {
+            display: block;
+            width: auto;
+            height: 100%;
+            max-width: 100%;
+            object-fit: contain;
+        }
+        .trace-lion-copy {
+            display: flex;
+            flex-direction: column;
+            gap: 0.12rem;
+            min-width: 0;
+        }
+        .trace-lion-title {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.02rem;
+            font-weight: 700;
+            color: #14532d;
+            line-height: 1.2;
+        }
+        .trace-lion-sub {
+            font-size: 0.74rem;
+            font-weight: 600;
+            color: #374151;
+            line-height: 1.3;
+        }
         @media (max-width: 720px) {
             .trace-family-layout { grid-template-columns: 1fr; }
             .trace-brand-label { font-size: 0.78rem; }
             .trace-brand-sub { font-size: 0.56rem; }
+            .trace-lion-frame { height: 42px; width: 46px; }
+            .trace-lion-title { font-size: 0.92rem; }
         }
     </style>
 </head>
@@ -700,6 +784,7 @@ function renderTraceabilityJourneyPage(batch) {
                     <span class="trace-meta-pill">📦 ${escHtml(batch.net_weight || '50g')} Net Weight</span>
                     <span class="trace-meta-pill">🏔️ ${escHtml(batch.region || 'Uva, Sri Lanka')}</span>
                 </div>
+                ${renderTraceLionBadge('A Symbol of Authentic Ceylon Tea Quality', 'Sri Lanka Tea Board • 100% Pure Ceylon Tea • Packed in Sri Lanka', 'trace-lion-badge--hero')}
                 <p style="color: var(--text-soft); font-size: 0.92rem; max-width: 640px; margin: 0 auto 1.1rem auto;">
                     From our wild forest tea garden to your cup. Explore the authentic small-batch journey behind this sealed pack.
                 </p>
@@ -974,6 +1059,28 @@ function renderTraceabilityJourneyPage(batch) {
                             <div class="trace-kv-val" style="color: #a7f3d0;">${escHtml(formatReadableDate(batch.best_before_date))}</div>
                         </div>
                     </div>
+
+                    <div style="margin-top: 1rem; padding: 1.05rem 1.2rem; border-radius: 12px; background: rgba(255,255,255,0.035); border: 1px solid rgba(201,168,76,0.22);">
+                        <div style="font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold-light); font-weight: 700; margin-bottom: 0.7rem;">
+                            Tasting &amp; Sensory Profile
+                        </div>
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.85rem;">
+                            <div class="trace-kv-box" style="margin: 0;">
+                                <div class="trace-kv-label">Aroma</div>
+                                <div class="trace-kv-val" style="font-size: 0.92rem; line-height: 1.5; font-weight: 500;">${escHtml(batch.tasting_aroma || 'Wintergreen opening into mint, oak and cedar, edged with honey.')}</div>
+                            </div>
+                            <div class="trace-kv-box" style="margin: 0;">
+                                <div class="trace-kv-label">Strength</div>
+                                <div class="trace-kv-val" style="font-size: 0.92rem; line-height: 1.5; font-weight: 500;">${escHtml(batch.tasting_strength || 'Balanced, with modest astringency and a light, snappy character.')}</div>
+                            </div>
+                            <div class="trace-kv-box" style="margin: 0;">
+                                <div class="trace-kv-label">Finish</div>
+                                <div class="trace-kv-val" style="font-size: 0.92rem; line-height: 1.5; font-weight: 500;">${escHtml(batch.tasting_finish || 'Elegant and rewarding, tapering swiftly on the palate.')}</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    ${renderTraceLionBadge('A Symbol of Authentic Ceylon Tea Quality', '100% Pure Ceylon Tea • Packed in Sri Lanka • Sri Lanka Tea Board', 'trace-lion-badge--product')}
                 </section>
 
                 <!-- 07. Our Family -->
@@ -1150,6 +1257,7 @@ function renderTraceabilityJourneyPage(batch) {
                 <p style="font-size: 0.85rem; color: var(--text-soft); margin-bottom: 1.1rem;">
                     Gannilawaththa, Wellawela, Ettampitiya 90140, Uva Province, Sri Lanka
                 </p>
+                ${renderTraceLionBadge('A Symbol of Authentic Ceylon Tea Quality', 'Sri Lanka Tea Board • 100% Pure Ceylon Tea', 'trace-lion-badge--footer')}
                 <div style="display: flex; justify-content: center; gap: 0.75rem; flex-wrap: wrap;">
                     <a href="/#catalog" class="trace-pill-btn primary">Explore Shop Now</a>
                     <a href="/#tours" class="trace-pill-btn">Book Estate Tea Experience</a>
