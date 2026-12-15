@@ -1,0 +1,37 @@
+/* Custom styling passed to Commercial Bank Paycorp Hosted Payment Frame (cssLocation1) */
+body {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #fcfbf8;
+    color: #18201b;
+    margin: 0;
+    padding: 12px;
+}
+
+.form-control, input[type="text"], input[type="password"], input[type="tel"], select {
+    border: 1.5px solid #d6cbb8 !important;
+    border-radius: 8px !important;
+    padding: 10px 12px !important;
+    font-size: 14px !important;
+    background: #ffffff !important;
+    color: #18201b !important;
+}
+
+.form-control:focus, input:focus, select:focus {
+    border-color: #b8860b !important;
+    outline: none !important;
+    box-shadow: 0 0 0 3px rgba(184, 134, 11, 0.16) !important;
+}
+
+.btn, button[type="submit"], input[type="submit"] {
+    background: linear-gradient(135deg, #14532d 0%, #166534 100%) !important;
+    color: #ffffff !important;
+    border: 1px solid #14532d !important;
+    border-radius: 8px !important;
+    font-weight: 700 !important;
+    padding: 11px 22px !important;
+    cursor: pointer !important;
+}
+
+.btn:hover, button[type="submit"]:hover, input[type="submit"]:hover {
+    background: linear-gradient(135deg, #166534 0%, #15803d 100%) !important;
+}

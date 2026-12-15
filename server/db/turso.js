@@ -123,6 +123,27 @@ async function initTursoSchema() {
                 gift_options TEXT,
                 FOREIGN KEY (order_id) REFERENCES orders (id) ON DELETE CASCADE
             )`,
+            `CREATE TABLE IF NOT EXISTS paycorp_sessions (
+                reqid TEXT PRIMARY KEY,
+                order_id TEXT NOT NULL,
+                client_ref TEXT,
+                client_id TEXT,
+                amount_cents INTEGER NOT NULL,
+                currency TEXT DEFAULT 'LKR',
+                amount_usd REAL DEFAULT 0,
+                customer_email TEXT,
+                return_origin TEXT,
+                status TEXT DEFAULT 'INITIATED',
+                txn_reference TEXT,
+                response_code TEXT,
+                response_text TEXT,
+                card_brand TEXT,
+                card_masked TEXT,
+                auth_code TEXT,
+                result_json TEXT,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                completed_at TEXT
+            )`,
             `CREATE TABLE IF NOT EXISTS inquiries (
                 id TEXT PRIMARY KEY,
                 full_name TEXT NOT NULL,
@@ -259,6 +280,34 @@ async function initTursoSchema() {
                 tag TEXT DEFAULT 'Estate & Harvest',
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )`,
+            `CREATE TABLE IF NOT EXISTS google_reviews_cache (
+                id TEXT PRIMARY KEY,
+                place_id TEXT NOT NULL,
+                place_name TEXT,
+                formatted_address TEXT,
+                overall_rating REAL DEFAULT 0,
+                user_rating_count INTEGER DEFAULT 0,
+                google_maps_uri TEXT,
+                write_review_uri TEXT,
+                reviews_uri TEXT,
+                reviews_json TEXT,
+                last_synced_at TEXT
+            )`,
+            `CREATE TABLE IF NOT EXISTS google_reviews (
+                id TEXT PRIMARY KEY,
+                place_id TEXT NOT NULL,
+                author_name TEXT NOT NULL,
+                author_photo_url TEXT,
+                author_uri TEXT,
+                rating INTEGER NOT NULL,
+                text TEXT,
+                original_text TEXT,
+                language_code TEXT DEFAULT 'en',
+                relative_time TEXT,
+                publish_time TEXT,
+                google_review_name TEXT,
+                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
             )`
         ], 'write');
 
@@ -293,6 +342,33 @@ async function initTursoSchema() {
             }
         } catch (migErr) {
             console.warn('ℹ️ [Turso Cloud] Traceability schema column migration note:', migErr.message);
+        }
+
+        // Idempotent column upgrades for orders factory dispatch tracking
+        try {
+            const ordInfoRes = await turso.execute('PRAGMA table_info(orders)');
+            const existingOrdCols = (ordInfoRes.rows || []).map(r => r.name);
+            const dispatchCols = [
+                'dispatch_courier',
+                'tracking_number',
+                'dispatched_at',
+                'delivered_at',
+                'dispatch_note',
+                'packed_by'
+            ];
+            for (const col of dispatchCols) {
+                if (!existingOrdCols.includes(col)) {
+                    try {
+                        await turso.execute(`ALTER TABLE orders ADD COLUMN ${col} TEXT`);
+                    } catch (colErr) {
+                        if (!/duplicate column/i.test(String(colErr.message || ''))) {
+                            console.warn(`ℹ️ [Turso Cloud] Orders column migration (${col}):`, colErr.message);
+                        }
+                    }
+                }
+            }
+        } catch (ordMigErr) {
+            console.warn('ℹ️ [Turso Cloud] Orders dispatch schema migration note:', ordMigErr.message);
         }
 
         // Seed 1 default authentic batch on first-ever initialization (respects deletion afterwards)

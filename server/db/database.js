@@ -139,6 +139,28 @@ function initSchema() {
             FOREIGN KEY (order_id) REFERENCES orders (id) ON DELETE CASCADE
         );
 
+        CREATE TABLE IF NOT EXISTS paycorp_sessions (
+            reqid TEXT PRIMARY KEY,
+            order_id TEXT NOT NULL,
+            client_ref TEXT,
+            client_id TEXT,
+            amount_cents INTEGER NOT NULL,
+            currency TEXT DEFAULT 'LKR',
+            amount_usd REAL DEFAULT 0,
+            customer_email TEXT,
+            return_origin TEXT,
+            status TEXT DEFAULT 'INITIATED',
+            txn_reference TEXT,
+            response_code TEXT,
+            response_text TEXT,
+            card_brand TEXT,
+            card_masked TEXT,
+            auth_code TEXT,
+            result_json TEXT,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            completed_at TEXT
+        );
+
         -- 7. Concierge Inquiries Table
         CREATE TABLE IF NOT EXISTS inquiries (
             id TEXT PRIMARY KEY,
@@ -295,6 +317,37 @@ function initSchema() {
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
         );
+
+        -- 17. Google Business Profile Reviews Cache & Archive Tables
+        CREATE TABLE IF NOT EXISTS google_reviews_cache (
+            id TEXT PRIMARY KEY,
+            place_id TEXT NOT NULL,
+            place_name TEXT,
+            formatted_address TEXT,
+            overall_rating REAL DEFAULT 0,
+            user_rating_count INTEGER DEFAULT 0,
+            google_maps_uri TEXT,
+            write_review_uri TEXT,
+            reviews_uri TEXT,
+            reviews_json TEXT,
+            last_synced_at TEXT
+        );
+
+        CREATE TABLE IF NOT EXISTS google_reviews (
+            id TEXT PRIMARY KEY,
+            place_id TEXT NOT NULL,
+            author_name TEXT NOT NULL,
+            author_photo_url TEXT,
+            author_uri TEXT,
+            rating INTEGER NOT NULL,
+            text TEXT,
+            original_text TEXT,
+            language_code TEXT DEFAULT 'en',
+            relative_time TEXT,
+            publish_time TEXT,
+            google_review_name TEXT,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
     `);
 
     // Seed initial promotional coupons if empty
@@ -320,6 +373,12 @@ function initSchema() {
         if (!orderCols.includes('slip_image')) db.prepare("ALTER TABLE orders ADD COLUMN slip_image TEXT").run();
         if (!orderCols.includes('validated_at')) db.prepare("ALTER TABLE orders ADD COLUMN validated_at TEXT").run();
         if (!orderCols.includes('validation_note')) db.prepare("ALTER TABLE orders ADD COLUMN validation_note TEXT").run();
+        if (!orderCols.includes('dispatch_courier')) db.prepare("ALTER TABLE orders ADD COLUMN dispatch_courier TEXT").run();
+        if (!orderCols.includes('tracking_number')) db.prepare("ALTER TABLE orders ADD COLUMN tracking_number TEXT").run();
+        if (!orderCols.includes('dispatched_at')) db.prepare("ALTER TABLE orders ADD COLUMN dispatched_at TEXT").run();
+        if (!orderCols.includes('delivered_at')) db.prepare("ALTER TABLE orders ADD COLUMN delivered_at TEXT").run();
+        if (!orderCols.includes('dispatch_note')) db.prepare("ALTER TABLE orders ADD COLUMN dispatch_note TEXT").run();
+        if (!orderCols.includes('packed_by')) db.prepare("ALTER TABLE orders ADD COLUMN packed_by TEXT").run();
 
         const tourCols = db.prepare("PRAGMA table_info(tour_bookings)").all().map(c => c.name);
         if (!tourCols.includes('slip_image')) db.prepare("ALTER TABLE tour_bookings ADD COLUMN slip_image TEXT").run();

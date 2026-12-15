@@ -47,23 +47,23 @@ function ensureTursoSchemaInitialized() {
 }
 
 app.use(['/api', '/traceability'], async (req, res, next) => {
-    if (req.baseUrl === '/api' || req.originalUrl.startsWith('/api')) {
-        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-        res.setHeader('Pragma', 'no-cache');
-        res.setHeader('Expires', '0');
-    }
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
     await ensureTursoSchemaInitialized();
     next();
 });
 
-// Static files with optimized HTTP caching headers
+// Static files with revalidated HTTP caching headers (prevent stale JS/CSS/HTML prices after updates)
 app.use(express.static(path.join(__dirname, '..'), {
-    maxAge: '1h',
+    maxAge: 0,
     etag: true,
     lastModified: true,
     setHeaders: (res, filePath) => {
         if (filePath.endsWith('.html')) {
-            res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+            res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+            res.setHeader('Pragma', 'no-cache');
+            res.setHeader('Expires', '0');
             res.setHeader('Content-Type', 'text/html; charset=utf-8');
         } else if (filePath.match(/\.(jpg|jpeg|png|webp|svg|gif|ico|mp3|wav|ogg)$/i)) {
             res.setHeader('Cache-Control', 'public, max-age=86400, must-revalidate');
@@ -109,6 +109,7 @@ app.use('/api/announcements', require('./routes/announcements'));
 app.use('/api/newsletter', require('./routes/newsletter'));
 app.use('/api/stats', require('./routes/stats'));
 app.use('/api/paypal', require('./routes/paypal'));
+app.use('/api/paycorp', require('./routes/paycorp'));
 app.use('/api/coupons', require('./routes/coupons'));
 app.use('/api/traceability', require('./routes/traceability').router);
 app.use('/api/hero-slides', require('./routes/hero_slides'));

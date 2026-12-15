@@ -475,6 +475,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Load content for tab
         renderTabContent(tabId);
+        if (tabId === 'catalog' && window.TeaFactoryStore && typeof window.TeaFactoryStore.syncProductsFast === 'function') {
+            window.TeaFactoryStore.syncProductsFast();
+        }
 
         // Ensure page stays at the top after dynamic DOM rendering
         requestAnimationFrame(() => {
@@ -496,6 +499,39 @@ document.addEventListener('DOMContentLoaded', () => {
             renderTabContent('admin');
         }
     };
+
+    function refreshOpenCommerceViews() {
+        try {
+            if (window.TeaFactoryStore && typeof window.TeaFactoryStore.getCart === 'function') {
+                window.TeaFactoryStore.getCart();
+            }
+            if (typeof window.appUpdateCartBadges === 'function') {
+                window.appUpdateCartBadges();
+            }
+            const cartOverlay = document.getElementById('cart-drawer-overlay');
+            if (cartOverlay && cartOverlay.classList.contains('open') && window.UIComponents && window.UIComponents.renderCartDrawer) {
+                window.UIComponents.renderCartDrawer('cart-drawer-body');
+                if (window.appBindCartDrawerEvents) window.appBindCartDrawerEvents();
+            }
+            if (drawerOverlay && drawerOverlay.classList.contains('active') && currentDrawerContext && ['product', 'box'].includes(currentDrawerContext.type)) {
+                const savedInputs = {};
+                if (drawerFormContainer) {
+                    drawerFormContainer.querySelectorAll('input, select, textarea').forEach(el => {
+                        if (el.id && el.type !== 'file') savedInputs[el.id] = el.value;
+                    });
+                }
+                if (typeof openDrawer === 'function') {
+                    openDrawer(currentDrawerContext.type, currentDrawerContext.id, currentDrawerContext.data);
+                }
+                if (drawerFormContainer) {
+                    Object.keys(savedInputs).forEach(id => {
+                        const el = drawerFormContainer.querySelector(`#${id}`);
+                        if (el) el.value = savedInputs[id];
+                    });
+                }
+            }
+        } catch (e) {}
+    }
 
     window.addEventListener('tea_store_synced', () => {
         if (typeof activeTab !== 'string') return;
@@ -519,11 +555,19 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
         renderTabContent(activeTab);
+        refreshOpenCommerceViews();
     });
 
     window.addEventListener('tea_gallery_synced', () => {
         if (activeTab === 'home' || activeTab === 'gallery') {
             renderTabContent(activeTab);
+        }
+    });
+
+    window.addEventListener('tea_google_reviews_synced', () => {
+        if (activeTab === 'home' && window.UIComponents && typeof window.UIComponents.renderTestimonials === 'function') {
+            window.UIComponents.renderTestimonials('home-testimonials-container');
+            bindReviewEvents();
         }
     });
 
@@ -893,6 +937,19 @@ document.addEventListener('DOMContentLoaded', () => {
         modal.querySelector('.btn-modal-cancel').addEventListener('click', closeModal);
         modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
 
+        const openApprovalSlip = () => {
+            if (slipImg) {
+                openBankSlipViewer(slipImg, {
+                    id: transactionId,
+                    customerName: custName,
+                    amountFormatted,
+                    paymentMethod
+                });
+            }
+        };
+        modal.querySelector('#approval-modal-slip-thumb')?.addEventListener('click', openApprovalSlip);
+        modal.querySelector('#approval-modal-view-slip-btn')?.addEventListener('click', openApprovalSlip);
+
         const form = modal.querySelector('#change-passcode-form');
         form.addEventListener('submit', (e) => {
             e.preventDefault();
@@ -1113,6 +1170,19 @@ document.addEventListener('DOMContentLoaded', () => {
         modal.querySelector('.btn-modal-cancel').addEventListener('click', closeModal);
         modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
 
+        const openApprovalSlip = () => {
+            if (slipImg) {
+                openBankSlipViewer(slipImg, {
+                    id: transactionId,
+                    customerName: custName,
+                    amountFormatted,
+                    paymentMethod
+                });
+            }
+        };
+        modal.querySelector('#approval-modal-slip-thumb')?.addEventListener('click', openApprovalSlip);
+        modal.querySelector('#approval-modal-view-slip-btn')?.addEventListener('click', openApprovalSlip);
+
         // Auto Generate Password button
         const genBtn = modal.querySelector('#btn-generate-password');
         const passInput = modal.querySelector('#new-user-password');
@@ -1311,6 +1381,19 @@ document.addEventListener('DOMContentLoaded', () => {
         modal.querySelector('.btn-modal-cancel').addEventListener('click', closeModal);
         modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
 
+        const openApprovalSlip = () => {
+            if (slipImg) {
+                openBankSlipViewer(slipImg, {
+                    id: transactionId,
+                    customerName: custName,
+                    amountFormatted,
+                    paymentMethod
+                });
+            }
+        };
+        modal.querySelector('#approval-modal-slip-thumb')?.addEventListener('click', openApprovalSlip);
+        modal.querySelector('#approval-modal-view-slip-btn')?.addEventListener('click', openApprovalSlip);
+
         const form = modal.querySelector('#edit-user-form');
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
@@ -1424,6 +1507,19 @@ document.addEventListener('DOMContentLoaded', () => {
         modal.querySelector('.btn-modal-close').addEventListener('click', closeModal);
         modal.querySelector('.btn-modal-cancel').addEventListener('click', closeModal);
         modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+        const openApprovalSlip = () => {
+            if (slipImg) {
+                openBankSlipViewer(slipImg, {
+                    id: transactionId,
+                    customerName: custName,
+                    amountFormatted,
+                    paymentMethod
+                });
+            }
+        };
+        modal.querySelector('#approval-modal-slip-thumb')?.addEventListener('click', openApprovalSlip);
+        modal.querySelector('#approval-modal-view-slip-btn')?.addEventListener('click', openApprovalSlip);
 
         const genBtn = modal.querySelector('#btn-gen-reset-pass');
         const passVal = modal.querySelector('#reset-pass-val');
@@ -1905,6 +2001,19 @@ document.addEventListener('DOMContentLoaded', () => {
         modal.querySelector('.btn-modal-close').addEventListener('click', closeModal);
         modal.querySelector('.btn-modal-cancel').addEventListener('click', closeModal);
         modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+        const openApprovalSlip = () => {
+            if (slipImg) {
+                openBankSlipViewer(slipImg, {
+                    id: transactionId,
+                    customerName: custName,
+                    amountFormatted,
+                    paymentMethod
+                });
+            }
+        };
+        modal.querySelector('#approval-modal-slip-thumb')?.addEventListener('click', openApprovalSlip);
+        modal.querySelector('#approval-modal-view-slip-btn')?.addEventListener('click', openApprovalSlip);
 
         const confirmBtn = modal.querySelector('#btn-modal-confirm-delete');
         confirmBtn.addEventListener('click', () => {
@@ -2671,10 +2780,10 @@ document.addEventListener('DOMContentLoaded', () => {
                                             <span style="font-weight:700;"><span style="color:#0079C1;">Pay</span><span style="color:#38bdf8;">Pal</span></span>
                                             <span style="font-size:0.6rem; padding:0.1rem 0.35rem; border-radius:3px; background:rgba(245,158,11,0.25); color:#fbbf24; font-weight:700;">COMING SOON</span>
                                         </button>
-                                        <button type="button" class="pay-tab" data-method="card" style="display:inline-flex; align-items:center; gap:0.35rem; border-color: rgba(37,99,235,0.5);">
-                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
+                                        <button type="button" class="pay-tab" data-method="card" style="display:inline-flex; align-items:center; gap:0.35rem; border-color: rgba(22,163,74,0.55);">
+                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
                                             <span>Credit / Card</span>
-                                            <span style="font-size:0.6rem; padding:0.1rem 0.35rem; border-radius:3px; background:rgba(245,158,11,0.25); color:#fbbf24; font-weight:700;">COMING SOON</span>
+                                            <span style="font-size:0.6rem; padding:0.1rem 0.35rem; border-radius:3px; background:rgba(22,163,74,0.22); color:#4ade80; font-weight:700;">LIVE</span>
                                         </button>
                                     </div>
 
@@ -2760,91 +2869,18 @@ document.addEventListener('DOMContentLoaded', () => {
                                         </div>
                                     </div>
 
-                                    <!-- Credit / Debit Card Panel -->
+                                    <!-- Credit / Debit Card Panel (Commercial Bank PLC / Paycorp) -->
                                     <div id="box-pay-panel-card" class="pay-panel pay-panel-card">
-                                        <div class="luxury-card-checkout-box dark-mode-card-box" style="background: rgba(4,14,8,0.75); border: 1px solid rgba(212,175,55,0.3); border-radius: 8px; padding: 1.15rem;">
-                                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 0.6rem;">
-                                                <div style="display: flex; align-items: center; gap: 0.5rem;">
-                                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
-                                                    <strong style="color: #ffffff; font-size: 0.92rem;">Credit / Debit Card</strong>
-                                                </div>
-                                                <div class="card-brand-chips">
-                                                    <span class="card-chip-badge visa-badge">VISA</span>
-                                                    <span class="card-chip-badge mc-badge">MC</span>
-                                                    <span class="card-chip-badge amex-badge">AMEX</span>
-                                                </div>
-                                            </div>
-
-                                            <div class="coming-soon-notice-card" style="background: rgba(217, 119, 6, 0.12); border: 1.5px solid rgba(245, 158, 11, 0.45); border-radius: 8px; padding: 0.85rem 1rem; margin-bottom: 0.85rem; display: flex; gap: 0.75rem; align-items: flex-start;">
-                                                <div style="flex-shrink: 0; margin-top: 2px;">
-                                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                                                </div>
-                                                <div style="font-size: 0.8rem; line-height: 1.45; color: #fef3c7;">
-                                                    <div style="font-weight: 700; color: #fbbf24; font-size: 0.85rem; margin-bottom: 0.2rem; display: flex; align-items: center; gap: 0.4rem;">
-                                                        <span>Card Gateway Coming Soon</span>
-                                                        <span style="font-size: 0.65rem; background: rgba(245, 158, 11, 0.2); color: #fde68a; padding: 0.1rem 0.4rem; border-radius: 3px; font-weight: 700; border: 1px solid rgba(245, 158, 11, 0.4);">UNDER INTEGRATION</span>
-                                                    </div>
-                                                    <div>
-                                                        Credit &amp; Debit Card checkout (Visa, Mastercard, Amex) is currently undergoing final verification. To reserve your Collector Chest immediately, please select <strong>Direct Bank Transfer</strong>, <strong>Cash Deposit Slip</strong>, or <strong>Cash on Delivery (Sri Lanka only)</strong>.
-                                                    </div>
-                                                    <div style="margin-top: 0.45rem; font-size: 0.75rem;">
-                                                        Need concierge assistance? <a href="https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%20Concierge%2C%20I%20would%20like%20assistance%20with%20Collector%20Chest%20order" target="_blank" rel="noopener noreferrer" style="color: #fbbf24; font-weight: 700; text-decoration: underline;">Chat with our Concierge on WhatsApp &rarr;</a>
-                                                    </div>
-                                                </div>
-                                            </div>
-
-                                            <div style="display: flex; flex-direction: column; gap: 0.65rem;">
-                                                <div>
-                                                    <label style="font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: var(--color-gold); margin-bottom: 0.3rem; display: block;">Cardholder Name *</label>
-                                                    <input type="text" id="box-card-name" class="form-input" placeholder="Full name on card" autocomplete="cc-name" style="width: 100%; font-size: 0.85rem; padding: 0.6rem 0.75rem;">
-                                                </div>
-
-                                                <div>
-                                                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.3rem;">
-                                                        <label style="font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: var(--color-gold);">Card Number *</label>
-                                                        <span id="box-card-brand-detected" style="font-size: 0.68rem; color: #60a5fa; font-weight: 700;">Secure TLS</span>
-                                                    </div>
-                                                    <div style="position: relative;">
-                                                        <input type="text" id="box-card-number" class="form-input" placeholder="4000  1234  5678  9010" maxlength="19" autocomplete="cc-number" style="width: 100%; font-size: 0.9rem; font-family: monospace; letter-spacing: 1px; padding: 0.6rem 2.5rem 0.6rem 0.75rem;">
-                                                        <div style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none;">
-                                                            <svg width="18" height="14" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
-                                                        </div>
-                                                    </div>
-                                                </div>
-
-                                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem;">
-                                                    <div>
-                                                        <label style="font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: var(--color-gold); margin-bottom: 0.3rem; display: block;">Expiry Date *</label>
-                                                        <input type="text" id="box-card-expiry" class="form-input" placeholder="MM / YY" maxlength="7" autocomplete="cc-exp" style="width: 100%; font-size: 0.85rem; font-family: monospace; text-align: center; padding: 0.6rem 0.75rem;">
-                                                    </div>
-                                                    <div>
-                                                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.3rem;">
-                                                            <label style="font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: var(--color-gold);">Security Code *</label>
-                                                            <span style="font-size: 0.68rem; color: #9ca3af;">CVV</span>
-                                                        </div>
-                                                        <div style="position: relative;">
-                                                            <input type="password" id="box-card-cvc" class="form-input" placeholder="•••" maxlength="4" autocomplete="cc-csc" style="width: 100%; font-size: 0.85rem; font-family: monospace; letter-spacing: 2px; text-align: center; padding: 0.6rem 1.8rem 0.6rem 0.75rem;">
-                                                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" stroke-width="2" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); pointer-events: none;"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-                                                        </div>
-                                                    </div>
-                                                </div>
-
-                                                <div style="background: rgba(0,0,0,0.35); border-radius: 6px; padding: 0.55rem 0.85rem; margin-top: 0.2rem; display: flex; justify-content: space-between; align-items: center;">
-                                                    <span style="font-size: 0.76rem; color: #9ca3af;">Direct Card Settlement:</span>
-                                                    <strong id="box-card-amount-display" style="font-size: 1.05rem; color: #60a5fa; font-family: monospace;">${currInfo.code === 'USD' ? `$${grandTotalUSD.toFixed(2)} USD` : `${formattedGrandTotal} ($${grandTotalUSD.toFixed(2)} USD)`}</strong>
-                                                </div>
-
-                                                <button type="button" id="box-pay-card-btn" class="btn btn-primary" style="width: 100%; padding: 0.85rem 1.25rem; font-size: 0.95rem; font-weight: 700; border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 0.55rem; cursor: pointer; box-shadow: 0 4px 14px rgba(37,99,235,0.25); background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%); border-color: #1d4ed8; color: #ffffff; margin-top: 0.2rem;">
-                                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
-                                                    <span id="box-pay-card-btn-text">Pay with Card &bull; ${currInfo.code === 'USD' ? `$${grandTotalUSD.toFixed(2)} USD` : formattedGrandTotal}</span>
-                                                </button>
-
-                                                <div style="display: flex; align-items: center; justify-content: center; gap: 0.4rem; font-size: 0.7rem; color: #9ca3af; margin-top: 0.1rem;">
-                                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-                                                    <span>256-Bit Bank Encryption &bull; PCI-DSS Level 1 Certified</span>
-                                                </div>
-                                            </div>
-                                        </div>
+                                        ${window.TeaFactoryPaycorp ? window.TeaFactoryPaycorp.renderCardPanelHtml({
+                                            prefix: 'box',
+                                            amountDisplay: currInfo.code === 'USD' ? `$${grandTotalUSD.toFixed(2)} USD` : `${formattedGrandTotal} ($${grandTotalUSD.toFixed(2)} USD)`,
+                                            amountLkr: grandTotalLKR,
+                                            amountUsd: grandTotalUSD,
+                                            currencyCode: currInfo.code,
+                                            dark: true,
+                                            buttonType: 'button',
+                                            buttonId: 'box-pay-card-btn'
+                                        }) : '<p style="font-size:0.85rem;color:#9ca3af;">Loading Commercial Bank card gateway...</p>'}
                                     </div>
                                 </div>
                             </div>
@@ -2994,7 +3030,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
                         </div>
                         <span class="season-badge" style="background: ${isCOD ? 'rgba(37,211,102,0.2)' : (isCard ? 'rgba(37,99,235,0.15)' : 'rgba(212,175,55,0.15)')}; color: ${isCOD ? '#4ade80' : (isCard ? '#38bdf8' : 'var(--color-gold)')}; font-size: 0.72rem; padding: 0.25rem 0.75rem; border-radius: 20px; text-transform: uppercase; letter-spacing: 1px;">
-                            ${isCOD ? 'Cash on Delivery • Order Confirmed' : (isCard ? `Paid • Direct Card Settlement (${order.cardBrand || 'Card'} •••• ${order.cardLast4 || '4242'})` : (isPayPal ? 'Paid • Instant PayPal Clearance' : 'Allocation Reserved • Receipt Attached'))}
+                            ${isCOD ? 'Cash on Delivery • Order Confirmed' : (isCard ? `Paid • Commercial Bank PLC (${order.cardBrand || 'Card'}${order.cardLast4 ? ` •••• ${order.cardLast4}` : ''})` : (isPayPal ? 'Paid • Instant PayPal Clearance' : 'Allocation Reserved • Receipt Attached'))}
                         </span>
                         <h3 style="font-family: var(--font-serif); font-size: 1.5rem; color: #ffffff; margin: 0.75rem 0 0.25rem 0;">Collector Chest Allocated</h3>
                         <p style="font-size: 0.85rem; color: var(--color-text-muted); margin-bottom: 1.5rem;">
@@ -3030,8 +3066,8 @@ document.addEventListener('DOMContentLoaded', () => {
                             </div>
                             <div style="display: flex; justify-content: space-between;">
                                 <span style="font-size: 0.8rem; color: var(--color-text-muted);">Payment Mode</span>
-                                <span style="color: ${isCOD ? '#4ade80' : 'var(--color-gold)'}; font-size: 0.85rem; font-weight: 700;">
-                                    ${isCOD ? 'Cash on Delivery (Pay upon delivery)' : (isPayPal ? 'PayPal / International Card' : 'Bank of Ceylon Deposit')}
+                                <span style="color: ${isCOD ? '#4ade80' : (isCard ? '#38bdf8' : 'var(--color-gold)')}; font-size: 0.85rem; font-weight: 700;">
+                                    ${isCOD ? 'Cash on Delivery (Pay upon delivery)' : (isCard ? `Commercial Bank PLC (${order.cardBrand || 'Card'}${order.cardLast4 ? ` •••• ${order.cardLast4}` : ''})` : (isPayPal ? 'PayPal' : 'Bank of Ceylon Deposit'))}
                                 </span>
                             </div>
                         </div>
@@ -3182,13 +3218,26 @@ document.addEventListener('DOMContentLoaded', () => {
                     ppAmt.textContent = cur.code === 'USD' ? `$${grandTotalUSD.toFixed(2)} USD` : `${formattedGrandTotal} ($${grandTotalUSD.toFixed(2)} USD)`;
                 }
 
-                const cardAmt = document.getElementById('box-card-amount-display');
-                if (cardAmt) {
-                    cardAmt.textContent = cur.code === 'USD' ? `$${grandTotalUSD.toFixed(2)} USD` : `${formattedGrandTotal} ($${grandTotalUSD.toFixed(2)} USD)`;
-                }
-                const cardBtnText = document.getElementById('box-pay-card-btn-text');
-                if (cardBtnText) {
-                    cardBtnText.innerHTML = `Pay with Card &bull; ${cur.code === 'USD' ? `$${grandTotalUSD.toFixed(2)} USD` : formattedGrandTotal}`;
+                if (window.TeaFactoryPaycorp && typeof window.TeaFactoryPaycorp.updateCardPanelDisplay === 'function') {
+                    window.TeaFactoryPaycorp.updateCardPanelDisplay('box', {
+                        totalUsd: grandTotalUSD,
+                        totalInCurrency: isLK ? grandTotalLKR : grandTotalUSD,
+                        currencyCode: cur.code,
+                        formattedDisplay: cur.code === 'USD' ? `$${grandTotalUSD.toFixed(2)} USD` : formattedGrandTotal
+                    });
+                } else {
+                    const cardAmt = document.getElementById('box-card-amount-display');
+                    if (cardAmt) {
+                        cardAmt.textContent = cur.code === 'USD' ? `$${grandTotalUSD.toFixed(2)} USD` : `${formattedGrandTotal} ($${grandTotalUSD.toFixed(2)} USD)`;
+                    }
+                    const cardLkr = document.getElementById('box-card-lkr-display');
+                    if (cardLkr) {
+                        cardLkr.textContent = isLK ? `Rs ${grandTotalLKR.toLocaleString()} LKR` : `$${grandTotalUSD.toFixed(2)} USD`;
+                    }
+                    const cardBtnText = document.getElementById('box-pay-card-btn-text');
+                    if (cardBtnText) {
+                        cardBtnText.innerHTML = `Pay Securely by Card &bull; ${cur.code === 'USD' ? `$${grandTotalUSD.toFixed(2)} USD` : formattedGrandTotal}`;
+                    }
                 }
 
                 // Dynamic region container
@@ -3478,81 +3527,82 @@ document.addEventListener('DOMContentLoaded', () => {
                 const fullAddress = `${street}${suite ? ', ' + suite : ''}, ${city}, ${region ? region + ', ' : ''}${postal}, ${country}`;
 
                 if (paymentMethod === 'card') {
-                    const cardName = document.getElementById('box-card-name')?.value?.trim() || '';
-                    const cardNumber = (document.getElementById('box-card-number')?.value || '').replace(/\s+/g, '');
-                    const cardExpiry = document.getElementById('box-card-expiry')?.value?.trim() || '';
-                    const cardCvc = document.getElementById('box-card-cvc')?.value?.trim() || '';
-
-                    if (!cardName) {
-                        showToast("Cardholder Name Required", "Please enter the name printed on your card.", "warning");
-                        document.getElementById('box-card-name')?.focus();
+                    if (!window.TeaFactoryPaycorp) {
+                        showToast("Gateway Loading", "Commercial Bank gateway is still loading. Please retry in a moment.", "warning");
                         return;
                     }
-                    if (cardNumber.length < 13 || cardNumber.length > 19) {
-                        showToast("Invalid Card Number", "Please enter a valid card number.", "warning");
-                        document.getElementById('box-card-number')?.focus();
-                        return;
-                    }
-                    if (!/^(0[1-9]|1[0-2])\s*\/\s*[0-9]{2}$/.test(cardExpiry)) {
-                        showToast("Invalid Expiry Date", "Please enter expiry in MM / YY format.", "warning");
-                        document.getElementById('box-card-expiry')?.focus();
-                        return;
-                    }
-                    if (cardCvc.length < 3) {
-                        showToast("Invalid Security Code", "Please enter your 3 or 4-digit CVV / CVC.", "warning");
-                        document.getElementById('box-card-cvc')?.focus();
-                        return;
-                    }
-
                     const cardBtn = document.getElementById('box-pay-card-btn');
                     const cardBtnText = document.getElementById('box-pay-card-btn-text');
+                    const defaultBtnLabel = `Pay Securely by Card • ${formattedGrandTotal}`;
+                    const restoreBoxBtn = () => {
+                        if (cardBtn) cardBtn.disabled = false;
+                        if (cardBtnText) cardBtnText.textContent = defaultBtnLabel;
+                    };
                     if (cardBtn) cardBtn.disabled = true;
-                    if (cardBtnText) cardBtnText.textContent = "Authorizing Card Payment...";
+                    if (cardBtnText) cardBtnText.textContent = "Connecting to Commercial Bank...";
 
-                    setTimeout(() => {
-                        const cardLast4 = cardNumber.slice(-4) || '4242';
-                        let brand = 'Visa';
-                        if (/^5[1-5]/.test(cardNumber) || /^2[2-7]/.test(cardNumber)) brand = 'Mastercard';
-                        else if (/^3[47]/.test(cardNumber)) brand = 'American Express';
-                        else if (/^6(?:011|5)/.test(cardNumber)) brand = 'Discover';
+                    const activeCur = window.getCountryCurrency ? window.getCountryCurrency(country) : (currInfo || { code: 'USD', rate: 1 });
+                    const convertedTotal = Math.round(grandTotalUSD * (activeCur.rate || 1) * 100) / 100;
+                    const seriesNum = window.TeaFactoryStore?.state?.currentSeason?.seriesNumber || 1;
+                    const pendingBoxOrderId = `ENQ-${String(seriesNum).padStart(2, '0')}-${box.id}-${Date.now().toString().slice(-4)}`;
 
-                        const result = window.TeaFactoryStore.bookBox(box.id, {
-                            name: customerName,
-                            email,
-                            phone,
-                            address: fullAddress,
-                            country,
-                            city,
-                            message: notes,
-                            quantity: currentBoxQty,
-                            paymentMethod: 'card',
-                            cardBrand: brand,
-                            cardLast4: cardLast4,
-                            paymentStatus: 'PAID',
-                            shippingMethod,
-                            slipImage: ''
-                        });
+                    const pendingBookingRes = window.TeaFactoryStore.bookBox(box.id, {
+                        id: pendingBoxOrderId,
+                        name: customerName,
+                        email,
+                        phone,
+                        address: fullAddress,
+                        country,
+                        city,
+                        message: notes,
+                        quantity: currentBoxQty,
+                        paymentMethod: 'card',
+                        pendingCard: true,
+                        shippingMethod,
+                        slipImage: ''
+                    });
 
-                        if (result && result.success) {
-                            const order = result.booking;
+                    if (!pendingBookingRes || !pendingBookingRes.success) {
+                        restoreBoxBtn();
+                        showToast("Allocation Unavailable", pendingBookingRes?.message || "Could not prepare collector chest checkout.", "error");
+                        return;
+                    }
+
+                    window.TeaFactoryPaycorp.startCheckout({
+                        orderPayload: {
+                            id: pendingBoxOrderId,
+                            customer_name: customerName,
+                            customer_email: email,
+                            customer_phone: phone,
+                            shipping_address: fullAddress,
+                            subtotal_usd: subtotalUSD,
+                            discount_usd: discountUSD,
+                            shipping_usd: shippingUSD,
+                            total_usd: grandTotalUSD,
+                            currency_code: activeCur.code,
+                            currency_rate: activeCur.rate || 1,
+                            total_in_currency: convertedTotal,
+                            bespoke_notes: `${activeBoxPromo ? `Promo: ${activeBoxPromo.code} (${activeBoxPromo.percent}% off) | ` : ''}${notes}`.trim(),
+                            items: [{ id: `BOX-${box.id}`, name: box.name, quantity: currentBoxQty, price: unitPriceUSD, shippingCharge: shippingUSD }]
+                        },
+                        boxNumber: box.id,
+                        contextType: 'box',
+                        onApproved: (res) => {
+                            const order = window.TeaFactoryStore.getOrderById(pendingBoxOrderId) || pendingBookingRes.booking;
                             order.boxName = box.name;
                             order.city = city;
                             order.country = country;
                             order.shippingMethod = shippingMethod;
                             order.formattedPrice = formattedGrandTotal;
-                            order.cardBrand = brand;
-                            order.cardLast4 = cardLast4;
-
+                            order.cardBrand = res.cardBrand || 'Card';
+                            order.cardLast4 = res.cardLast4 || '';
                             window.TeaFactoryStore.saveRecentOrderId(order.id);
-
-                            showToast("Card Payment Approved", `Chest confirmed! Charged ${formattedGrandTotal} to ${brand} ending in ${cardLast4}.`, "success");
+                            showToast("Card Payment Approved", `Collector Chest confirmed via Commercial Bank PLC (${order.cardBrand}${order.cardLast4 ? ` •••• ${order.cardLast4}` : ''}).`, "success");
                             renderBoxOrderConfirmationSuccess(order, 'card');
-                        } else {
-                            if (cardBtn) cardBtn.disabled = false;
-                            if (cardBtnText) cardBtnText.textContent = `Pay with Card • ${formattedGrandTotal}`;
-                            showToast("Allocation Failed", result?.message || "Could not reserve collector chest.", "error");
-                        }
-                    }, 650);
+                        },
+                        onDeclined: () => restoreBoxBtn(),
+                        onError: () => restoreBoxBtn()
+                    });
                     return;
                 }
 
@@ -3598,46 +3648,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const boxForm = document.getElementById('box-checkout-form');
             if (boxForm) boxForm.onsubmit = handleBoxCheckoutSubmit;
-
-            // Box Card input formatting & brand detection
-            const boxCardNum = document.getElementById('box-card-number');
-            const boxCardBrandBadge = document.getElementById('box-card-brand-detected');
-            if (boxCardNum) {
-                boxCardNum.addEventListener('input', (e) => {
-                    let val = e.target.value.replace(/\D/g, '').substring(0, 16);
-                    let formatted = val.match(/.{1,4}/g)?.join('  ') || val;
-                    e.target.value = formatted;
-
-                    if (/^4/.test(val)) {
-                        if (boxCardBrandBadge) { boxCardBrandBadge.textContent = 'VISA'; boxCardBrandBadge.style.color = '#38bdf8'; }
-                    } else if (/^5[1-5]/.test(val) || /^2[2-7]/.test(val)) {
-                        if (boxCardBrandBadge) { boxCardBrandBadge.textContent = 'MASTERCARD'; boxCardBrandBadge.style.color = '#f87171'; }
-                    } else if (/^3[47]/.test(val)) {
-                        if (boxCardBrandBadge) { boxCardBrandBadge.textContent = 'AMEX'; boxCardBrandBadge.style.color = '#60a5fa'; }
-                    } else {
-                        if (boxCardBrandBadge) { boxCardBrandBadge.textContent = 'Secure TLS'; boxCardBrandBadge.style.color = '#60a5fa'; }
-                    }
-                });
-            }
-
-            const boxCardExp = document.getElementById('box-card-expiry');
-            if (boxCardExp) {
-                boxCardExp.addEventListener('input', (e) => {
-                    let val = e.target.value.replace(/\D/g, '').substring(0, 4);
-                    if (val.length >= 3) {
-                        e.target.value = val.substring(0, 2) + ' / ' + val.substring(2);
-                    } else {
-                        e.target.value = val;
-                    }
-                });
-            }
-
-            const boxCardCvc = document.getElementById('box-card-cvc');
-            if (boxCardCvc) {
-                boxCardCvc.addEventListener('input', (e) => {
-                    e.target.value = e.target.value.replace(/\D/g, '').substring(0, 4);
-                });
-            }
 
             const boxPayCardBtn = document.getElementById('box-pay-card-btn');
             if (boxPayCardBtn) {
@@ -4058,9 +4068,9 @@ document.addEventListener('DOMContentLoaded', () => {
                                             <span class="pay-card-badge" style="background: #fef3c7; color: #92400e; font-weight: 700;">COMING SOON</span>
                                         </button>
                                         <button type="button" class="pay-tab payment-method-card-btn" data-method="card">
-                                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
+                                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
                                             <span class="pay-card-title">Credit / Card</span>
-                                            <span class="pay-card-badge" style="background: #fef3c7; color: #92400e; font-weight: 700;">COMING SOON</span>
+                                            <span class="pay-card-badge" style="background: #dcfce7; color: #15803d; font-weight: 700;">LIVE</span>
                                         </button>
                                     </div>
 
@@ -5302,9 +5312,9 @@ document.addEventListener('DOMContentLoaded', () => {
                                             <span class="pay-card-badge" style="background: #fef3c7; color: #92400e; font-weight: 700;">COMING SOON</span>
                                         </button>
                                         <button type="button" class="pay-tab payment-method-card-btn" data-method="card">
-                                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
+                                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
                                             <span class="pay-card-title">Credit / Card</span>
-                                            <span class="pay-card-badge" style="background: #fef3c7; color: #92400e; font-weight: 700;">COMING SOON</span>
+                                            <span class="pay-card-badge" style="background: #dcfce7; color: #15803d; font-weight: 700;">LIVE</span>
                                         </button>
                                         <button type="button" class="pay-tab payment-method-card-btn" id="quick-pay-tab-cod" data-method="cod" style="display: ${isSriLanka ? 'flex' : 'none'};">
                                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"></rect><circle cx="12" cy="12" r="2"></circle><path d="M6 12h.01M18 12h.01"></path></svg>
@@ -5407,92 +5417,18 @@ document.addEventListener('DOMContentLoaded', () => {
                                         </div>
                                     </div>
 
-                                    <!-- Credit / Debit Card Panel -->
+                                    <!-- Credit / Debit Card Panel (Commercial Bank PLC / Paycorp) -->
                                     <div id="quick-pay-panel-card" class="pay-panel pay-panel-card">
-                                        <div class="luxury-card-checkout-box" style="background: #faf8f5; border: 1.5px solid #d4af37; border-radius: 10px; padding: 1.15rem;">
-                                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; border-bottom: 1px solid rgba(212,175,55,0.2); padding-bottom: 0.6rem;">
-                                                <div style="display: flex; align-items: center; gap: 0.5rem;">
-                                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
-                                                    <strong style="color: #111827; font-size: 0.95rem;">Credit / Debit Card</strong>
-                                                </div>
-                                                <div class="card-brand-chips">
-                                                    <span class="card-chip-badge visa-badge">VISA</span>
-                                                    <span class="card-chip-badge mc-badge">MC</span>
-                                                    <span class="card-chip-badge amex-badge">AMEX</span>
-                                                    <span class="card-chip-badge discover-badge">DISC</span>
-                                                </div>
-                                            </div>
-
-                                            <div class="coming-soon-notice-card" style="background: #fffbeb; border: 1.5px solid #f59e0b; border-radius: 8px; padding: 0.85rem 1rem; margin-bottom: 0.85rem; display: flex; gap: 0.75rem; align-items: flex-start;">
-                                                <div style="flex-shrink: 0; margin-top: 2px;">
-                                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                                                </div>
-                                                <div style="font-size: 0.8rem; line-height: 1.45; color: #78350f;">
-                                                    <div style="font-weight: 700; color: #92400e; font-size: 0.85rem; margin-bottom: 0.2rem; display: flex; align-items: center; gap: 0.4rem;">
-                                                        <span>Card Gateway Coming Soon</span>
-                                                        <span style="font-size: 0.65rem; background: #fef3c7; color: #b45309; padding: 0.1rem 0.4rem; border-radius: 3px; font-weight: 700; border: 1px solid #fde68a;">UNDER INTEGRATION</span>
-                                                    </div>
-                                                    <div>
-                                                        Direct Credit &amp; Debit Card checkout (Visa, Mastercard, Amex) is currently undergoing final compliance verification. To reserve your harvest immediately, please select <strong>Direct Bank Transfer</strong>, <strong>Cash Deposit Slip</strong>, or <strong>Cash on Delivery (Sri Lanka only)</strong>.
-                                                    </div>
-                                                    <div style="margin-top: 0.45rem; font-size: 0.75rem;">
-                                                        Need concierge assistance? <a href="https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%20Concierge%2C%20I%20would%20like%20assistance%20with%20my%20order" target="_blank" rel="noopener noreferrer" style="color: #b45309; font-weight: 700; text-decoration: underline;">Chat with our Concierge on WhatsApp &rarr;</a>
-                                                    </div>
-                                                </div>
-                                            </div>
-
-                                            <div style="display: flex; flex-direction: column; gap: 0.75rem;">
-                                                <div>
-                                                    <label style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #855b05; margin-bottom: 0.3rem; display: block;">Name on Card *</label>
-                                                    <input type="text" id="quick-card-name" class="form-control" placeholder="Cardholder Full Name" autocomplete="cc-name" style="width: 100%; padding: 0.65rem 0.75rem; border: 1.5px solid #d1d5db; border-radius: 6px; font-size: 0.9rem; background: #ffffff; color: #111827;">
-                                                </div>
-
-                                                <div>
-                                                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.3rem;">
-                                                        <label style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #855b05;">Card Number *</label>
-                                                        <span id="quick-card-brand-detected" style="font-size: 0.68rem; color: #2563eb; font-weight: 700;">Secure TLS</span>
-                                                    </div>
-                                                    <div style="position: relative;">
-                                                        <input type="text" id="quick-card-number" class="form-control" placeholder="4000  1234  5678  9010" maxlength="19" autocomplete="cc-number" style="width: 100%; padding: 0.65rem 2.5rem 0.65rem 0.75rem; border: 1.5px solid #d1d5db; border-radius: 6px; font-size: 0.95rem; font-family: monospace; letter-spacing: 1px; background: #ffffff; color: #111827;">
-                                                        <div id="quick-card-slot-icon" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none;">
-                                                            <svg width="20" height="16" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
-                                                        </div>
-                                                    </div>
-                                                </div>
-
-                                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem;">
-                                                    <div>
-                                                        <label style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #855b05; margin-bottom: 0.3rem; display: block;">Expiry Date *</label>
-                                                        <input type="text" id="quick-card-expiry" class="form-control" placeholder="MM / YY" maxlength="7" autocomplete="cc-exp" style="width: 100%; padding: 0.65rem 0.75rem; border: 1.5px solid #d1d5db; border-radius: 6px; font-size: 0.9rem; font-family: monospace; text-align: center; background: #ffffff; color: #111827;">
-                                                    </div>
-                                                    <div>
-                                                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.3rem;">
-                                                            <label style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #855b05;">Security Code *</label>
-                                                            <span style="font-size: 0.68rem; color: #6b7280;">CVV</span>
-                                                        </div>
-                                                        <div style="position: relative;">
-                                                            <input type="password" id="quick-card-cvc" class="form-control" placeholder="•••" maxlength="4" autocomplete="cc-csc" style="width: 100%; padding: 0.65rem 1.8rem 0.65rem 0.75rem; border: 1.5px solid #d1d5db; border-radius: 6px; font-size: 0.9rem; font-family: monospace; letter-spacing: 2px; text-align: center; background: #ffffff; color: #111827;">
-                                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" stroke-width="2" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); pointer-events: none;"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-                                                        </div>
-                                                    </div>
-                                                </div>
-
-                                                <div style="background: #ffffff; border: 1px solid #d1d5db; border-radius: 8px; padding: 0.65rem 0.85rem; margin-top: 0.3rem; display: flex; justify-content: space-between; align-items: center;">
-                                                    <span style="font-size: 0.78rem; color: #4b5563;">Direct Card Settlement:</span>
-                                                    <strong id="quick-card-amount-display" style="font-size: 1.05rem; color: #1d4ed8; font-family: monospace;">${currInfo.code === 'USD' ? `$${grandTotalUSD.toFixed(2)} USD` : `${formattedGrandTotal} ($${grandTotalUSD.toFixed(2)} USD)`}</strong>
-                                                </div>
-
-                                                <button type="button" id="quick-pay-card-btn" class="btn btn-primary" style="width: 100%; padding: 0.9rem 1.25rem; font-size: 0.95rem; font-weight: 700; border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 0.55rem; cursor: pointer; box-shadow: 0 4px 14px rgba(37,99,235,0.2); background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%); border-color: #1d4ed8; color: #ffffff; margin-top: 0.2rem;">
-                                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
-                                                    <span id="quick-pay-card-btn-text">Pay with Card &bull; ${currInfo.code === 'USD' ? `$${grandTotalUSD.toFixed(2)} USD` : formattedGrandTotal}</span>
-                                                </button>
-
-                                                <div style="display: flex; align-items: center; justify-content: center; gap: 0.4rem; font-size: 0.7rem; color: #6b7280; margin-top: 0.1rem;">
-                                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-                                                    <span>256-Bit Bank Encryption &bull; PCI-DSS Level 1 Certified</span>
-                                                </div>
-                                            </div>
-                                        </div>
+                                        ${window.TeaFactoryPaycorp ? window.TeaFactoryPaycorp.renderCardPanelHtml({
+                                            prefix: 'quick',
+                                            amountDisplay: currInfo.code === 'USD' ? `$${grandTotalUSD.toFixed(2)} USD` : `${formattedGrandTotal} ($${grandTotalUSD.toFixed(2)} USD)`,
+                                            amountLkr: grandTotalLKR,
+                                            amountUsd: grandTotalUSD,
+                                            currencyCode: currInfo.code,
+                                            dark: false,
+                                            buttonType: 'button',
+                                            buttonId: 'quick-pay-card-btn'
+                                        }) : '<p style="font-size:0.85rem;color:#6b7280;">Loading Commercial Bank card gateway...</p>'}
                                     </div>
 
                                     <!-- COD Panel -->
@@ -5644,7 +5580,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
                         </div>
                         <span class="season-badge" style="background: ${isCOD ? 'rgba(37,211,102,0.2)' : (isCard ? 'rgba(37,99,235,0.15)' : 'rgba(212,175,55,0.15)')}; color: ${isCOD ? '#4ade80' : (isCard ? '#38bdf8' : 'var(--color-gold)')}; font-size: 0.72rem; padding: 0.25rem 0.75rem; border-radius: 20px; text-transform: uppercase; letter-spacing: 1px;">
-                            ${isCOD ? 'Cash on Delivery • Order Confirmed' : (isCard ? `Paid • Direct Card Settlement (${order.cardBrand || 'Card'} •••• ${order.cardLast4 || '4242'})` : (isPayPal ? 'Paid • Instant PayPal Clearance' : 'Allocation Reserved • Slip Attached'))}
+                            ${isCOD ? 'Cash on Delivery • Order Confirmed' : (isCard ? `Paid • Commercial Bank PLC (${order.cardBrand || 'Card'}${order.cardLast4 ? ` •••• ${order.cardLast4}` : ''})` : (isPayPal ? 'Paid • Instant PayPal Clearance' : 'Allocation Reserved • Slip Attached'))}
                         </span>
                         <h3 style="font-family: var(--font-serif); font-size: 1.5rem; color: #ffffff; margin: 0.75rem 0 0.25rem 0;">Allocation Registered</h3>
                         <p style="font-size: 0.85rem; color: var(--color-text-muted); margin-bottom: 1.5rem;">
@@ -5681,7 +5617,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             <div style="display: flex; justify-content: space-between;">
                                 <span style="font-size: 0.8rem; color: var(--color-text-muted);">Payment Mode</span>
                                 <span style="color: ${isCOD ? '#4ade80' : (isCard ? '#38bdf8' : 'var(--color-gold)')}; font-size: 0.85rem; font-weight: 700;">
-                                    ${isCOD ? 'Cash on Delivery (Pay upon delivery)' : (isCard ? `Credit / Debit Card (${order.cardBrand || 'Card'} •••• ${order.cardLast4 || '4242'})` : (isPayPal ? 'PayPal Express Checkout' : 'Bank of Ceylon Deposit'))}
+                                    ${isCOD ? 'Cash on Delivery (Pay upon delivery)' : (isCard ? `Commercial Bank PLC (${order.cardBrand || 'Card'}${order.cardLast4 ? ` •••• ${order.cardLast4}` : ''})` : (isPayPal ? 'PayPal Express Checkout' : 'Bank of Ceylon Deposit'))}
                                 </span>
                             </div>
                         </div>
@@ -5975,13 +5911,26 @@ document.addEventListener('DOMContentLoaded', () => {
                     ppAmt.textContent = cur.code === 'USD' ? `$${grandTotalUSD.toFixed(2)} USD` : `${formattedGrandTotal} ($${grandTotalUSD.toFixed(2)} USD)`;
                 }
 
-                const cardAmt = document.getElementById('quick-card-amount-display');
-                if (cardAmt) {
-                    cardAmt.textContent = cur.code === 'USD' ? `$${grandTotalUSD.toFixed(2)} USD` : `${formattedGrandTotal} ($${grandTotalUSD.toFixed(2)} USD)`;
-                }
-                const cardBtnText = document.getElementById('quick-pay-card-btn-text');
-                if (cardBtnText) {
-                    cardBtnText.innerHTML = `Pay with Card &bull; ${cur.code === 'USD' ? `$${grandTotalUSD.toFixed(2)} USD` : formattedGrandTotal}`;
+                if (window.TeaFactoryPaycorp && typeof window.TeaFactoryPaycorp.updateCardPanelDisplay === 'function') {
+                    window.TeaFactoryPaycorp.updateCardPanelDisplay('quick', {
+                        totalUsd: grandTotalUSD,
+                        totalInCurrency: isLK ? grandTotalLKR : grandTotalUSD,
+                        currencyCode: cur.code,
+                        formattedDisplay: cur.code === 'USD' ? `$${grandTotalUSD.toFixed(2)} USD` : formattedGrandTotal
+                    });
+                } else {
+                    const cardAmt = document.getElementById('quick-card-amount-display');
+                    if (cardAmt) {
+                        cardAmt.textContent = cur.code === 'USD' ? `$${grandTotalUSD.toFixed(2)} USD` : `${formattedGrandTotal} ($${grandTotalUSD.toFixed(2)} USD)`;
+                    }
+                    const cardLkr = document.getElementById('quick-card-lkr-display');
+                    if (cardLkr) {
+                        cardLkr.textContent = isLK ? `Rs ${grandTotalLKR.toLocaleString()} LKR` : `$${grandTotalUSD.toFixed(2)} USD`;
+                    }
+                    const cardBtnText = document.getElementById('quick-pay-card-btn-text');
+                    if (cardBtnText) {
+                        cardBtnText.innerHTML = `Pay Securely by Card &bull; ${cur.code === 'USD' ? `$${grandTotalUSD.toFixed(2)} USD` : formattedGrandTotal}`;
+                    }
                 }
 
                 // Dynamic region container
@@ -6410,101 +6359,80 @@ document.addEventListener('DOMContentLoaded', () => {
                 const fullAddress = `${street}${suite ? ', ' + suite : ''}, ${city}, ${region ? region + ', ' : ''}${postal}, ${country}`;
 
                 if (paymentMethod === 'card') {
-                    const cardName = document.getElementById('quick-card-name')?.value?.trim() || '';
-                    const cardNumber = (document.getElementById('quick-card-number')?.value || '').replace(/\s+/g, '');
-                    const cardExpiry = document.getElementById('quick-card-expiry')?.value?.trim() || '';
-                    const cardCvc = document.getElementById('quick-card-cvc')?.value?.trim() || '';
-
-                    if (!cardName) {
-                        showToast("Cardholder Name Required", "Please enter the name printed on your card.", "warning");
-                        document.getElementById('quick-card-name')?.focus();
+                    if (!window.TeaFactoryPaycorp) {
+                        showToast("Gateway Loading", "Commercial Bank gateway is still loading. Please retry in a moment.", "warning");
                         return;
                     }
-                    if (cardNumber.length < 13 || cardNumber.length > 19) {
-                        showToast("Invalid Card Number", "Please enter a valid card number.", "warning");
-                        document.getElementById('quick-card-number')?.focus();
-                        return;
-                    }
-                    if (!/^(0[1-9]|1[0-2])\s*\/\s*[0-9]{2}$/.test(cardExpiry)) {
-                        showToast("Invalid Expiry Date", "Please enter expiry in MM / YY format.", "warning");
-                        document.getElementById('quick-card-expiry')?.focus();
-                        return;
-                    }
-                    if (cardCvc.length < 3) {
-                        showToast("Invalid Security Code", "Please enter your 3 or 4-digit CVV / CVC.", "warning");
-                        document.getElementById('quick-card-cvc')?.focus();
-                        return;
-                    }
-
                     const cardBtn = document.getElementById('quick-pay-card-btn');
                     const cardBtnText = document.getElementById('quick-pay-card-btn-text');
+                    const defaultBtnLabel = `Pay Securely by Card • ${formattedGrandTotal}`;
+                    const restoreQuickBtn = () => {
+                        if (cardBtn) cardBtn.disabled = false;
+                        if (cardBtnText) cardBtnText.textContent = defaultBtnLabel;
+                    };
                     if (cardBtn) cardBtn.disabled = true;
-                    if (cardBtnText) cardBtnText.textContent = "Authorizing Card Payment...";
+                    if (cardBtnText) cardBtnText.textContent = "Connecting to Commercial Bank...";
 
-                    setTimeout(() => {
-                        const cardLast4 = cardNumber.slice(-4) || '4242';
-                        let brand = 'Visa';
-                        if (/^5[1-5]/.test(cardNumber) || /^2[2-7]/.test(cardNumber)) brand = 'Mastercard';
-                        else if (/^3[47]/.test(cardNumber)) brand = 'American Express';
-                        else if (/^6(?:011|5)/.test(cardNumber)) brand = 'Discover';
+                    const activeCur = window.getCountryCurrency ? window.getCountryCurrency(country) : (currInfo || { code: 'USD', rate: 1 });
+                    const convertedTotal = Math.round(grandTotalUSD * (activeCur.rate || 1) * 100) / 100;
+                    const pendingQuickId = `PRD-${product.id}-${Date.now().toString().slice(-4)}`;
 
-                        const result = window.TeaFactoryStore.bookProduct(product.id, {
-                            name: customerName,
-                            email,
-                            phone,
-                            address: fullAddress,
-                            country,
-                            city,
-                            notes,
-                            quantity: currentQuickQty,
-                            preferredDate: prefDate,
-                            paymentMethod: 'card',
-                            cardBrand: brand,
-                            cardLast4: cardLast4,
-                            paymentStatus: 'PAID',
-                            shippingMethod,
-                            slipImage: ''
-                        });
+                    const pendingBookingRes = window.TeaFactoryStore.bookProduct(product.id, {
+                        id: pendingQuickId,
+                        name: customerName,
+                        email,
+                        phone,
+                        address: fullAddress,
+                        country,
+                        city,
+                        notes,
+                        quantity: currentQuickQty,
+                        preferredDate: prefDate,
+                        paymentMethod: 'card',
+                        pendingCard: true,
+                        shippingMethod,
+                        slipImage: ''
+                    });
 
-                        if (result && result.success) {
-                            const order = result.booking;
+                    if (!pendingBookingRes || !pendingBookingRes.success) {
+                        restoreQuickBtn();
+                        showToast("Order Error", pendingBookingRes?.message || "Could not prepare product checkout.", "error");
+                        return;
+                    }
+
+                    window.TeaFactoryPaycorp.startCheckout({
+                        orderPayload: {
+                            id: pendingQuickId,
+                            customer_name: customerName,
+                            customer_email: email,
+                            customer_phone: phone,
+                            shipping_address: fullAddress,
+                            subtotal_usd: subtotalUSD,
+                            discount_usd: discountUSD,
+                            shipping_usd: shippingUSD,
+                            total_usd: grandTotalUSD,
+                            currency_code: activeCur.code,
+                            currency_rate: activeCur.rate || 1,
+                            total_in_currency: convertedTotal,
+                            bespoke_notes: `${activeProdPromo ? `Promo: ${activeProdPromo.code} (${activeProdPromo.percent}% off) | ` : ''}${notes}`.trim(),
+                            items: [{ id: product.id, name: product.name, quantity: currentQuickQty, price: unitPriceUSD, shippingCharge: shippingUSD }]
+                        },
+                        contextType: 'quick',
+                        onApproved: (res) => {
+                            const order = window.TeaFactoryStore.getOrderById(pendingQuickId) || pendingBookingRes.booking;
                             order.city = city;
                             order.country = country;
                             order.shippingMethod = shippingMethod;
                             order.formattedPrice = formattedGrandTotal;
-                            order.cardBrand = brand;
-                            order.cardLast4 = cardLast4;
-
+                            order.cardBrand = res.cardBrand || 'Card';
+                            order.cardLast4 = res.cardLast4 || '';
                             window.TeaFactoryStore.saveRecentOrderId(order.id);
-
-                            if (window.TeaFactoryAPI && typeof window.TeaFactoryAPI.createOrder === 'function') {
-                                window.TeaFactoryAPI.createOrder({
-                                    id: order.id,
-                                    customer_name: customerName,
-                                    customer_email: email,
-                                    customer_phone: phone,
-                                    shipping_address: fullAddress,
-                                    subtotal_usd: subtotalUSD,
-                                    discount_usd: discountUSD,
-                                    shipping_usd: shippingUSD,
-                                    total_usd: grandTotalUSD,
-                                    currency_code: currInfo.code,
-                                    total_in_currency: grandTotalUSD,
-                                    payment_method: 'card',
-                                    payment_status: 'paid',
-                                    bespoke_notes: (activeProdPromo ? `Promo: ${activeProdPromo.code} (${activeProdPromo.percent}% off) | ` : '') + notes,
-                                    items: [{ id: product.id, name: product.name, quantity: currentQuickQty, price: unitPriceUSD, shippingCharge: shippingUSD }]
-                                }).catch(e => console.warn('Order sync:', e.message));
-                            }
-
-                            showToast("Card Payment Approved", `Allocation confirmed! Charged ${formattedGrandTotal} to ${brand} ending in ${cardLast4}.`, "success");
+                            showToast("Card Payment Approved", `Order confirmed via Commercial Bank PLC (${order.cardBrand}${order.cardLast4 ? ` •••• ${order.cardLast4}` : ''}).`, "success");
                             renderQuickOrderConfirmationSuccess(order, 'card');
-                        } else {
-                            if (cardBtn) cardBtn.disabled = false;
-                            if (cardBtnText) cardBtnText.textContent = `Pay with Card • ${formattedGrandTotal}`;
-                            showToast("Order Failed", result?.message || "Could not register allocation.", "error");
-                        }
-                    }, 650);
+                        },
+                        onDeclined: () => restoreQuickBtn(),
+                        onError: () => restoreQuickBtn()
+                    });
                     return;
                 }
 
@@ -6600,48 +6528,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const submitOrderBtn = document.getElementById('quick-submit-order-btn');
             if (submitOrderBtn) submitOrderBtn.onclick = handleQuickCheckoutFormSubmit;
-
-            // Card input formatting & brand detection
-            const quickCardNum = document.getElementById('quick-card-number');
-            const quickCardBrandBadge = document.getElementById('quick-card-brand-detected');
-            if (quickCardNum) {
-                quickCardNum.addEventListener('input', (e) => {
-                    let val = e.target.value.replace(/\D/g, '').substring(0, 16);
-                    let formatted = val.match(/.{1,4}/g)?.join('  ') || val;
-                    e.target.value = formatted;
-
-                    if (/^4/.test(val)) {
-                        if (quickCardBrandBadge) { quickCardBrandBadge.textContent = 'VISA'; quickCardBrandBadge.style.color = '#1a1f71'; }
-                    } else if (/^5[1-5]/.test(val) || /^2[2-7]/.test(val)) {
-                        if (quickCardBrandBadge) { quickCardBrandBadge.textContent = 'MASTERCARD'; quickCardBrandBadge.style.color = '#eb001b'; }
-                    } else if (/^3[47]/.test(val)) {
-                        if (quickCardBrandBadge) { quickCardBrandBadge.textContent = 'AMEX'; quickCardBrandBadge.style.color = '#007bc1'; }
-                    } else if (/^6(?:011|5)/.test(val)) {
-                        if (quickCardBrandBadge) { quickCardBrandBadge.textContent = 'DISCOVER'; quickCardBrandBadge.style.color = '#ff6000'; }
-                    } else {
-                        if (quickCardBrandBadge) { quickCardBrandBadge.textContent = 'Secure TLS'; quickCardBrandBadge.style.color = '#2563eb'; }
-                    }
-                });
-            }
-
-            const quickCardExp = document.getElementById('quick-card-expiry');
-            if (quickCardExp) {
-                quickCardExp.addEventListener('input', (e) => {
-                    let val = e.target.value.replace(/\D/g, '').substring(0, 4);
-                    if (val.length >= 3) {
-                        e.target.value = val.substring(0, 2) + ' / ' + val.substring(2);
-                    } else {
-                        e.target.value = val;
-                    }
-                });
-            }
-
-            const quickCardCvc = document.getElementById('quick-card-cvc');
-            if (quickCardCvc) {
-                quickCardCvc.addEventListener('input', (e) => {
-                    e.target.value = e.target.value.replace(/\D/g, '').substring(0, 4);
-                });
-            }
 
             const quickPayCardBtn = document.getElementById('quick-pay-card-btn');
             if (quickPayCardBtn) {
@@ -6860,11 +6746,54 @@ document.addEventListener('DOMContentLoaded', () => {
     window.appOpenTourDrawer = (tourId, data) => openDrawer('tour', tourId || 1, data || {});
     window.openTourCheckout = (options = {}) => openDrawer('tour', 1, options);
 
+    window.openGoogleReviewsScreen = function(starFilter = 'all') {
+        if (window.UIComponents && typeof window.UIComponents.openGoogleReviewsScreen === 'function') {
+            window.UIComponents.openGoogleReviewsScreen(starFilter);
+        }
+    };
+
     function bindReviewEvents() {
         const btn = document.getElementById('btn-write-review');
         if (btn) {
             btn.onclick = () => openDrawer('review');
         }
+        const openGoogleBtn = document.getElementById('btn-open-google-reviews-screen');
+        if (openGoogleBtn) {
+            openGoogleBtn.onclick = () => window.openGoogleReviewsScreen('all');
+        }
+        const googlePillBtn = document.getElementById('btn-google-summary-pill');
+        if (googlePillBtn) {
+            googlePillBtn.onclick = () => window.openGoogleReviewsScreen('all');
+        }
+        const inlineRefreshBtn = document.getElementById('btn-refresh-google-reviews-inline');
+        if (inlineRefreshBtn) {
+            inlineRefreshBtn.onclick = async () => {
+                inlineRefreshBtn.disabled = true;
+                inlineRefreshBtn.innerHTML = '&#8635; Syncing...';
+                try {
+                    const synced = await window.TeaFactoryStore.refreshGoogleReviews(true);
+                    const count = Array.isArray(synced?.reviews) ? synced.reviews.length : 0;
+                    const ratingCount = Number(synced?.userRatingCount || count || 0);
+                    showToast("Google Profile Synced", `Google shows ${ratingCount} rating${ratingCount === 1 ? '' : 's'} (${count} written review${count === 1 ? '' : 's'} indexed).`, "success");
+                } catch (_) {
+                    showToast("Sync Notice", "Could not refresh Google Reviews right now.", "warning");
+                } finally {
+                    if (window.UIComponents && typeof window.UIComponents.renderTestimonials === 'function') {
+                        window.UIComponents.renderTestimonials('home-testimonials-container');
+                        bindReviewEvents();
+                    }
+                }
+            };
+        }
+        document.querySelectorAll('.testimonials-filter-pill').forEach(pill => {
+            pill.onclick = () => {
+                window.__testimonialSourceFilter = pill.getAttribute('data-source-filter') || 'all';
+                if (window.UIComponents && typeof window.UIComponents.renderTestimonials === 'function') {
+                    window.UIComponents.renderTestimonials('home-testimonials-container');
+                    bindReviewEvents();
+                }
+            };
+        });
     }
 
     function initCheckoutReviewsInteractions(container = document) {
@@ -7255,6 +7184,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     currency_code: booking.currency || 'USD',
                     total_in_currency: booking.price,
                     payment_method: paymentMethod || 'bank',
+                    slip_image: slipImg || '',
                     bespoke_notes: `Collector Gift Box Direct Purchase: ${booking.productName || booking.boxName}${notes ? ' | Notes: ' + notes : ''}${preferredDate ? ' | Preferred Dispatch: ' + preferredDate : ''}`,
                     items: [{
                         id: `BOX-${booking.boxId}`,
@@ -7639,6 +7569,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     currency_code: booking.currency || 'USD',
                     total_in_currency: booking.price,
                     payment_method: paymentMethod || 'bank',
+                    slip_image: slipImg || '',
                     bespoke_notes: `Direct Product Reservation: ${booking.productName} (${booking.weight || ''}) x${booking.quantity || 1}${notes ? ' | Notes: ' + notes : ''}${preferredDate ? ' | Preferred Dispatch: ' + preferredDate : ''}`,
                     items: [{
                         id: productId,
@@ -8125,9 +8056,19 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
         const reader = new FileReader();
-        reader.onload = (e) => {
-            const base64 = e.target.result;
+        reader.onload = async (e) => {
+            let base64 = e.target.result;
             const isImage = file.type.startsWith('image/');
+            if (isImage && typeof window.optimizeDataUrlImage === 'function' && base64 && base64.length > 260000) {
+                try {
+                    base64 = await window.optimizeDataUrlImage(base64, {
+                        maxW: 1600,
+                        maxH: 1600,
+                        targetBytes: 280 * 1024,
+                        hardMaxBytes: 550 * 1024
+                    });
+                } catch (_) {}
+            }
             preview.style.display = 'block';
             if (isImage) {
                 preview.innerHTML = `
@@ -9069,7 +9010,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <!-- Attached Bank Deposit Slip Inspector -->
                 ${booking.slipImage ? `
                     <div style="margin-bottom:1.5rem; background:rgba(212,175,55,0.05); border:1px solid rgba(212,175,55,0.25); border-radius:8px; padding:1.25rem;">
-                        <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:1px;color:var(--color-gold);font-weight:600;margin-bottom:0.75rem;display:flex;align-items:center;justify-content:space-between;">
+                        <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:1px;color:var(--color-gold);font-weight:600;margin-bottom:0.75rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;">
                             <span style="display:inline-flex;align-items:center;gap:0.35rem;">
                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
                                 Attached Bank Deposit Slip / Receipt
@@ -9077,8 +9018,20 @@ document.addEventListener('DOMContentLoaded', () => {
                             <span style="font-size:0.65rem;color:var(--color-text-muted);">Method: ${booking.paymentMethod === 'slip' ? 'Cash Teller Slip' : 'Bank Transfer Receipt'}</span>
                         </div>
                         <div style="text-align:center;">
-                            <img src="${booking.slipImage}" alt="Deposit Slip" style="max-width:100%;max-height:240px;border-radius:6px;border:1px solid rgba(212,175,55,0.4);object-fit:contain;cursor:pointer;box-shadow:0 4px 15px rgba(0,0,0,0.5);" onclick="window.open(this.src)" onerror="window.handleImageError && window.handleImageError(this, 'slip')">
-                            <div style="font-size:0.7rem;color:var(--color-text-muted);margin-top:0.4rem;">(Click image to open full resolution in new tab)</div>
+                            ${/^data:application\/pdf|\.pdf(\?|$)/i.test(String(booking.slipImage)) ? `
+                                <button type="button" id="detail-view-full-slip-img" class="btn btn-outline" style="padding:1rem 1.5rem; border:1px dashed rgba(212,175,55,0.5); color:var(--color-gold); background:rgba(0,0,0,0.35); border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; gap:0.6rem;">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+                                    PDF Deposit Receipt Attached — Click to View
+                                </button>
+                            ` : `
+                                <img id="detail-view-full-slip-img" src="${booking.slipImage}" alt="Deposit Slip" style="max-width:100%;max-height:240px;border-radius:6px;border:1px solid rgba(212,175,55,0.4);object-fit:contain;cursor:pointer;box-shadow:0 4px 15px rgba(0,0,0,0.5);" title="Click to view full resolution" onerror="window.handleImageError && window.handleImageError(this, 'slip')">
+                            `}
+                            <div style="margin-top:0.65rem;display:flex;justify-content:center;gap:0.5rem;flex-wrap:wrap;">
+                                <button type="button" id="detail-view-full-slip-btn" class="btn btn-outline" style="font-size:0.75rem;padding:0.4rem 0.9rem;color:var(--color-gold);border-color:rgba(212,175,55,0.45);display:inline-flex;align-items:center;gap:0.35rem;">
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                                    View Full Size / Zoom &amp; Rotate
+                                </button>
+                            </div>
                         </div>
                     </div>
                 ` : ''}
@@ -9113,6 +9066,19 @@ document.addEventListener('DOMContentLoaded', () => {
         modal.querySelector('#close-detail-modal-2').addEventListener('click', closeModal);
         modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
 
+        const openDetailSlip = () => {
+            if (booking.slipImage) {
+                openBankSlipViewer(booking.slipImage, {
+                    id: booking.id,
+                    customerName: booking.customerName,
+                    amountFormatted: booking.formattedPrice || (booking.price ? `$${Number(booking.price).toFixed(2)} USD` : ''),
+                    paymentMethod: booking.paymentMethod === 'slip' ? 'Cash Teller Slip' : 'Bank Transfer Receipt'
+                });
+            }
+        };
+        modal.querySelector('#detail-view-full-slip-img')?.addEventListener('click', openDetailSlip);
+        modal.querySelector('#detail-view-full-slip-btn')?.addEventListener('click', openDetailSlip);
+
         const approveSlipBtn = modal.querySelector('#modal-act-approve-slip');
         if (approveSlipBtn) {
             approveSlipBtn.addEventListener('click', () => {
@@ -9141,6 +9107,228 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
     }
+
+    // ─── Full-Resolution Bank Slip Lightbox Viewer (Images & PDFs) ────────────
+    function _isPdfSlipSource(src) {
+        const s = String(src || '').trim();
+        return /^data:application\/pdf/i.test(s) || /\.pdf(\?|$)/i.test(s);
+    }
+
+    function _slipSourceToObjectUrl(src) {
+        const s = String(src || '').trim();
+        if (!s) return { url: '', revoke: false, mime: '', ext: 'png' };
+        if (s.startsWith('data:')) {
+            try {
+                const commaIdx = s.indexOf(',');
+                if (commaIdx === -1) return { url: s, revoke: false, mime: '', ext: 'png' };
+                const header = s.slice(5, commaIdx);
+                const mime = (header.split(';')[0] || 'image/png').trim();
+                const isBase64 = /;base64/i.test(header);
+                const payload = s.slice(commaIdx + 1);
+                let blob;
+                if (isBase64) {
+                    const binary = atob(payload.replace(/\s+/g, ''));
+                    const len = binary.length;
+                    const bytes = new Uint8Array(len);
+                    for (let i = 0; i < len; i++) bytes[i] = binary.charCodeAt(i);
+                    blob = new Blob([bytes], { type: mime });
+                } else {
+                    blob = new Blob([decodeURIComponent(payload)], { type: mime });
+                }
+                const extMap = {
+                    'image/jpeg': 'jpg',
+                    'image/jpg': 'jpg',
+                    'image/png': 'png',
+                    'image/webp': 'webp',
+                    'image/gif': 'gif',
+                    'application/pdf': 'pdf'
+                };
+                return {
+                    url: URL.createObjectURL(blob),
+                    revoke: true,
+                    mime,
+                    ext: extMap[mime.toLowerCase()] || 'png'
+                };
+            } catch (e) {
+                console.warn('Slip Blob conversion notice:', e.message);
+                return { url: s, revoke: false, mime: '', ext: 'png' };
+            }
+        }
+        return {
+            url: s,
+            revoke: false,
+            mime: _isPdfSlipSource(s) ? 'application/pdf' : 'image/jpeg',
+            ext: _isPdfSlipSource(s) ? 'pdf' : 'jpg'
+        };
+    }
+
+    function openBankSlipViewer(slipSrc, meta = {}) {
+        const rawSrc = String(slipSrc || '').trim();
+        if (!rawSrc) {
+            showToast('Slip Not Available', 'No attached bank deposit slip image was found for this order.', 'error');
+            return;
+        }
+
+        const existing = document.getElementById('bank-slip-lightbox-modal');
+        if (existing) existing.remove();
+
+        const isPdf = _isPdfSlipSource(rawSrc);
+        const blobInfo = _slipSourceToObjectUrl(rawSrc);
+        const viewUrl = blobInfo.url || rawSrc;
+        const safeRef = String(meta.id || 'slip').replace(/[^a-zA-Z0-9_-]/g, '_');
+        const downloadName = `Bank-Slip-${safeRef}.${blobInfo.ext || (isPdf ? 'pdf' : 'jpg')}`;
+
+        let zoomLevel = 1;
+        let rotateDeg = 0;
+
+        const modal = document.createElement('div');
+        modal.id = 'bank-slip-lightbox-modal';
+        modal.style.cssText = 'position:fixed;inset:0;z-index:100200;background:rgba(2,8,5,0.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;flex-direction:column;padding:1rem;box-sizing:border-box;';
+
+        modal.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;padding:0.75rem 1.1rem;background:rgba(10,26,16,0.96);border:1px solid rgba(212,175,55,0.35);border-radius:12px 12px 0 0;color:#fff;">
+                <div>
+                    <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:1.2px;color:var(--color-gold);font-weight:700;">
+                        Attached Bank Deposit Slip Inspector
+                    </div>
+                    <div style="font-size:0.88rem;font-weight:600;color:#fff;margin-top:0.15rem;">
+                        ${meta.id ? `<span style="font-family:monospace;color:var(--color-gold);">${meta.id}</span>` : 'Transaction Receipt'}
+                        ${meta.customerName ? ` &bull; ${meta.customerName}` : ''}
+                        ${meta.amountFormatted ? ` &bull; <span style="color:#4ade80;">${meta.amountFormatted}</span>` : ''}
+                    </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
+                    ${!isPdf ? `
+                        <button type="button" id="bslb-zoom-btn" class="btn btn-outline" style="font-size:0.74rem;padding:0.38rem 0.75rem;color:var(--color-gold);border-color:rgba(212,175,55,0.4);">
+                            Zoom: Fit (100%)
+                        </button>
+                        <button type="button" id="bslb-rotate-btn" class="btn btn-outline" style="font-size:0.74rem;padding:0.38rem 0.75rem;color:#e2e8f0;border-color:rgba(255,255,255,0.2);">
+                            Rotate 90&deg;
+                        </button>
+                    ` : ''}
+                    <button type="button" id="bslb-newtab-btn" class="btn btn-outline" style="font-size:0.74rem;padding:0.38rem 0.75rem;color:#60a5fa;border-color:rgba(96,165,250,0.4);">
+                        Open in New Tab &nearr;
+                    </button>
+                    <a id="bslb-download-btn" href="${viewUrl}" download="${downloadName}" class="btn btn-primary" style="font-size:0.74rem;padding:0.4rem 0.85rem;text-decoration:none;display:inline-flex;align-items:center;gap:0.3rem;">
+                        Download
+                    </a>
+                    <button type="button" id="bslb-close-btn" style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.2);color:#fff;width:34px;height:34px;border-radius:50%;font-size:1.25rem;line-height:1;cursor:pointer;" title="Close">&times;</button>
+                </div>
+            </div>
+            <div id="bslb-viewport" style="flex:1;overflow:auto;background:rgba(0,0,0,0.75);border:1px solid rgba(212,175,55,0.25);border-top:none;border-radius:0 0 12px 12px;display:flex;align-items:center;justify-content:center;padding:1.25rem;position:relative;">
+                ${isPdf ? `
+                    <iframe src="${viewUrl}" title="Attached Bank Deposit Slip PDF" style="width:100%;height:76vh;border:none;border-radius:8px;background:#ffffff;"></iframe>
+                ` : `
+                    <img id="bslb-img" src="${viewUrl}" alt="Full Bank Deposit Slip" style="max-width:100%;max-height:76vh;width:auto;height:auto;object-fit:contain;border-radius:8px;border:1px solid rgba(212,175,55,0.35);background:#000;box-shadow:0 12px 45px rgba(0,0,0,0.75);transition:transform 0.2s ease;cursor:zoom-in;">
+                    <div id="bslb-err" style="display:none;text-align:center;color:#fca5a5;padding:2rem;">
+                        <div style="font-size:1rem;font-weight:700;margin-bottom:0.5rem;">Could not render preview image in browser.</div>
+                        <div style="font-size:0.82rem;color:#cbd5e1;">Use <strong>Download</strong> or <strong>Open in New Tab</strong> above to inspect the uploaded file directly.</div>
+                    </div>
+                `}
+            </div>
+        `;
+
+        document.body.appendChild(modal);
+
+        const cleanup = () => {
+            document.removeEventListener('keydown', onKeyDown);
+            modal.remove();
+            if (blobInfo.revoke && blobInfo.url) {
+                setTimeout(() => URL.revokeObjectURL(blobInfo.url), 1000);
+            }
+        };
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') cleanup();
+        };
+        document.addEventListener('keydown', onKeyDown);
+
+        modal.querySelector('#bslb-close-btn')?.addEventListener('click', cleanup);
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal || e.target.id === 'bslb-viewport') cleanup();
+        });
+
+        modal.querySelector('#bslb-newtab-btn')?.addEventListener('click', () => {
+            const win = window.open(viewUrl, '_blank', 'noopener,noreferrer');
+            if (!win) {
+                showToast('Popup Blocked', 'Please allow popups for this site or click Download to view the file.', 'warning');
+            }
+        });
+
+        if (!isPdf) {
+            const imgEl = modal.querySelector('#bslb-img');
+            const errEl = modal.querySelector('#bslb-err');
+            const zoomBtn = modal.querySelector('#bslb-zoom-btn');
+            const rotateBtn = modal.querySelector('#bslb-rotate-btn');
+            const viewport = modal.querySelector('#bslb-viewport');
+
+            const applyImgTransform = () => {
+                if (!imgEl) return;
+                if (zoomLevel === 1) {
+                    imgEl.style.maxWidth = '100%';
+                    imgEl.style.maxHeight = '76vh';
+                    imgEl.style.width = 'auto';
+                    imgEl.style.cursor = 'zoom-in';
+                    if (viewport) {
+                        viewport.style.alignItems = 'center';
+                        viewport.style.justifyContent = 'center';
+                    }
+                    if (zoomBtn) zoomBtn.textContent = 'Zoom: Fit (100%)';
+                } else {
+                    const natW = imgEl.naturalWidth || 900;
+                    const targetW = Math.round(natW * (zoomLevel === 1.5 ? 1 : 1.75));
+                    imgEl.style.maxWidth = 'none';
+                    imgEl.style.maxHeight = 'none';
+                    imgEl.style.width = `${targetW}px`;
+                    imgEl.style.cursor = zoomLevel === 2 ? 'zoom-out' : 'zoom-in';
+                    if (viewport) {
+                        viewport.style.alignItems = 'flex-start';
+                        viewport.style.justifyContent = 'flex-start';
+                    }
+                    if (zoomBtn) zoomBtn.textContent = zoomLevel === 1.5 ? 'Zoom: Actual (1:1)' : 'Zoom: 1.75x';
+                }
+                imgEl.style.transform = rotateDeg ? `rotate(${rotateDeg}deg)` : '';
+            };
+
+            const cycleZoom = () => {
+                zoomLevel = zoomLevel === 1 ? 1.5 : (zoomLevel === 1.5 ? 2 : 1);
+                applyImgTransform();
+            };
+
+            zoomBtn?.addEventListener('click', cycleZoom);
+            imgEl?.addEventListener('click', cycleZoom);
+            rotateBtn?.addEventListener('click', () => {
+                rotateDeg = (rotateDeg + 90) % 360;
+                applyImgTransform();
+            });
+            imgEl?.addEventListener('error', () => {
+                imgEl.style.display = 'none';
+                if (errEl) errEl.style.display = 'block';
+            });
+        }
+    }
+
+    function openBankSlipViewerById(txId, fallbackSrc = '') {
+        const store = window.TeaFactoryStore;
+        const orders = store && typeof store.getOrders === 'function' ? store.getOrders() : [];
+        const bookings = store && typeof store.getBookings === 'function' ? store.getBookings() : [];
+        const order = orders.find(o => o.id === txId || o.orderId === txId || o.bookingId === txId);
+        const booking = bookings.find(b => b.id === txId);
+        const target = order || booking || {};
+        const domPreviewSrc = (!target.slipImage && !target.slip_image && !fallbackSrc && txId)
+            ? (document.querySelector(`[data-slip-preview-id="${CSS.escape(String(txId))}"]`)?.getAttribute('src') || '')
+            : '';
+        const slipSrc = target.slipImage || target.slip_image || fallbackSrc || domPreviewSrc || '';
+        const amt = target.formattedPrice || (Number(target.price || target.total_usd || target.amount || 0) > 0 ? `$${Number(target.price || target.total_usd || target.amount || 0).toFixed(2)} USD` : '');
+        openBankSlipViewer(slipSrc, {
+            id: txId || target.id,
+            customerName: target.customerName || target.customer_name || '',
+            amountFormatted: amt,
+            paymentMethod: target.paymentMethod || target.payment_method || ''
+        });
+    }
+
+    window.openBankSlipViewer = openBankSlipViewer;
+    window.openBankSlipViewerById = openBankSlipViewerById;
 
     // ─── Luxury Payment Approval Confirmation Modal ──────────────────────────
     function showPaymentApprovalModal(transactionId, callback) {
@@ -9230,11 +9418,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 <!-- Attached Bank Slip Preview (if present) -->
                 ${slipImg ? `
                     <div style="background: rgba(212,175,55,0.05); border: 1px solid rgba(212,175,55,0.3); border-radius: 10px; padding: 1rem; margin-bottom: 1.25rem; display: flex; align-items: center; gap: 1rem;">
-                        <img src="${slipImg}" alt="Deposit Slip" style="width: 80px; height: 80px; object-fit: contain; background: #000; border-radius: 6px; border: 1px solid rgba(212,175,55,0.4); cursor: pointer;" onclick="window.open('${slipImg}')" title="Click to view full size">
+                        ${/^data:application\/pdf|\.pdf(\?|$)/i.test(String(slipImg)) ? `
+                            <div id="approval-modal-slip-thumb" style="width: 80px; height: 80px; background: #040e08; border-radius: 6px; border: 1px solid rgba(212,175,55,0.4); cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--color-gold); font-size: 0.72rem; font-weight: 700; text-align: center;" title="Click to view PDF slip">PDF SLIP</div>
+                        ` : `
+                            <img id="approval-modal-slip-thumb" src="${slipImg}" alt="Deposit Slip" style="width: 80px; height: 80px; object-fit: contain; background: #000; border-radius: 6px; border: 1px solid rgba(212,175,55,0.4); cursor: pointer;" title="Click to view full size" onerror="window.handleImageError && window.handleImageError(this, 'slip')">
+                        `}
                         <div style="flex: 1;">
                             <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--color-gold); font-weight: 700; letter-spacing: 0.5px; margin-bottom: 0.25rem;">Attached Bank Slip</div>
                             <div style="font-size: 0.75rem; color: var(--color-text-muted); line-height: 1.4;">Teller stamp and transfer particulars verified against bank records.</div>
-                            <button type="button" class="btn btn-outline" style="font-size: 0.68rem; padding: 0.25rem 0.6rem; margin-top: 0.4rem; color: var(--color-gold); border-color: rgba(212,175,55,0.4);" onclick="window.open('${slipImg}')">View Full Slip &rarr;</button>
+                            <button type="button" id="approval-modal-view-slip-btn" class="btn btn-outline" style="font-size: 0.68rem; padding: 0.25rem 0.6rem; margin-top: 0.4rem; color: var(--color-gold); border-color: rgba(212,175,55,0.4);">View Full Slip &rarr;</button>
                         </div>
                     </div>
                 ` : ''}
@@ -9272,6 +9464,19 @@ document.addEventListener('DOMContentLoaded', () => {
         modal.querySelector('.btn-modal-close').addEventListener('click', closeModal);
         modal.querySelector('.btn-modal-cancel').addEventListener('click', closeModal);
         modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+        const openApprovalSlip = () => {
+            if (slipImg) {
+                openBankSlipViewer(slipImg, {
+                    id: transactionId,
+                    customerName: custName,
+                    amountFormatted,
+                    paymentMethod
+                });
+            }
+        };
+        modal.querySelector('#approval-modal-slip-thumb')?.addEventListener('click', openApprovalSlip);
+        modal.querySelector('#approval-modal-view-slip-btn')?.addEventListener('click', openApprovalSlip);
 
         const confirmBtn = modal.querySelector('#btn-modal-confirm-approval');
         confirmBtn.addEventListener('click', async () => {
@@ -9436,6 +9641,19 @@ document.addEventListener('DOMContentLoaded', () => {
         modal.querySelector('.btn-modal-cancel').addEventListener('click', closeModal);
         modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
 
+        const openApprovalSlip = () => {
+            if (slipImg) {
+                openBankSlipViewer(slipImg, {
+                    id: transactionId,
+                    customerName: custName,
+                    amountFormatted,
+                    paymentMethod
+                });
+            }
+        };
+        modal.querySelector('#approval-modal-slip-thumb')?.addEventListener('click', openApprovalSlip);
+        modal.querySelector('#approval-modal-view-slip-btn')?.addEventListener('click', openApprovalSlip);
+
         const reasonArea = modal.querySelector('#modal-rejection-reason');
         modal.querySelectorAll('.btn-reason-chip').forEach(chip => {
             chip.addEventListener('click', () => {
@@ -9577,6 +9795,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const panel = document.getElementById('order-details-panel');
             if (panel) setTimeout(() => panel.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
         }
+        window.appOpenOrderById = loadOrderById;
 
         // ── Lookup form submit ──
         const lookupForm = document.getElementById('order-lookup-form');
@@ -9630,23 +9849,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function bindOrderSlipEvents(orderId) {
         selectedOrderSlipBase64 = '';
-        bindFileUpload('order-slip-file', 'order-slip-zone', 'order-slip-preview');
-
-        // Capture file as base64 when selected
-        const fileInput = document.getElementById('order-slip-file');
-        if (fileInput) {
-            fileInput.addEventListener('change', () => {
-                if (fileInput.files.length > 0) {
-                    const reader = new FileReader();
-                    reader.onload = (ev) => { selectedOrderSlipBase64 = ev.target.result; };
-                    reader.readAsDataURL(fileInput.files[0]);
-                }
-            });
-        }
+        bindFileUpload('order-slip-file', 'order-slip-zone', 'order-slip-preview', (b64) => {
+            selectedOrderSlipBase64 = b64;
+        });
 
         const slipForm = document.getElementById('order-slip-form');
         if (slipForm) {
-            slipForm.addEventListener('submit', (e) => {
+            slipForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
                 const slipToSubmit = selectedOrderSlipBase64 || document.getElementById('order-slip-zone')?.dataset?.fileBase64 || '';
                 if (!slipToSubmit) {
@@ -9654,6 +9863,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     return;
                 }
                 const success = window.TeaFactoryStore.updateOrderStatus(orderId, 'Slip Submitted', slipToSubmit);
+                if (window.TeaFactoryAPI && typeof window.TeaFactoryAPI.submitOrderSlip === 'function') {
+                    window.TeaFactoryAPI.submitOrderSlip(orderId, slipToSubmit).catch(err => console.warn('Slip backend sync notice:', err.message));
+                }
                 if (success) {
                     showToast('Slip Submitted!', 'Your deposit slip has been submitted. We will confirm your order within 24 hours.', 'success');
                     const updatedOrder = window.TeaFactoryStore.getOrderById(orderId);
@@ -9665,6 +9877,75 @@ document.addEventListener('DOMContentLoaded', () => {
                     showToast('Submission Failed', 'Could not submit the slip. Please try again.', 'error');
                 }
             });
+        }
+
+        // ── Initialize Commercial Bank PLC Card Gateway for unpaid orders ──
+        const paycorpContainer = document.getElementById('order-detail-paycorp-container');
+        if (paycorpContainer && window.TeaFactoryPaycorp) {
+            const currentOrder = window.TeaFactoryStore.getOrderById(orderId);
+            if (currentOrder && currentOrder.status !== 'Paid & Confirmed' && currentOrder.status !== 'Payment Confirmed' && currentOrder.status !== 'Verified') {
+                const rawAmount = Number(currentOrder.price || currentOrder.total_usd || currentOrder.depositPaid) || 50;
+                const curCode = currentOrder.currency || currentOrder.currencyCode || 'USD';
+                const convAmt = currentOrder.convertedTotal || currentOrder.totalInCurrency || (curCode === 'LKR' ? Math.round(rawAmount * 305) : rawAmount);
+                const lkrAmt = window.TeaFactoryPaycorp.computeLkrSettlement(rawAmount, convAmt, curCode);
+                const dispAmt = currentOrder.formattedPrice || `$${rawAmount.toFixed(2)} USD`;
+
+                paycorpContainer.innerHTML = window.TeaFactoryPaycorp.renderCardPanelHtml({
+                    prefix: 'order-detail',
+                    amountDisplay: dispAmt,
+                    amountLkr: lkrAmt,
+                    amountUsd: rawAmount,
+                    currencyCode: curCode,
+                    dark: true,
+                    buttonType: 'button',
+                    buttonId: 'order-detail-paycorp-btn'
+                });
+
+                const detailPayBtn = document.getElementById('order-detail-paycorp-btn');
+                const detailPayBtnText = document.getElementById('order-detail-paycorp-btn-text');
+                if (detailPayBtn) {
+                    detailPayBtn.addEventListener('click', () => {
+                        const restoreDetailBtn = () => {
+                            detailPayBtn.disabled = false;
+                            if (detailPayBtnText) detailPayBtnText.textContent = `Pay Securely by Card • ${dispAmt}`;
+                        };
+                        detailPayBtn.disabled = true;
+                        if (detailPayBtnText) detailPayBtnText.textContent = 'Connecting to Commercial Bank...';
+
+                        window.TeaFactoryPaycorp.startCheckout({
+                            orderPayload: {
+                                id: currentOrder.id,
+                                customer_name: currentOrder.customerName || currentOrder.customer_name || 'Customer',
+                                customer_email: currentOrder.email || currentOrder.customer_email || '',
+                                customer_phone: currentOrder.phone || currentOrder.customer_phone || '',
+                                shipping_address: currentOrder.address || currentOrder.shipping_address || '',
+                                subtotal_usd: Number(currentOrder.subtotal || rawAmount),
+                                shipping_usd: Number(currentOrder.shippingFee || 0),
+                                total_usd: rawAmount,
+                                currency_code: curCode,
+                                currency_rate: Number(currentOrder.currencyRate || (curCode === 'LKR' ? 305 : 1)),
+                                total_in_currency: convAmt,
+                                bespoke_notes: currentOrder.ownerNote || `Settlement for Order ${currentOrder.id}`,
+                                items: currentOrder.items || [{ id: currentOrder.productId || 'ORD', name: currentOrder.boxName || currentOrder.productName || 'Order Settlement', quantity: 1, price: rawAmount }]
+                            },
+                            boxNumber: currentOrder.boxId || null,
+                            contextType: 'order',
+                            onApproved: (res) => {
+                                showToast('Card Payment Approved', `Order ${currentOrder.id} confirmed via Commercial Bank PLC!`, 'success');
+                                const updated = window.TeaFactoryStore.getOrderById(orderId);
+                                if (updated) {
+                                    window.UIComponents.renderOrderDetails(updated);
+                                    bindOrderSlipEvents(updated.id);
+                                }
+                            },
+                            onDeclined: () => restoreDetailBtn(),
+                            onError: () => restoreDetailBtn()
+                        });
+                    });
+                }
+            } else {
+                paycorpContainer.innerHTML = '';
+            }
         }
 
         // ── Initialize PayPal buttons for order settlement if container exists ──
@@ -9722,7 +10003,17 @@ document.addEventListener('DOMContentLoaded', () => {
         const statusColor = isPaid ? '#4caf50' : (isCOD ? '#2e7d32' : (isSlipSent ? '#d4af37' : '#90caf9'));
         const statusLabel = isCOD ? 'Cash on Delivery (Pending Courier Handover)' : (order.status || 'Order Created');
         const issuedDate  = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
-        const priceDisplay = order.formattedPrice || `USD ${(order.price || 0).toFixed(2)}`;
+        const rawCertPrice = Number(order.price ?? order.total_usd ?? order.total ?? order.depositPaid ?? 0) || 0;
+        const priceDisplay = order.formattedPrice || (
+            window.TeaFactoryStore && typeof window.TeaFactoryStore._formatSyncedOrderAmount === 'function'
+                ? window.TeaFactoryStore._formatSyncedOrderAmount(
+                    rawCertPrice,
+                    order.currencyCode || order.currency || 'USD',
+                    order.currencyRate || 1.0,
+                    order.totalInCurrency ?? order.convertedTotal ?? 0
+                )
+                : `USD ${rawCertPrice.toFixed(2)}`
+        );
 
         const certTypeLabel = isTour ? 'Estate Tour Gate Pass &amp; Sanctuary Admission' : 'Connoisseur Allocation Certificate';
         const certRecital = isTour ? `
@@ -13073,6 +13364,248 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
 
+        // ─── Factory Package Dispatch & Fulfillment Desk Bindings ────────────
+        const dispatchFilterChips = document.querySelectorAll('.dispatch-filter-chip');
+        const dispatchKpiBtns = document.querySelectorAll('.dispatch-kpi-btn');
+        const dispatchSearchInput = document.getElementById('dispatch-search-input');
+        const dispatchEmptyMsg = document.getElementById('dispatch-empty-filter-msg');
+        let activeDispatchFilter = window.activeDispatchFilter || 'all';
+
+        const syncDispatchFilterSelection = () => {
+            dispatchFilterChips.forEach(c => {
+                c.classList.toggle('active', c.getAttribute('data-dispatch-filter') === activeDispatchFilter);
+            });
+            dispatchKpiBtns.forEach(k => {
+                const isMatch = k.getAttribute('data-dispatch-filter') === activeDispatchFilter;
+                k.style.boxShadow = isMatch ? '0 0 0 2px #b8860b, 0 4px 12px rgba(184,134,11,0.16)' : '0 2px 8px rgba(0,0,0,0.03)';
+                k.style.transform = isMatch ? 'translateY(-1px)' : '';
+            });
+        };
+
+        const applyDispatchFilters = () => {
+            const q = (dispatchSearchInput ? dispatchSearchInput.value : '').trim().toLowerCase();
+            let visibleCount = 0;
+            document.querySelectorAll('.dispatch-order-card').forEach(card => {
+                const st = card.getAttribute('data-dispatch-stage') || 'processing';
+                const isPaid = card.getAttribute('data-dispatch-paid') === '1';
+                const isCanc = card.getAttribute('data-dispatch-cancelled') === '1';
+                const blob = card.getAttribute('data-search-blob') || '';
+
+                let matchesFilter = true;
+                if (activeDispatchFilter === 'ready') {
+                    matchesFilter = !isCanc && isPaid && (st === 'processing' || st === 'packing');
+                } else if (activeDispatchFilter === 'packing') {
+                    matchesFilter = !isCanc && st === 'packing';
+                } else if (activeDispatchFilter === 'dispatched') {
+                    matchesFilter = !isCanc && st === 'dispatched';
+                } else if (activeDispatchFilter === 'delivered') {
+                    matchesFilter = !isCanc && st === 'delivered';
+                } else if (activeDispatchFilter === 'unpaid') {
+                    matchesFilter = !isCanc && !isPaid && st === 'processing';
+                }
+
+                const matchesSearch = !q || blob.includes(q);
+                const show = matchesFilter && matchesSearch;
+                card.style.display = show ? 'block' : 'none';
+                if (show) visibleCount++;
+            });
+            if (dispatchEmptyMsg) {
+                dispatchEmptyMsg.style.display = visibleCount === 0 ? 'block' : 'none';
+            }
+        };
+
+        if (dispatchFilterChips.length > 0 || dispatchKpiBtns.length > 0) {
+            dispatchFilterChips.forEach(chip => {
+                chip.addEventListener('click', () => {
+                    activeDispatchFilter = chip.getAttribute('data-dispatch-filter') || 'all';
+                    window.activeDispatchFilter = activeDispatchFilter;
+                    syncDispatchFilterSelection();
+                    applyDispatchFilters();
+                });
+            });
+            dispatchKpiBtns.forEach(kpi => {
+                kpi.addEventListener('click', () => {
+                    const clickedFilter = kpi.getAttribute('data-dispatch-filter') || 'all';
+                    activeDispatchFilter = activeDispatchFilter === clickedFilter ? 'all' : clickedFilter;
+                    window.activeDispatchFilter = activeDispatchFilter;
+                    syncDispatchFilterSelection();
+                    applyDispatchFilters();
+                });
+            });
+            syncDispatchFilterSelection();
+            applyDispatchFilters();
+        }
+        if (dispatchSearchInput) {
+            dispatchSearchInput.addEventListener('input', applyDispatchFilters);
+        }
+
+        function getDispatchFormValues(orderId) {
+            const escId = CSS.escape(String(orderId));
+            const card = document.querySelector(`.dispatch-order-card[data-dispatch-id="${escId}"]`);
+            const courier = card?.querySelector('.dispatch-courier-select')?.value?.trim() || '';
+            const tracking = card?.querySelector('.dispatch-tracking-input')?.value?.trim() || '';
+            const packedBy = card?.querySelector('.dispatch-packer-input')?.value?.trim() || '';
+            const note = card?.querySelector('.dispatch-note-input')?.value?.trim() || '';
+            const notifyChk = card?.querySelector('.dispatch-notify-email');
+            const notifyCustomer = notifyChk ? (notifyChk.checked && !notifyChk.disabled) : false;
+            return { courier, tracking, packedBy, note, notifyCustomer };
+        }
+
+        async function submitFactoryDispatchUpdate(orderId, targetStage, btnEl) {
+            if (!orderId) return;
+            const { courier, tracking, packedBy, note, notifyCustomer } = getDispatchFormValues(orderId);
+            const orders = window.TeaFactoryStore.getOrders() || [];
+            const bookings = window.TeaFactoryStore.getBookings() || [];
+            const target = orders.find(o => o.id === orderId || o.orderId === orderId) || bookings.find(b => b.id === orderId) || {};
+
+            const origText = btnEl ? btnEl.innerHTML : '';
+            if (btnEl) {
+                btnEl.disabled = true;
+                btnEl.innerHTML = 'Saving Dispatch...';
+            }
+
+            const nowReadable = new Date().toLocaleDateString('en-US', {
+                year: 'numeric',
+                month: 'short',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+
+            let apiRes = null;
+            if (window.TeaFactoryAPI && typeof window.TeaFactoryAPI.dispatchOrder === 'function') {
+                apiRes = await window.TeaFactoryAPI.dispatchOrder(orderId, {
+                    fulfillment_status: targetStage,
+                    courier_name: courier,
+                    tracking_number: tracking,
+                    packed_by: packedBy,
+                    dispatch_note: note,
+                    dispatched_at: targetStage === 'dispatched' ? nowReadable : (target.dispatchedAt || ''),
+                    delivered_at: targetStage === 'delivered' ? nowReadable : (target.deliveredAt || ''),
+                    notify_customer: notifyCustomer,
+                    customer_name: target.customerName || target.customer_name || '',
+                    customer_email: target.email || target.customer_email || '',
+                    shipping_address: target.address || target.shipping_address || '',
+                    total_usd: target.price || target.total_usd || 0,
+                    total_in_currency: target.totalInCurrency || target.price || 0,
+                    currency_code: target.currencyCode || target.currency || 'USD',
+                    items: Array.isArray(target.items) ? target.items : []
+                });
+            }
+
+            if (btnEl) {
+                btnEl.disabled = false;
+                btnEl.innerHTML = origText;
+            }
+
+            if (apiRes && apiRes.status === 404) {
+                showToast(
+                    'Server Restart Required',
+                    'Backend route /api/orders/:id/dispatch returned 404. Please stop and restart "node server/server.js" in your terminal (or redeploy Vercel), then try again.',
+                    'error',
+                    9500
+                );
+                return;
+            }
+
+            window.TeaFactoryStore.updateOrderDispatch(orderId, {
+                fulfillmentStatus: targetStage,
+                courierName: courier,
+                trackingNumber: tracking,
+                packedBy,
+                dispatchNote: note,
+                dispatchedAt: targetStage === 'dispatched' ? nowReadable : (target.dispatchedAt || ''),
+                deliveredAt: targetStage === 'delivered' ? nowReadable : (target.deliveredAt || '')
+            });
+
+            const custEmail = target.email || target.customer_email || '';
+            const emailDel = apiRes && apiRes.email_delivery;
+
+            if (emailDel && emailDel.customerEmailSent && custEmail && window.TeaFactoryStore && typeof window.TeaFactoryStore.logEmail === 'function') {
+                const subj = targetStage === 'packing'
+                    ? `[Packing Started ${orderId}] Your Ceylon Tea Order is Being Prepared - Rock One Wild Tea`
+                    : (targetStage === 'delivered'
+                        ? `[Delivered ${orderId}] Your Tea Parcel Has Arrived - Rock One Wild Tea`
+                        : `[Dispatched ${orderId}] Your Tea Parcel via ${courier || 'Courier'} - Rock One Wild Tea`);
+                const bodySummary = `Customer: ${target.customerName || target.customer_name || ''}\nCourier: ${courier || 'Courier'}\nTracking: ${tracking || 'Pending'}\nStage: ${targetStage}${note ? `\nNote: ${note}` : ''}`;
+                window.TeaFactoryStore.logEmail(custEmail, subj, bodySummary);
+            }
+
+            const actionTitle = targetStage === 'packing'
+                ? 'Factory Packing Started!'
+                : (targetStage === 'delivered' ? 'Delivery Completed!' : 'Package Marked Dispatched!');
+            const actionSummary = targetStage === 'packing'
+                ? `Order ${orderId} marked as Packing at Tea Factory.`
+                : (targetStage === 'delivered'
+                    ? `Order ${orderId} marked as Delivered to customer.`
+                    : `Order ${orderId} dispatched via ${courier || 'Courier'}${tracking ? ` (Tracking: ${tracking})` : ''}.`);
+
+            if (notifyCustomer && emailDel && emailDel.customerEmailSent) {
+                showToast(actionTitle, `${actionSummary} Email notification sent to ${custEmail}!`, 'success', 6000);
+            } else if (notifyCustomer && emailDel && emailDel.needsDomainVerification) {
+                showToast('Updated (Email Sandbox Notice)', `${actionSummary} Resend sandbox blocked external mail to ${custEmail}; verify domain or SMTP settings.`, 'warning', 7000);
+            } else if (notifyCustomer && (!apiRes || apiRes.success === false || (emailDel && !emailDel.customerEmailSent))) {
+                const reason = (apiRes && apiRes.error) || (emailDel && (emailDel.customerEmailError || emailDel.reason)) || 'Server endpoint unavailable (restart/deploy server)';
+                showToast(`${actionTitle} (Email Not Sent)`, `${actionSummary} Reason: ${reason}`, 'warning', 7500);
+            } else {
+                showToast(actionTitle, actionSummary, targetStage === 'packing' ? 'info' : 'success', 5000);
+            }
+
+            renderTabContent('admin');
+        }
+
+        document.querySelectorAll('.btn-goto-dispatch').forEach(btn => {
+            btn.addEventListener('click', () => {
+                activeAdminSubTab = 'dispatch';
+                window.activeDispatchFilter = 'all';
+                renderTabContent('admin');
+            });
+        });
+
+        document.querySelectorAll('.btn-mark-packing').forEach(btn => {
+            btn.addEventListener('click', () => {
+                submitFactoryDispatchUpdate(btn.getAttribute('data-id'), 'packing', btn);
+            });
+        });
+
+        document.querySelectorAll('.btn-mark-dispatched').forEach(btn => {
+            btn.addEventListener('click', () => {
+                submitFactoryDispatchUpdate(btn.getAttribute('data-id'), 'dispatched', btn);
+            });
+        });
+
+        document.querySelectorAll('.btn-mark-delivered').forEach(btn => {
+            btn.addEventListener('click', () => {
+                submitFactoryDispatchUpdate(btn.getAttribute('data-id'), 'delivered', btn);
+            });
+        });
+
+        document.querySelectorAll('.btn-dispatch-whatsapp').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const orderId = btn.getAttribute('data-id');
+                const { courier, tracking, note } = getDispatchFormValues(orderId);
+                const orders = window.TeaFactoryStore.getOrders() || [];
+                const bookings = window.TeaFactoryStore.getBookings() || [];
+                const target = orders.find(o => o.id === orderId || o.orderId === orderId) || bookings.find(b => b.id === orderId);
+                if (!target) return;
+                const phoneClean = String(target.phone || target.customer_phone || '').replace(/[^0-9]/g, '');
+                if (!phoneClean) {
+                    showToast('Phone Missing', 'Customer phone/WhatsApp number is not available on this order.', 'error');
+                    return;
+                }
+                const custName = target.customerName || target.customer_name || 'Valued Patron';
+                const msg = `Dear ${custName},\n\n` +
+                    `Great news from Rock One Wild Tea Factory (Ettampitiya)! Your parcel for Order *${orderId}* has been *Dispatched*.\n\n` +
+                    `*Shipment Details:*\n` +
+                    `• Courier: ${courier || target.dispatchCourier || 'Express Courier'}\n` +
+                    `• Tracking / Waybill: ${tracking || target.trackingNumber || 'Assigned at handover'}\n` +
+                    (note ? `• Factory Note: ${note}\n` : '') +
+                    `\nYou can also view your live dispatch status anytime on our website under "My Orders" with ID: ${orderId}.\n\n` +
+                    `Warm regards,\nRock One Wild Tea Estate`;
+                window.open(`https://api.whatsapp.com/send?phone=${phoneClean}&text=${encodeURIComponent(msg)}`, '_blank');
+            });
+        });
+
         // ─── Gift Box Quotations & Payment Links Desk Bindings ───────────────
         // Formulate Quotation Modal
         document.querySelectorAll('.btn-open-quote-modal').forEach(btn => {
@@ -13774,6 +14307,51 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
+        // Factory Package Dispatch Manifest CSV Exporter
+        const exportDispatchCsvBtn = document.getElementById('btn-export-dispatch-csv');
+        if (exportDispatchCsvBtn) {
+            exportDispatchCsvBtn.addEventListener('click', () => {
+                const rawOrders = window.TeaFactoryStore.getOrders() || [];
+                if (rawOrders.length === 0) {
+                    showToast("No Parcels Available", "There are no package orders in the dispatch queue.", "error");
+                    return;
+                }
+                const headers = [
+                    "Order ID",
+                    "Customer Name",
+                    "Phone / WhatsApp",
+                    "Email",
+                    "Shipping Address",
+                    "Dispatch Stage",
+                    "Payment Status",
+                    "Courier Service",
+                    "Tracking Number",
+                    "Packed By",
+                    "Dispatched At",
+                    "Delivered At",
+                    "Dispatch Note"
+                ];
+                const rows = rawOrders.map(o => [
+                    o.id || '',
+                    o.customerName || o.customer_name || '',
+                    o.phone || o.customer_phone || '',
+                    o.email || o.customer_email || '',
+                    o.address || o.shipping_address || '',
+                    o.fulfillmentStatus || o.fulfillment_status || 'processing',
+                    o.status || '',
+                    o.dispatchCourier || o.dispatch_courier || '',
+                    o.trackingNumber || o.tracking_number || '',
+                    o.packedBy || o.packed_by || '',
+                    o.dispatchedAt || o.dispatched_at || '',
+                    o.deliveredAt || o.delivered_at || '',
+                    o.dispatchNote || o.dispatch_note || ''
+                ]);
+                const filename = `Rock_One_Wild_Tea_Factory_Dispatch_Manifest_${new Date().toISOString().slice(0, 10)}_${Date.now()}.csv`;
+                downloadCsvFile(filename, headers, rows);
+                showToast("Dispatch Manifest Exported", "Factory package dispatch sheet exported to CSV.", "success");
+            });
+        }
+
         // Reservations Audit Log CSV Exporter
         const exportResCsvBtn = document.getElementById('btn-export-reservations-csv');
         if (exportResCsvBtn) {
@@ -13871,6 +14449,56 @@ document.addEventListener('DOMContentLoaded', () => {
                 });
             });
         });
+
+        // Admin Google Business Profile Sync & Preview Actions
+        const syncGoogleBtn = document.getElementById('btn-admin-sync-google-reviews');
+        if (syncGoogleBtn) {
+            syncGoogleBtn.addEventListener('click', async () => {
+                const origHtml = syncGoogleBtn.innerHTML;
+                syncGoogleBtn.disabled = true;
+                syncGoogleBtn.innerHTML = '<span>&#8635; Syncing Google Profile...</span>';
+                try {
+                    const synced = await window.TeaFactoryStore.refreshGoogleReviews(true);
+                    const count = Array.isArray(synced?.reviews) ? synced.reviews.length : 0;
+                    if (synced && synced.warning && !synced.configured) {
+                        showToast("API Key Needed on Server", synced.warning, "warning");
+                    } else if (synced && synced.warning) {
+                        showToast("Sync Notice", synced.warning, "warning");
+                    } else {
+                        const ratingText = synced && synced.rating ? ` (${Number(synced.rating).toFixed(1)}★ avg)` : '';
+                        showToast("Google Reviews Synced", `Synced ${count} Google review${count === 1 ? '' : 's'}${ratingText}.`, "success");
+                    }
+                    renderTabContent('admin');
+                } catch (err) {
+                    showToast("Google Sync Failed", err.message || "Could not reach Google Places API.", "error");
+                } finally {
+                    syncGoogleBtn.disabled = false;
+                    syncGoogleBtn.innerHTML = origHtml;
+                }
+            });
+        }
+
+        const adminOpenGoogleScreenBtn = document.getElementById('btn-admin-open-google-screen');
+        if (adminOpenGoogleScreenBtn) {
+            adminOpenGoogleScreenBtn.addEventListener('click', () => {
+                window.openGoogleReviewsScreen('all');
+            });
+        }
+
+        const copyGoogleReviewLinkBtn = document.getElementById('btn-admin-copy-google-review-link');
+        if (copyGoogleReviewLinkBtn) {
+            copyGoogleReviewLinkBtn.addEventListener('click', async () => {
+                const link = copyGoogleReviewLinkBtn.getAttribute('data-link') || 'https://search.google.com/local/writereview?placeid=ChIJu8y8EwBj5DoRv6N-RywIPUU';
+                try {
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        await navigator.clipboard.writeText(link);
+                    }
+                    showToast("Google Review Link Copied", "Share this direct link with customers so they can post Google reviews.", "success");
+                } catch (_) {
+                    showToast("Google Review Link", link, "info");
+                }
+            });
+        }
 
         // Private Reserve Inquiries Status Selectors
         document.querySelectorAll('.inq-status-select').forEach(select => {
@@ -17048,15 +17676,28 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                 }
 
                 // 5b. Update Card Display
-                const cardAmountDisplay = document.getElementById('cart-card-amount-display');
-                if (cardAmountDisplay) {
-                    cardAmountDisplay.textContent = currInfo.code === 'USD' 
-                        ? `$${grandTotalUSD.toFixed(2)} USD` 
-                        : `${formattedGrandTotal} ($${grandTotalUSD.toFixed(2)} USD)`;
-                }
-                const cardBtnText = document.getElementById('cart-pay-card-btn-text');
-                if (cardBtnText) {
-                    cardBtnText.textContent = `Pay with Card \u2022 ${formattedGrandTotal}`;
+                if (window.TeaFactoryPaycorp && typeof window.TeaFactoryPaycorp.updateCardPanelDisplay === 'function') {
+                    window.TeaFactoryPaycorp.updateCardPanelDisplay('cart', {
+                        totalUsd: grandTotalUSD,
+                        totalInCurrency: isSriLanka ? grandTotalLKR : grandTotalUSD,
+                        currencyCode: currInfo.code,
+                        formattedDisplay: formattedGrandTotal
+                    });
+                } else {
+                    const cardAmountDisplay = document.getElementById('cart-card-amount-display');
+                    if (cardAmountDisplay) {
+                        cardAmountDisplay.textContent = currInfo.code === 'USD' 
+                            ? `$${grandTotalUSD.toFixed(2)} USD` 
+                            : `${formattedGrandTotal} ($${grandTotalUSD.toFixed(2)} USD)`;
+                    }
+                    const cardLkrDisplay = document.getElementById('cart-card-lkr-display');
+                    if (cardLkrDisplay) {
+                        cardLkrDisplay.textContent = isSriLanka ? `Rs ${grandTotalLKR.toLocaleString()} LKR` : `$${grandTotalUSD.toFixed(2)} USD`;
+                    }
+                    const cardBtnText = document.getElementById('cart-pay-card-btn-text');
+                    if (cardBtnText) {
+                        cardBtnText.textContent = `Pay Securely by Card \u2022 ${formattedGrandTotal}`;
+                    }
                 }
 
                 // 6. Update Region / Province field
@@ -17159,40 +17800,6 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                 selectedCartSlipBase64 = b64;
             });
 
-            // Card input auto-formatting & brand detection for Cart Drawer
-            const cartCardNum = document.getElementById('cart-card-number');
-            const cartCardBrand = document.getElementById('cart-card-brand-detected');
-            if (cartCardNum) {
-                cartCardNum.addEventListener('input', (e) => {
-                    let val = e.target.value.replace(/\D/g, '').substring(0, 16);
-                    let formatted = val.match(/.{1,4}/g)?.join('  ') || val;
-                    e.target.value = formatted;
-                    if (cartCardBrand) {
-                        if (/^4/.test(val)) cartCardBrand.textContent = 'VISA ✓';
-                        else if (/^5[1-5]|^2[2-7]/.test(val)) cartCardBrand.textContent = 'MASTERCARD ✓';
-                        else if (/^3[47]/.test(val)) cartCardBrand.textContent = 'AMEX ✓';
-                        else cartCardBrand.textContent = 'Secure TLS';
-                    }
-                });
-            }
-            const cartCardExp = document.getElementById('cart-card-expiry');
-            if (cartCardExp) {
-                cartCardExp.addEventListener('input', (e) => {
-                    let val = e.target.value.replace(/\D/g, '').substring(0, 4);
-                    if (val.length >= 3) {
-                        e.target.value = `${val.substring(0, 2)} / ${val.substring(2)}`;
-                    } else {
-                        e.target.value = val;
-                    }
-                });
-            }
-            const cartCardCvc = document.getElementById('cart-card-cvc');
-            if (cartCardCvc) {
-                cartCardCvc.addEventListener('input', (e) => {
-                    e.target.value = e.target.value.replace(/\D/g, '').substring(0, 4);
-                });
-            }
-
             // Reusable Order Confirmation Renderer with CEO Signature
             const renderOrderConfirmationSuccess = (bodyEl, order, paymentMethod, paypalRef = '') => {
                 if (!bodyEl || !order) return;
@@ -17239,7 +17846,7 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                             <div style="display: flex; justify-content: space-between;">
                                 <span style="font-size: 0.8rem; color: var(--color-text-muted);">Payment Mode</span>
                                 <span style="color: ${isCOD ? '#4ade80' : (isCard ? '#38bdf8' : (isPayPal ? '#38bdf8' : 'var(--color-gold)'))}; font-size: 0.85rem; font-weight: 700;">
-                                    ${isCOD ? 'Cash on Delivery (Pay upon delivery)' : (isCard ? `Direct Card Settlement (${order.cardBrand || 'Card'} \u2022\u2022\u2022\u2022 ${order.cardLast4 || '4242'})` : (isPayPal ? 'PayPal Express Clearance' : 'Bank of Ceylon Deposit'))}
+                                    ${isCOD ? 'Cash on Delivery (Pay upon delivery)' : (isCard ? `Commercial Bank PLC (${order.cardBrand || 'Card'}${order.cardLast4 ? ` \u2022\u2022\u2022\u2022 ${order.cardLast4}` : ''})` : (isPayPal ? 'PayPal Express Clearance' : 'Bank of Ceylon Deposit'))}
                                 </span>
                             </div>
                         </div>
@@ -17428,111 +18035,100 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                     }
 
                     if (paymentMethod === 'card') {
-                        const cardName = document.getElementById('cart-card-name')?.value?.trim();
-                        const cardNum = (document.getElementById('cart-card-number')?.value || '').replace(/\s+/g, '');
-                        const cardExp = document.getElementById('cart-card-expiry')?.value?.trim();
-                        const cardCvc = document.getElementById('cart-card-cvc')?.value?.trim();
-
-                        if (!cardName || cardName.length < 3) {
-                            showToast("Cardholder Name Required", "Please enter the full cardholder name.", "error");
-                            return;
-                        }
-                        if (!cardNum || cardNum.length < 13 || !/^\d+$/.test(cardNum)) {
-                            showToast("Card Number Invalid", "Please enter a valid 16-digit credit or debit card number.", "error");
-                            return;
-                        }
-                        if (!cardExp || !/^\d{2}\s*\/\s*\d{2}$/.test(cardExp)) {
-                            showToast("Expiry Date Invalid", "Please enter expiry date as MM / YY.", "error");
-                            return;
-                        }
-                        if (!cardCvc || cardCvc.length < 3) {
-                            showToast("CVV Required", "Please enter a valid 3 or 4 digit security code.", "error");
+                        if (!window.TeaFactoryPaycorp) {
+                            showToast("Gateway Loading", "Commercial Bank gateway is still loading. Please retry in a moment.", "warning");
                             return;
                         }
 
-                        const cardLast4 = cardNum.slice(-4);
-                        let cardBrand = 'Visa / Mastercard';
-                        if (/^4/.test(cardNum)) cardBrand = 'Visa';
-                        else if (/^5[1-5]|^2[2-7]/.test(cardNum)) cardBrand = 'Mastercard';
-                        else if (/^3[47]/.test(cardNum)) cardBrand = 'American Express';
+                        const fullAddress = [suite, street, city, region, postal, country].filter(Boolean).join(', ');
+                        const isLKCard = country === 'Sri Lanka';
+                        const currInfo = window.getCountryCurrency ? window.getCountryCurrency(country) : (isLKCard ? { code: 'LKR', rate: 305 } : { code: 'USD', rate: 1.0 });
+                        const subtotalUSD = window.TeaFactoryStore.getCartSubtotal();
+                        const shipInfo = window.TeaFactoryStore.getCartShippingInfo
+                            ? window.TeaFactoryStore.getCartShippingInfo(country)
+                            : { isDomestic: isLKCard, lkr: 0, usd: window.TeaFactoryStore.getCartShippingTotal ? window.TeaFactoryStore.getCartShippingTotal(country) : 0 };
+                        const shippingUSD = shipInfo.usd;
+                        const grandTotalUSD = subtotalUSD + shippingUSD;
+                        const convertedTotal = isLKCard
+                            ? (Math.round(subtotalUSD * 305) + shipInfo.lkr)
+                            : Math.round(grandTotalUSD * currInfo.rate * 100) / 100;
+                        const formattedGrandTotal = isLKCard
+                            ? `Rs ${convertedTotal.toLocaleString()} LKR`
+                            : (window.formatAmountInCurrency ? window.formatAmountInCurrency(grandTotalUSD, currInfo) : `$${grandTotalUSD.toFixed(2)}`);
 
                         const payCardBtn = document.getElementById('cart-pay-card-btn');
+                        const restoreCartBtn = () => {
+                            if (payCardBtn) {
+                                payCardBtn.disabled = false;
+                                payCardBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg> <span id="cart-pay-card-btn-text">Pay Securely by Card &bull; ${formattedGrandTotal}</span>`;
+                            }
+                        };
                         if (payCardBtn) {
                             payCardBtn.disabled = true;
-                            payCardBtn.innerHTML = '<span class="loading-spinner"></span> Authorizing Direct Card Settlement...';
+                            payCardBtn.innerHTML = '<span class="loading-spinner"></span> Connecting to Commercial Bank...';
                         }
 
-                        setTimeout(() => {
-                            const fullAddress = [suite, street, city, region, postal, country].filter(Boolean).join(', ');
-                            const currInfo = window.getCountryCurrency ? window.getCountryCurrency(country) : (country === 'Sri Lanka' ? { code: 'LKR', rate: 305 } : { code: 'USD', rate: 1.0 });
-                            const subtotalUSD = window.TeaFactoryStore.getCartSubtotal();
-                            const shippingUSD = window.TeaFactoryStore.getCartShippingTotal ? window.TeaFactoryStore.getCartShippingTotal(country) : 0;
-                            const grandTotalUSD = subtotalUSD + shippingUSD;
-                            const convertedTotal = Math.round(grandTotalUSD * currInfo.rate * 100) / 100;
+                        const custData = {
+                            firstName,
+                            lastName,
+                            name: `${firstName} ${lastName}`.trim(),
+                            email,
+                            phone,
+                            street,
+                            suite,
+                            city,
+                            postalCode: postal,
+                            country,
+                            region,
+                            address: fullAddress,
+                            notes,
+                            preferredDate: prefDate,
+                            shippingMethod: selectedShipping,
+                            paymentMethod: 'card',
+                            pendingCard: true,
+                            currency: currInfo.code,
+                            currencyRate: currInfo.rate,
+                            convertedTotal: convertedTotal
+                        };
 
-                            const custData = {
-                                firstName,
-                                lastName,
-                                name: `${firstName} ${lastName}`.trim(),
-                                email,
-                                phone,
-                                street,
-                                suite,
-                                city,
-                                postalCode: postal,
-                                country,
-                                region,
-                                address: fullAddress,
-                                notes,
-                                preferredDate: prefDate,
-                                shippingMethod: selectedShipping,
-                                paymentMethod: 'card',
-                                currency: currInfo.code,
-                                currencyRate: currInfo.rate,
-                                convertedTotal: convertedTotal,
-                                cardBrand: cardBrand,
-                                cardLast4: cardLast4
-                            };
+                        const checkoutRes = window.TeaFactoryStore.checkoutCart(custData, 'card', '', prefDate);
+                        if (!checkoutRes || !checkoutRes.success) {
+                            restoreCartBtn();
+                            showToast(checkoutRes?.message || "Could not prepare cart checkout.", "error");
+                            return;
+                        }
 
-                            const checkoutRes = window.TeaFactoryStore.checkoutCart(custData, 'card', '', prefDate);
-                            if (checkoutRes && checkoutRes.success) {
-                                const order = checkoutRes.order;
-                                order.cardBrand = cardBrand;
-                                order.cardLast4 = cardLast4;
-                                order.paymentStatus = 'Paid & Confirmed';
+                        const order = checkoutRes.order;
+                        window.TeaFactoryPaycorp.startCheckout({
+                            orderPayload: {
+                                id: order.id,
+                                customer_name: order.customerName,
+                                customer_email: order.email,
+                                customer_phone: order.phone,
+                                shipping_address: order.address,
+                                subtotal_usd: order.subtotal !== undefined ? order.subtotal : order.price,
+                                shipping_usd: order.shippingFee || 0,
+                                total_usd: order.price,
+                                currency_code: currInfo.code,
+                                currency_rate: currInfo.rate,
+                                total_in_currency: convertedTotal,
+                                bespoke_notes: notes ? notes : 'Online Credit / Debit Card Order (Commercial Bank PLC)',
+                                items: order.items || []
+                            },
+                            contextType: 'cart',
+                            onApproved: (res) => {
+                                const updated = window.TeaFactoryStore.getOrderById(order.id) || order;
+                                updated.cardBrand = res.cardBrand || 'Card';
+                                updated.cardLast4 = res.cardLast4 || '';
+                                updated.paymentStatus = 'Paid & Confirmed';
                                 window.TeaFactoryStore.saveRecentOrderId(order.id);
                                 updateCartBadges();
-
-                                if (window.TeaFactoryAPI && typeof window.TeaFactoryAPI.createOrder === 'function') {
-                                    window.TeaFactoryAPI.createOrder({
-                                        id: order.id,
-                                        customer_name: order.customerName,
-                                        customer_email: order.email,
-                                        customer_phone: order.phone,
-                                        shipping_address: order.address,
-                                        subtotal_usd: order.subtotal !== undefined ? order.subtotal : order.price,
-                                        shipping_usd: order.shippingFee || 0,
-                                        total_usd: order.price,
-                                        currency_code: currInfo.code,
-                                        currency_rate: currInfo.rate,
-                                        total_in_currency: convertedTotal,
-                                        payment_method: 'card',
-                                        payment_status: 'Paid & Confirmed',
-                                        bespoke_notes: `Direct Card Settlement (${cardBrand} ending in ${cardLast4})${notes ? ' | ' + notes : ''}`,
-                                        items: order.items || []
-                                    }).catch(err => console.warn('API order dispatch notice:', err.message));
-                                }
-
-                                renderOrderConfirmationSuccess(body, order, 'card');
-                                showToast(`Card Payment Approved! Allocation ${order.id} registered.`, "success");
-                            } else {
-                                if (payCardBtn) {
-                                    payCardBtn.disabled = false;
-                                    payCardBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg> Pay with Card`;
-                                }
-                                showToast(checkoutRes?.message || "Failed to process card payment.", "error");
-                            }
-                        }, 700);
+                                renderOrderConfirmationSuccess(body, updated, 'card');
+                                showToast(`Card Payment Approved! Order ${order.id} confirmed via Commercial Bank PLC.`, "success");
+                            },
+                            onDeclined: () => restoreCartBtn(),
+                            onError: () => restoreCartBtn()
+                        });
                         return;
                     }
 
@@ -17605,6 +18201,7 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                                 total_in_currency: convertedTotal,
                                 payment_method: paymentMethod,
                                 payment_status: isCOD ? 'pending_cod' : 'pending_deposit',
+                                slip_image: slipImg || '',
                                 bespoke_notes: `${isCOD ? '[COD Order - Pay Courier Upon Delivery] ' : ''}${order.ownerNote || ''}${prefDate ? ' | Preferred Dispatch: ' + prefDate : ''}`,
                                 items: order.items || []
                             }).catch(err => console.warn('API order email dispatch notice:', err.message));
@@ -18497,6 +19094,10 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                 closeDrawer();
             }
 
+            if (window.TeaFactoryStore && typeof window.TeaFactoryStore.syncProductsFast === 'function') {
+                window.TeaFactoryStore.syncProductsFast();
+            }
+
             showToast('Signed Out', 'You have been signed out of Rock One Wild Tea.', 'info');
         }
 
@@ -18527,6 +19128,11 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
             if (cartOverlay && cartOverlay.classList.contains('open') && window.UIComponents.renderCartDrawer) {
                 window.UIComponents.renderCartDrawer('cart-drawer-body');
                 if (window.appBindCartDrawerEvents) window.appBindCartDrawerEvents();
+            }
+
+            // Re-sync live products, prices & cart immediately on sign-in / Google OAuth return
+            if (window.TeaFactoryStore && typeof window.TeaFactoryStore.syncProductsFast === 'function') {
+                window.TeaFactoryStore.syncProductsFast();
             }
 
             showToast(welcomeTitle, `Signed in as ${savedUser.email}`, 'success');
@@ -18889,6 +19495,9 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
         }
 
         checkGoogleOAuthCallback();
+        if (window.TeaFactoryPaycorp && typeof window.TeaFactoryPaycorp.handleRedirectReturn === 'function') {
+            window.TeaFactoryPaycorp.handleRedirectReturn();
+        }
 
         updateAuthUI();
     }

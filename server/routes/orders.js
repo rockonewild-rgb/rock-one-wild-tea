@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { db } = require('../db/database');
 const { isTursoAvailable, queryTurso, executeTurso } = require('../db/turso');
-const { sendOrderPlacedEmails, sendOrderPaymentConfirmedEmail, sendTourGatePassEmail } = require('../services/email');
+const { sendOrderPlacedEmails, sendOrderPaymentConfirmedEmail, sendOrderPackingEmail, sendOrderDispatchedEmail, sendOrderDeliveredEmail, sendTourGatePassEmail } = require('../services/email');
 
 /**
  * POST /api/orders
@@ -34,8 +34,12 @@ router.post('/', async (req, res) => {
         const currRate = Number(currency_rate || 1.0);
         const totalCurr = Number(total_in_currency || total || 0);
 
-        const isInstantPaid = ['card', 'paypal'].includes(String(payment_method || '').toLowerCase()) ||
-            ['paid', 'paid & confirmed'].includes(String(req.body.payment_status || '').toLowerCase());
+        const rawPayStatus = String(req.body.payment_status || '').toLowerCase();
+        const isExplicitPending = rawPayStatus === 'pending_card' || rawPayStatus === 'pending';
+        const isInstantPaid = !isExplicitPending && (
+            ['card', 'paypal'].includes(String(payment_method || '').toLowerCase()) ||
+            ['paid', 'paid & confirmed'].includes(rawPayStatus)
+        );
 
         const orderRecord = {
             id: orderId,
@@ -94,14 +98,14 @@ router.post('/', async (req, res) => {
         // 2. Local SQLite sync (Offline Fallback)
         try {
             const insertOrder = db.prepare(`
-                INSERT OR REPLACE INTO orders (id, customer_name, customer_email, customer_phone, shipping_address, subtotal_usd, shipping_usd, discount_usd, total_usd, currency_code, currency_rate, total_in_currency, payment_method, payment_status, fulfillment_status, bespoke_notes)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT OR REPLACE INTO orders (id, customer_name, customer_email, customer_phone, shipping_address, subtotal_usd, shipping_usd, discount_usd, total_usd, currency_code, currency_rate, total_in_currency, payment_method, payment_status, fulfillment_status, bespoke_notes, slip_image)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             `);
             insertOrder.run(
                 orderId, customer_name, customer_email, customer_phone,
                 shipping_address, subtotal, shippingFee, discount, total, currency_code,
                 currRate, totalCurr, payment_method,
-                orderRecord.payment_status, 'processing', bespoke_notes || ''
+                orderRecord.payment_status, 'processing', bespoke_notes || '', slip_image || ''
             );
 
             const insertItem = db.prepare(`
@@ -183,6 +187,203 @@ router.get('/', async (req, res) => {
         res.status(500).json({ success: false, error: err.message });
     }
 });
+
+/**
+ * POST /api/orders/:id/slip
+ * Attach or update a customer's bank deposit slip image/PDF on an order
+ */
+router.post('/:id/slip', async (req, res) => {
+    try {
+        const orderId = req.params.id;
+        const { slip_image = '' } = req.body || {};
+
+        if (!slip_image || typeof slip_image !== 'string') {
+            return res.status(400).json({ success: false, error: 'Deposit slip data is required.' });
+        }
+
+        if (isTursoAvailable()) {
+            const tRes = await executeTurso(
+                `UPDATE orders SET slip_image = ?, payment_status = CASE WHEN payment_status = 'paid' THEN 'paid' ELSE 'slip_submitted' END WHERE id = ?`,
+                [slip_image, orderId]
+            );
+            if (!tRes) {
+                return res.status(503).json({ success: false, error: 'Could not save deposit slip to Turso cloud database.' });
+            }
+        }
+
+        try {
+            db.prepare(
+                `UPDATE orders SET slip_image = ?, payment_status = CASE WHEN payment_status = 'paid' THEN 'paid' ELSE 'slip_submitted' END WHERE id = ?`
+            ).run(slip_image, orderId);
+        } catch (e) {}
+
+        res.json({ success: true, id: orderId, message: 'Deposit slip saved for verification.' });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+/**
+ * POST /api/orders/:id/dispatch
+ * Mark factory package fulfillment / dispatch status, courier, tracking number, and notify customer.
+ */
+async function handleOrderDispatchUpdate(req, res) {
+    try {
+        const orderId = req.params.id;
+        const {
+            fulfillment_status = 'dispatched',
+            courier_name = '',
+            tracking_number = '',
+            dispatch_note = '',
+            packed_by = '',
+            dispatched_at,
+            delivered_at,
+            notify_customer = true
+        } = req.body || {};
+
+        const allowedStages = new Set(['processing', 'packing', 'dispatched', 'delivered']);
+        const stage = allowedStages.has(String(fulfillment_status).toLowerCase())
+            ? String(fulfillment_status).toLowerCase()
+            : 'dispatched';
+
+        const nowReadable = new Date().toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+
+        let existingOrder = null;
+        let existingItems = [];
+        if (isTursoAvailable()) {
+            try {
+                const oRows = await queryTurso('SELECT * FROM orders WHERE id = ? LIMIT 1', [orderId]);
+                if (Array.isArray(oRows) && oRows[0]) existingOrder = oRows[0];
+                const iRows = await queryTurso('SELECT * FROM order_items WHERE order_id = ?', [orderId]);
+                if (Array.isArray(iRows)) existingItems = iRows;
+            } catch (_) {}
+        }
+        if (!existingOrder) {
+            try {
+                existingOrder = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
+                if (existingOrder) {
+                    existingItems = db.prepare('SELECT * FROM order_items WHERE order_id = ?').all(orderId);
+                }
+            } catch (_) {}
+        }
+
+        const nextCourier = courier_name !== undefined && courier_name !== ''
+            ? String(courier_name).trim()
+            : ((existingOrder && existingOrder.dispatch_courier) || '');
+        const nextTracking = tracking_number !== undefined && tracking_number !== ''
+            ? String(tracking_number).trim()
+            : ((existingOrder && existingOrder.tracking_number) || '');
+        const nextNote = dispatch_note !== undefined
+            ? String(dispatch_note).trim()
+            : ((existingOrder && existingOrder.dispatch_note) || '');
+        const nextPackedBy = packed_by !== undefined && packed_by !== ''
+            ? String(packed_by).trim()
+            : ((existingOrder && existingOrder.packed_by) || '');
+
+        let nextDispatchedAt = dispatched_at || (existingOrder && existingOrder.dispatched_at) || '';
+        if (stage === 'dispatched' && !nextDispatchedAt) {
+            nextDispatchedAt = nowReadable;
+        }
+        let nextDeliveredAt = delivered_at || (existingOrder && existingOrder.delivered_at) || '';
+        if (stage === 'delivered') {
+            if (!nextDispatchedAt) nextDispatchedAt = nowReadable;
+            if (!nextDeliveredAt) nextDeliveredAt = nowReadable;
+        }
+
+        if (isTursoAvailable()) {
+            let tRes = await executeTurso(`
+                UPDATE orders
+                SET fulfillment_status = ?, dispatch_courier = ?, tracking_number = ?, dispatched_at = ?, delivered_at = ?, dispatch_note = ?, packed_by = ?
+                WHERE id = ?
+            `, [stage, nextCourier, nextTracking, nextDispatchedAt, nextDeliveredAt, nextNote, nextPackedBy, orderId]);
+            if (!tRes) {
+                const dispatchCols = ['dispatch_courier', 'tracking_number', 'dispatched_at', 'delivered_at', 'dispatch_note', 'packed_by'];
+                for (const col of dispatchCols) {
+                    try { await executeTurso(`ALTER TABLE orders ADD COLUMN ${col} TEXT`); } catch (_) {}
+                }
+                tRes = await executeTurso(`
+                    UPDATE orders
+                    SET fulfillment_status = ?, dispatch_courier = ?, tracking_number = ?, dispatched_at = ?, delivered_at = ?, dispatch_note = ?, packed_by = ?
+                    WHERE id = ?
+                `, [stage, nextCourier, nextTracking, nextDispatchedAt, nextDeliveredAt, nextNote, nextPackedBy, orderId]);
+            }
+            if (!tRes) {
+                console.warn('⚠️ Could not update orders dispatch columns in Turso, continuing email dispatch check.');
+            }
+        }
+
+        try {
+            db.prepare(`
+                UPDATE orders
+                SET fulfillment_status = ?, dispatch_courier = ?, tracking_number = ?, dispatched_at = ?, delivered_at = ?, dispatch_note = ?, packed_by = ?
+                WHERE id = ?
+            `).run(stage, nextCourier, nextTracking, nextDispatchedAt, nextDeliveredAt, nextNote, nextPackedBy, orderId);
+        } catch (e) {}
+
+        let emailDelivery = null;
+        if ((stage === 'packing' || stage === 'dispatched' || stage === 'delivered') && notify_customer !== false) {
+            try {
+                const mergedOrder = {
+                    ...(existingOrder || {}),
+                    id: orderId,
+                    customer_name: (existingOrder && existingOrder.customer_name) || req.body.customer_name || req.body.customerName || 'Valued Patron',
+                    customer_email: (existingOrder && existingOrder.customer_email) || req.body.customer_email || req.body.email || '',
+                    shipping_address: (existingOrder && existingOrder.shipping_address) || req.body.shipping_address || req.body.address || '',
+                    total_usd: (existingOrder && existingOrder.total_usd !== undefined) ? existingOrder.total_usd : (req.body.total_usd || 0),
+                    total_in_currency: (existingOrder && existingOrder.total_in_currency !== undefined) ? existingOrder.total_in_currency : (req.body.total_in_currency || 0),
+                    currency_code: (existingOrder && existingOrder.currency_code) || req.body.currency_code || 'USD',
+                    currency_rate: (existingOrder && existingOrder.currency_rate) || req.body.currency_rate || 1,
+                    dispatch_courier: nextCourier,
+                    tracking_number: nextTracking,
+                    dispatched_at: nextDispatchedAt,
+                    delivered_at: nextDeliveredAt,
+                    dispatch_note: nextNote,
+                    packed_by: nextPackedBy,
+                    items: existingItems.length > 0 ? existingItems : (Array.isArray(req.body.items) ? req.body.items : [])
+                };
+                if (mergedOrder.customer_email) {
+                    emailDelivery = stage === 'packing'
+                        ? await sendOrderPackingEmail(mergedOrder)
+                        : (stage === 'delivered'
+                            ? await sendOrderDeliveredEmail(mergedOrder)
+                            : await sendOrderDispatchedEmail(mergedOrder));
+                } else {
+                    emailDelivery = { success: false, customerEmailSent: false, reason: 'No customer email address on order.' };
+                }
+            } catch (mailErr) {
+                console.warn('⚠️ Dispatch customer email error:', mailErr.message);
+                emailDelivery = { success: false, customerEmailSent: false, customerEmailError: mailErr.message };
+            }
+        }
+
+        res.json({
+            success: true,
+            id: orderId,
+            fulfillment_status: stage,
+            dispatch_courier: nextCourier,
+            tracking_number: nextTracking,
+            dispatched_at: nextDispatchedAt,
+            delivered_at: nextDeliveredAt,
+            dispatch_note: nextNote,
+            packed_by: nextPackedBy,
+            email_delivery: emailDelivery,
+            message: stage === 'dispatched'
+                ? `Order ${orderId} marked Dispatched via ${nextCourier || 'Courier'}.`
+                : (stage === 'delivered' ? `Order ${orderId} marked Delivered.` : `Order ${orderId} updated to ${stage}.`)
+        });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+}
+
+router.post('/:id/dispatch', handleOrderDispatchUpdate);
+router.patch('/:id/dispatch', handleOrderDispatchUpdate);
 
 /**
  * POST /api/orders/:id/confirm

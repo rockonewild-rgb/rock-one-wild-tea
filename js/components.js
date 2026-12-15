@@ -297,6 +297,10 @@ const UIComponents = {
      * Renders luxury gold 5-star ratings with solid stars and softly dimmed empty stars.
      * Eliminates encoding issues, character corruption, and missing star glyphs.
      */
+    renderGoogleMarkSvg(size = 18) {
+        return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink:0; display:inline-block; vertical-align:middle;"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/></svg>`;
+    },
+
     renderStars(rating = 5, max = 5) {
         const r = Math.max(0, Math.min(max, Math.round(Number(rating) || 5)));
         let out = '';
@@ -3178,11 +3182,22 @@ const UIComponents = {
         const tourBookings = (bookings || []).filter(b => b.type === 'tour' || (b.id && b.id.startsWith('TB-')));
 
         const deskToGroup = {
-            orders: 'commerce', audits: 'commerce', giftquotes: 'commerce', tours: 'commerce',
+            orders: 'commerce', dispatch: 'commerce', audits: 'commerce', giftquotes: 'commerce', tours: 'commerce',
             products: 'catalog', traceability: 'catalog', boxes: 'catalog', coupons: 'catalog',
             slides: 'content', gallery: 'content', reviews: 'content', inquiries: 'content', announcements: 'content',
             themes: 'system', seasons: 'system', emails: 'system', users: 'system'
         };
+        const _allOrdersForBadge = (window.TeaFactoryStore && typeof window.TeaFactoryStore.getOrders === 'function')
+            ? window.TeaFactoryStore.getOrders()
+            : [];
+        const readyDispatchBadgeCount = _allOrdersForBadge.filter(o => {
+            const st = String(o.status || '').toLowerCase();
+            const ps = String(o.paymentStatus || o.payment_status || '').toLowerCase();
+            const pm = String(o.paymentMethod || o.payment_method || '').toLowerCase();
+            const fs = String(o.fulfillmentStatus || o.fulfillment_status || 'processing').toLowerCase();
+            const isPaidOrCod = st === 'paid & confirmed' || st.includes('cod') || ps === 'paid' || ps === 'pending_cod' || pm === 'cod';
+            return isPaidOrCod && fs !== 'dispatched' && fs !== 'delivered' && st !== 'cancelled';
+        }).length;
         const traceabilityBatches = (window.TeaFactoryStore && typeof window.TeaFactoryStore.getTraceabilityBatches === 'function')
             ? window.TeaFactoryStore.getTraceabilityBatches()
             : [];
@@ -3245,10 +3260,10 @@ const UIComponents = {
                 <!-- 1. Category Filter Chips (Desktop & Tablet) -->
                 <div class="admin-group-chips-bar" id="admin-group-chips">
                     <button type="button" class="admin-group-chip ${activeGroup === 'all' ? 'active' : ''}" data-group="all">
-                        <span>All Desks (17)</span>
+                        <span>All Desks (18)</span>
                     </button>
                     <button type="button" class="admin-group-chip ${activeGroup === 'commerce' ? 'active' : ''}" data-group="commerce">
-                        <span>🛒 Commerce &amp; Bookings (4)</span>
+                        <span>🛒 Commerce &amp; Bookings (5)</span>
                     </button>
                     <button type="button" class="admin-group-chip ${activeGroup === 'catalog' ? 'active' : ''}" data-group="catalog">
                         <span>📦 Catalog &amp; Inventory (4)</span>
@@ -3269,6 +3284,7 @@ const UIComponents = {
                     <select id="admin-desk-selector" class="form-input">
                         <optgroup label="🛒 Commerce &amp; Bookings">
                             <option value="orders" ${activeSubTab === 'orders' ? 'selected' : ''}>Orders Desk</option>
+                            <option value="dispatch" ${activeSubTab === 'dispatch' ? 'selected' : ''}>Package Dispatch (${readyDispatchBadgeCount} Ready)</option>
                             <option value="audits" ${activeSubTab === 'audits' ? 'selected' : ''}>Active Reservations Log (${bookings.length})</option>
                             <option value="giftquotes" ${activeSubTab === 'giftquotes' ? 'selected' : ''}>Gift Box Quotations &amp; Links</option>
                             <option value="tours" ${activeSubTab === 'tours' ? 'selected' : ''}>Tour Operations &amp; Slots (${tourBookings.length})</option>
@@ -3301,6 +3317,11 @@ const UIComponents = {
                     <button class="admin-tab-btn ${activeSubTab === 'orders' ? 'active' : ''}" data-subtab="orders" data-desk-group="commerce">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
                         <span>Orders Desk</span>
+                    </button>
+                    <button class="admin-tab-btn ${activeSubTab === 'dispatch' ? 'active' : ''}" data-subtab="dispatch" data-desk-group="commerce">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
+                        <span>Package Dispatch</span>
+                        ${readyDispatchBadgeCount > 0 ? `<span class="box-badge status-pending" style="font-size: 0.6rem; padding: 0.1rem 0.4rem;">${readyDispatchBadgeCount}</span>` : ''}
                     </button>
                     <button class="admin-tab-btn ${activeSubTab === 'audits' ? 'active' : ''}" data-subtab="audits" data-desk-group="commerce">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
@@ -3497,6 +3518,7 @@ const UIComponents = {
                         itemSub: o.seasonName || (o.items && o.items.length > 1 ? `${o.items.length} Items Ordered` : (firstItem.quantity ? `Qty: ${firstItem.quantity}` : 'Standard Order')),
                         amount: orderAmount,
                         paymentMethod: o.paymentMethod || o.payment_method || 'bank',
+                        paymentStatus: o.paymentStatus || o.payment_status || '',
                         paymentLink: o.paymentLink || '',
                         slipImage: o.slipImage || o.slip_image || '',
                         status: o.status || o.fulfillmentStatus || 'processing',
@@ -3578,7 +3600,7 @@ const UIComponents = {
                             ${unifiedTransactions.map(item => {
                                 const isSlipPending = (item.status === 'Slip Submitted' || item.status === 'Pending Verification') && item.slipImage;
                                 const isConfirmed = item.status === 'Paid & Confirmed' || item.status === 'Completed';
-                                const isRejected = item.status === 'Slip Rejected' || item.status === 'Cancelled';
+                                const isRejected = item.status === 'Slip Rejected' || item.status === 'Cancelled' || item.status === 'Card Declined' || String(item.paymentStatus || '').toLowerCase() === 'declined';
                                 const phoneClean = (item.phone || '').replace(/[^0-9+]/g, '');
                                 const hasBespoke = item.waxSealColor || item.monogramInitials;
 
@@ -3623,7 +3645,7 @@ const UIComponents = {
                                             <div>
                                                 <div style="font-size: 0.65rem; text-transform: uppercase; letter-spacing: 1px; color: var(--color-text-muted); margin-bottom: 0.3rem;">Transaction Amount</div>
                                                 <div style="font-weight: 700; font-size: 1.2rem; color: var(--color-gold);">$${Number(item.amount || 0).toFixed(2)} USD</div>
-                                                <div style="font-size: 0.7rem; color: var(--color-text-muted);">Method: ${item.paymentMethod === 'online' ? 'Gateway' : item.paymentMethod === 'slip' ? 'Cash Slip' : 'Bank Transfer'}</div>
+                                                <div style="font-size: 0.7rem; color: var(--color-text-muted);">Method: ${item.paymentMethod === 'card' ? 'Commercial Bank Card' : item.paymentMethod === 'cod' ? 'Cash on Delivery' : item.paymentMethod === 'online' ? 'Gateway' : item.paymentMethod === 'slip' ? 'Cash Slip' : 'Bank Transfer'}</div>
                                             </div>
                                         </div>
 
@@ -3669,13 +3691,20 @@ const UIComponents = {
                                                 </div>
 
                                                 <div style="display: flex; gap: 1.25rem; align-items: center; flex-wrap: wrap;">
-                                                    <img src="${item.slipImage}" alt="Deposit Slip Preview" style="max-width: 240px; max-height: 160px; border-radius: 6px; border: 1px solid rgba(212,175,55,0.4); object-fit: contain; background: #000; cursor: pointer;" onclick="window.open(this.src)" title="Click to view full size" onerror="window.handleImageError && window.handleImageError(this, 'slip')" loading="lazy" decoding="async">
+                                                    ${/^data:application\/pdf|\.pdf(\?|$)/i.test(String(item.slipImage)) ? `
+                                                        <div class="btn-view-full-slip" data-id="${item.id}" onclick="window.openBankSlipViewerById && window.openBankSlipViewerById('${item.id}')" style="width: 180px; height: 110px; border-radius: 6px; border: 1px dashed rgba(212,175,55,0.5); background: rgba(0,0,0,0.45); color: var(--color-gold); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.35rem; font-size: 0.78rem; font-weight: 700;" title="Click to view full PDF slip">
+                                                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+                                                            PDF Receipt Attached
+                                                        </div>
+                                                    ` : `
+                                                        <img src="${item.slipImage}" data-slip-preview-id="${item.id}" alt="Deposit Slip Preview" style="max-width: 240px; max-height: 160px; border-radius: 6px; border: 1px solid rgba(212,175,55,0.4); object-fit: contain; background: #000; cursor: pointer;" onclick="window.openBankSlipViewerById && window.openBankSlipViewerById('${item.id}', this.src)" title="Click to view full size" onerror="window.handleImageError && window.handleImageError(this, 'slip')" loading="lazy" decoding="async">
+                                                    `}
                                                     <div style="flex: 1; min-width: 200px;">
                                                         <div style="font-size: 0.8rem; color: var(--color-text-primary); margin-bottom: 0.5rem; line-height: 1.5;">
-                                                            Review the bank teller stamp, account number (94945708), and deposit amount of <strong>$${item.amount.toFixed(2)} USD</strong>.
+                                                            Review the bank teller stamp, account number (94945708), and deposit amount of <strong>$${Number(item.amount || 0).toFixed(2)} USD</strong>.
                                                         </div>
                                                         <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-                                                            <button class="btn btn-outline" style="font-size: 0.7rem; padding: 0.35rem 0.75rem; color: var(--color-gold); border-color: rgba(212,175,55,0.4); display: inline-flex; align-items: center; gap: 0.25rem;" onclick="window.open('${item.slipImage}')">
+                                                            <button type="button" class="btn btn-outline btn-view-full-slip" data-id="${item.id}" style="font-size: 0.7rem; padding: 0.35rem 0.75rem; color: var(--color-gold); border-color: rgba(212,175,55,0.4); display: inline-flex; align-items: center; gap: 0.25rem;" onclick="window.openBankSlipViewerById && window.openBankSlipViewerById('${item.id}')">
                                                                 <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                                                                 Open Full Image
                                                             </button>
@@ -3725,10 +3754,395 @@ const UIComponents = {
                                                             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
                                                             Re-send Gate Pass
                                                         </button>
-                                                    ` : ''}
+                                                    ` : `
+                                                        <button type="button" class="btn btn-outline btn-goto-dispatch" data-id="${item.id}" style="font-size: 0.72rem; padding: 0.38rem 0.8rem; color: var(--color-gold); border-color: rgba(212,175,55,0.45); display: inline-flex; align-items: center; gap: 0.3rem;" title="Open Factory Package Dispatch Desk">
+                                                            Package Dispatch &rarr;
+                                                        </button>
+                                                    `}
                                                 `}
                                             </div>
                                         </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    `}
+                </div>
+            `;
+        } else if (activeSubTab === 'dispatch') {
+            const rawOrders = window.TeaFactoryStore.getOrders() || [];
+            const rawBookings = window.TeaFactoryStore.getBookings() || [];
+            const nonTourProductBookings = rawBookings.filter(b => b.type !== 'tour' && !String(b.id || '').startsWith('TB-') && !String(b.id || '').startsWith('TR-') && b.status !== 'Enquiry Pending');
+
+            const shippableOrders = [
+                ...rawOrders.map(o => {
+                    const linkedBooking = rawBookings.find(b => b.id === o.bookingId);
+                    const itemsArr = Array.isArray(o.items) ? o.items : [];
+                    const itemListSummary = itemsArr.length > 0
+                        ? itemsArr.map(it => `${it.productName || it.name || 'Artisanal Tea'} × ${it.quantity || 1}${it.weight ? ` (${it.weight})` : ''}`).join(', ')
+                        : (o.boxName || o.productName || 'Rock One Wild Tea Parcel');
+                    const ordStatus = o.status || 'Order Created';
+                    const payStat = String(o.paymentStatus || o.payment_status || '').toLowerCase();
+                    const payMethod = String(o.paymentMethod || o.payment_method || 'bank').toLowerCase();
+                    const fStage = String(o.fulfillmentStatus || o.fulfillment_status || 'processing').toLowerCase();
+                    const isCancelled = ordStatus === 'Cancelled' || ordStatus === 'Card Declined' || ordStatus === 'Slip Rejected' || payStat === 'declined';
+                    const isPaidOrCod = !isCancelled && (ordStatus === 'Paid & Confirmed' || ordStatus.includes('COD') || payStat === 'paid' || payStat === 'pending_cod' || payMethod === 'cod');
+                    const shipAddress = o.address || o.shipping_address || (linkedBooking ? linkedBooking.address : '') || '';
+                    const shipCountry = o.country || (linkedBooking ? linkedBooking.country : '') || (/sri lanka/i.test(shipAddress) ? 'Sri Lanka' : 'International');
+                    return {
+                        id: o.id || o.orderId,
+                        customerName: o.customerName || o.customer_name || (linkedBooking ? linkedBooking.customerName : 'Estate Patron'),
+                        email: o.email || o.customer_email || (linkedBooking ? linkedBooking.email : ''),
+                        phone: o.phone || o.customer_phone || (linkedBooking ? linkedBooking.phone : ''),
+                        address: shipAddress || 'Address pending confirmation',
+                        country: shipCountry,
+                        isDomestic: /sri lanka/i.test(`${shipCountry} ${shipAddress}`),
+                        itemSummary: itemListSummary,
+                        itemsCount: itemsArr.reduce((s, it) => s + (Number(it.quantity) || 1), 0) || 1,
+                        amount: Number(o.total_usd ?? o.total ?? o.price ?? 0),
+                        formattedPrice: o.formattedPrice || `$${Number(o.total_usd ?? o.total ?? o.price ?? 0).toFixed(2)} USD`,
+                        paymentMethod: payMethod,
+                        orderStatus: ordStatus,
+                        isPaidOrCod,
+                        isCancelled,
+                        fulfillmentStatus: ['processing', 'packing', 'dispatched', 'delivered'].includes(fStage) ? fStage : 'processing',
+                        dispatchCourier: o.dispatchCourier || o.dispatch_courier || (/sri lanka/i.test(`${shipCountry} ${shipAddress}`) ? 'Sri Lanka Post EMS' : 'DHL Express'),
+                        hasSavedCourier: !!(o.dispatchCourier || o.dispatch_courier),
+                        trackingNumber: o.trackingNumber || o.tracking_number || '',
+                        dispatchedAt: o.dispatchedAt || o.dispatched_at || '',
+                        deliveredAt: o.deliveredAt || o.delivered_at || '',
+                        dispatchNote: o.dispatchNote || o.dispatch_note || '',
+                        packedBy: o.packedBy || o.packed_by || '',
+                        waxSealColor: o.waxSealColor || (linkedBooking ? linkedBooking.waxSealColor : '') || '',
+                        monogramInitials: o.monogramInitials || (linkedBooking ? linkedBooking.monogramInitials : '') || '',
+                        ownerNote: o.ownerNote || o.bespokeNotes || '',
+                        createdAt: o.createdAt || o.date || 'Recent'
+                    };
+                }),
+                ...nonTourProductBookings
+                    .filter(b => !rawOrders.some(o => o.bookingId === b.id || o.id === b.id))
+                    .map(b => {
+                        const ordStatus = b.status || 'Pending Verification';
+                        const payMethod = String(b.paymentMethod || 'bank').toLowerCase();
+                        const fStage = String(b.fulfillmentStatus || b.fulfillment_status || 'processing').toLowerCase();
+                        const isCancelled = ordStatus === 'Cancelled' || ordStatus === 'Slip Rejected';
+                        const isPaidOrCod = !isCancelled && (ordStatus === 'Paid & Confirmed' || payMethod === 'cod');
+                        const shipAddress = b.address || '';
+                        const shipCountry = b.country || (/sri lanka/i.test(shipAddress) ? 'Sri Lanka' : 'International');
+                        return {
+                            id: b.id,
+                            customerName: b.customerName || 'Estate Patron',
+                            email: b.email || '',
+                            phone: b.phone || '',
+                            address: shipAddress || 'Address pending confirmation',
+                            country: shipCountry,
+                            isDomestic: /sri lanka/i.test(`${shipCountry} ${shipAddress}`),
+                            itemSummary: `${b.productName || b.boxName || 'Tea Reserve'} × ${b.quantity || b.qty || 1}${b.weight ? ` (${b.weight})` : ''}`,
+                            itemsCount: Number(b.quantity || b.qty || 1),
+                            amount: Number(b.price || 0),
+                            formattedPrice: b.formattedPrice || `$${Number(b.price || 0).toFixed(2)} USD`,
+                            paymentMethod: payMethod,
+                            orderStatus: ordStatus,
+                            isPaidOrCod,
+                            isCancelled,
+                            fulfillmentStatus: ['processing', 'packing', 'dispatched', 'delivered'].includes(fStage) ? fStage : 'processing',
+                            dispatchCourier: b.dispatchCourier || b.dispatch_courier || (/sri lanka/i.test(`${shipCountry} ${shipAddress}`) ? 'Sri Lanka Post EMS' : 'DHL Express'),
+                            hasSavedCourier: !!(b.dispatchCourier || b.dispatch_courier),
+                            trackingNumber: b.trackingNumber || b.tracking_number || '',
+                            dispatchedAt: b.dispatchedAt || b.dispatched_at || '',
+                            deliveredAt: b.deliveredAt || b.delivered_at || '',
+                            dispatchNote: b.dispatchNote || b.dispatch_note || '',
+                            packedBy: b.packedBy || b.packed_by || '',
+                            waxSealColor: b.waxSealColor || '',
+                            monogramInitials: b.monogramInitials || '',
+                            ownerNote: b.message || '',
+                            createdAt: b.bookingDate || b.createdAt || 'Recent'
+                        };
+                    })
+            ];
+
+            const readyCount = shippableOrders.filter(s => s.isPaidOrCod && s.fulfillmentStatus === 'processing').length;
+            const packingCount = shippableOrders.filter(s => !s.isCancelled && s.fulfillmentStatus === 'packing').length;
+            const dispatchedCount = shippableOrders.filter(s => !s.isCancelled && s.fulfillmentStatus === 'dispatched').length;
+            const deliveredCount = shippableOrders.filter(s => !s.isCancelled && s.fulfillmentStatus === 'delivered').length;
+            const unpaidHoldCount = shippableOrders.filter(s => !s.isPaidOrCod && !s.isCancelled && s.fulfillmentStatus === 'processing').length;
+
+            const courierOptions = [
+                'Sri Lanka Post EMS',
+                'Domex Courier',
+                'Pronto Lanka',
+                'Certis / Citypak',
+                'DHL Express',
+                'FedEx International',
+                'Aramex Express',
+                'PickMe / Factory Vehicle',
+                'Customer Estate Pickup',
+                'Other Courier'
+            ];
+
+            html += `
+                <div class="panel-card" style="margin-bottom: 2rem; background: #ffffff; border: 1px solid #e8e4df; border-top: 3px solid #b8860b; border-radius: 14px; padding: 1.75rem; box-shadow: 0 4px 20px rgba(0,0,0,0.04);">
+                    <!-- Dispatch Desk Header -->
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem; padding-bottom: 1.25rem; border-bottom: 1px solid #f0ece1;">
+                        <div>
+                            <div style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1.4px; color: #855b05; margin-bottom: 0.3rem;">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
+                                Ettampitiya Factory Fulfillment Center
+                            </div>
+                            <h3 class="panel-title" style="margin: 0 0 0.25rem 0; color: #111827; font-size: 1.35rem;">
+                                Factory Package Dispatch &amp; Customer Shipment Marking
+                            </h3>
+                            <p class="panel-desc" style="margin: 0; color: #4b5563; font-size: 0.85rem;">Pack confirmed customer tea parcels, assign courier &amp; waybill tracking numbers, mark factory dispatch or delivery, and send instant updates.</p>
+                        </div>
+                        <div style="display: flex; gap: 0.65rem; flex-wrap: wrap; align-items: center;">
+                            <button id="btn-export-dispatch-csv" class="btn btn-outline" style="font-size: 0.76rem; padding: 0.55rem 1rem; color: #855b05; background: #fdf6e7; border: 1px solid #e8d7a8; font-weight: 700; border-radius: 8px; display: inline-flex; align-items: center; gap: 0.45rem;">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                                Export Dispatch Manifest (CSV)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 5-Stage Interactive Factory Dispatch KPI Cards -->
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 0.85rem; margin-bottom: 1.5rem;">
+                        <button type="button" class="dispatch-kpi-btn" data-dispatch-filter="ready" style="text-align: left; cursor: pointer; background: #ffffff; border: 1px solid #e8e4df; border-top: 3px solid #b8860b; border-radius: 10px; padding: 0.9rem 1rem; box-shadow: 0 2px 8px rgba(0,0,0,0.03); transition: transform 0.15s ease, box-shadow 0.15s ease;">
+                            <div style="font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.8px; color: #855b05; font-weight: 700;">Ready to Pack</div>
+                            <div style="font-size: 1.75rem; font-weight: 800; color: #111827; margin: 0.15rem 0; line-height: 1.1;">${readyCount}</div>
+                            <div style="font-size: 0.72rem; color: #64748b;">Paid / COD waiting pack</div>
+                        </button>
+                        <button type="button" class="dispatch-kpi-btn" data-dispatch-filter="packing" style="text-align: left; cursor: pointer; background: #ffffff; border: 1px solid #e8e4df; border-top: 3px solid #ea580c; border-radius: 10px; padding: 0.9rem 1rem; box-shadow: 0 2px 8px rgba(0,0,0,0.03); transition: transform 0.15s ease, box-shadow 0.15s ease;">
+                            <div style="font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.8px; color: #c2410c; font-weight: 700;">Packing at Factory</div>
+                            <div style="font-size: 1.75rem; font-weight: 800; color: #111827; margin: 0.15rem 0; line-height: 1.1;">${packingCount}</div>
+                            <div style="font-size: 0.72rem; color: #64748b;">Weighing, sealing &amp; boxing</div>
+                        </button>
+                        <button type="button" class="dispatch-kpi-btn" data-dispatch-filter="dispatched" style="text-align: left; cursor: pointer; background: #ffffff; border: 1px solid #e8e4df; border-top: 3px solid #2563eb; border-radius: 10px; padding: 0.9rem 1rem; box-shadow: 0 2px 8px rgba(0,0,0,0.03); transition: transform 0.15s ease, box-shadow 0.15s ease;">
+                            <div style="font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.8px; color: #1d4ed8; font-weight: 700;">Dispatched</div>
+                            <div style="font-size: 1.75rem; font-weight: 800; color: #111827; margin: 0.15rem 0; line-height: 1.1;">${dispatchedCount}</div>
+                            <div style="font-size: 0.72rem; color: #64748b;">Handed to courier / transit</div>
+                        </button>
+                        <button type="button" class="dispatch-kpi-btn" data-dispatch-filter="delivered" style="text-align: left; cursor: pointer; background: #ffffff; border: 1px solid #e8e4df; border-top: 3px solid #16a34a; border-radius: 10px; padding: 0.9rem 1rem; box-shadow: 0 2px 8px rgba(0,0,0,0.03); transition: transform 0.15s ease, box-shadow 0.15s ease;">
+                            <div style="font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.8px; color: #15803d; font-weight: 700;">Delivered</div>
+                            <div style="font-size: 1.75rem; font-weight: 800; color: #111827; margin: 0.15rem 0; line-height: 1.1;">${deliveredCount}</div>
+                            <div style="font-size: 0.72rem; color: #64748b;">Received by customer</div>
+                        </button>
+                        <button type="button" class="dispatch-kpi-btn" data-dispatch-filter="unpaid" style="text-align: left; cursor: pointer; background: #fafaf9; border: 1px solid #e8e4df; border-top: 3px solid #64748b; border-radius: 10px; padding: 0.9rem 1rem; box-shadow: 0 2px 8px rgba(0,0,0,0.03); transition: transform 0.15s ease, box-shadow 0.15s ease;">
+                            <div style="font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.8px; color: #475569; font-weight: 700;">Held (Unpaid)</div>
+                            <div style="font-size: 1.75rem; font-weight: 800; color: #334155; margin: 0.15rem 0; line-height: 1.1;">${unpaidHoldCount}</div>
+                            <div style="font-size: 0.72rem; color: #64748b;">Awaiting bank clearance</div>
+                        </button>
+                    </div>
+
+                    <!-- Filter Chips & Live Search Toolbar -->
+                    <div class="catalog-toolbar" style="background: #faf8f5; border: 1px solid #e8e4df; border-radius: 10px; padding: 0.85rem 1rem; margin-bottom: 1.5rem;">
+                        <div class="catalog-filter-group" id="dispatch-status-filters" style="flex-wrap: wrap;">
+                            <button type="button" class="catalog-filter-chip dispatch-filter-chip active" data-dispatch-filter="all">All Parcels (${shippableOrders.length})</button>
+                            <button type="button" class="catalog-filter-chip dispatch-filter-chip" data-dispatch-filter="ready">Ready to Dispatch (${readyCount + packingCount})</button>
+                            <button type="button" class="catalog-filter-chip dispatch-filter-chip" data-dispatch-filter="packing">Packing (${packingCount})</button>
+                            <button type="button" class="catalog-filter-chip dispatch-filter-chip" data-dispatch-filter="dispatched">Dispatched (${dispatchedCount})</button>
+                            <button type="button" class="catalog-filter-chip dispatch-filter-chip" data-dispatch-filter="delivered">Delivered (${deliveredCount})</button>
+                            <button type="button" class="catalog-filter-chip dispatch-filter-chip" data-dispatch-filter="unpaid">Held / Unpaid (${unpaidHoldCount})</button>
+                        </div>
+                        <div class="catalog-search-wrap" style="min-width: 240px;">
+                            <span class="catalog-search-icon">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                            </span>
+                            <input type="text" id="dispatch-search-input" class="catalog-search-input" placeholder="Search Order ID, Customer, City, or Tracking #...">
+                        </div>
+                    </div>
+
+                    ${shippableOrders.length === 0 ? `
+                        <div style="text-align: center; padding: 3.5rem 1.5rem; color: #4b5563; background: #faf8f5; border: 1px dashed #d4af37; border-radius: 12px;">
+                            <div style="font-size: 1.1rem; font-weight: 700; color: #111827; margin-bottom: 0.4rem;">No Customer Packages in Dispatch Queue</div>
+                            <div style="font-size: 0.85rem; color: #64748b; max-width: 480px; margin: 0 auto;">When customers place tea or gift box orders, they will appear here for factory packing, courier assignment, tracking updates, and delivery confirmation.</div>
+                        </div>
+                    ` : `
+                        <div id="dispatch-empty-filter-msg" style="display: none; text-align: center; padding: 2.5rem 1.5rem; background: #faf8f5; border: 1px dashed #d1d5db; border-radius: 10px; color: #4b5563; margin-bottom: 1rem;">
+                            No parcels match the selected filter or search text.
+                        </div>
+                        <div id="dispatch-cards-list" style="display: flex; flex-direction: column; gap: 1.25rem;">
+                            ${shippableOrders.map(item => {
+                                const stage = item.fulfillmentStatus;
+                                const stepIdx = stage === 'delivered' ? 4 : (stage === 'dispatched' ? 3 : (stage === 'packing' ? 2 : 1));
+                                const stageLabel = stage === 'delivered'
+                                    ? 'Delivered to Customer'
+                                    : (stage === 'dispatched' ? 'Dispatched from Factory' : (stage === 'packing' ? 'Packing at Factory' : (item.isPaidOrCod ? 'Ready to Pack' : 'Held — Awaiting Payment')));
+                                const stageTheme = stage === 'delivered'
+                                    ? { accent: '#16a34a', pillBg: '#f0fdf4', pillBorder: '#bbf7d0', pillText: '#15803d', barColor: '#16a34a' }
+                                    : (stage === 'dispatched'
+                                        ? { accent: '#2563eb', pillBg: '#eff6ff', pillBorder: '#bfdbfe', pillText: '#1d4ed8', barColor: '#2563eb' }
+                                        : (stage === 'packing'
+                                            ? { accent: '#ea580c', pillBg: '#fff7ed', pillBorder: '#fed7aa', pillText: '#c2410c', barColor: '#ea580c' }
+                                            : (item.isPaidOrCod
+                                                ? { accent: '#b8860b', pillBg: '#fefce8', pillBorder: '#fde047', pillText: '#854d0e', barColor: '#b8860b' }
+                                                : { accent: '#94a3b8', pillBg: '#f8fafc', pillBorder: '#cbd5e1', pillText: '#475569', barColor: '#94a3b8' })));
+                                const phoneClean = (item.phone || '').replace(/[^0-9+]/g, '');
+                                const searchBlob = `${item.id} ${item.customerName} ${item.email} ${item.phone} ${item.address} ${item.country} ${item.trackingNumber} ${item.dispatchCourier} ${item.itemSummary}`.toLowerCase();
+                                const hasBespoke = item.waxSealColor || item.monogramInitials;
+
+                                return `
+                                    <div class="dispatch-order-card" data-dispatch-id="${item.id}" data-dispatch-stage="${stage}" data-dispatch-paid="${item.isPaidOrCod ? '1' : '0'}" data-dispatch-cancelled="${item.isCancelled ? '1' : '0'}" data-search-blob="${searchBlob.replace(/"/g, '&quot;')}" style="background: #ffffff; border: 1px solid #e8e4df; border-left: 4px solid ${stageTheme.accent}; border-radius: 12px; padding: 1.35rem 1.5rem; box-shadow: 0 3px 12px rgba(0,0,0,0.04); ${item.isCancelled ? 'opacity: 0.65; background: #fafafa;' : ''}">
+                                        <!-- Card Header Row -->
+                                        <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem;">
+                                            <div>
+                                                <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                                                    <span style="font-family: monospace; font-size: 0.95rem; font-weight: 800; color: #855b05; background: #fdf6e7; border: 1px solid #e8d7a8; padding: 0.2rem 0.6rem; border-radius: 6px;">${item.id}</span>
+                                                    <span style="font-size: 0.72rem; padding: 0.22rem 0.6rem; border-radius: 999px; font-weight: 700; background: ${item.isDomestic ? '#f0fdf4' : '#eff6ff'}; color: ${item.isDomestic ? '#15803d' : '#1d4ed8'}; border: 1px solid ${item.isDomestic ? '#bbf7d0' : '#bfdbfe'};">
+                                                        ${item.isDomestic ? '🇱🇰 Domestic Courier' : '✈️ International Express'}
+                                                    </span>
+                                                    <span style="font-size: 0.72rem; padding: 0.22rem 0.6rem; border-radius: 999px; font-weight: 700; background: ${item.isPaidOrCod ? '#ecfdf5' : '#fffbeb'}; color: ${item.isPaidOrCod ? '#047857' : '#b45309'}; border: 1px solid ${item.isPaidOrCod ? '#a7f3d0' : '#fde68a'};">
+                                                        ${item.orderStatus}
+                                                    </span>
+                                                </div>
+                                                <div style="font-size: 0.78rem; color: #64748b; margin-top: 0.35rem;">
+                                                    Ordered: <strong style="color:#374151;">${item.createdAt}</strong> &bull; Value: <strong style="color:#111827;">${item.formattedPrice}</strong>
+                                                </div>
+                                            </div>
+                                            <span style="padding: 0.38rem 0.95rem; border-radius: 999px; font-size: 0.75rem; font-weight: 800; background: ${stageTheme.pillBg}; color: ${stageTheme.pillText}; border: 1px solid ${stageTheme.pillBorder}; white-space: nowrap;">
+                                                ${stageLabel}
+                                            </span>
+                                        </div>
+
+                                        <!-- 4-Step Connected Factory Dispatch Progress Strip -->
+                                        <div style="display: grid; grid-template-columns: repeat(4, minmax(75px, 1fr)); gap: 0.5rem; margin-bottom: 1.15rem; padding: 0.8rem 0.95rem; background: #faf8f5; border-radius: 10px; border: 1px solid #ece7dd;">
+                                            ${[
+                                                { n: 1, label: 'Order Queue' },
+                                                { n: 2, label: 'Factory Packing' },
+                                                { n: 3, label: 'Dispatched' },
+                                                { n: 4, label: 'Delivered' }
+                                            ].map(s => {
+                                                const active = stepIdx >= s.n;
+                                                const current = stepIdx === s.n;
+                                                return `
+                                                    <div style="display: flex; flex-direction: column; align-items: center; text-align: center; gap: 0.35rem;">
+                                                        <div style="width: 100%; display: flex; align-items: center; gap: 0.35rem;">
+                                                            <div style="flex: 1; height: 3px; border-radius: 3px; background: ${active ? stageTheme.barColor : '#e2e8f0'};"></div>
+                                                            <span style="width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 800; flex-shrink: 0; background: ${active ? stageTheme.barColor : '#ffffff'}; color: ${active ? '#ffffff' : '#94a3b8'}; border: 1.5px solid ${active ? stageTheme.barColor : '#cbd5e1'};">
+                                                                ${stepIdx > s.n || (s.n === 4 && stage === 'delivered') ? '✓' : s.n}
+                                                            </span>
+                                                            <div style="flex: 1; height: 3px; border-radius: 3px; background: ${stepIdx > s.n ? stageTheme.barColor : '#e2e8f0'};"></div>
+                                                        </div>
+                                                        <div style="font-size: 0.72rem; font-weight: ${current ? '800' : '600'}; color: ${active ? '#111827' : '#94a3b8'};">${s.label}</div>
+                                                    </div>
+                                                `;
+                                            }).join('')}
+                                        </div>
+
+                                        <!-- Customer, Items & Current Tracking Summary Grid -->
+                                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.9rem; margin-bottom: 1.15rem;">
+                                            <div style="background: #fbfaf7; border: 1px solid #ece7dd; border-radius: 9px; padding: 0.9rem 1rem;">
+                                                <div style="font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.8px; color: #855b05; font-weight: 800; margin-bottom: 0.35rem;">Shipping Destination</div>
+                                                <div style="font-weight: 700; color: #111827; font-size: 0.92rem;">${item.customerName}</div>
+                                                <div style="font-size: 0.8rem; color: #374151; margin-top: 0.22rem; line-height: 1.45;">${item.address}${item.country && !item.address.toLowerCase().includes(item.country.toLowerCase()) ? `, ${item.country}` : ''}</div>
+                                                <div style="font-size: 0.75rem; color: #4b5563; margin-top: 0.4rem; display: flex; gap: 0.65rem; flex-wrap: wrap;">
+                                                    ${item.phone ? `<span>Tel: <strong style="color:#15803d;">${item.phone}</strong></span>` : ''}
+                                                    ${item.email ? `<span style="word-break:break-all;">${item.email}</span>` : ''}
+                                                </div>
+                                            </div>
+
+                                            <div style="background: #fbfaf7; border: 1px solid #ece7dd; border-radius: 9px; padding: 0.9rem 1rem;">
+                                                <div style="font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.8px; color: #855b05; font-weight: 800; margin-bottom: 0.35rem;">Parcel Contents (${item.itemsCount} Item${item.itemsCount > 1 ? 's' : ''})</div>
+                                                <div style="font-size: 0.85rem; font-weight: 600; color: #111827; line-height: 1.45;">${item.itemSummary}</div>
+                                                ${hasBespoke ? `
+                                                    <div style="margin-top: 0.45rem; display: inline-block; font-size: 0.73rem; color: #855b05; background: #fdf6e7; border: 1px solid #e8d7a8; border-radius: 5px; padding: 0.15rem 0.5rem;">
+                                                        ${item.waxSealColor ? `Wax Seal: <strong>${item.waxSealColor}</strong> ` : ''}
+                                                        ${item.monogramInitials ? `• Monogram: <strong>${item.monogramInitials}</strong>` : ''}
+                                                    </div>
+                                                ` : ''}
+                                                ${item.ownerNote ? `<div style="margin-top: 0.4rem; font-size: 0.75rem; color: #4b5563; font-style: italic;">Note: ${item.ownerNote}</div>` : ''}
+                                            </div>
+
+                                            <div style="background: ${stage === 'dispatched' || stage === 'delivered' ? '#f8fafc' : '#fbfaf7'}; border: 1px solid ${stage === 'dispatched' ? '#bfdbfe' : (stage === 'delivered' ? '#bbf7d0' : '#ece7dd')}; border-radius: 9px; padding: 0.9rem 1rem;">
+                                                <div style="font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.8px; color: ${stage === 'delivered' ? '#15803d' : '#1d4ed8'}; font-weight: 800; margin-bottom: 0.35rem;">Shipment &amp; Tracking Record</div>
+                                                <div style="font-size: 0.8rem; color: #374151; line-height: 1.65;">
+                                                    <div>Courier: <strong style="color:#111827;">${item.hasSavedCourier ? item.dispatchCourier : 'Not Assigned Yet'}</strong></div>
+                                                    <div>Tracking #: <strong style="font-family:monospace; color:#855b05;">${item.trackingNumber || 'Pending Waybill'}</strong></div>
+                                                    ${item.packedBy ? `<div>Packed By: <strong style="color:#111827;">${item.packedBy}</strong></div>` : ''}
+                                                    ${item.dispatchedAt ? `<div>Dispatched: <strong style="color:#1d4ed8;">${item.dispatchedAt}</strong></div>` : ''}
+                                                    ${item.deliveredAt ? `<div>Delivered: <strong style="color:#15803d;">${item.deliveredAt}</strong></div>` : ''}
+                                                    ${item.dispatchNote ? `<div style="font-size:0.74rem; color:#4b5563; font-style:italic; margin-top:0.2rem;">"${item.dispatchNote}"</div>` : ''}
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <!-- Factory Dispatch Marking Console -->
+                                        ${!item.isCancelled ? `
+                                            ${stage === 'delivered' ? `
+                                                <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 9px; padding: 0.85rem 1.05rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+                                                    <div style="display: flex; align-items: center; gap: 0.55rem; color: #15803d; font-size: 0.82rem; font-weight: 700;">
+                                                        <span style="width: 24px; height: 24px; border-radius: 50%; background: #16a34a; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 0.75rem;">✓</span>
+                                                        <span>Package Delivered${item.deliveredAt ? ` on ${item.deliveredAt}` : ''} &bull; Courier: ${item.dispatchCourier || 'Courier'}${item.trackingNumber ? ` (#${item.trackingNumber})` : ''}</span>
+                                                    </div>
+                                                    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                                                        <button type="button" class="btn btn-outline btn-print-packing-slip" data-id="${item.id}" style="font-size: 0.74rem; padding: 0.38rem 0.75rem; color: #855b05; background: #ffffff; border: 1px solid #e8d7a8; border-radius: 6px; font-weight: 600;">
+                                                            Print Packing Slip
+                                                        </button>
+                                                        ${phoneClean ? `
+                                                            <button type="button" class="btn btn-outline btn-dispatch-whatsapp" data-id="${item.id}" style="font-size: 0.74rem; padding: 0.38rem 0.75rem; color: #15803d; background: #ffffff; border: 1px solid #86efac; border-radius: 6px; font-weight: 600;">
+                                                                WhatsApp Customer
+                                                            </button>
+                                                        ` : ''}
+                                                    </div>
+                                                </div>
+                                            ` : `
+                                                <div style="background: #faf8f5; border: 1px solid #e5e0d5; border-radius: 10px; padding: 1.05rem 1.15rem;">
+                                                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.8rem;">
+                                                        <span style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.8px; color: #855b05; font-weight: 800;">Factory Dispatch &amp; Waybill Marking</span>
+                                                        ${!item.isPaidOrCod ? `<span style="font-size: 0.72rem; color: #b45309; background: #fffbeb; border: 1px solid #fde68a; padding: 0.15rem 0.55rem; border-radius: 999px; font-weight: 700;">Payment pending — verify bank slip before courier handover</span>` : ''}
+                                                    </div>
+                                                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 0.75rem; margin-bottom: 0.9rem;">
+                                                        <div>
+                                                            <label style="display:block; font-size:0.7rem; color:#374151; font-weight:700; text-transform:uppercase; letter-spacing:0.4px; margin-bottom:0.3rem;">Courier Service</label>
+                                                            <select class="form-input dispatch-courier-select" data-id="${item.id}" style="width:100%; font-size:0.82rem; padding:0.5rem 0.7rem; background:#ffffff; color:#111827; border:1px solid #cbd5e1; border-radius:7px;">
+                                                                ${courierOptions.map(c => `<option value="${c}" ${item.dispatchCourier === c ? 'selected' : ''}>${c}</option>`).join('')}
+                                                                ${item.dispatchCourier && !courierOptions.includes(item.dispatchCourier) ? `<option value="${item.dispatchCourier}" selected>${item.dispatchCourier}</option>` : ''}
+                                                            </select>
+                                                        </div>
+                                                        <div>
+                                                            <label style="display:block; font-size:0.7rem; color:#374151; font-weight:700; text-transform:uppercase; letter-spacing:0.4px; margin-bottom:0.3rem;">Tracking / Waybill No.</label>
+                                                            <input type="text" class="form-input dispatch-tracking-input" data-id="${item.id}" value="${(item.trackingNumber || '').replace(/"/g, '&quot;')}" placeholder="Enter tracking / receipt #" style="width:100%; font-size:0.82rem; padding:0.5rem 0.7rem; font-family:monospace; background:#ffffff; color:#111827; border:1px solid #cbd5e1; border-radius:7px;">
+                                                        </div>
+                                                        <div>
+                                                            <label style="display:block; font-size:0.7rem; color:#374151; font-weight:700; text-transform:uppercase; letter-spacing:0.4px; margin-bottom:0.3rem;">Packed By (Factory Staff)</label>
+                                                            <input type="text" class="form-input dispatch-packer-input" data-id="${item.id}" value="${(item.packedBy || '').replace(/"/g, '&quot;')}" placeholder="e.g. Ettampitiya Packing Team" style="width:100%; font-size:0.82rem; padding:0.5rem 0.7rem; background:#ffffff; color:#111827; border:1px solid #cbd5e1; border-radius:7px;">
+                                                        </div>
+                                                        <div>
+                                                            <label style="display:block; font-size:0.7rem; color:#374151; font-weight:700; text-transform:uppercase; letter-spacing:0.4px; margin-bottom:0.3rem;">Factory Dispatch Note</label>
+                                                            <input type="text" class="form-input dispatch-note-input" data-id="${item.id}" value="${(item.dispatchNote || '').replace(/"/g, '&quot;')}" placeholder="e.g. Sealed &amp; handed to courier" style="width:100%; font-size:0.82rem; padding:0.5rem 0.7rem; background:#ffffff; color:#111827; border:1px solid #cbd5e1; border-radius:7px;">
+                                                        </div>
+                                                    </div>
+
+                                                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; padding-top: 0.65rem; border-top: 1px solid #ece7dd;">
+                                                        <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
+                                                            <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.78rem; color: #374151; font-weight: 500; cursor: pointer;">
+                                                                <input type="checkbox" class="dispatch-notify-email" data-id="${item.id}" ${item.email ? 'checked' : 'disabled'}>
+                                                                <span>Send delivery status email${item.email ? ` to ${item.email}` : ' (no customer email)'}</span>
+                                                            </label>
+                                                            <button type="button" class="btn btn-outline btn-print-packing-slip" data-id="${item.id}" style="font-size: 0.74rem; padding: 0.4rem 0.75rem; color: #855b05; background: #ffffff; border: 1px solid #e8d7a8; border-radius: 6px; font-weight: 600;">
+                                                                Print Packing Slip
+                                                            </button>
+                                                            ${phoneClean ? `
+                                                                <button type="button" class="btn btn-outline btn-dispatch-whatsapp" data-id="${item.id}" style="font-size: 0.74rem; padding: 0.4rem 0.75rem; color: #15803d; background: #f0fdf4; border: 1px solid #86efac; border-radius: 6px; font-weight: 600;">
+                                                                    WhatsApp Tracking
+                                                                </button>
+                                                            ` : ''}
+                                                        </div>
+
+                                                        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                                                            ${stage === 'processing' ? `
+                                                                <button type="button" class="btn btn-outline btn-mark-packing" data-id="${item.id}" style="font-size: 0.76rem; padding: 0.48rem 0.95rem; color: #c2410c; background: #fff7ed; border: 1px solid #fdba74; border-radius: 7px; font-weight: 700;">
+                                                                    Mark Packing
+                                                                </button>
+                                                            ` : ''}
+                                                            <button type="button" class="btn btn-primary btn-mark-dispatched" data-id="${item.id}" style="font-size: 0.78rem; padding: 0.52rem 1.15rem; font-weight: 700; border-radius: 7px; background: linear-gradient(135deg, #b8860b 0%, #855b05 100%); color: #ffffff; border: none; box-shadow: 0 2px 8px rgba(133,91,5,0.25);">
+                                                                ${stage === 'dispatched' ? 'Update Tracking &amp; Resend' : 'Mark Dispatched from Factory'}
+                                                            </button>
+                                                            <button type="button" class="btn btn-outline btn-mark-delivered" data-id="${item.id}" style="font-size: 0.76rem; padding: 0.48rem 0.95rem; color: ${stage === 'dispatched' ? '#ffffff' : '#15803d'}; background: ${stage === 'dispatched' ? '#15803d' : '#f0fdf4'}; border: 1px solid #16a34a; border-radius: 7px; font-weight: 700;">
+                                                                Mark Delivered
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            `}
+                                        ` : ''}
                                     </div>
                                 `;
                             }).join('')}
@@ -3921,6 +4335,12 @@ const UIComponents = {
                                                 </a>
                                             `}
                                             ${isPendingSlip ? `
+                                                ${b.slipImage ? `
+                                                    <button type="button" class="btn btn-outline btn-view-full-slip" data-id="${b.id}" onclick="window.openBankSlipViewerById && window.openBankSlipViewerById('${b.id}')" style="font-size: 0.72rem; padding: 0.45rem 0.8rem; color: var(--color-gold); border-color: rgba(212,175,55,0.45); display: inline-flex; align-items: center; gap: 0.35rem;">
+                                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                                                        View Full Slip
+                                                    </button>
+                                                ` : ''}
                                                 <button class="btn btn-primary btn-approve-slip" data-id="${b.id}" style="font-size: 0.72rem; padding: 0.45rem 0.85rem; background: #059669; border-color: #059669; color: #fff; font-weight: 700; display: inline-flex; align-items: center; gap: 0.35rem;">
                                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
                                                     Approve Slip &amp; Confirm
@@ -5600,13 +6020,118 @@ const UIComponents = {
         if (activeSubTab === 'reviews') {
             const allReviews = window.TeaFactoryStore ? window.TeaFactoryStore.getReviews() : [];
             const reviewStats = window.TeaFactoryStore ? window.TeaFactoryStore.getReviewStats() : { average: 5.0, count: 5 };
+            const googleState = (window.TeaFactoryStore && typeof window.TeaFactoryStore.getGoogleReviewsState === 'function')
+                ? window.TeaFactoryStore.getGoogleReviewsState()
+                : { configured: false, placeId: 'ChIJu8y8EwBj5DoRv6N-RywIPUU', placeName: 'Rock One Wild Tea (Pvt) Ltd', rating: 0, userRatingCount: 0, writeReviewUri: 'https://search.google.com/local/writereview?placeid=ChIJu8y8EwBj5DoRv6N-RywIPUU', reviews: [] };
+            const googleReviews = Array.isArray(googleState.reviews) ? googleState.reviews : [];
+            const escRev = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+            const syncedTimeLabel = googleState.lastSyncedAt
+                ? new Date(googleState.lastSyncedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+                : 'Not synced yet';
 
             html += `
+                <div class="panel-card" style="margin-bottom: 1.5rem; background: linear-gradient(135deg, rgba(6, 24, 14, 0.92), rgba(10, 32, 20, 0.85)); border: 1px solid rgba(212, 175, 55, 0.35);">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1.25rem;">
+                        <div style="flex: 1; min-width: 260px;">
+                            <div style="display: inline-flex; align-items: center; gap: 0.5rem; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); padding: 0.3rem 0.75rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; color: #f8fafc; margin-bottom: 0.65rem;">
+                                ${this.renderGoogleMarkSvg(14)}
+                                <span>GOOGLE BUSINESS PROFILE LIVE SYNC</span>
+                                <span style="width: 7px; height: 7px; border-radius: 50%; background: ${googleState.configured ? '#22c55e' : '#f59e0b'}; display: inline-block;"></span>
+                            </div>
+                            <h3 class="panel-title" style="margin-bottom: 0.25rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                                <span>${escRev(googleState.placeName)}</span>
+                                <span style="font-size: 0.72rem; font-family: monospace; color: var(--color-gold); background: rgba(212,175,55,0.12); border: 1px solid rgba(212,175,55,0.28); padding: 0.15rem 0.5rem; border-radius: 6px;">${escRev(googleState.placeId)}</span>
+                            </h3>
+                            <p class="panel-desc" style="margin-bottom: 0.5rem;">
+                                ${escRev(googleState.formattedAddress || 'Wellawela, Gannilawaththa, Ettampitiya, Sri Lanka')} &bull; Last synced: <strong style="color: #e2e8f0;">${escRev(syncedTimeLabel)}</strong>
+                            </p>
+                            ${!googleState.configured ? `
+                                <div style="font-size: 0.76rem; color: #fcd34d; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); padding: 0.5rem 0.75rem; border-radius: 8px; margin-top: 0.4rem;">
+                                    Note: Set <code>GOOGLE_PLACES_API_KEY</code> and <code>GOOGLE_PLACE_ID</code> in server/Vercel environment variables to enable live fetches.
+                                </div>
+                            ` : ''}
+                        </div>
+
+                        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 0.75rem;">
+                            <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center;">
+                                <div style="background: rgba(3, 12, 7, 0.8); border: 1px solid rgba(212, 175, 55, 0.35); border-radius: 10px; padding: 0.55rem 1rem; display: flex; align-items: center; gap: 0.75rem;">
+                                    <span style="font-size: 1.45rem; font-weight: 800; font-family: var(--font-serif); color: var(--color-gold); line-height: 1;">
+                                        ${googleState.userRatingCount > 0 || googleReviews.length > 0 ? Number(googleState.rating || 5).toFixed(1) : 'New'}
+                                    </span>
+                                    <div style="font-size: 0.75rem; line-height: 1.3;">
+                                        <div style="color: var(--color-gold);">${googleState.userRatingCount > 0 || googleReviews.length > 0 ? this.renderStars(googleState.rating || 5) : 'Ready on Google'}</div>
+                                        <div style="color: var(--color-text-muted);">${Number(googleState.userRatingCount || googleReviews.length || 0)} Google Review${Number(googleState.userRatingCount || googleReviews.length || 0) === 1 ? '' : 's'}</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div style="display: flex; gap: 0.55rem; flex-wrap: wrap;">
+                                <button type="button" id="btn-admin-sync-google-reviews" class="btn btn-primary" style="padding: 0.55rem 1rem; font-size: 0.76rem; display: inline-flex; align-items: center; gap: 0.4rem;">
+                                    <span>&#8635; Sync Google Reviews Now</span>
+                                </button>
+                                <button type="button" id="btn-admin-open-google-screen" class="btn btn-outline" style="padding: 0.55rem 1rem; font-size: 0.76rem; border-color: rgba(212,175,55,0.45); color: var(--color-gold);">
+                                    Open Google Reviews Screen
+                                </button>
+                                <button type="button" id="btn-admin-copy-google-review-link" data-link="${escRev(googleState.writeReviewUri)}" class="btn btn-outline" style="padding: 0.55rem 1rem; font-size: 0.76rem; border-color: rgba(134, 239, 172, 0.4); color: #86efac;">
+                                    Copy Customer Review Link
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    ${googleReviews.length > 0 ? `
+                        <div style="margin-top: 1.25rem; padding-top: 1.15rem; border-top: 1px solid rgba(255,255,255,0.08);">
+                            <div style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: var(--color-gold); margin-bottom: 0.75rem;">
+                                Synced Google Business Profile Reviews (${googleReviews.length})
+                            </div>
+                            <div class="admin-table-container">
+                                <table class="admin-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Rating</th>
+                                            <th>Google Reviewer</th>
+                                            <th>Review Text</th>
+                                            <th>Date</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        ${googleReviews.map(gr => `
+                                            <tr>
+                                                <td><span style="font-size: 0.92rem; letter-spacing: 1px;">${this.renderStars(gr.rating)}</span></td>
+                                                <td>
+                                                    <div style="display: flex; align-items: center; gap: 0.55rem;">
+                                                        ${gr.authorPhotoUrl ? `<img src="${escRev(gr.authorPhotoUrl)}" alt="${escRev(gr.authorName)}" referrerpolicy="no-referrer" style="width: 28px; height: 28px; border-radius: 50%; object-fit: cover; border: 1px solid rgba(212,175,55,0.4);">` : ''}
+                                                        <div>
+                                                            <strong>${escRev(gr.authorName)}</strong><br>
+                                                            <small style="color: #86efac;">Verified Google User</small>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td style="max-width: 360px; font-size: 0.82rem; line-height: 1.5; color: #f1f5f9;">
+                                                    ${gr.text ? `"${escRev(gr.text)}"` : '<span style="color: var(--color-text-muted); font-style: italic;">Star rating submitted without written comment.</span>'}
+                                                </td>
+                                                <td style="font-size: 0.75rem; color: var(--color-text-muted); white-space: nowrap;">
+                                                    ${escRev(gr.relativeTime || gr.date)}
+                                                </td>
+                                            </tr>
+                                        `).join('')}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    ` : `
+                        <div style="margin-top: 1rem; padding: 0.85rem 1rem; background: rgba(0,0,0,0.22); border: 1px dashed rgba(212,175,55,0.28); border-radius: 8px; font-size: 0.8rem; color: #cbd5e1; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+                            <span>Connected to Google Business Profile. As soon as customers submit reviews on Google Maps, click <strong>Sync Google Reviews Now</strong> (or reload after 10 minutes) to show them automatically.</span>
+                            <a href="${escRev(googleState.writeReviewUri)}" target="_blank" rel="noopener noreferrer" style="color: var(--color-gold); font-weight: 700; text-decoration: underline;">Open Google Review Link &rarr;</a>
+                        </div>
+                    `}
+                </div>
+
                 <div class="panel-card" style="margin-bottom: 0;">
                     <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
                         <div>
-                            <h3 class="panel-title" style="margin-bottom: 0.25rem;">Customer Reviews & Ratings Management</h3>
-                            <p class="panel-desc" style="margin-bottom: 0;">Review feedback and ratings submitted by connoisseurs, sommeliers, and estate tour guests.</p>
+                            <h3 class="panel-title" style="margin-bottom: 0.25rem;">Website Guestbook Reviews &amp; Ratings Management</h3>
+                            <p class="panel-desc" style="margin-bottom: 0;">Direct feedback and ratings submitted on the website by connoisseurs, sommeliers, and estate guests.</p>
                         </div>
                         <div style="display: flex; gap: 1rem; align-items: center;">
                             <div style="background: rgba(4, 14, 8, 0.7); border: 1px solid rgba(212, 175, 55, 0.35); border-radius: 8px; padding: 0.45rem 1rem; font-size: 0.85rem; color: var(--color-gold);">
@@ -5659,7 +6184,7 @@ const UIComponents = {
                                 `).join('') : `
                                     <tr>
                                         <td colspan="6" style="text-align: center; padding: 3rem 1.5rem; color: var(--color-text-muted);">
-                                            No customer reviews found. Verified reviews will appear here once submitted.
+                                            No website guestbook reviews found. Verified website reviews will appear here once submitted.
                                         </td>
                                     </tr>
                                 `}
@@ -7484,66 +8009,488 @@ const UIComponents = {
         const container = document.getElementById(containerId);
         if (!container) return;
 
-        const reviews = window.TeaFactoryStore ? window.TeaFactoryStore.getReviews() : [];
+        const siteReviews = (window.TeaFactoryStore ? window.TeaFactoryStore.getReviews() : []) || [];
         const stats = window.TeaFactoryStore ? window.TeaFactoryStore.getReviewStats() : { average: "0.0", count: 0 };
-        const hasReviews = reviews && reviews.length > 0;
+        const googleState = (window.TeaFactoryStore && typeof window.TeaFactoryStore.getGoogleReviewsState === 'function')
+            ? window.TeaFactoryStore.getGoogleReviewsState()
+            : {
+                placeId: 'ChIJu8y8EwBj5DoRv6N-RywIPUU',
+                placeName: 'Rock One Wild Tea (Pvt) Ltd',
+                rating: 0,
+                userRatingCount: 0,
+                writeReviewUri: 'https://search.google.com/local/writereview?placeid=ChIJu8y8EwBj5DoRv6N-RywIPUU',
+                reviewsUri: 'https://maps.google.com/?cid=4989152948467442623',
+                reviews: []
+            };
+        const googleReviews = Array.isArray(googleState.reviews) ? googleState.reviews : [];
+
+        const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+        const activeFilter = window.__testimonialSourceFilter || 'all';
+
+        const normalizedGoogle = googleReviews.map(gr => ({
+            id: gr.id,
+            source: 'google',
+            name: gr.authorName || gr.author || 'Google Reviewer',
+            photoUrl: gr.authorPhotoUrl || '',
+            authorUri: gr.authorUri || '',
+            rating: Number(gr.rating) || 5,
+            comment: gr.text || gr.originalText || '',
+            experienceType: 'Verified Google Review',
+            subtitle: gr.relativeTime || 'Google Maps Verified',
+            date: gr.date || gr.relativeTime || ''
+        }));
+
+        const normalizedSite = siteReviews.map(rev => ({
+            id: rev.id,
+            source: 'website',
+            name: rev.name || rev.author || 'Guest',
+            photoUrl: '',
+            authorUri: '',
+            rating: Number(rev.rating) || 5,
+            comment: rev.comment || rev.content || '',
+            experienceType: rev.experienceType || rev.role || 'Estate Experience',
+            subtitle: `${rev.title ? rev.title + ' • ' : ''}${rev.location || 'Verified Collector'}`,
+            date: rev.date || rev.date_str || ''
+        }));
+
+        const allCombined = [...normalizedGoogle, ...normalizedSite];
+        const visibleReviews = activeFilter === 'google'
+            ? normalizedGoogle
+            : (activeFilter === 'website' ? normalizedSite : allCombined);
+
+        const googleHasScore = Number(googleState.userRatingCount || 0) > 0 || normalizedGoogle.length > 0;
+        const googleDisplayScore = googleHasScore ? Number(googleState.rating || 5).toFixed(1) : 'Live';
+        const googleDisplayCount = Number(googleState.userRatingCount || normalizedGoogle.length || 0);
+        const totalReviewsAll = Math.max(allCombined.length, normalizedSite.length + googleDisplayCount);
 
         container.innerHTML = `
-            <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 2.5rem; flex-wrap: wrap; gap: 1.5rem;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 1.75rem; flex-wrap: wrap; gap: 1.5rem;">
                 <div>
-                    <span class="section-tag">CONNOISSEUR RATINGS & SOMMELIER REVIEWS</span>
+                    <span class="section-tag">CONNOISSEUR RATINGS &amp; GOOGLE REVIEWS</span>
                     <h3 class="home-section-title" style="margin-bottom: 0.5rem;">Endorsements from Global Connoisseurs</h3>
-                    <p class="view-subtitle" style="margin-bottom: 0; max-width: 700px;">Evaluations from verified tea masters, collectors, and sommeliers detailing their encounters with our single-estate wild reserves.</p>
+                    <p class="view-subtitle" style="margin-bottom: 0; max-width: 700px;">Live verified Google Business Profile reviews and connoisseur evaluations celebrating our single-estate wild Ceylon reserves.</p>
                 </div>
 
-                <!-- Rating Stats & Action Pill -->
-                <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
-                    ${hasReviews ? `
-                    <div style="background: rgba(3, 14, 8, 0.7); border: 1px solid rgba(212, 175, 55, 0.4); border-radius: 12px; padding: 0.75rem 1.25rem; display: flex; align-items: center; gap: 0.85rem; box-shadow: 0 4px 15px rgba(0,0,0,0.35);">
-                        <div style="font-size: 1.8rem; font-weight: 800; font-family: var(--font-serif); color: var(--color-gold); line-height: 1;">${stats.average}</div>
+                <!-- Rating Stats & Google / Website Actions -->
+                <div style="display: flex; align-items: center; gap: 0.85rem; flex-wrap: wrap;">
+                    <!-- Google Business Profile Live Pill (Click opens dedicated Google Reviews Screen) -->
+                    <button type="button" id="btn-google-summary-pill" class="google-rating-summary-pill" title="Open Google Reviews Showcase Screen">
+                        <span class="google-rating-summary-icon">${this.renderGoogleMarkSvg(22)}</span>
+                        <span class="google-rating-summary-meta">
+                            <span class="google-rating-summary-top">
+                                <strong>${googleHasScore ? googleDisplayScore : 'Google'}</strong>
+                                <span class="google-rating-stars-inline">${googleHasScore ? this.renderStars(googleState.rating || 5) : '&#9733;&#9733;&#9733;&#9733;&#9733;'}</span>
+                            </span>
+                            <span class="google-rating-summary-sub">
+                                ${googleHasScore
+                                    ? `${googleDisplayCount} Google Review${googleDisplayCount === 1 ? '' : 's'} &bull; View Screen`
+                                    : 'Verified Google Profile &bull; View Screen'}
+                            </span>
+                        </span>
+                    </button>
+
+                    ${siteReviews.length > 0 ? `
+                    <div style="background: rgba(3, 14, 8, 0.7); border: 1px solid rgba(212, 175, 55, 0.4); border-radius: 12px; padding: 0.65rem 1.15rem; display: flex; align-items: center; gap: 0.75rem; box-shadow: 0 4px 15px rgba(0,0,0,0.35);">
+                        <div style="font-size: 1.55rem; font-weight: 800; font-family: var(--font-serif); color: var(--color-gold); line-height: 1;">${stats.average}</div>
                         <div>
-                            <div style="color: var(--color-gold); font-size: 0.9rem; letter-spacing: 2px;">${this.renderStars(stats.average)}</div>
-                            <span style="font-size: 0.72rem; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.5px;">${stats.count} Customer Review${stats.count === 1 ? '' : 's'}</span>
+                            <div style="color: var(--color-gold); font-size: 0.85rem; letter-spacing: 2px;">${this.renderStars(stats.average)}</div>
+                            <span style="font-size: 0.7rem; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.5px;">${stats.count} Estate Review${stats.count === 1 ? '' : 's'}</span>
                         </div>
                     </div>
                     ` : ''}
-                    <button id="btn-write-review" class="btn btn-primary" style="padding: 0.75rem 1.4rem; font-size: 0.78rem;">
-                        <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
-                        Share Your Feedback
+
+                    <button type="button" id="btn-open-google-reviews-screen" class="btn btn-outline google-screen-launch-btn" style="padding: 0.72rem 1.2rem; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 0.45rem;">
+                        ${this.renderGoogleMarkSvg(15)}
+                        <span>Google Reviews</span>
+                    </button>
+
+                    <a href="${esc(googleState.writeReviewUri)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="padding: 0.72rem 1.15rem; font-size: 0.78rem; border-color: rgba(134, 239, 172, 0.45); color: #86efac; display: inline-flex; align-items: center; gap: 0.4rem;">
+                        <span>Review on Google</span>
+                        <span aria-hidden="true">&#8599;</span>
+                    </a>
+
+                    <button id="btn-write-review" class="btn btn-primary" style="padding: 0.72rem 1.25rem; font-size: 0.78rem;">
+                        <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                        Share Feedback
                     </button>
                 </div>
             </div>
+
+            ${totalReviewsAll > 0 ? `
+                <div class="testimonials-source-filter-bar">
+                    <button type="button" class="testimonials-filter-pill ${activeFilter === 'all' ? 'active' : ''}" data-source-filter="all">
+                        All Reviews (${totalReviewsAll})
+                    </button>
+                    <button type="button" class="testimonials-filter-pill ${activeFilter === 'google' ? 'active' : ''}" data-source-filter="google">
+                        ${this.renderGoogleMarkSvg(13)}
+                        <span>Google Reviews (${googleDisplayCount || normalizedGoogle.length})</span>
+                    </button>
+                    <button type="button" class="testimonials-filter-pill ${activeFilter === 'website' ? 'active' : ''}" data-source-filter="website">
+                        Website Guestbook (${normalizedSite.length})
+                    </button>
+                </div>
+            ` : ''}
             
             <div class="testimonials-grid-layout">
-                ${hasReviews ? reviews.map(rev => `
-                    <div class="testimonial-card-item">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
-                            <div class="stars-rating" style="letter-spacing: 3px; font-size: 1.1rem;">
-                                ${this.renderStars(rev.rating)}
+                ${(activeFilter === 'all' && googleHasScore && normalizedGoogle.length === 0 && visibleReviews.length > 0) ? `
+                    <div class="testimonial-card-item testimonial-card-google">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; gap: 0.5rem; flex-wrap: wrap;">
+                            <div class="stars-rating" style="letter-spacing: 3px; font-size: 1.08rem; margin-bottom: 0;">
+                                ${this.renderStars(googleState.rating || 5)}
                             </div>
-                            <span style="font-size: 0.7rem; color: var(--color-gold-light); background: rgba(212, 175, 55, 0.12); padding: 0.2rem 0.6rem; border-radius: 20px; border: 1px solid rgba(212, 175, 55, 0.25);">
-                                ${rev.experienceType || rev.role || 'Estate Experience'}
+                            <span class="google-verified-chip">
+                                ${this.renderGoogleMarkSvg(13)}
+                                <span>Google Rating</span>
                             </span>
                         </div>
                         <p class="testimonial-quote-text" style="font-style: italic; color: #f1f5f9; line-height: 1.7; margin-bottom: 1.25rem;">
-                            "${rev.comment || rev.content || ''}"
+                            Verified <strong>${esc(Number(googleState.rating || 5).toFixed(1))} / 5.0</strong> rating from ${googleDisplayCount} Google Business Profile customer${googleDisplayCount === 1 ? '' : 's'}. Written review comments appear here automatically as Google Places indexes them.
                         </p>
-                        <div style="border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 0.85rem; display: flex; justify-content: space-between; align-items: flex-end;">
-                            <div>
-                                <h4 class="testimonial-author-name" style="color: var(--color-white); font-size: 0.95rem; margin-bottom: 0.2rem;">${rev.name || rev.author || 'Guest'}</h4>
-                                <p class="testimonial-author-title" style="color: var(--color-gold); font-size: 0.78rem; margin: 0;">${rev.title ? rev.title + ' • ' : ''}${rev.location || ''}</p>
+                        <div style="border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 0.85rem; display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                            <div style="display: flex; align-items: center; gap: 0.65rem;">
+                                <div class="google-reviewer-monogram" style="background: #ffffff; border-color: rgba(212,175,55,0.6);">${this.renderGoogleMarkSvg(18)}</div>
+                                <div>
+                                    <h4 class="testimonial-author-name" style="color: var(--color-white); font-size: 0.92rem; margin-bottom: 0.15rem;">${esc(googleState.placeName)}</h4>
+                                    <p class="testimonial-author-title" style="color: var(--color-gold); font-size: 0.74rem; margin: 0;">${googleDisplayCount} Verified Google Rating${googleDisplayCount === 1 ? '' : 's'}</p>
+                                </div>
                             </div>
-                            <span style="font-size: 0.7rem; color: var(--color-text-muted);">${rev.date || rev.date_str || ''}</span>
+                            <a href="${esc(googleState.reviewsUri || googleState.googleMapsUri)}" target="_blank" rel="noopener noreferrer" style="font-size: 0.72rem; color: #93c5fd; text-decoration: none; font-weight: 600;">View on Google &#8599;</a>
                         </div>
                     </div>
-                `).join('') : `
-                    <div style="grid-column: 1 / -1; text-align: center; padding: 3rem 1.5rem; background: rgba(3, 14, 8, 0.4); border: 1px dashed rgba(212, 175, 55, 0.25); border-radius: 12px;">
-                        <p style="color: var(--color-gold); font-size: 1.05rem; margin-bottom: 0.4rem; font-family: var(--font-serif);">No Guest Reviews Published Yet</p>
-                        <p style="color: var(--color-text-muted); font-size: 0.85rem; margin: 0;">Be the first connoisseur or estate visitor to submit your rating and tasting impressions.</p>
+                ` : ''}
+                ${visibleReviews.length > 0 ? visibleReviews.map(rev => {
+                    const initial = (rev.name || 'G').trim().charAt(0).toUpperCase();
+                    const isGoogle = rev.source === 'google';
+                    return `
+                        <div class="testimonial-card-item ${isGoogle ? 'testimonial-card-google' : ''}">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; gap: 0.5rem; flex-wrap: wrap;">
+                                <div class="stars-rating" style="letter-spacing: 3px; font-size: 1.08rem; margin-bottom: 0;">
+                                    ${this.renderStars(rev.rating)}
+                                </div>
+                                ${isGoogle ? `
+                                    <span class="google-verified-chip">
+                                        ${this.renderGoogleMarkSvg(13)}
+                                        <span>Google Review</span>
+                                    </span>
+                                ` : `
+                                    <span style="font-size: 0.7rem; color: var(--color-gold-light); background: rgba(212, 175, 55, 0.12); padding: 0.2rem 0.6rem; border-radius: 20px; border: 1px solid rgba(212, 175, 55, 0.25);">
+                                        ${esc(rev.experienceType)}
+                                    </span>
+                                `}
+                            </div>
+                            <p class="testimonial-quote-text" style="font-style: italic; color: #f1f5f9; line-height: 1.7; margin-bottom: 1.25rem;">
+                                ${rev.comment ? `"${esc(rev.comment)}"` : '<span style="color: var(--color-text-muted);">Verified 5-star rating shared on Google Business Profile.</span>'}
+                            </p>
+                            <div style="border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 0.85rem; display: flex; justify-content: space-between; align-items: center; gap: 0.75rem;">
+                                <div style="display: flex; align-items: center; gap: 0.65rem; min-width: 0;">
+                                    ${rev.photoUrl ? `
+                                        <img src="${esc(rev.photoUrl)}" alt="${esc(rev.name)}" referrerpolicy="no-referrer" class="google-reviewer-avatar" onerror="this.style.display='none'">
+                                    ` : `
+                                        <div class="google-reviewer-monogram">${esc(initial)}</div>
+                                    `}
+                                    <div style="min-width: 0;">
+                                        <h4 class="testimonial-author-name" style="color: var(--color-white); font-size: 0.95rem; margin-bottom: 0.15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${esc(rev.name)}</h4>
+                                        <p class="testimonial-author-title" style="color: var(--color-gold); font-size: 0.75rem; margin: 0;">${esc(rev.subtitle)}</p>
+                                    </div>
+                                </div>
+                                <div style="text-align: right; flex-shrink: 0;">
+                                    <span style="font-size: 0.7rem; color: var(--color-text-muted); display: block;">${esc(rev.date)}</span>
+                                    ${isGoogle ? `<a href="${esc(googleState.reviewsUri || googleState.googleMapsUri)}" target="_blank" rel="noopener noreferrer" style="font-size: 0.68rem; color: #93c5fd; text-decoration: none;">Read on Google &#8599;</a>` : ''}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('') : (googleHasScore && activeFilter !== 'website' ? `
+                    <div class="google-reviews-empty-card" style="grid-column: 1 / -1;">
+                        <div style="display: inline-flex; align-items: center; gap: 0.5rem; background: rgba(255,255,255,0.08); border: 1px solid rgba(212,175,55,0.35); padding: 0.35rem 0.95rem; border-radius: 999px; font-size: 0.74rem; font-weight: 700; color: #f8fafc; margin-bottom: 0.95rem;">
+                            ${this.renderGoogleMarkSvg(15)}
+                            <span>VERIFIED GOOGLE RATING &bull; ${esc(Number(googleState.rating || 5).toFixed(1))} &#9733; (${googleDisplayCount} RATING${googleDisplayCount === 1 ? '' : 'S'})</span>
+                        </div>
+                        <div style="font-size: 1.35rem; letter-spacing: 3px; color: var(--color-gold); margin-bottom: 0.45rem;">
+                            ${this.renderStars(googleState.rating || 5)}
+                        </div>
+                        <p style="color: var(--color-gold); font-size: 1.15rem; margin-bottom: 0.45rem; font-family: var(--font-serif);">
+                            ${esc(googleState.placeName)} is Rated ${esc(Number(googleState.rating || 5).toFixed(1))} / 5.0 on Google
+                        </p>
+                        <p style="color: var(--color-text-muted); font-size: 0.86rem; max-width: 640px; margin: 0 auto 1.25rem auto; line-height: 1.6;">
+                            Google currently shows ${googleDisplayCount} verified rating${googleDisplayCount === 1 ? '' : 's'}. Written review comments appear automatically here as soon as Google Places API finishes indexing them (typically within a few minutes after submission, or when guests include written text).
+                        </p>
+                        <div style="display: flex; justify-content: center; gap: 0.75rem; flex-wrap: wrap;">
+                            <button type="button" id="btn-refresh-google-reviews-inline" class="btn btn-outline" style="padding: 0.65rem 1.15rem; font-size: 0.78rem; border-color: rgba(212,175,55,0.45); color: var(--color-gold);">
+                                &#8635; Sync Google Now
+                            </button>
+                            <a href="${esc(googleState.reviewsUri || googleState.googleMapsUri)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="padding: 0.65rem 1.15rem; font-size: 0.78rem; border-color: rgba(134, 239, 172, 0.45); color: #86efac;">
+                                View on Google Maps &#8599;
+                            </a>
+                            <a href="${esc(googleState.writeReviewUri)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="padding: 0.65rem 1.25rem; font-size: 0.78rem;">
+                                Write a Google Review &#8599;
+                            </a>
+                        </div>
                     </div>
-                `}
+                ` : `
+                    <div class="google-reviews-empty-card" style="grid-column: 1 / -1;">
+                        <div style="display: inline-flex; align-items: center; gap: 0.5rem; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); padding: 0.35rem 0.9rem; border-radius: 999px; font-size: 0.74rem; font-weight: 700; color: #f8fafc; margin-bottom: 0.9rem;">
+                            ${this.renderGoogleMarkSvg(15)}
+                            <span>GOOGLE BUSINESS PROFILE CONNECTED &bull; LIVE SYNC ACTIVE</span>
+                        </div>
+                        <p style="color: var(--color-gold); font-size: 1.15rem; margin-bottom: 0.45rem; font-family: var(--font-serif);">
+                            ${activeFilter === 'google' ? 'No Google Reviews Posted Yet' : 'Share Your Experience with Rock One Wild Tea'}
+                        </p>
+                        <p style="color: var(--color-text-muted); font-size: 0.88rem; max-width: 620px; margin: 0 auto 1.25rem auto;">
+                            ${esc(googleState.placeName)} is connected live to Google Maps. As soon as guests post reviews on Google, they will automatically appear here and inside the Google Reviews Screen.
+                        </p>
+                        <div style="display: flex; justify-content: center; gap: 0.75rem; flex-wrap: wrap;">
+                            <button type="button" class="btn btn-outline" onclick="window.openGoogleReviewsScreen && window.openGoogleReviewsScreen()" style="padding: 0.65rem 1.15rem; font-size: 0.78rem; border-color: rgba(212,175,55,0.45); color: var(--color-gold);">
+                                Open Google Reviews Screen
+                            </button>
+                            <a href="${esc(googleState.writeReviewUri)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="padding: 0.65rem 1.25rem; font-size: 0.78rem;">
+                                Be the First to Review on Google &#8599;
+                            </a>
+                        </div>
+                    </div>
+                `)}
             </div>
         `;
+    },
+
+    openGoogleReviewsScreen(starFilter = 'all') {
+        const googleState = (window.TeaFactoryStore && typeof window.TeaFactoryStore.getGoogleReviewsState === 'function')
+            ? window.TeaFactoryStore.getGoogleReviewsState()
+            : {
+                placeId: 'ChIJu8y8EwBj5DoRv6N-RywIPUU',
+                placeName: 'Rock One Wild Tea (Pvt) Ltd',
+                formattedAddress: 'Wellawela, Gannilawaththa, Ettampitiya, Sri Lanka',
+                rating: 0,
+                userRatingCount: 0,
+                googleMapsUri: 'https://maps.google.com/?cid=4989152948467442623',
+                writeReviewUri: 'https://search.google.com/local/writereview?placeid=ChIJu8y8EwBj5DoRv6N-RywIPUU',
+                reviewsUri: 'https://maps.google.com/?cid=4989152948467442623',
+                lastSyncedAt: null,
+                distribution: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 },
+                reviews: []
+            };
+
+        const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+        const allGoogleReviews = Array.isArray(googleState.reviews) ? googleState.reviews : [];
+        const filteredReviews = allGoogleReviews.filter(r => {
+            const stars = Math.round(Number(r.rating) || 5);
+            if (starFilter === '5') return stars === 5;
+            if (starFilter === '4') return stars === 4;
+            if (starFilter === 'low') return stars <= 3;
+            return true;
+        });
+
+        const totalReviews = Number(googleState.userRatingCount || allGoogleReviews.length || 0);
+        const hasReviews = totalReviews > 0 || allGoogleReviews.length > 0;
+        const avgDisplay = hasReviews ? Number(googleState.rating || 5).toFixed(1) : 'New';
+        const dist = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0, ...(googleState.distribution || {}) };
+        if (allGoogleReviews.length === 0 && totalReviews > 0) {
+            const approxStar = Math.min(5, Math.max(1, Math.round(Number(googleState.rating || 5))));
+            if (!dist[approxStar]) dist[approxStar] = totalReviews;
+        }
+        const distSum = [5, 4, 3, 2, 1].reduce((s, k) => s + Number(dist[k] || 0), 0);
+        const distTotal = Math.max(1, distSum, allGoogleReviews.length);
+        const syncedLabel = googleState.lastSyncedAt
+            ? new Date(googleState.lastSyncedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+            : 'Live Sync Connected';
+
+        let modal = document.getElementById('google-reviews-screen-modal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'google-reviews-screen-modal';
+            modal.className = 'google-reviews-screen-overlay';
+            modal.setAttribute('role', 'dialog');
+            modal.setAttribute('aria-modal', 'true');
+            modal.setAttribute('aria-label', 'Google Business Profile Reviews');
+            document.body.appendChild(modal);
+        }
+
+        modal.innerHTML = `
+            <div class="google-reviews-screen-dialog">
+                <div class="google-reviews-screen-topbar">
+                    <div class="google-reviews-brand-wrap">
+                        <div class="google-reviews-logo-circle">${this.renderGoogleMarkSvg(24)}</div>
+                        <div>
+                            <div class="google-reviews-eyebrow">VERIFIED GOOGLE BUSINESS PROFILE</div>
+                            <h2 class="google-reviews-place-title">${esc(googleState.placeName)}</h2>
+                            <div class="google-reviews-place-addr">${esc(googleState.formattedAddress)}</div>
+                        </div>
+                    </div>
+                    <div class="google-reviews-topbar-actions">
+                        <button type="button" id="google-screen-refresh-btn" class="btn btn-outline google-screen-refresh-btn">
+                            &#8635; Refresh Reviews
+                        </button>
+                        <button type="button" id="google-screen-close-btn" class="google-reviews-close-btn" aria-label="Close Google Reviews Screen">&times;</button>
+                    </div>
+                </div>
+
+                <div class="google-reviews-hero-card">
+                    <div class="google-reviews-score-col">
+                        <div class="google-reviews-big-num">${esc(avgDisplay)}</div>
+                        <div class="google-reviews-big-stars">${hasReviews ? this.renderStars(googleState.rating || 5) : '<span style="color:var(--color-gold);opacity:0.45;">&#9733;&#9733;&#9733;&#9733;&#9733;</span>'}</div>
+                        <div class="google-reviews-score-count">
+                            ${hasReviews ? `Based on <strong>${totalReviews}</strong> Google Review${totalReviews === 1 ? '' : 's'}` : 'Ready for first Google Review'}
+                        </div>
+                        <div class="google-reviews-sync-time">Last synced: ${esc(syncedLabel)}</div>
+                    </div>
+
+                    <div class="google-reviews-bars-col">
+                        ${[5, 4, 3, 2, 1].map(star => {
+                            const count = Number(dist[star] || 0);
+                            const pct = distSum > 0 ? Math.round((count / distTotal) * 100) : 0;
+                            return `
+                                <div class="google-bar-row">
+                                    <span class="google-bar-label">${star} &#9733;</span>
+                                    <div class="google-bar-track"><div class="google-bar-fill" style="width:${pct}%"></div></div>
+                                    <span class="google-bar-count">${count}</span>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+
+                    <div class="google-reviews-cta-col">
+                        <a href="${esc(googleState.writeReviewUri)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary google-write-cta-btn">
+                            ${this.renderGoogleMarkSvg(16)}
+                            <span>Write a Review on Google</span>
+                            <span>&#8599;</span>
+                        </a>
+                        <a href="${esc(googleState.reviewsUri || googleState.googleMapsUri)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline google-maps-cta-btn">
+                            <span>View Profile on Google Maps</span>
+                            <span>&#8599;</span>
+                        </a>
+                        <button type="button" id="google-screen-write-site-btn" class="btn btn-outline google-site-cta-btn">
+                            Leave Estate Website Feedback
+                        </button>
+                    </div>
+                </div>
+
+                ${allGoogleReviews.length > 0 ? `
+                    <div class="google-reviews-filter-row">
+                        <button type="button" class="google-star-filter-btn ${starFilter === 'all' ? 'active' : ''}" data-star-filter="all">All (${allGoogleReviews.length})</button>
+                        <button type="button" class="google-star-filter-btn ${starFilter === '5' ? 'active' : ''}" data-star-filter="5">5 Stars (${dist[5] || 0})</button>
+                        <button type="button" class="google-star-filter-btn ${starFilter === '4' ? 'active' : ''}" data-star-filter="4">4 Stars (${dist[4] || 0})</button>
+                        <button type="button" class="google-star-filter-btn ${starFilter === 'low' ? 'active' : ''}" data-star-filter="low">3 &amp; Below (${(dist[3] || 0) + (dist[2] || 0) + (dist[1] || 0)})</button>
+                    </div>
+                ` : ''}
+
+                <div class="google-reviews-cards-grid">
+                    ${filteredReviews.length > 0 ? filteredReviews.map(rev => {
+                        const initial = (rev.authorName || rev.author || 'G').trim().charAt(0).toUpperCase();
+                        return `
+                            <article class="google-review-card">
+                                <div class="google-review-card-head">
+                                    <div class="google-review-author-wrap">
+                                        ${rev.authorPhotoUrl ? `
+                                            <img src="${esc(rev.authorPhotoUrl)}" alt="${esc(rev.authorName)}" referrerpolicy="no-referrer" class="google-review-avatar" onerror="this.style.display='none'">
+                                        ` : `
+                                            <div class="google-review-avatar-fallback">${esc(initial)}</div>
+                                        `}
+                                        <div>
+                                            <div class="google-review-author-name">
+                                                ${rev.authorUri
+                                                    ? `<a href="${esc(rev.authorUri)}" target="_blank" rel="noopener noreferrer">${esc(rev.authorName)}</a>`
+                                                    : esc(rev.authorName)}
+                                            </div>
+                                            <div class="google-review-author-meta">
+                                                ${this.renderGoogleMarkSvg(12)}
+                                                <span>Posted on Google &bull; ${esc(rev.relativeTime || rev.date)}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="google-review-stars">${this.renderStars(rev.rating)}</div>
+                                </div>
+                                <p class="google-review-body">
+                                    ${rev.text ? `"${esc(rev.text)}"` : '<span style="color:var(--color-text-muted);font-style:italic;">5-star Google rating submitted without a written comment.</span>'}
+                                </p>
+                                <div class="google-review-card-foot">
+                                    <span>${esc(rev.date)}</span>
+                                    <a href="${esc(googleState.reviewsUri || googleState.googleMapsUri)}" target="_blank" rel="noopener noreferrer">Read on Google &#8599;</a>
+                                </div>
+                            </article>
+                        `;
+                    }).join('') : (hasReviews ? `
+                        <div class="google-reviews-screen-empty">
+                            <div class="google-empty-icon-ring">${this.renderGoogleMarkSvg(34)}</div>
+                            <h3>${esc(avgDisplay)} &#9733; Rating Recorded on Google Maps</h3>
+                            <p>Google shows <strong>${totalReviews}</strong> verified rating${totalReviews === 1 ? '' : 's'} for <strong>${esc(googleState.placeName)}</strong>. If your review was just posted or submitted as a star rating without written text, written comments automatically appear here once Google Places API finishes indexing them.</p>
+                            <div style="display:flex;justify-content:center;gap:0.75rem;flex-wrap:wrap;">
+                                <button type="button" id="google-screen-empty-sync-btn" class="btn btn-outline" style="padding: 0.75rem 1.3rem; font-size: 0.82rem; border-color: rgba(212,175,55,0.45); color: var(--color-gold);">
+                                    &#8635; Sync Google Now
+                                </button>
+                                <a href="${esc(googleState.reviewsUri || googleState.googleMapsUri)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="padding: 0.75rem 1.3rem; font-size: 0.82rem; border-color: rgba(134, 239, 172, 0.45); color: #86efac;">
+                                    View on Google Maps &#8599;
+                                </a>
+                                <a href="${esc(googleState.writeReviewUri)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="padding: 0.75rem 1.4rem; font-size: 0.82rem;">
+                                    Write a Review with Comment &#8599;
+                                </a>
+                            </div>
+                        </div>
+                    ` : `
+                        <div class="google-reviews-screen-empty">
+                            <div class="google-empty-icon-ring">${this.renderGoogleMarkSvg(34)}</div>
+                            <h3>Connected to ${esc(googleState.placeName)}</h3>
+                            <p>Live Google Places API synchronization is active. Whenever customers post reviews on your Google Business Profile, they automatically sync and appear on this screen.</p>
+                            <a href="${esc(googleState.writeReviewUri)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="padding: 0.8rem 1.5rem; font-size: 0.85rem;">
+                                Post the First Google Review &#8599;
+                            </a>
+                        </div>
+                    `)}
+                </div>
+            </div>
+        `;
+
+        modal.classList.add('active');
+        document.body.style.overflow = 'hidden';
+
+        const closeModal = () => {
+            modal.classList.remove('active');
+            document.body.style.overflow = '';
+        };
+
+        const closeBtn = modal.querySelector('#google-screen-close-btn');
+        if (closeBtn) closeBtn.onclick = closeModal;
+        modal.onclick = (e) => {
+            if (e.target === modal) closeModal();
+        };
+
+        const refreshBtn = modal.querySelector('#google-screen-refresh-btn');
+        const emptySyncBtn = modal.querySelector('#google-screen-empty-sync-btn');
+        const handleRefreshModal = async (triggerBtn) => {
+            if (triggerBtn) {
+                triggerBtn.disabled = true;
+                triggerBtn.innerHTML = '&#8635; Syncing...';
+            }
+            try {
+                if (window.TeaFactoryStore && typeof window.TeaFactoryStore.refreshGoogleReviews === 'function') {
+                    await window.TeaFactoryStore.refreshGoogleReviews(true);
+                }
+                this.openGoogleReviewsScreen(starFilter);
+            } catch (err) {
+                if (triggerBtn) {
+                    triggerBtn.disabled = false;
+                    triggerBtn.innerHTML = '&#8635; Refresh Reviews';
+                }
+            }
+        };
+        if (refreshBtn) refreshBtn.onclick = () => handleRefreshModal(refreshBtn);
+        if (emptySyncBtn) emptySyncBtn.onclick = () => handleRefreshModal(emptySyncBtn);
+
+        const writeSiteBtn = modal.querySelector('#google-screen-write-site-btn');
+        if (writeSiteBtn) {
+            writeSiteBtn.onclick = () => {
+                closeModal();
+                if (typeof window.openDrawer === 'function') {
+                    window.openDrawer('review');
+                }
+            };
+        }
+
+        modal.querySelectorAll('.google-star-filter-btn').forEach(btn => {
+            btn.onclick = () => {
+                const nextStar = btn.getAttribute('data-star-filter') || 'all';
+                this.openGoogleReviewsScreen(nextStar);
+            };
+        });
     },
 
     renderNewsletterBanner(containerId) {
@@ -9076,8 +10023,22 @@ const UIComponents = {
                                  : isCancelled ? `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`
                                  : `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>`;
 
-                const priceDisplay = order.formattedPrice || `$${(order.price || 0).toFixed(2)}`;
-                const shortBox = (order.boxName || 'Order').length > 36 ? order.boxName.slice(0, 36) + '...' : (order.boxName || 'Order');
+                const rawOrderPrice = Number(order.price ?? order.total_usd ?? order.total ?? 0) || 0;
+                const priceDisplay = order.formattedPrice || (
+                    window.TeaFactoryStore && typeof window.TeaFactoryStore._formatSyncedOrderAmount === 'function'
+                        ? window.TeaFactoryStore._formatSyncedOrderAmount(
+                            rawOrderPrice,
+                            order.currencyCode || order.currency || 'USD',
+                            order.currencyRate || 1.0,
+                            order.totalInCurrency ?? order.convertedTotal ?? 0
+                        )
+                        : `$${rawOrderPrice.toFixed(2)}`
+                );
+                const resolvedBoxTitle = order.boxName || order.productName || order.packageName
+                    || (Array.isArray(order.items) && order.items.length === 1 ? (order.items[0].productName || order.items[0].name) : '')
+                    || (Array.isArray(order.items) && order.items.length > 1 ? `Multi-Item Reserve (${order.items.length} items)` : '')
+                    || 'Order';
+                const shortBox = resolvedBoxTitle.length > 36 ? resolvedBoxTitle.slice(0, 36) + '...' : resolvedBoxTitle;
 
                 return `
                     <div class="recent-order-card" data-recent-order-id="${order.id}" role="button" tabindex="0" title="Click to load ${order.isTour ? 'tour booking' : 'order'} ${order.id}">
@@ -9310,12 +10271,17 @@ const UIComponents = {
                                 We have received your bank deposit / transfer slip for <strong>${guestCount} Guests</strong> on <strong>${tourDate} (${timeSlot})</strong>. Our estate manager is reviewing the transaction ledger and will authorize your gate pass within 24 hours.
                             </p>
                             ${order.slipImage ? `
-                                <div style="margin: 1rem 0; padding: 0.75rem; background: rgba(0,0,0,0.4); border-radius: 8px; border: 1px solid rgba(255,255,255,0.08); display: flex; align-items: center; gap: 0.75rem;">
-                                    <img src="${order.slipImage}" alt="Uploaded Slip" style="width: 60px; height: 60px; object-fit: cover; border-radius: 6px; border: 1px solid rgba(212,175,55,0.3);">
-                                    <div style="font-size: 0.8rem; color: #d1d5db;">
+                                <div style="margin: 1rem 0; padding: 0.75rem; background: rgba(0,0,0,0.4); border-radius: 8px; border: 1px solid rgba(255,255,255,0.08); display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                                    ${/^data:application\/pdf|\.pdf(\?|$)/i.test(String(order.slipImage)) ? `
+                                        <button type="button" onclick="window.openBankSlipViewerById && window.openBankSlipViewerById('${order.id}')" class="btn btn-outline" style="font-size:0.75rem; padding:0.45rem 0.8rem; color:var(--color-gold); border-color:rgba(212,175,55,0.4);">View Attached PDF Slip</button>
+                                    ` : `
+                                        <img src="${order.slipImage}" alt="Uploaded Slip" onclick="window.openBankSlipViewerById && window.openBankSlipViewerById('${order.id}', this.src)" style="width: 60px; height: 60px; object-fit: cover; border-radius: 6px; border: 1px solid rgba(212,175,55,0.3); cursor: pointer;" title="Click to view full slip">
+                                    `}
+                                    <div style="font-size: 0.8rem; color: #d1d5db; flex: 1;">
                                         <div style="font-weight: 600; color: #ffffff;">Deposit Slip Attached</div>
                                         <div style="font-size: 0.72rem; color: var(--color-text-muted);">Status: Awaiting Concierge Desk Clearance</div>
                                     </div>
+                                    <button type="button" onclick="window.openBankSlipViewerById && window.openBankSlipViewerById('${order.id}')" class="btn btn-outline" style="font-size: 0.72rem; padding: 0.35rem 0.75rem; color: var(--color-gold); border-color: rgba(212,175,55,0.4);">View Full Slip</button>
                                 </div>
                             ` : ''}
                             <div style="text-align: center; margin-top: 1.25rem;">
@@ -9331,12 +10297,15 @@ const UIComponents = {
                             Confirm Reservation &amp; Clear Gate Pass
                         </h4>
 
+                        <!-- Commercial Bank Instant Card Settlement (Paycorp) -->
+                        <div id="order-detail-paycorp-container" style="margin-bottom: 1.15rem;"></div>
+
                         <!-- Option A: Instant PayPal & International Cards -->
                         <div style="margin-bottom: 1.25rem; padding: 1.25rem; background: rgba(0, 112, 186, 0.05); border: 1.5px solid rgba(0, 112, 186, 0.45); border-radius: 8px;">
                             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem; flex-wrap: wrap; gap: 0.5rem;">
                                 <div style="font-weight: 700; color: #ffffff; font-size: 0.95rem; display: flex; align-items: center; gap: 0.5rem;">
                                     <svg width="18" height="18" viewBox="0 0 24 24" fill="#0070ba"><path d="M7.076 21.337H2.47a.641.641 0 0 1-.633-.74L4.944 3.72a.78.78 0 0 1 .77-.655h6.613c3.082 0 5.488.75 6.073 3.652.31 1.542.022 2.894-.856 4.02-.99 1.267-2.613 1.942-4.83 1.942H9.86l-.995 6.3a.64.64 0 0 1-.633.542l-1.156.016v.006z"/></svg>
-                                    Option A: Instant Clearance via PayPal / Cards
+                                    Option A: Instant Clearance via PayPal
                                 </div>
                                 <span style="background: rgba(0, 112, 186, 0.2); color: #38bdf8; font-size: 0.68rem; font-weight: 700; padding: 0.2rem 0.6rem; border-radius: 4px; text-transform: uppercase;">
                                     Instant Gate Pass
@@ -9412,12 +10381,12 @@ const UIComponents = {
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1.25rem; margin-bottom: 1.5rem; padding-bottom: 1.5rem; border-bottom: 1px solid rgba(255,255,255,0.06);">
                     <div>
                         <div style="font-size: 0.65rem; text-transform: uppercase; letter-spacing: 1px; color: var(--color-text-muted); margin-bottom: 0.3rem;">Tea Reserve</div>
-                        <div style="font-weight: 600;">${order.boxName}</div>
-                        <div style="font-size: 0.75rem; color: var(--color-text-muted);">${order.seasonName}</div>
+                        <div style="font-weight: 600;">${order.boxName || order.productName || (Array.isArray(order.items) && order.items[0] && (order.items[0].productName || order.items[0].name)) || 'Rock One Wild Tea Reserve'}</div>
+                        <div style="font-size: 0.75rem; color: var(--color-text-muted);">${order.seasonName || 'Single-Estate Reserve'}</div>
                     </div>
                     <div>
-                        <div style="font-size: 0.65rem; text-transform: uppercase; letter-spacing: 1px; color: var(--color-text-muted); margin-bottom: 0.3rem;">Amount Due</div>
-                        <div style="font-weight: 700; font-size: 1.3rem; color: var(--color-gold);">${order.formattedPrice || `$${(Number(order.price) || 0).toFixed(2)}`}</div>
+                        <div style="font-size: 0.65rem; text-transform: uppercase; letter-spacing: 1px; color: var(--color-text-muted); margin-bottom: 0.3rem;">${isPaid ? 'Amount Paid' : 'Amount Due'}</div>
+                        <div style="font-weight: 700; font-size: 1.3rem; color: var(--color-gold);">${order.formattedPrice || (window.TeaFactoryStore && typeof window.TeaFactoryStore._formatSyncedOrderAmount === 'function' ? window.TeaFactoryStore._formatSyncedOrderAmount(Number(order.price ?? order.total_usd ?? order.total ?? 0), order.currencyCode || order.currency || 'USD', order.currencyRate || 1.0, order.totalInCurrency ?? order.convertedTotal ?? 0) : `$${(Number(order.price ?? order.total_usd ?? order.total ?? 0) || 0).toFixed(2)}`)}</div>
                     </div>
                     ${order.ownerNote ? `
                     <div>
@@ -9425,6 +10394,49 @@ const UIComponents = {
                         <div style="font-size: 0.8rem; font-style: italic; color: var(--color-text-primary);">${order.ownerNote}</div>
                     </div>` : ''}
                 </div>
+
+                ${(isPaid || (order.fulfillmentStatus && order.fulfillmentStatus !== 'processing')) ? (() => {
+                    const fStage = String(order.fulfillmentStatus || 'processing').toLowerCase();
+                    const fStep = fStage === 'delivered' ? 4 : (fStage === 'dispatched' ? 3 : (fStage === 'packing' ? 2 : 1));
+                    const fAccent = fStage === 'delivered' ? '#16a34a' : (fStage === 'dispatched' ? '#2563eb' : (fStage === 'packing' ? '#ea580c' : '#b8860b'));
+                    const fBg = fStage === 'delivered' ? '#f0fdf4' : (fStage === 'dispatched' ? '#eff6ff' : '#faf8f5');
+                    const fBorder = fStage === 'delivered' ? '#bbf7d0' : (fStage === 'dispatched' ? '#bfdbfe' : '#e8d7a8');
+                    const fTitle = fStage === 'delivered'
+                        ? 'Parcel Delivered'
+                        : (fStage === 'dispatched'
+                            ? 'Dispatched from Tea Factory'
+                            : (fStage === 'packing' ? 'Packing & Quality Check at Factory' : 'Preparing at Tea Factory'));
+                    return `
+                    <div style="margin-bottom: 1.25rem; padding: 1.25rem 1.35rem; background: ${fBg}; border: 1px solid ${fBorder}; border-radius: 10px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.9rem;">
+                            <span style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 1.2px; color: ${fAccent}; font-weight: 800;">Factory Package Dispatch Status</span>
+                            <span style="font-size: 0.8rem; font-weight: 800; color: #111827;">${fTitle}</span>
+                        </div>
+                        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.45rem; margin-bottom: 0.85rem;">
+                            ${[
+                                { n: 1, label: 'Confirmed' },
+                                { n: 2, label: 'Packing' },
+                                { n: 3, label: 'Dispatched' },
+                                { n: 4, label: 'Delivered' }
+                            ].map(s => `
+                                <div style="text-align:center;">
+                                    <div style="height:4px;border-radius:4px;margin-bottom:0.35rem;background:${fStep >= s.n ? fAccent : '#cbd5e1'};"></div>
+                                    <div style="font-size:0.72rem;font-weight:${fStep === s.n ? '800' : '600'};color:${fStep >= s.n ? '#111827' : '#64748b'};">${s.label}</div>
+                                </div>
+                            `).join('')}
+                        </div>
+                        ${(order.dispatchCourier || order.trackingNumber || order.dispatchedAt || order.dispatchNote) ? `
+                            <div style="font-size: 0.82rem; color: #374151; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.5rem; padding-top: 0.7rem; border-top: 1px solid ${fBorder};">
+                                ${order.dispatchCourier ? `<div>Courier: <strong style="color:#111827;">${order.dispatchCourier}</strong></div>` : ''}
+                                ${order.trackingNumber ? `<div>Tracking #: <strong style="font-family:monospace;color:#855b05;">${order.trackingNumber}</strong></div>` : ''}
+                                ${order.dispatchedAt ? `<div>Dispatched: <strong style="color:#1d4ed8;">${order.dispatchedAt}</strong></div>` : ''}
+                                ${order.deliveredAt ? `<div>Delivered: <strong style="color:#15803d;">${order.deliveredAt}</strong></div>` : ''}
+                                ${order.dispatchNote ? `<div style="grid-column:1 / -1; color:#4b5563; font-style:italic;">Factory Note: "${order.dispatchNote}"</div>` : ''}
+                            </div>
+                        ` : ''}
+                    </div>
+                    `;
+                })() : ''}
 
                 ${isPaid ? `
                     <div style="text-align: center; padding: 1.5rem; background: rgba(46,125,50,0.12); border-radius: 8px; border: 1px solid rgba(46,125,50,0.3);">
@@ -9450,6 +10462,13 @@ const UIComponents = {
                         <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="var(--color-gold)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 0.5rem;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
                         <div style="font-weight: 700; color: var(--color-gold); font-size: 1rem; margin-bottom: 0.25rem;">Slip Submitted — Under Review</div>
                         <div style="font-size: 0.8rem; color: var(--color-text-muted);">We received your deposit slip. Our team will verify and confirm your order within 24 hours.</div>
+                        ${order.slipImage ? `
+                            <div style="margin-top: 1rem;">
+                                <button type="button" onclick="window.openBankSlipViewerById && window.openBankSlipViewerById('${order.id}')" class="btn btn-outline" style="font-size: 0.78rem; padding: 0.45rem 1rem; color: var(--color-gold); border-color: rgba(212,175,55,0.45);">
+                                    View Attached Bank Slip
+                                </button>
+                            </div>
+                        ` : ''}
                     </div>
                 ` : `
                     <!-- Payment Options -->
@@ -9458,19 +10477,22 @@ const UIComponents = {
                         Payment Methods &amp; Settlement
                     </h4>
 
-                    <!-- Option A: Instant Online Settlement via PayPal & Cards -->
+                    <!-- Commercial Bank Instant Card Settlement (Paycorp) -->
+                    <div id="order-detail-paycorp-container" style="margin-bottom: 1.15rem;"></div>
+
+                    <!-- Option A: Instant Online Settlement via PayPal -->
                     <div style="margin-bottom: 1.25rem; padding: 1.25rem; background: rgba(0, 112, 186, 0.05); border: 1.5px solid rgba(0, 112, 186, 0.45); border-radius: 8px;">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem; flex-wrap: wrap; gap: 0.5rem;">
                             <div style="font-weight: 700; color: #ffffff; font-size: 0.95rem; display: flex; align-items: center; gap: 0.5rem;">
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="#0070ba"><path d="M7.076 21.337H2.47a.641.641 0 0 1-.633-.74L4.944 3.72a.78.78 0 0 1 .77-.655h6.613c3.082 0 5.488.75 6.073 3.652.31 1.542.022 2.894-.856 4.02-.99 1.267-2.613 1.942-4.83 1.942H9.86l-.995 6.3a.64.64 0 0 1-.633.542l-1.156.016v.006z"/></svg>
-                                Option A: Instant Settlement via PayPal / Cards
+                                Option A: Instant Settlement via PayPal
                             </div>
                             <span style="background: rgba(0, 112, 186, 0.2); color: #38bdf8; font-size: 0.68rem; font-weight: 700; padding: 0.2rem 0.6rem; border-radius: 4px; text-transform: uppercase; letter-spacing: 1px; border: 1px solid rgba(0, 112, 186, 0.4);">
                                 Instant Confirmation
                             </span>
                         </div>
                         <div style="font-size: 0.8rem; color: var(--color-text-muted); line-height: 1.5; margin-bottom: 1rem;">
-                            Settle instantly in USD via PayPal or international cards (Visa, MasterCard, American Express). Your official Allocation Certificate certified by Owner &amp; Founder A.M. Prasanga Ajith Kumara will be unlocked immediately.
+                            Settle instantly in USD via PayPal. Your official Allocation Certificate certified by Owner &amp; Founder A.M. Prasanga Ajith Kumara will be unlocked immediately.
                         </div>
                         <div id="order-detail-paypal-container" class="paypal-smart-container" style="min-height: 44px;"></div>
                     </div>
@@ -9496,7 +10518,7 @@ const UIComponents = {
                             <div class="bank-detail-row"><span>Branch:</span><strong>${order.branch || 'Ettampitiya branch'}</strong></div>
                             ${order.referenceNote ? `<div class="bank-detail-row"><span>Reference:</span><strong>${order.referenceNote}</strong></div>` : `<div class="bank-detail-row"><span>Reference:</span><strong>${order.id}</strong></div>`}
                             <div class="bank-detail-row" style="border-top: 1px dashed rgba(255,255,255,0.06); padding-top: 0.5rem; margin-top: 0.5rem;">
-                                <span>Amount:</span><strong style="color: var(--color-gold);">${order.formattedPrice || `$${(Number(order.price) || 0).toFixed(2)}`}</strong>
+                                <span>Amount:</span><strong style="color: var(--color-gold);">${order.formattedPrice || (window.TeaFactoryStore && typeof window.TeaFactoryStore._formatSyncedOrderAmount === 'function' ? window.TeaFactoryStore._formatSyncedOrderAmount(Number(order.price ?? order.total_usd ?? order.total ?? 0), order.currencyCode || order.currency || 'USD', order.currencyRate || 1.0, order.totalInCurrency ?? order.convertedTotal ?? 0) : `$${(Number(order.price ?? order.total_usd ?? order.total ?? 0) || 0).toFixed(2)}`)}</strong>
                             </div>
                         </div>
 
@@ -10457,10 +11479,10 @@ const UIComponents = {
                                         <span style="font-weight:700;"><span style="color:#0079C1;">Pay</span><span style="color:#00457C;">Pal</span></span>
                                         <span style="font-size:0.6rem; padding:0.1rem 0.35rem; border-radius:3px; background:rgba(245,158,11,0.25); color:#fbbf24; font-weight:700;">COMING SOON</span>
                                     </button>
-                                    <button type="button" class="pay-tab" data-method="card" style="display:inline-flex; align-items:center; gap:0.35rem; border-color: rgba(37,99,235,0.5);">
-                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
+                                    <button type="button" class="pay-tab" data-method="card" style="display:inline-flex; align-items:center; gap:0.35rem; border-color: rgba(22,163,74,0.55);">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
                                         <span>Credit / Card</span>
-                                        <span style="font-size:0.6rem; padding:0.1rem 0.35rem; border-radius:3px; background:rgba(245,158,11,0.25); color:#fbbf24; font-weight:700;">COMING SOON</span>
+                                        <span style="font-size:0.6rem; padding:0.1rem 0.35rem; border-radius:3px; background:rgba(22,163,74,0.22); color:#4ade80; font-weight:700;">LIVE</span>
                                     </button>
                                 </div>
 
@@ -10546,91 +11568,18 @@ const UIComponents = {
                                     </div>
                                 </div>
 
-                                <!-- Credit / Debit Card Panel -->
+                                <!-- Credit / Debit Card Panel (Commercial Bank PLC / Paycorp) -->
                                 <div id="cart-pay-panel-card" class="pay-panel pay-panel-card">
-                                    <div class="luxury-card-checkout-box" style="background: #faf8f5; border: 1.5px solid #d4af37; border-radius: 8px; padding: 1.15rem;">
-                                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; border-bottom: 1px solid rgba(212,175,55,0.2); padding-bottom: 0.6rem;">
-                                            <div style="display: flex; align-items: center; gap: 0.5rem;">
-                                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
-                                                <strong style="color: #111827; font-size: 0.92rem;">Credit or Debit Card</strong>
-                                            </div>
-                                            <div class="card-brand-chips">
-                                                <span class="card-chip-badge visa-badge">VISA</span>
-                                                <span class="card-chip-badge mc-badge">MC</span>
-                                                <span class="card-chip-badge amex-badge">AMEX</span>
-                                            </div>
-                                        </div>
-
-                                        <div class="coming-soon-notice-card" style="background: #fffbeb; border: 1.5px solid #f59e0b; border-radius: 8px; padding: 0.85rem 1rem; margin-bottom: 0.85rem; display: flex; gap: 0.75rem; align-items: flex-start;">
-                                            <div style="flex-shrink: 0; margin-top: 2px;">
-                                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                                            </div>
-                                            <div style="font-size: 0.8rem; line-height: 1.45; color: #78350f;">
-                                                <div style="font-weight: 700; color: #92400e; font-size: 0.85rem; margin-bottom: 0.2rem; display: flex; align-items: center; gap: 0.4rem;">
-                                                    <span>Card Gateway Coming Soon</span>
-                                                    <span style="font-size: 0.65rem; background: #fef3c7; color: #b45309; padding: 0.1rem 0.4rem; border-radius: 3px; font-weight: 700; border: 1px solid #fde68a;">UNDER INTEGRATION</span>
-                                                </div>
-                                                <div>
-                                                    Direct Credit &amp; Debit Card checkout (Visa, Mastercard, Amex) is currently undergoing final compliance verification. To reserve your harvest immediately, please select <strong>Bank Transfer</strong>, <strong>Cash Deposit Slip</strong>, or <strong>Cash on Delivery (Sri Lanka only)</strong>.
-                                                </div>
-                                                <div style="margin-top: 0.45rem; font-size: 0.75rem;">
-                                                    Need concierge assistance? <a href="https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%20Concierge%2C%20I%20would%20like%20assistance%20with%20my%20order" target="_blank" rel="noopener noreferrer" style="color: #b45309; font-weight: 700; text-decoration: underline;">Chat with our Concierge on WhatsApp &rarr;</a>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <div style="display: flex; flex-direction: column; gap: 0.65rem;">
-                                            <div>
-                                                <label style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #855b05; margin-bottom: 0.3rem; display: block;">Cardholder Name *</label>
-                                                <input type="text" id="cart-card-name" class="form-control" placeholder="Full name on card" autocomplete="cc-name" style="width: 100%; font-size: 0.85rem; padding: 0.6rem 0.75rem; border: 1.5px solid #d1d5db; border-radius: 6px; background: #fff; color: #111827;">
-                                            </div>
-
-                                            <div>
-                                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.3rem;">
-                                                    <label style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #855b05;">Card Number *</label>
-                                                    <span id="cart-card-brand-detected" style="font-size: 0.68rem; color: #2563eb; font-weight: 700;">Secure TLS</span>
-                                                </div>
-                                                <div style="position: relative;">
-                                                    <input type="text" id="cart-card-number" class="form-control" placeholder="4000  1234  5678  9010" maxlength="19" autocomplete="cc-number" style="width: 100%; font-size: 0.9rem; font-family: monospace; letter-spacing: 1px; padding: 0.6rem 2.5rem 0.6rem 0.75rem; border: 1.5px solid #d1d5db; border-radius: 6px; background: #fff; color: #111827;">
-                                                    <div style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none;">
-                                                        <svg width="18" height="14" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
-                                                    </div>
-                                                </div>
-                                            </div>
-
-                                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem;">
-                                                <div>
-                                                    <label style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #855b05; margin-bottom: 0.3rem; display: block;">Expiry Date *</label>
-                                                    <input type="text" id="cart-card-expiry" class="form-control" placeholder="MM / YY" maxlength="7" autocomplete="cc-exp" style="width: 100%; font-size: 0.85rem; font-family: monospace; text-align: center; padding: 0.6rem 0.75rem; border: 1.5px solid #d1d5db; border-radius: 6px; background: #fff; color: #111827;">
-                                                </div>
-                                                <div>
-                                                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.3rem;">
-                                                        <label style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #855b05;">Security Code *</label>
-                                                        <span style="font-size: 0.68rem; color: #6b7280;">CVV</span>
-                                                    </div>
-                                                    <div style="position: relative;">
-                                                        <input type="password" id="cart-card-cvc" class="form-control" placeholder="•••" maxlength="4" autocomplete="cc-csc" style="width: 100%; font-size: 0.85rem; font-family: monospace; letter-spacing: 2px; text-align: center; padding: 0.6rem 1.8rem 0.6rem 0.75rem; border: 1.5px solid #d1d5db; border-radius: 6px; background: #fff; color: #111827;">
-                                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" stroke-width="2" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); pointer-events: none;"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-                                                    </div>
-                                                </div>
-                                            </div>
-
-                                            <div style="background: #ffffff; border: 1px solid #d1d5db; border-radius: 6px; padding: 0.55rem 0.85rem; margin-top: 0.2rem; display: flex; justify-content: space-between; align-items: center;">
-                                                <span style="font-size: 0.76rem; color: #4b5563;">Direct Card Settlement:</span>
-                                                <strong id="cart-card-amount-display" style="font-size: 1.05rem; color: #1d4ed8; font-family: monospace;">${currInfo.code === 'USD' ? `$${grandTotalUSD.toFixed(2)} USD` : `${formattedGrandTotal} ($${grandTotalUSD.toFixed(2)} USD)`}</strong>
-                                            </div>
-
-                                            <button type="submit" id="cart-pay-card-btn" class="btn btn-primary" style="width: 100%; padding: 0.85rem 1.25rem; font-size: 0.95rem; font-weight: 700; border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 0.55rem; cursor: pointer; box-shadow: 0 4px 14px rgba(37,99,235,0.25); background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%); border-color: #1d4ed8; color: #ffffff; margin-top: 0.2rem;">
-                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
-                                                <span id="cart-pay-card-btn-text">Pay with Card &bull; ${formattedGrandTotal}</span>
-                                            </button>
-
-                                            <div style="display: flex; align-items: center; justify-content: center; gap: 0.4rem; font-size: 0.7rem; color: #6b7280; margin-top: 0.1rem;">
-                                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-                                                <span>256-Bit Bank Encryption &bull; PCI-DSS Level 1 Certified</span>
-                                            </div>
-                                        </div>
-                                    </div>
+                                    ${window.TeaFactoryPaycorp ? window.TeaFactoryPaycorp.renderCardPanelHtml({
+                                        prefix: 'cart',
+                                        amountDisplay: currInfo.code === 'USD' ? `$${grandTotalUSD.toFixed(2)} USD` : `${formattedGrandTotal} ($${grandTotalUSD.toFixed(2)} USD)`,
+                                        amountLkr: grandTotalLKR,
+                                        amountUsd: grandTotalUSD,
+                                        currencyCode: currInfo.code,
+                                        dark: false,
+                                        buttonType: 'submit',
+                                        buttonId: 'cart-pay-card-btn'
+                                    }) : '<p style="font-size:0.85rem;color:#6b7280;">Loading Commercial Bank card gateway...</p>'}
                                 </div>
                             </div>
                         </div>
@@ -10659,8 +11608,8 @@ const UIComponents = {
                             <span style="font-size: 0.72rem; color: #86efac; background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.3); border-radius: 12px; padding: 0.15rem 0.55rem; font-weight: 600;">${totalCount} ${totalCount === 1 ? 'item' : 'items'}</span>
                         </div>
 
-                        <!-- Cart Items List with Badge Counts -->
-                        <div class="checkout-items-scroll" style="display: flex; flex-direction: column; max-height: 320px; overflow-y: auto;">
+                        <!-- Cart Items List with Badge Counts (Single Frame, No Inner Scroll) -->
+                        <div class="checkout-items-scroll" style="display: flex; flex-direction: column; overflow: visible;">
                             ${itemsHtml}
                         </div>
 

@@ -640,11 +640,13 @@ class TeaFactoryStore {
         this._productsPending = 0;
         this._productsMutationSeq = 0;
         this._productsSyncPromise = Promise.resolve({ success: true });
+        this._productsFastPromise = null;
         this.loadState();
         if (typeof window !== 'undefined') {
+            setTimeout(() => this.syncProductsFast(), 0);
             setTimeout(() => this.syncHeroSlides(), 20);
             setTimeout(() => this.syncGallery(), 30);
-            setTimeout(() => this.syncWithBackend(), 150);
+            setTimeout(() => this.syncWithBackend(), 120);
         }
     }
 
@@ -757,6 +759,22 @@ class TeaFactoryStore {
             localStorage.removeItem(this.storageKey);
             localStorage.setItem('tea_store_db_synced_v5', 'true');
         }
+        // Flush stale local shipping/donation overrides & cached product snapshots so live Turso prices win on load/login
+        if (typeof localStorage !== 'undefined' && localStorage.getItem('tea_store_db_synced_v6') !== 'true') {
+            try {
+                localStorage.removeItem(this.shippingConfigKey);
+                localStorage.removeItem(this.donationConfigKey);
+                const rawExisting = localStorage.getItem(this.storageKey);
+                if (rawExisting) {
+                    const parsedExisting = JSON.parse(rawExisting);
+                    if (parsedExisting && typeof parsedExisting === 'object') {
+                        delete parsedExisting.products;
+                        localStorage.setItem(this.storageKey, JSON.stringify(parsedExisting));
+                    }
+                }
+            } catch (_) {}
+            localStorage.setItem('tea_store_db_synced_v6', 'true');
+        }
 
         const stored = typeof localStorage !== 'undefined' ? localStorage.getItem(this.storageKey) : null;
         if (stored) {
@@ -828,8 +846,8 @@ class TeaFactoryStore {
                             flavorProfile: prevProd.flavorProfile || premierProd.flavorProfile,
                             tastingNotes: (Array.isArray(prevProd.tastingNotes) && prevProd.tastingNotes.length > 0) ? prevProd.tastingNotes : premierProd.tastingNotes,
                             flavor_notes: (Array.isArray(prevProd.flavor_notes) && prevProd.flavor_notes.length > 0) ? prevProd.flavor_notes : premierProd.flavor_notes,
-                            price: prevProd.price !== undefined && Number(prevProd.price) > 0 ? Number(prevProd.price) : 17.0,
-                            price_usd: prevProd.price !== undefined && Number(prevProd.price) > 0 ? Number(prevProd.price) : 17.0,
+                            price: prevProd.price !== undefined && Number(prevProd.price) > 0 ? Number(prevProd.price) : 23.0,
+                            price_usd: prevProd.price !== undefined && Number(prevProd.price) > 0 ? Number(prevProd.price) : 23.0,
                             shipping_fee_usd: savedShipUsd,
                             shippingCharge: savedShipUsd,
                             shippingFee: savedShipUsd,
@@ -1098,6 +1116,62 @@ class TeaFactoryStore {
         }
     }
 
+    getGoogleReviewsState() {
+        const def = {
+            configured: true,
+            placeId: 'ChIJu8y8EwBj5DoRv6N-RywIPUU',
+            placeName: 'Rock One Wild Tea (Pvt) Ltd',
+            formattedAddress: 'Wellawela, Gannilawaththa, Ettampitiya, Sri Lanka',
+            rating: 0,
+            userRatingCount: 0,
+            googleMapsUri: 'https://maps.google.com/?cid=4989152948467442623',
+            writeReviewUri: 'https://search.google.com/local/writereview?placeid=ChIJu8y8EwBj5DoRv6N-RywIPUU',
+            reviewsUri: 'https://maps.google.com/?cid=4989152948467442623',
+            lastSyncedAt: null,
+            source: 'default',
+            distribution: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 },
+            reviews: []
+        };
+        const cur = (this.state && this.state.googleReviewsData) ? this.state.googleReviewsData : {};
+        return {
+            ...def,
+            ...cur,
+            reviews: Array.isArray(cur.reviews) ? cur.reviews : []
+        };
+    }
+
+    getGoogleReviews() {
+        return this.getGoogleReviewsState().reviews || [];
+    }
+
+    async refreshGoogleReviews(force = false) {
+        if (typeof TeaFactoryAPI === 'undefined') return this.getGoogleReviewsState();
+        const res = force && typeof TeaFactoryAPI.syncGoogleReviews === 'function'
+            ? await TeaFactoryAPI.syncGoogleReviews()
+            : (typeof TeaFactoryAPI.fetchGoogleReviews === 'function' ? await TeaFactoryAPI.fetchGoogleReviews(force) : null);
+        if (res && res.success) {
+            this.state.googleReviewsData = {
+                configured: Boolean(res.configured),
+                placeId: res.placeId || 'ChIJu8y8EwBj5DoRv6N-RywIPUU',
+                placeName: res.placeName || 'Rock One Wild Tea (Pvt) Ltd',
+                formattedAddress: res.formattedAddress || 'Wellawela, Gannilawaththa, Ettampitiya, Sri Lanka',
+                rating: Number(res.rating || 0),
+                userRatingCount: Number(res.userRatingCount || 0),
+                googleMapsUri: res.googleMapsUri || 'https://maps.google.com/?cid=4989152948467442623',
+                writeReviewUri: res.writeReviewUri || 'https://search.google.com/local/writereview?placeid=ChIJu8y8EwBj5DoRv6N-RywIPUU',
+                reviewsUri: res.reviewsUri || res.googleMapsUri || 'https://maps.google.com/?cid=4989152948467442623',
+                lastSyncedAt: res.lastSyncedAt || new Date().toISOString(),
+                source: res.source || 'google-places-v1',
+                warning: res.warning || '',
+                distribution: res.distribution || { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 },
+                reviews: Array.isArray(res.reviews) ? res.reviews : []
+            };
+            this.saveState();
+            window.dispatchEvent(new CustomEvent('tea_google_reviews_synced', { detail: this.state.googleReviewsData }));
+        }
+        return this.getGoogleReviewsState();
+    }
+
     getReviewStats() {
         const reviews = this.getReviews();
         if (!reviews || reviews.length === 0) {
@@ -1204,11 +1278,11 @@ class TeaFactoryStore {
                 category: 'Black Tea',
                 type: 'Orthodox Hand-Rolled Black Tea',
                 teaType: 'Orthodox Hand-Rolled Black Tea',
-                price: 17.0,
-                price_usd: 17.0,
-                shipping_fee_usd: 19.0,
-                shippingCharge: 19.0,
-                shippingFee: 19.0,
+                price: 23.0,
+                price_usd: 23.0,
+                shipping_fee_usd: 37.0,
+                shippingCharge: 37.0,
+                shippingFee: 37.0,
                 shipping_lkr: 500,
                 shippingCharge_lkr: 500,
                 donationPercent: 5,
@@ -1287,6 +1361,7 @@ class TeaFactoryStore {
             emailLogs: [],
             orders: [],
             reviews: [],
+            googleReviewsData: null,
             inquiries: [],
             users: [],
             cart: [],
@@ -1302,25 +1377,73 @@ class TeaFactoryStore {
         this.saveState();
     }
 
+    _stripLargeDataUris(value, seen = new WeakSet()) {
+        if (typeof value === 'string') {
+            return (value.startsWith('data:') && value.length > 2048) ? '' : value;
+        }
+        if (!value || typeof value !== 'object') return value;
+        if (seen.has(value)) return undefined;
+        seen.add(value);
+        if (Array.isArray(value)) {
+            return value
+                .map(v => this._stripLargeDataUris(v, seen))
+                .filter(v => v !== '');
+        }
+        const out = {};
+        for (const k of Object.keys(value)) {
+            out[k] = this._stripLargeDataUris(value[k], seen);
+        }
+        return out;
+    }
+
+    _buildCompactStorageState() {
+        const base = { ...(this.state || {}) };
+        delete base.heroSlides;
+        delete base.gallery;
+        delete base.announcements;
+        return this._stripLargeDataUris(base);
+    }
+
     saveState() {
         try {
-            localStorage.setItem(this.storageKey, JSON.stringify(this.state));
-            return true;
+            const fullJson = JSON.stringify(this.state);
+            if (fullJson.length <= 1500000) {
+                localStorage.setItem(this.storageKey, fullJson);
+                return true;
+            }
+        } catch (_) {}
+
+        try {
+            if (this.heroSlidesKey) localStorage.removeItem(this.heroSlidesKey);
+            if (this.galleryKey) localStorage.removeItem(this.galleryKey);
+        } catch (_) {}
+
+        try {
+            if (this.state) {
+                const compactState = this._buildCompactStorageState();
+                localStorage.setItem(this.storageKey, JSON.stringify(compactState));
+                return true;
+            }
         } catch (err) {
-            // If storage quota is tight (e.g. uploaded base64 hero slides / gallery), store main state without heavy duplicate media;
-            // getHeroSlides() and getGalleryImages() recover from dedicated caches and Turso Cloud.
+            // Last-resort minimal transactional save (cart + orders + auth + currency)
             try {
-                if (this.state) {
-                    const compactState = { ...this.state };
-                    delete compactState.heroSlides;
-                    delete compactState.gallery;
-                    localStorage.setItem(this.storageKey, JSON.stringify(compactState));
-                    return true;
-                }
-            } catch (_) {}
-            console.error('[Store] Failed to save state to localStorage (quota or storage error):', err);
-            return false;
+                const minimalState = this._stripLargeDataUris({
+                    cart: this.state.cart || [],
+                    orders: (this.state.orders || []).slice(0, 25),
+                    bookings: (this.state.bookings || []).slice(0, 25),
+                    activeCurrency: this.state.activeCurrency || 'USD',
+                    currentUser: this.state.currentUser || null,
+                    recentOrderIds: this.state.recentOrderIds || [],
+                    currentSeason: this.state.currentSeason || null,
+                    tourSettings: this.state.tourSettings || null
+                });
+                localStorage.setItem(this.storageKey, JSON.stringify(minimalState));
+                return true;
+            } catch (err2) {
+                console.error('[Store] Failed to save state to localStorage:', err2 || err);
+            }
         }
+        return false;
     }
 
     // ─── Multi-Currency Engine ────────────────────────────────────────────────
@@ -1600,12 +1723,12 @@ class TeaFactoryStore {
                 p.production = 'Small-Batch Family Craftsmanship';
                 p.packSize = '50g';
                 p.closingLine = 'From Our Wild Forest Tea Garden to Your Cup.';
-                if (!p.price || isNaN(Number(p.price))) p.price = 17.0;
+                if (!p.price || isNaN(Number(p.price))) p.price = 23.0;
                 p.price_usd = Number(p.price);
                 const savedShipCfg = this.getSavedShippingConfig(p.id);
-                const rawSU = savedShipCfg ? savedShipCfg.shippingUsd : (p.shipping_fee_usd !== undefined ? p.shipping_fee_usd : (p.shippingCharge !== undefined ? p.shippingCharge : p.shippingFee));
-                const rawSL = savedShipCfg ? savedShipCfg.shippingLkr : (p.shipping_lkr !== undefined ? p.shipping_lkr : p.shippingCharge_lkr);
-                const finalSU = (rawSU !== undefined && rawSU !== null && !isNaN(Number(rawSU))) ? Math.max(0, Number(rawSU)) : 19.0;
+                const rawSU = (p.shipping_fee_usd !== undefined && p.shipping_fee_usd !== null) ? p.shipping_fee_usd : ((p.shippingCharge !== undefined && p.shippingCharge !== null) ? p.shippingCharge : (p.shippingFee !== undefined ? p.shippingFee : (savedShipCfg ? savedShipCfg.shippingUsd : undefined)));
+                const rawSL = (p.shipping_lkr !== undefined && p.shipping_lkr !== null) ? p.shipping_lkr : (p.shippingCharge_lkr !== undefined ? p.shippingCharge_lkr : (savedShipCfg ? savedShipCfg.shippingLkr : undefined));
+                const finalSU = (rawSU !== undefined && rawSU !== null && !isNaN(Number(rawSU))) ? Math.max(0, Number(rawSU)) : 37.0;
                 const finalSL = (rawSL !== undefined && rawSL !== null && !isNaN(Number(rawSL))) ? Math.max(0, Math.round(Number(rawSL))) : 500;
                 p.shipping_fee_usd = finalSU;
                 p.shippingCharge = finalSU;
@@ -1650,21 +1773,31 @@ class TeaFactoryStore {
             p.price_usd = priceNum;
             const bgObj = (typeof p.brewing_guide === 'string' ? (() => { try { return JSON.parse(p.brewing_guide); } catch(e) { return {}; } })() : p.brewing_guide) || {};
             const savedCfg = this.getSavedDonationConfig(p.id);
-            const rawDonationPct = savedCfg
-                ? Number(savedCfg.donationPercent)
-                : (p.donationPercent !== undefined && p.donationPercent !== null
-                    ? Number(p.donationPercent)
-                    : (bgObj.donationPercent !== undefined && bgObj.donationPercent !== null ? Number(bgObj.donationPercent) : 5));
+            const rawDonationPct = (p.donationPercent !== undefined && p.donationPercent !== null)
+                ? Number(p.donationPercent)
+                : ((bgObj.donationPercent !== undefined && bgObj.donationPercent !== null)
+                    ? Number(bgObj.donationPercent)
+                    : (savedCfg ? Number(savedCfg.donationPercent) : 5));
             p.donationPercent = isNaN(rawDonationPct) ? 5 : Math.max(0, Math.min(100, rawDonationPct));
-            p.donationCause = ((savedCfg && savedCfg.donationCause) || p.donationCause || bgObj.donationCause || 'Cancer Hospital, Sri Lanka').trim();
+            p.donationCause = (p.donationCause || bgObj.donationCause || (savedCfg && savedCfg.donationCause) || 'Cancer Hospital, Sri Lanka').trim();
             const savedProdShipCfg = this.getSavedShippingConfig(p.id);
-            const rawProdShipUsd = savedProdShipCfg
-                ? savedProdShipCfg.shippingUsd
-                : (p.shipping_fee_usd !== undefined ? p.shipping_fee_usd : (p.shippingCharge !== undefined ? p.shippingCharge : (p.shippingFee !== undefined ? p.shippingFee : bgObj.shipping_fee_usd)));
-            const rawProdShipLkr = savedProdShipCfg
-                ? savedProdShipCfg.shippingLkr
-                : (p.shipping_lkr !== undefined ? p.shipping_lkr : (p.shippingCharge_lkr !== undefined ? p.shippingCharge_lkr : bgObj.shipping_lkr));
-            const finalProdShipUsd = (rawProdShipUsd !== undefined && rawProdShipUsd !== null && !isNaN(Number(rawProdShipUsd))) ? Math.max(0, Number(rawProdShipUsd)) : 19.0;
+            const rawProdShipUsd = (p.shipping_fee_usd !== undefined && p.shipping_fee_usd !== null)
+                ? p.shipping_fee_usd
+                : ((p.shippingCharge !== undefined && p.shippingCharge !== null)
+                    ? p.shippingCharge
+                    : ((p.shippingFee !== undefined && p.shippingFee !== null)
+                        ? p.shippingFee
+                        : ((bgObj.shipping_fee_usd !== undefined && bgObj.shipping_fee_usd !== null)
+                            ? bgObj.shipping_fee_usd
+                            : (savedProdShipCfg ? savedProdShipCfg.shippingUsd : undefined))));
+            const rawProdShipLkr = (p.shipping_lkr !== undefined && p.shipping_lkr !== null)
+                ? p.shipping_lkr
+                : ((p.shippingCharge_lkr !== undefined && p.shippingCharge_lkr !== null)
+                    ? p.shippingCharge_lkr
+                    : ((bgObj.shipping_lkr !== undefined && bgObj.shipping_lkr !== null)
+                        ? bgObj.shipping_lkr
+                        : (savedProdShipCfg ? savedProdShipCfg.shippingLkr : undefined)));
+            const finalProdShipUsd = (rawProdShipUsd !== undefined && rawProdShipUsd !== null && !isNaN(Number(rawProdShipUsd))) ? Math.max(0, Number(rawProdShipUsd)) : 37.0;
             const finalProdShipLkr = (rawProdShipLkr !== undefined && rawProdShipLkr !== null && !isNaN(Number(rawProdShipLkr))) ? Math.max(0, Math.round(Number(rawProdShipLkr))) : 500;
             p.shipping_fee_usd = finalProdShipUsd;
             p.shippingCharge = finalProdShipUsd;
@@ -1746,14 +1879,22 @@ class TeaFactoryStore {
         return this.state.gallery;
     }
 
-    _saveGalleryCacheOnly() {
+    _saveDedicatedMediaCache(key, data) {
+        if (typeof localStorage === 'undefined' || !key) return;
         try {
-            if (typeof localStorage !== 'undefined' && this.galleryKey) {
-                localStorage.setItem(this.galleryKey, JSON.stringify(this.state.gallery || []));
+            const json = JSON.stringify(data || []);
+            if (json.length <= 450000) {
+                localStorage.setItem(key, json);
+            } else {
+                localStorage.removeItem(key);
             }
-        } catch (e) {
-            console.warn('[Store] Gallery dedicated cache notice:', e.message);
+        } catch (_) {
+            try { localStorage.removeItem(key); } catch (__) {}
         }
+    }
+
+    _saveGalleryCacheOnly() {
+        this._saveDedicatedMediaCache(this.galleryKey, this.state.gallery || []);
         this.saveState();
     }
 
@@ -1874,11 +2015,7 @@ class TeaFactoryStore {
                     const prevJson = JSON.stringify(this.state.heroSlides || []);
                     const nextJson = JSON.stringify(heroData);
                     this.state.heroSlides = heroData;
-                    try {
-                        if (typeof localStorage !== 'undefined' && this.heroSlidesKey) {
-                            localStorage.setItem(this.heroSlidesKey, nextJson);
-                        }
-                    } catch (_) {}
+                    this._saveDedicatedMediaCache(this.heroSlidesKey, heroData);
                     this.saveState();
                     if (prevJson !== nextJson && typeof window !== 'undefined' && typeof window.initHeroSlider === 'function') {
                         window.initHeroSlider();
@@ -1896,13 +2033,7 @@ class TeaFactoryStore {
     }
 
     _persistHeroSlides(syncRemote = true, remoteOp = null) {
-        try {
-            if (typeof localStorage !== 'undefined' && this.heroSlidesKey) {
-                localStorage.setItem(this.heroSlidesKey, JSON.stringify(this.state.heroSlides || []));
-            }
-        } catch (e) {
-            console.warn('[Store] Hero slides dedicated cache notice:', e.message);
-        }
+        this._saveDedicatedMediaCache(this.heroSlidesKey, this.state.heroSlides || []);
         this.saveState();
 
         if (syncRemote && typeof TeaFactoryAPI !== 'undefined' && typeof TeaFactoryAPI.saveHeroSlides === 'function') {
@@ -1926,11 +2057,7 @@ class TeaFactoryStore {
                     if (res && res.success) {
                         if (Array.isArray(res.data) && mySeq === this._heroSlidesMutationSeq) {
                             this.state.heroSlides = res.data;
-                            try {
-                                if (typeof localStorage !== 'undefined' && this.heroSlidesKey) {
-                                    localStorage.setItem(this.heroSlidesKey, JSON.stringify(this.state.heroSlides));
-                                }
-                            } catch (_) {}
+                            this._saveDedicatedMediaCache(this.heroSlidesKey, this.state.heroSlides);
                             this.saveState();
                         }
                         return res;
@@ -2054,6 +2181,99 @@ class TeaFactoryStore {
     }
     getEmailLogs() { return this.state.emailLogs || []; }
     getOrders() { return this.state.orders || []; }
+    _formatSyncedOrderAmount(usdAmount, currencyCode = 'USD', currencyRate = 1.0, totalInCurrency = 0) {
+        const code = String(currencyCode || 'USD').toUpperCase();
+        const currAmt = Number(totalInCurrency || 0);
+        const usdAmt = Number(usdAmount || 0);
+        const rate = Number(currencyRate || 1.0) || 1.0;
+
+        if (code === 'LKR') {
+            const lkrVal = currAmt > 0 ? Math.round(currAmt) : Math.round(usdAmt * 305);
+            return `Rs ${lkrVal.toLocaleString()} LKR`;
+        }
+
+        const matchedCurr = (typeof window !== 'undefined' && typeof window.COUNTRY_CURRENCY_MAP === 'object')
+            ? (Object.values(window.COUNTRY_CURRENCY_MAP).find(c => c && c.code === code) || CURRENCIES[code])
+            : CURRENCIES[code];
+
+        if (matchedCurr) {
+            if (currAmt > 0 && code !== 'USD') {
+                const dec = matchedCurr.decimals !== undefined ? matchedCurr.decimals : 2;
+                const formattedNum = currAmt.toLocaleString('en-US', {
+                    minimumFractionDigits: dec,
+                    maximumFractionDigits: dec
+                });
+                return `${matchedCurr.symbol}${formattedNum} ${code}`;
+            }
+            const effectiveUsd = usdAmt > 0 ? usdAmt : (currAmt > 0 && rate > 0 ? currAmt / rate : 0);
+            if (typeof window !== 'undefined' && typeof window.formatAmountInCurrency === 'function') {
+                return window.formatAmountInCurrency(effectiveUsd, matchedCurr);
+            }
+            return `${this.formatCurrency(effectiveUsd, code)} ${code}`;
+        }
+
+        const fallbackUsd = usdAmt > 0 ? usdAmt : (currAmt > 0 && rate > 0 ? currAmt / rate : 0);
+        return `$${fallbackUsd.toFixed(2)} USD`;
+    }
+
+    _normalizeOrderRecord(ord) {
+        if (!ord) return ord;
+        const currCode = String(ord.currencyCode || ord.currency_code || ord.currency || 'USD').toUpperCase();
+        const currRate = Number(ord.currencyRate || ord.currency_rate || (currCode === 'LKR' ? 305 : 1.0)) || 1.0;
+        const totalInCurr = Number(ord.totalInCurrency ?? ord.total_in_currency ?? ord.convertedTotal ?? 0) || 0;
+        const rawUsd = Number(ord.price ?? ord.total_usd ?? ord.total ?? 0) || 0;
+        const totalUsd = rawUsd > 0 ? rawUsd : (totalInCurr > 0 && currRate > 0 ? totalInCurr / currRate : 0);
+
+        const rawItems = Array.isArray(ord.items) ? ord.items : (Array.isArray(ord.order_items) ? ord.order_items : []);
+        const normItems = rawItems.map(it => {
+            const qty = Number(it.quantity) || 1;
+            const unitUsd = Number(it.unitPrice ?? it.unit_price_usd ?? it.price ?? 0) || 0;
+            const lineUsd = Number(it.totalPrice ?? it.total_price_usd ?? (unitUsd * qty)) || 0;
+            const prodName = it.productName || it.product_name || it.name || 'Artisanal Tea Item';
+            return {
+                ...it,
+                name: it.name || prodName,
+                productName: prodName,
+                quantity: qty,
+                unitPrice: unitUsd,
+                price: it.price !== undefined ? Number(it.price) : unitUsd,
+                totalPrice: lineUsd,
+                formattedTotalPrice: it.formattedTotalPrice || this._formatSyncedOrderAmount(lineUsd, currCode, currRate, currCode === 'USD' ? lineUsd : lineUsd * currRate)
+            };
+        });
+
+        const totalQty = normItems.reduce((sum, it) => sum + (Number(it.quantity) || 1), 0);
+        const derivedBoxName = ord.boxName || ord.productName || ord.packageName
+            || (normItems.length === 1 ? normItems[0].productName : (normItems.length > 1 ? `Multi-Item Reserve Batch (${normItems.length} items)` : 'Rock One Wild Tea Reserve'));
+        const derivedSeasonName = ord.seasonName
+            || (totalQty > 0 ? `${totalQty} ${totalQty === 1 ? 'Item' : 'Items'} • Single-Estate Reserve` : 'Single-Estate Reserve');
+        const derivedFormattedPrice = ord.formattedPrice || this._formatSyncedOrderAmount(totalUsd, currCode, currRate, totalInCurr);
+
+        return {
+            ...ord,
+            price: totalUsd,
+            total: totalUsd,
+            total_usd: totalUsd,
+            currency: ord.currency || currCode,
+            currencyCode: currCode,
+            currencyRate: currRate,
+            convertedTotal: ord.convertedTotal ?? totalInCurr,
+            totalInCurrency: totalInCurr || (currCode === 'USD' ? totalUsd : Math.round(totalUsd * currRate * 100) / 100),
+            formattedPrice: derivedFormattedPrice,
+            boxName: derivedBoxName,
+            seasonName: derivedSeasonName,
+            ownerNote: ord.ownerNote || ord.validationNote || ord.bespokeNotes || '',
+            fulfillmentStatus: String(ord.fulfillmentStatus || ord.fulfillment_status || 'processing').toLowerCase(),
+            dispatchCourier: ord.dispatchCourier || ord.dispatch_courier || '',
+            trackingNumber: ord.trackingNumber || ord.tracking_number || '',
+            dispatchedAt: ord.dispatchedAt || ord.dispatched_at || '',
+            deliveredAt: ord.deliveredAt || ord.delivered_at || '',
+            dispatchNote: ord.dispatchNote || ord.dispatch_note || '',
+            packedBy: ord.packedBy || ord.packed_by || '',
+            items: normItems
+        };
+    }
+
     getOrderById(orderId) {
         if (!orderId) return null;
         const cleanId = String(orderId).trim().toUpperCase();
@@ -2063,7 +2283,7 @@ class TeaFactoryStore {
             String(o.id).toUpperCase() === cleanId || 
             (o.bookingId && String(o.bookingId).toUpperCase() === cleanId)
         );
-        if (foundOrder) return foundOrder;
+        if (foundOrder) return this._normalizeOrderRecord(foundOrder);
 
         // 2. Check in state.bookings (Tour Bookings, Product Orders & Experience Bookings)
         const foundBooking = (this.state.bookings || []).find(b => 
@@ -2238,6 +2458,74 @@ class TeaFactoryStore {
         return false;
     }
 
+    // Updates factory package dispatch / fulfillment tracking for any order or product/box booking
+    updateOrderDispatch(id, dispatchData = {}) {
+        const stage = String(dispatchData.fulfillmentStatus || dispatchData.fulfillment_status || 'dispatched').toLowerCase();
+        const courier = dispatchData.courierName ?? dispatchData.dispatchCourier ?? dispatchData.dispatch_courier ?? '';
+        const tracking = dispatchData.trackingNumber ?? dispatchData.tracking_number ?? '';
+        const note = dispatchData.dispatchNote ?? dispatchData.dispatch_note ?? '';
+        const packedBy = dispatchData.packedBy ?? dispatchData.packed_by ?? '';
+        const nowReadable = new Date().toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+
+        let matched = false;
+        const applyFields = (rec) => {
+            rec.fulfillmentStatus = stage;
+            rec.fulfillment_status = stage;
+            if (courier !== undefined) {
+                rec.dispatchCourier = courier;
+                rec.dispatch_courier = courier;
+            }
+            if (tracking !== undefined) {
+                rec.trackingNumber = tracking;
+                rec.tracking_number = tracking;
+            }
+            if (note !== undefined) {
+                rec.dispatchNote = note;
+                rec.dispatch_note = note;
+            }
+            if (packedBy !== undefined) {
+                rec.packedBy = packedBy;
+                rec.packed_by = packedBy;
+            }
+            if (stage === 'dispatched') {
+                rec.dispatchedAt = dispatchData.dispatchedAt || dispatchData.dispatched_at || rec.dispatchedAt || nowReadable;
+                rec.dispatched_at = rec.dispatchedAt;
+            } else if (stage === 'delivered') {
+                rec.dispatchedAt = dispatchData.dispatchedAt || dispatchData.dispatched_at || rec.dispatchedAt || nowReadable;
+                rec.dispatched_at = rec.dispatchedAt;
+                rec.deliveredAt = dispatchData.deliveredAt || dispatchData.delivered_at || rec.deliveredAt || nowReadable;
+                rec.delivered_at = rec.deliveredAt;
+            }
+        };
+
+        if (Array.isArray(this.state.orders)) {
+            const ord = this.state.orders.find(o => o.id === id || o.orderId === id || o.bookingId === id);
+            if (ord) {
+                applyFields(ord);
+                matched = true;
+            }
+        }
+        if (Array.isArray(this.state.bookings)) {
+            const bk = this.state.bookings.find(b => b.id === id);
+            if (bk) {
+                applyFields(bk);
+                matched = true;
+            }
+        }
+
+        if (matched) {
+            this.saveState();
+            return { success: true };
+        }
+        return { success: false, message: 'Order record not found in local store.' };
+    }
+
     // Universal Bank Slip Validation for all transactions (Orders & Bookings)
     validateDepositSlip(id, isValid, reason = '') {
         const dateStr = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -2291,6 +2579,73 @@ class TeaFactoryStore {
             return { success: true };
         }
         return { success: false, message: 'Transaction record not found.' };
+    }
+
+    /**
+     * Mark an order or booking Paid & Confirmed after Commercial Bank Paycorp verification
+     */
+    markOrderPaidByCard(orderId, cardResult = {}, options = {}) {
+        const cleanId = String(orderId || '').trim();
+        if (!cleanId) return false;
+
+        const nowStr = new Date().toLocaleDateString('en-US', {
+            year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+        });
+        const cardBrand = cardResult.cardBrand || 'Card';
+        const cardLast4 = cardResult.cardLast4 || (cardResult.cardMasked ? String(cardResult.cardMasked).slice(-4) : '');
+        const txnRef = cardResult.txnReference || cardResult.reqid || '';
+        const note = `Paid via Commercial Bank PLC (${cardBrand}${cardLast4 ? ` ending ${cardLast4}` : ''}${txnRef ? ` • Ref: ${txnRef}` : ''})`;
+        let matched = false;
+
+        if (Array.isArray(this.state.orders)) {
+            const idx = this.state.orders.findIndex(o => o && String(o.id) === cleanId);
+            if (idx !== -1) {
+                const ord = this.state.orders[idx];
+                ord.status = 'Paid & Confirmed';
+                ord.paymentStatus = 'Paid & Confirmed';
+                ord.paymentMethod = 'card';
+                ord.cardBrand = cardBrand;
+                ord.cardLast4 = cardLast4;
+                ord.txnReference = txnRef;
+                ord.validatedAt = nowStr;
+                ord.validationNote = note;
+                ord.ownerNote = note;
+                matched = true;
+
+                if (ord.boxId && Array.isArray(this.state.boxes)) {
+                    const bx = this.state.boxes.find(b => b && String(b.id) === String(ord.boxId));
+                    if (bx) bx.status = 'Booked';
+                }
+            }
+        }
+
+        if (Array.isArray(this.state.bookings)) {
+            const bIdx = this.state.bookings.findIndex(b => b && String(b.id) === cleanId);
+            if (bIdx !== -1) {
+                const bk = this.state.bookings[bIdx];
+                bk.status = 'Paid & Confirmed';
+                bk.paymentStatus = 'Paid & Confirmed';
+                bk.paymentMethod = 'card';
+                bk.cardBrand = cardBrand;
+                bk.cardLast4 = cardLast4;
+                bk.txnReference = txnRef;
+                bk.validatedAt = nowStr;
+                bk.validationNote = note;
+                matched = true;
+
+                if (bk.boxId && Array.isArray(this.state.boxes)) {
+                    const bx = this.state.boxes.find(b => b && String(b.id) === String(bk.boxId));
+                    if (bx) bx.status = 'Booked';
+                }
+            }
+        }
+
+        if (options.clearCart && typeof this.clearCart === 'function') {
+            this.clearCart();
+        }
+        this.saveRecentOrderId(cleanId);
+        this.saveState();
+        return matched;
     }
 
     // Gallery Management (Add, Delete + Turso Cloud Sync)
@@ -2403,8 +2758,9 @@ class TeaFactoryStore {
         const options = { year: 'numeric', month: 'long', day: 'numeric' };
         const deliveryRange = `${deliveryStart.toLocaleDateString('en-US', options)} - ${deliveryEnd.toLocaleDateString('en-US', options)}`;
 
-        const bookingId = `ENQ-${String(this.state.currentSeason.seriesNumber).padStart(2, '0')}-${boxId}-${Date.now().toString().slice(-4)}`;
-        
+        const bookingId = customerData.id || `ENQ-${String(this.state.currentSeason.seriesNumber).padStart(2, '0')}-${boxId}-${Date.now().toString().slice(-4)}`;
+        const isPendingCard = Boolean(customerData.pendingCard);
+
         const newBooking = {
             id: bookingId,
             boxId: box.id,
@@ -2425,16 +2781,20 @@ class TeaFactoryStore {
             monogramInitials: customerData.monogramInitials || "",
             currency: this.getActiveCurrency(),
             formattedPrice: this.formatCurrency(box.price),
-            status: "Enquiry Pending",
+            paymentMethod: customerData.paymentMethod || 'bank',
+            paymentStatus: isPendingCard ? 'pending_card' : (customerData.paymentStatus || ''),
+            status: isPendingCard ? "Order Created" : "Enquiry Pending",
             socialChannel: customerData.socialChannel || "WhatsApp"
         };
 
-        // Update Box State to Enquiry Pending
-        this.state.boxes[boxIndex].status = "Enquiry Pending";
-        this.state.boxes[boxIndex].booking = {
-            bookingId: bookingId,
-            customerName: customerData.name
-        };
+        // Keep chest available while waiting for online Commercial Bank card authorization
+        if (!isPendingCard) {
+            this.state.boxes[boxIndex].status = "Enquiry Pending";
+            this.state.boxes[boxIndex].booking = {
+                bookingId: bookingId,
+                customerName: customerData.name
+            };
+        }
 
         // Add to global bookings list
         this.state.bookings.unshift(newBooking);
@@ -3459,8 +3819,9 @@ Rock One Wild Tea Tour Coordinators
         deliveryEnd.setDate(dateNow.getDate() + 7);
         const deliveryRange = `${deliveryStart.toLocaleDateString('en-US', options)} - ${deliveryEnd.toLocaleDateString('en-US', options)}`;
 
-        const bookingId = `PRD-${product.id}-${Date.now().toString().slice(-4)}`;
-        
+        const bookingId = customerData.id || `PRD-${product.id}-${Date.now().toString().slice(-4)}`;
+        const isPendingCard = Boolean(customerData.pendingCard);
+
         const newBooking = {
             id: bookingId,
             type: 'product',
@@ -3480,7 +3841,8 @@ Rock One Wild Tea Tour Coordinators
             monogramInitials: customerData.monogramInitials || "",
             currency: this.getActiveCurrency(),
             formattedPrice: this.formatCurrency(product.price),
-            status: customerData.slipImage ? "Pending Verification" : (customerData.status || "Awaiting Payment"),
+            status: isPendingCard ? "Order Created" : (customerData.slipImage ? "Pending Verification" : (customerData.status || "Awaiting Payment")),
+            paymentStatus: isPendingCard ? "pending_card" : (customerData.paymentStatus || ""),
             socialChannel: customerData.socialChannel || "WhatsApp",
             paymentMethod: customerData.paymentMethod || "bank",
             slipImage: customerData.slipImage || ""
@@ -3942,7 +4304,7 @@ Direct Desk: +94 76 789 7817 (Voice) | +94 77 320 9950 (WhatsApp) | rockonewild@
             createdAt: dateNow.toLocaleDateString('en-US', { ...options, hour: '2-digit', minute: '2-digit' }),
             deliveryRange: deliveryRange,
             paymentMethod: paymentMethod,
-            paymentStatus: isCOD ? 'pending_cod' : (isPayPal || isCard ? 'Paid & Confirmed' : 'pending_deposit'),
+            paymentStatus: isCOD ? 'pending_cod' : (isPayPal ? 'Paid & Confirmed' : (isCard ? (customerData.pendingCard ? 'pending_card' : 'Paid & Confirmed') : 'pending_deposit')),
             slipImage: slipImage || customerData.slipImage || '',
             cardBrand: customerData.cardBrand || '',
             cardLast4: customerData.cardLast4 || '',
@@ -3951,8 +4313,8 @@ Direct Desk: +94 76 789 7817 (Voice) | +94 77 320 9950 (WhatsApp) | rockonewild@
             accountNo: "94945708",
             branch: "Ettampitiya branch",
             referenceNote: orderId,
-            ownerNote: customerData.notes || (isCOD ? "Cash on Delivery via SL Post EMS" : (isCard ? `Direct Card Settlement (${customerData.cardBrand || 'Card'} ending in ${customerData.cardLast4 || '4242'})` : "Order placed via Multi-Item Connoisseur Reserve Basket.")),
-            status: isCOD ? "Order Confirmed (COD)" : (isPayPal || isCard ? "Paid & Confirmed" : "Order Created")
+            ownerNote: customerData.notes || (isCOD ? "Cash on Delivery via SL Post EMS" : (isCard ? (customerData.pendingCard ? "Awaiting Commercial Bank Card Settlement" : `Direct Card Settlement (${customerData.cardBrand || 'Card'} ending in ${customerData.cardLast4 || '4242'})`) : "Order placed via Multi-Item Connoisseur Reserve Basket.")),
+            status: isCOD ? "Order Confirmed (COD)" : (isPayPal ? "Paid & Confirmed" : (isCard ? (customerData.pendingCard ? "Order Created" : "Paid & Confirmed") : "Order Created"))
         };
 
         if (!this.state.orders) this.state.orders = [];
@@ -3991,8 +4353,10 @@ Direct Desk: +94 76 789 7817 (Voice) | +94 77 320 9950 (WhatsApp) | rockonewild@
         // 3. Generate mock email notification
         this.logMockCartOrderEmail(newOrder);
 
-        // 4. Empty the cart
-        this.clearCart();
+        // 4. Empty the cart (defer when waiting on Commercial Bank Paycorp card verification)
+        if (!customerData.pendingCard) {
+            this.clearCart();
+        }
 
         this.saveState();
         return { success: true, order: newOrder, booking: newBooking };
@@ -4036,20 +4400,39 @@ Rock One Wild Tea Sanctuary Concierge Team
         });
     }
 
+    _isConfirmedRevenueRecord(rec) {
+        if (!rec) return false;
+        const payStat = String(rec.paymentStatus || rec.payment_status || '').toLowerCase().trim();
+        const ordStat = String(rec.status || rec.fulfillmentStatus || rec.fulfillment_status || '').toLowerCase().trim();
+        const method = String(rec.paymentMethod || rec.payment_method || '').toLowerCase().trim();
+
+        const excludedStatuses = [
+            'pending_card', 'declined', 'cancelled', 'failed', 'rejected',
+            'slip rejected', 'card declined', 'awaiting card payment'
+        ];
+        if (excludedStatuses.includes(payStat) || excludedStatuses.includes(ordStat)) {
+            return false;
+        }
+        if (method === 'card') {
+            return payStat === 'paid' || payStat === 'paid & confirmed' || ordStat === 'paid & confirmed';
+        }
+        return true;
+    }
+
     // Summary statistics for Admin
     getStats() {
-        const boxBookings = (this.state.bookings || []).filter(b => b.boxId && !b.type);
-        const productBookings = (this.state.bookings || []).filter(b => b.type === 'product');
-        const tourBookings = (this.state.bookings || []).filter(b => b.type === 'tour');
-        const orders = this.state.orders || [];
-        
+        const boxBookings = (this.state.bookings || []).filter(b => b.boxId && !b.type && this._isConfirmedRevenueRecord(b));
+        const productBookings = (this.state.bookings || []).filter(b => b.type === 'product' && this._isConfirmedRevenueRecord(b));
+        const tourBookings = (this.state.bookings || []).filter(b => b.type === 'tour' && this._isConfirmedRevenueRecord(b));
+        const orders = (this.state.orders || []).filter(o => this._isConfirmedRevenueRecord(o));
+
         const boxSales = boxBookings.reduce((sum, b) => sum + (Number(b.price) || 0), 0);
         const productSales = productBookings.reduce((sum, b) => sum + (Number(b.price) || 0), 0);
         const ordersSales = orders.reduce((sum, o) => sum + (Number(o.total_usd) || Number(o.totalPrice) || Number(o.amount) || 0), 0);
         const totalDeposits = tourBookings.reduce((sum, b) => sum + (Number(b.depositPaid) || 0), 0);
 
         return {
-            totalBookingsCount: (this.state.bookings || []).length + orders.length,
+            totalBookingsCount: boxBookings.length + productBookings.length + tourBookings.length + orders.length,
             boxBookingsCount: boxBookings.length,
             totalBoxesCount: this.state.boxes ? this.state.boxes.length : 10,
             productBookingsCount: productBookings.length + orders.length,
@@ -4194,6 +4577,150 @@ Rock One Wild Tea Sanctuary Concierge Team
         return { success: false, error: 'API client unavailable.' };
     }
 
+    _applyServerProducts(rawServerProducts, emitEvent = true) {
+        if (!Array.isArray(rawServerProducts) || this._productsDirty || this._productsPending !== 0) {
+            return false;
+        }
+        const sampleProductIds = ['prod-01', 'prod-02', 'prod-03', 'prod-04'];
+        const validProds = rawServerProducts.filter(p => p && !sampleProductIds.includes(p.id));
+        const mappedProducts = validProds.map(p => {
+            const priceNum = Number(p.price !== undefined ? p.price : (p.price_usd !== undefined ? p.price_usd : 0)) || (p.id === 'prod-rock-one-black-tea' ? 23.0 : 0);
+            const bg = typeof p.brewing_guide === 'string' ? (() => { try { return JSON.parse(p.brewing_guide); } catch(e) { return {}; } })() : (p.brewing_guide || {});
+            const fNotes = Array.isArray(p.tastingNotes) ? p.tastingNotes : (Array.isArray(p.flavor_notes) ? p.flavor_notes : (typeof p.flavor_notes === 'string' ? (() => { try { return JSON.parse(p.flavor_notes); } catch(e) { return []; } })() : (bg.tastingNotes || [])));
+            const fProfile = p.flavorProfile || bg.flavorProfile || (fNotes.length > 0 ? fNotes.join(', ') : 'Single-Estate Reserve');
+            const radar = p.sensoryRadar || bg.sensoryRadar || { floral: 80, malty: 75, sweetness: 80, astringency: 40, body: 80, aroma: 90 };
+            const steepSec = p.steepSeconds || bg.steepSeconds || (parseInt(p.steepTime, 10) ? parseInt(p.steepTime, 10) * 60 : 180);
+
+            const rawShippingNum = (p.shipping_fee_usd !== undefined && p.shipping_fee_usd !== null) ? p.shipping_fee_usd : ((p.shippingCharge !== undefined && p.shippingCharge !== null) ? p.shippingCharge : (p.shippingFee !== undefined ? p.shippingFee : bg.shipping_fee_usd));
+            const parsedShippingNum = Number(rawShippingNum);
+            const shippingNum = (rawShippingNum !== undefined && rawShippingNum !== null && rawShippingNum !== '' && !isNaN(parsedShippingNum))
+                ? Math.max(0, parsedShippingNum)
+                : (p.id === 'prod-rock-one-black-tea' ? 37.0 : 0);
+
+            const rawShippingLkr = (p.shipping_lkr !== undefined && p.shipping_lkr !== null) ? p.shipping_lkr : ((p.shippingCharge_lkr !== undefined && p.shippingCharge_lkr !== null) ? p.shippingCharge_lkr : (bg.shipping_lkr !== undefined ? bg.shipping_lkr : bg.shippingCharge_lkr));
+            const parsedShippingLkr = Number(rawShippingLkr);
+            const shippingLkrNum = (rawShippingLkr !== undefined && rawShippingLkr !== null && rawShippingLkr !== '' && !isNaN(parsedShippingLkr))
+                ? Math.max(0, Math.round(parsedShippingLkr))
+                : 500;
+
+            const rawDonPct = (p.donationPercent !== undefined && p.donationPercent !== null)
+                ? Number(p.donationPercent)
+                : (bg.donationPercent !== undefined && bg.donationPercent !== null ? Number(bg.donationPercent) : 5);
+            const donationPctNum = isNaN(rawDonPct) ? 5 : Math.max(0, Math.min(100, rawDonPct));
+            const donationCauseStr = (p.donationCause || bg.donationCause || 'Cancer Hospital, Sri Lanka').trim();
+
+            // Refresh local config caches to match authoritative DB so old local overrides never replay
+            this.saveShippingConfig(p.id, shippingNum, shippingLkrNum);
+            this.saveDonationConfig(p.id, donationPctNum, donationCauseStr);
+
+            const rawImgs = Array.isArray(p.images) && p.images.length > 0
+                ? p.images
+                : (Array.isArray(bg.images) && bg.images.length > 0 ? bg.images : [p.image || p.image_url || 'images/Product.jpeg']);
+
+            return {
+                id: p.id,
+                name: p.name || 'Single-Estate Ceylon Tea',
+                category: p.category || 'Imperial Reserve',
+                type: p.type || p.category || 'Black Tea',
+                price: priceNum,
+                price_usd: priceNum,
+                shipping_fee_usd: shippingNum,
+                shippingCharge: shippingNum,
+                shippingFee: shippingNum,
+                shipping_lkr: shippingLkrNum,
+                shippingCharge_lkr: shippingLkrNum,
+                weight: p.weight || bg.weight || '50g Pack',
+                stock: p.stock || (p.stock_quantity > 0 ? 'In Stock' : 'In Stock'),
+                stock_quantity: p.stock_quantity !== undefined ? p.stock_quantity : 50,
+                image: p.image || p.image_url || 'images/Product.jpeg',
+                images: rawImgs,
+                gallery: rawImgs,
+                desc: p.desc || p.description || '',
+                description: p.desc || p.description || '',
+                leafGrade: p.leafGrade || p.leaf_grade || p.grade || 'Finest Broken Orange Pekoe',
+                elevation: p.elevation || '1,200m Highlands',
+                harvestSeason: p.harvestSeason || p.harvest_season || p.season || 'Single-Estate Seasonal',
+                steepTemp: p.steepTemp || p.steep_temp || bg.temp || '95°C',
+                steepTime: p.steepTime || p.steep_time || bg.time || '3-4 mins',
+                steepSeconds: steepSec,
+                flavorProfile: fProfile,
+                tastingNotes: fNotes.length > 0 ? fNotes : ['Single Estate', 'Artisanal Harvest'],
+                flavor_notes: fNotes.length > 0 ? fNotes : ['Single Estate', 'Artisanal Harvest'],
+                tastingAroma: p.tastingAroma || bg.tastingAroma || '',
+                tastingStrength: p.tastingStrength || bg.tastingStrength || '',
+                tastingFinish: p.tastingFinish || bg.tastingFinish || '',
+                sensoryRadar: radar,
+                infusions: p.infusions || bg.infusions || [
+                    { round: 1, seconds: steepSec, label: "1st Infusion (Aroma & Floral)" },
+                    { round: 2, seconds: steepSec + 30, label: "2nd Infusion (Body & Richness)" },
+                    { round: 3, seconds: steepSec + 90, label: "3rd Infusion (Sweet Mineral Finish)" }
+                ],
+                brewing_guide: bg,
+                about: bg.about || p.about || '',
+                philosophy: bg.philosophy || p.philosophy || '',
+                origin: bg.origin || p.origin || '',
+                cultivar: bg.cultivar || p.cultivar || '',
+                caffeine: bg.caffeine || p.caffeine || '',
+                serving: bg.serving || p.serving || '',
+                production: bg.production || p.production || '',
+                teaGarden: bg.teaGarden || p.teaGarden || '',
+                processing: bg.processing || p.processing || '',
+                variants: Array.isArray(p.variants) ? p.variants : (bg.variants || undefined),
+                rating: Number(p.rating !== undefined ? p.rating : (bg.rating || 0)) || 0,
+                reviewsCount: Number(p.reviewsCount !== undefined ? p.reviewsCount : (p.reviews_count || bg.reviewsCount || 0)) || 0,
+                donationPercent: donationPctNum,
+                donationCause: donationCauseStr,
+                symbol: p.symbol || ''
+            };
+        });
+
+        const prevLocalProds = Array.isArray(this.state.products) ? this.state.products : [];
+        const backendIds = new Set(mappedProducts.map(mp => String(mp.id)));
+        const localOnlyProds = prevLocalProds.filter(lp => lp && !backendIds.has(String(lp.id)) && !sampleProductIds.includes(lp.id));
+        const mergedProducts = [...mappedProducts, ...localOnlyProds];
+
+        this.state.products = mergedProducts.length > 0 ? mergedProducts : this.getDefaultProducts();
+        this.state.products.sort((a, b) => {
+            if (a.id === 'prod-rock-one-black-tea') return -1;
+            if (b.id === 'prod-rock-one-black-tea') return 1;
+            return 0;
+        });
+
+        // Reconcile existing Cart item prices/shipping/covers immediately with live products
+        this.getCart();
+        this.saveState();
+
+        if (emitEvent && typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('tea_store_synced', { detail: this.state }));
+            if (typeof window.renderTabContent === 'function' && typeof window.getActiveTab === 'function') {
+                const currentTab = window.getActiveTab();
+                if (currentTab) window.renderTabContent(currentTab);
+            }
+        }
+        return true;
+    }
+
+    // Immediate non-blocking fetch for authoritative live products & prices (no waiting on health/orders/users)
+    async syncProductsFast() {
+        if (typeof TeaFactoryAPI === 'undefined' || typeof TeaFactoryAPI.fetchProducts !== 'function') return false;
+        if (this._productsFastPromise) return this._productsFastPromise;
+        const prodSeqAtStart = this._productsMutationSeq;
+        this._productsFastPromise = (async () => {
+            try {
+                const liveProds = await TeaFactoryAPI.fetchProducts();
+                if (Array.isArray(liveProds) && prodSeqAtStart === this._productsMutationSeq) {
+                    return this._applyServerProducts(liveProds, true);
+                }
+                return false;
+            } catch (e) {
+                return false;
+            } finally {
+                this._productsFastPromise = null;
+            }
+        })();
+        return this._productsFastPromise;
+    }
+
     // Synchronize Store state with the Backend SQLite Database in Parallel (Ultra Fast)
     async syncWithBackend() {
         if (typeof TeaFactoryAPI === 'undefined') return;
@@ -4203,11 +4730,12 @@ Rock One Wild Tea Sanctuary Concierge Team
 
             // Fetch all 9 resources concurrently in 1 parallel batch from Turso Cloud
             const prodSeqAtStart = this._productsMutationSeq;
-            const [prodRes, boxRes, tourRes, revRes, annRes, inqRes, ordRes, bookRes, userRes] = await Promise.allSettled([
+            const [prodRes, boxRes, tourRes, revRes, googRevRes, annRes, inqRes, ordRes, bookRes, userRes] = await Promise.allSettled([
                 TeaFactoryAPI.fetchProducts(),
                 TeaFactoryAPI.fetchBoxes(),
                 TeaFactoryAPI.fetchTourSlots(),
                 TeaFactoryAPI.fetchReviews(),
+                TeaFactoryAPI.fetchGoogleReviews(),
                 TeaFactoryAPI.fetchAnnouncements(),
                 TeaFactoryAPI.fetchInquiries(),
                 TeaFactoryAPI.fetchOrders(),
@@ -4216,121 +4744,8 @@ Rock One Wild Tea Sanctuary Concierge Team
             ]);
 
             // 1. Sync Products (only apply if no local product write happened mid-flight)
-            if (prodRes.status === 'fulfilled' && Array.isArray(prodRes.value) && !this._productsDirty && this._productsPending === 0 && prodSeqAtStart === this._productsMutationSeq) {
-                const sampleProductIds = ['prod-01', 'prod-02', 'prod-03', 'prod-04'];
-                const validProds = prodRes.value.filter(p => p && !sampleProductIds.includes(p.id));
-                const mappedProducts = validProds.map(p => {
-                    const priceNum = Number(p.price !== undefined ? p.price : (p.price_usd !== undefined ? p.price_usd : 0)) || (p.id === 'prod-rock-one-black-tea' ? 17.0 : 0);
-                    const bg = typeof p.brewing_guide === 'string' ? (() => { try { return JSON.parse(p.brewing_guide); } catch(e) { return {}; } })() : (p.brewing_guide || {});
-                    const fNotes = Array.isArray(p.tastingNotes) ? p.tastingNotes : (Array.isArray(p.flavor_notes) ? p.flavor_notes : (typeof p.flavor_notes === 'string' ? (() => { try { return JSON.parse(p.flavor_notes); } catch(e) { return []; } })() : (bg.tastingNotes || [])));
-                    const fProfile = p.flavorProfile || bg.flavorProfile || (fNotes.length > 0 ? fNotes.join(', ') : 'Single-Estate Reserve');
-                    const radar = p.sensoryRadar || bg.sensoryRadar || { floral: 80, malty: 75, sweetness: 80, astringency: 40, body: 80, aroma: 90 };
-                    const steepSec = p.steepSeconds || bg.steepSeconds || (parseInt(p.steepTime, 10) ? parseInt(p.steepTime, 10) * 60 : 180);
-
-                    const savedShipCfg = this.getSavedShippingConfig(p.id);
-                    const rawShippingNum = savedShipCfg
-                        ? savedShipCfg.shippingUsd
-                        : (p.shipping_fee_usd !== undefined ? p.shipping_fee_usd : (p.shippingCharge !== undefined ? p.shippingCharge : (p.shippingFee !== undefined ? p.shippingFee : bg.shipping_fee_usd)));
-                    const parsedShippingNum = Number(rawShippingNum);
-                    const shippingNum = (rawShippingNum !== undefined && rawShippingNum !== null && rawShippingNum !== '' && !isNaN(parsedShippingNum))
-                        ? Math.max(0, parsedShippingNum)
-                        : (p.id === 'prod-rock-one-black-tea' ? 19.0 : 0);
-
-                    const rawShippingLkr = savedShipCfg
-                        ? savedShipCfg.shippingLkr
-                        : (p.shipping_lkr !== undefined ? p.shipping_lkr : (p.shippingCharge_lkr !== undefined ? p.shippingCharge_lkr : (bg.shipping_lkr !== undefined ? bg.shipping_lkr : bg.shippingCharge_lkr)));
-                    const parsedShippingLkr = Number(rawShippingLkr);
-                    const shippingLkrNum = (rawShippingLkr !== undefined && rawShippingLkr !== null && rawShippingLkr !== '' && !isNaN(parsedShippingLkr))
-                        ? Math.max(0, Math.round(parsedShippingLkr))
-                        : 500;
-
-                    const rawImgs = Array.isArray(p.images) && p.images.length > 0 
-                        ? p.images 
-                        : (Array.isArray(bg.images) && bg.images.length > 0 ? bg.images : [p.image || p.image_url || 'images/Product.jpeg']);
-
-                    return {
-                        id: p.id,
-                        name: p.name || 'Single-Estate Ceylon Tea',
-                        category: p.category || 'Imperial Reserve',
-                        type: p.type || p.category || 'Black Tea',
-                        price: priceNum,
-                        price_usd: priceNum,
-                        shipping_fee_usd: shippingNum,
-                        shippingCharge: shippingNum,
-                        shippingFee: shippingNum,
-                        shipping_lkr: shippingLkrNum,
-                        shippingCharge_lkr: shippingLkrNum,
-                        weight: p.weight || bg.weight || '50g Pack',
-                        stock: p.stock || (p.stock_quantity > 0 ? 'In Stock' : 'In Stock'),
-                        stock_quantity: p.stock_quantity !== undefined ? p.stock_quantity : 50,
-                        image: p.image || p.image_url || 'images/Product.jpeg',
-                        images: rawImgs,
-                        gallery: rawImgs,
-                        desc: p.desc || p.description || '',
-                        description: p.desc || p.description || '',
-                        leafGrade: p.leafGrade || p.leaf_grade || p.grade || 'Finest Broken Orange Pekoe',
-                        elevation: p.elevation || '1,200m Highlands',
-                        harvestSeason: p.harvestSeason || p.harvest_season || p.season || 'Single-Estate Seasonal',
-                        steepTemp: p.steepTemp || p.steep_temp || bg.temp || '95°C',
-                        steepTime: p.steepTime || p.steep_time || bg.time || '3-4 mins',
-                        steepSeconds: steepSec,
-                        flavorProfile: fProfile,
-                        tastingNotes: fNotes.length > 0 ? fNotes : ['Single Estate', 'Artisanal Harvest'],
-                        flavor_notes: fNotes.length > 0 ? fNotes : ['Single Estate', 'Artisanal Harvest'],
-                        tastingAroma: p.tastingAroma || bg.tastingAroma || '',
-                        tastingStrength: p.tastingStrength || bg.tastingStrength || '',
-                        tastingFinish: p.tastingFinish || bg.tastingFinish || '',
-                        sensoryRadar: radar,
-                        infusions: p.infusions || bg.infusions || [
-                            { round: 1, seconds: steepSec, label: "1st Infusion (Aroma & Floral)" },
-                            { round: 2, seconds: steepSec + 30, label: "2nd Infusion (Body & Richness)" },
-                            { round: 3, seconds: steepSec + 90, label: "3rd Infusion (Sweet Mineral Finish)" }
-                        ],
-                        brewing_guide: bg,
-                        about: bg.about || p.about || '',
-                        philosophy: bg.philosophy || p.philosophy || '',
-                        origin: bg.origin || p.origin || '',
-                        cultivar: bg.cultivar || p.cultivar || '',
-                        caffeine: bg.caffeine || p.caffeine || '',
-                        serving: bg.serving || p.serving || '',
-                        production: bg.production || p.production || '',
-                        teaGarden: bg.teaGarden || p.teaGarden || '',
-                        processing: bg.processing || p.processing || '',
-                        variants: Array.isArray(p.variants) ? p.variants : (bg.variants || undefined),
-                        rating: Number(p.rating !== undefined ? p.rating : (bg.rating || 0)) || 0,
-                        reviewsCount: Number(p.reviewsCount !== undefined ? p.reviewsCount : (p.reviews_count || bg.reviewsCount || 0)) || 0,
-                        donationPercent: (() => {
-                            const savedCfg = this.getSavedDonationConfig(p.id);
-                            if (savedCfg && savedCfg.donationPercent !== undefined && savedCfg.donationPercent !== null) {
-                                return Number(savedCfg.donationPercent);
-                            }
-                            if (p.donationPercent !== undefined && p.donationPercent !== null) return Number(p.donationPercent);
-                            if (bg.donationPercent !== undefined && bg.donationPercent !== null) return Number(bg.donationPercent);
-                            return 5;
-                        })(),
-                        donationCause: (() => {
-                            const savedCfg = this.getSavedDonationConfig(p.id);
-                            if (savedCfg && savedCfg.donationCause) return savedCfg.donationCause;
-                            return p.donationCause || bg.donationCause || 'Cancer Hospital, Sri Lanka';
-                        })(),
-                        symbol: p.symbol || ''
-                    };
-                });
-
-                // Preserve any locally added products not yet present in backend response
-                const prevLocalProds = Array.isArray(this.state.products) ? this.state.products : [];
-                const backendIds = new Set(mappedProducts.map(mp => String(mp.id)));
-                const localOnlyProds = prevLocalProds.filter(lp => lp && !backendIds.has(String(lp.id)) && !sampleProductIds.includes(lp.id));
-                const mergedProducts = [...mappedProducts, ...localOnlyProds];
-
-                this.state.products = mergedProducts.length > 0 ? mergedProducts : this.getDefaultProducts();
-
-                // Ensure Rock One Wild Tea – Premium Black Tea is the premier featured product
-                this.state.products.sort((a, b) => {
-                    if (a.id === 'prod-rock-one-black-tea') return -1;
-                    if (b.id === 'prod-rock-one-black-tea') return 1;
-                    return 0;
-                });
+            if (prodRes.status === 'fulfilled' && Array.isArray(prodRes.value) && prodSeqAtStart === this._productsMutationSeq) {
+                this._applyServerProducts(prodRes.value, false);
             }
 
             // 2. Sync Collector Boxes
@@ -4386,6 +4801,27 @@ Rock One Wild Tea Sanctuary Concierge Team
                 }));
             }
 
+            // 4b. Sync Google Business Profile Reviews
+            if (googRevRes.status === 'fulfilled' && googRevRes.value && googRevRes.value.success) {
+                const gr = googRevRes.value;
+                this.state.googleReviewsData = {
+                    configured: Boolean(gr.configured),
+                    placeId: gr.placeId || 'ChIJu8y8EwBj5DoRv6N-RywIPUU',
+                    placeName: gr.placeName || 'Rock One Wild Tea (Pvt) Ltd',
+                    formattedAddress: gr.formattedAddress || 'Wellawela, Gannilawaththa, Ettampitiya, Sri Lanka',
+                    rating: Number(gr.rating || 0),
+                    userRatingCount: Number(gr.userRatingCount || 0),
+                    googleMapsUri: gr.googleMapsUri || 'https://maps.google.com/?cid=4989152948467442623',
+                    writeReviewUri: gr.writeReviewUri || 'https://search.google.com/local/writereview?placeid=ChIJu8y8EwBj5DoRv6N-RywIPUU',
+                    reviewsUri: gr.reviewsUri || gr.googleMapsUri || 'https://maps.google.com/?cid=4989152948467442623',
+                    lastSyncedAt: gr.lastSyncedAt || null,
+                    source: gr.source || 'google-places-v1',
+                    warning: gr.warning || '',
+                    distribution: gr.distribution || { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 },
+                    reviews: Array.isArray(gr.reviews) ? gr.reviews : []
+                };
+            }
+
             // 5. Sync Announcements
             if (annRes.status === 'fulfilled' && Array.isArray(annRes.value)) {
                 this.state.announcements = annRes.value.map(a => ({
@@ -4423,39 +4859,87 @@ Rock One Wild Tea Sanctuary Concierge Team
 
             // 7. Sync Orders
             if (ordRes.status === 'fulfilled' && Array.isArray(ordRes.value)) {
-                this.state.orders = ordRes.value.map(o => ({
-                    id: o.id,
-                    orderId: o.id,
-                    customerName: o.customer_name || 'Estate Patron',
-                    email: o.customer_email || '',
-                    phone: o.customer_phone || '',
-                    address: o.shipping_address || '',
-                    subtotal: Number(o.subtotal_usd || 0),
-                    shippingFee: Number(o.shipping_usd || 0),
-                    discount: Number(o.discount_usd || 0),
-                    total: Number(o.total_usd || 0),
-                    total_usd: Number(o.total_usd || 0),
-                    currencyCode: o.currency_code || 'USD',
-                    currencyRate: Number(o.currency_rate || 1.0),
-                    totalInCurrency: Number(o.total_in_currency || o.total_usd || 0),
-                    paymentMethod: o.payment_method || 'bank',
-                    paymentStatus: o.payment_status || 'paid',
-                    status: o.fulfillment_status || 'processing',
-                    fulfillmentStatus: o.fulfillment_status || 'processing',
-                    bespokeNotes: o.bespoke_notes || '',
-                    slipImage: o.slip_image || '',
-                    date: o.created_at ? new Date(o.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : 'Recent',
-                    createdAt: o.created_at,
-                    items: Array.isArray(o.order_items) ? o.order_items.map(it => ({
-                        id: it.id,
-                        productId: it.product_id,
-                        productName: it.product_name,
-                        quantity: Number(it.quantity) || 1,
-                        unitPrice: Number(it.unit_price_usd) || 0,
-                        totalPrice: Number(it.total_price_usd) || 0,
-                        giftOptions: it.gift_options || {}
-                    })) : []
-                }));
+                this.state.orders = ordRes.value.map(o => {
+                    const pStat = String(o.payment_status || 'paid').toLowerCase();
+                    const fStat = String(o.fulfillment_status || 'processing');
+                    let derivedStatus = fStat;
+                    if (pStat === 'declined' || pStat === 'failed') {
+                        derivedStatus = 'Card Declined';
+                    } else if (pStat === 'pending_card') {
+                        derivedStatus = 'Awaiting Card Payment';
+                    } else if (pStat === 'paid') {
+                        derivedStatus = 'Paid & Confirmed';
+                    } else if (pStat === 'pending_cod') {
+                        derivedStatus = 'Order Confirmed (COD)';
+                    } else if (pStat === 'slip_submitted' || (pStat === 'pending_deposit' && o.slip_image)) {
+                        derivedStatus = 'Slip Submitted';
+                    } else if (pStat === 'pending_deposit') {
+                        derivedStatus = 'Order Created';
+                    }
+
+                    const currCode = String(o.currency_code || 'USD').toUpperCase();
+                    const currRate = Number(o.currency_rate || (currCode === 'LKR' ? 305 : 1.0)) || 1.0;
+                    const totalInCurr = Number(o.total_in_currency || o.total_usd || 0) || 0;
+                    const rawUsd = Number(o.total_usd || 0) || 0;
+                    const totalUsd = rawUsd > 0 ? rawUsd : (totalInCurr > 0 && currRate > 0 ? totalInCurr / currRate : 0);
+
+                    const mappedItems = Array.isArray(o.order_items) ? o.order_items.map(it => {
+                        const qty = Number(it.quantity) || 1;
+                        const unitUsd = Number(it.unit_price_usd) || 0;
+                        const lineUsd = Number(it.total_price_usd) || (unitUsd * qty);
+                        const prodName = it.product_name || it.name || 'Artisanal Tea Item';
+                        return {
+                            id: it.id,
+                            productId: it.product_id,
+                            productName: prodName,
+                            name: prodName,
+                            quantity: qty,
+                            unitPrice: unitUsd,
+                            price: unitUsd,
+                            totalPrice: lineUsd,
+                            formattedTotalPrice: this._formatSyncedOrderAmount(lineUsd, currCode, currRate, currCode === 'USD' ? lineUsd : lineUsd * currRate),
+                            giftOptions: it.gift_options || {}
+                        };
+                    }) : [];
+
+                    return this._normalizeOrderRecord({
+                        id: o.id,
+                        orderId: o.id,
+                        customerName: o.customer_name || 'Estate Patron',
+                        email: o.customer_email || '',
+                        phone: o.customer_phone || '',
+                        address: o.shipping_address || '',
+                        subtotal: Number(o.subtotal_usd || 0),
+                        shippingFee: Number(o.shipping_usd || 0),
+                        discount: Number(o.discount_usd || 0),
+                        total: totalUsd,
+                        total_usd: totalUsd,
+                        price: totalUsd,
+                        currency: currCode,
+                        currencyCode: currCode,
+                        currencyRate: currRate,
+                        convertedTotal: totalInCurr,
+                        totalInCurrency: totalInCurr,
+                        paymentMethod: o.payment_method || 'bank',
+                        paymentStatus: o.payment_status || 'paid',
+                        status: derivedStatus,
+                        fulfillmentStatus: fStat,
+                        dispatchCourier: o.dispatch_courier || '',
+                        trackingNumber: o.tracking_number || '',
+                        dispatchedAt: o.dispatched_at || '',
+                        deliveredAt: o.delivered_at || '',
+                        dispatchNote: o.dispatch_note || '',
+                        packedBy: o.packed_by || '',
+                        validationNote: o.validation_note || '',
+                        validatedAt: o.validated_at || '',
+                        bespokeNotes: o.bespoke_notes || '',
+                        ownerNote: o.validation_note || o.bespoke_notes || '',
+                        slipImage: o.slip_image || '',
+                        date: o.created_at ? new Date(o.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : 'Recent',
+                        createdAt: o.created_at,
+                        items: mappedItems
+                    });
+                });
             }
 
             // 8. Sync Tour Bookings
@@ -4597,6 +5081,14 @@ const TeaFactoryAPI = {
             : '/api')
         : '/api',
 
+    async _fetchJsonNoCache(path) {
+        const sep = path.includes('?') ? '&' : '?';
+        const res = await fetch(`${this.baseUrl}${path}${sep}_t=${Date.now()}`, {
+            cache: 'no-store'
+        });
+        return await res.json();
+    },
+
     async isOnline() {
         try {
             const res = await fetch(`${this.baseUrl}/health?_t=${Date.now()}`, {
@@ -4683,8 +5175,7 @@ const TeaFactoryAPI = {
 
     async fetchBoxes() {
         try {
-            const res = await fetch(`${this.baseUrl}/boxes`);
-            const json = await res.json();
+            const json = await this._fetchJsonNoCache('/boxes');
             return json.success ? json.data : null;
         } catch (e) {
             return null;
@@ -4693,8 +5184,7 @@ const TeaFactoryAPI = {
 
     async fetchTourSlots() {
         try {
-            const res = await fetch(`${this.baseUrl}/tours/slots`);
-            const json = await res.json();
+            const json = await this._fetchJsonNoCache('/tours/slots');
             return json.success ? json.data : null;
         } catch (e) {
             return null;
@@ -4703,11 +5193,33 @@ const TeaFactoryAPI = {
 
     async fetchReviews() {
         try {
-            const res = await fetch(`${this.baseUrl}/reviews`);
-            const json = await res.json();
+            const json = await this._fetchJsonNoCache('/reviews');
             return json.success ? json : null;
         } catch (e) {
             return null;
+        }
+    },
+
+    async fetchGoogleReviews(forceRefresh = false) {
+        try {
+            const path = forceRefresh ? '/reviews/google?refresh=1' : '/reviews/google';
+            const json = await this._fetchJsonNoCache(path);
+            return json && json.success ? json : null;
+        } catch (e) {
+            return null;
+        }
+    },
+
+    async syncGoogleReviews() {
+        try {
+            const res = await fetch(`${this.baseUrl}/reviews/google/sync`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                cache: 'no-store'
+            });
+            return await res.json();
+        } catch (e) {
+            return { success: false, error: e.message };
         }
     },
 
@@ -4737,8 +5249,7 @@ const TeaFactoryAPI = {
 
     async fetchOrders() {
         try {
-            const res = await fetch(`${this.baseUrl}/orders`);
-            const json = await res.json();
+            const json = await this._fetchJsonNoCache('/orders');
             return json.success && Array.isArray(json.data) ? json.data : [];
         } catch (e) {
             return [];
@@ -4747,8 +5258,7 @@ const TeaFactoryAPI = {
 
     async fetchTourBookings() {
         try {
-            const res = await fetch(`${this.baseUrl}/tours/bookings`);
-            const json = await res.json();
+            const json = await this._fetchJsonNoCache('/tours/bookings');
             return json.success && Array.isArray(json.data) ? json.data : [];
         } catch (e) {
             return [];
@@ -4757,8 +5267,7 @@ const TeaFactoryAPI = {
 
     async fetchUsers() {
         try {
-            const res = await fetch(`${this.baseUrl}/users`);
-            const json = await res.json();
+            const json = await this._fetchJsonNoCache('/users');
             return json.success && Array.isArray(json.data) ? json.data : [];
         } catch (e) {
             return [];
@@ -4767,8 +5276,7 @@ const TeaFactoryAPI = {
 
     async fetchAnnouncements() {
         try {
-            const res = await fetch(`${this.baseUrl}/announcements`);
-            const json = await res.json();
+            const json = await this._fetchJsonNoCache('/announcements');
             return json.success ? json.data : null;
         } catch (e) {
             return null;
@@ -4783,6 +5291,42 @@ const TeaFactoryAPI = {
                 body: JSON.stringify(orderPayload)
             });
             return await res.json();
+        } catch (e) {
+            return { success: false, error: e.message };
+        }
+    },
+
+    async submitOrderSlip(orderId, slipImage) {
+        try {
+            const res = await fetch(`${this.baseUrl}/orders/${encodeURIComponent(orderId)}/slip`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ slip_image: slipImage })
+            });
+            return await res.json();
+        } catch (e) {
+            return { success: false, error: e.message };
+        }
+    },
+
+    async dispatchOrder(orderId, dispatchPayload) {
+        try {
+            const res = await fetch(`${this.baseUrl}/orders/${encodeURIComponent(orderId)}/dispatch`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(dispatchPayload)
+            });
+            const text = await res.text();
+            let parsed = null;
+            try { parsed = text ? JSON.parse(text) : {}; } catch (_) {}
+            if (!res.ok) {
+                return {
+                    success: false,
+                    status: res.status,
+                    error: (parsed && parsed.error) || `HTTP ${res.status}: ${res.statusText || 'Dispatch API error'}`
+                };
+            }
+            return parsed || { success: true };
         } catch (e) {
             return { success: false, error: e.message };
         }
@@ -5187,8 +5731,7 @@ const TeaFactoryAPI = {
     // Coupons CRUD
     async fetchCoupons() {
         try {
-            const res = await fetch(`${this.baseUrl}/coupons`);
-            const json = await res.json();
+            const json = await this._fetchJsonNoCache('/coupons');
             return json.success ? json.data : null;
         } catch (e) {
             return null;
@@ -5235,8 +5778,7 @@ const TeaFactoryAPI = {
     // Product Traceability Batches CRUD & QR Helpers
     async fetchTraceabilityBatches() {
         try {
-            const res = await fetch(`${this.baseUrl}/traceability`);
-            const json = await res.json();
+            const json = await this._fetchJsonNoCache('/traceability');
             return json.success ? json.data : null;
         } catch (e) {
             return null;
@@ -5245,8 +5787,7 @@ const TeaFactoryAPI = {
 
     async fetchNextBatchNumber() {
         try {
-            const res = await fetch(`${this.baseUrl}/traceability/next-batch-number`);
-            const json = await res.json();
+            const json = await this._fetchJsonNoCache('/traceability/next-batch-number');
             return json.success ? json.batch_number : null;
         } catch (e) {
             return null;

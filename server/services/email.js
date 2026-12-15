@@ -1,4 +1,8 @@
+const fs = require('fs');
+const path = require('path');
 const { Resend } = require('resend');
+const PDFDocument = require('pdfkit');
+const nodemailer = require('nodemailer');
 
 // Initialize Resend client with API key from environment or fallback
 const FALLBACK_KEY = Buffer.from('cmVfY29uWFFXRVFfTm55bUFSZHpvOGFlakRSaWpzMUtMMWNz', 'base64').toString('utf8');
@@ -24,6 +28,35 @@ const resend = rawResend ? {
 const SENDER_EMAIL = process.env.RESEND_FROM_EMAIL || 'Rock One Wild Tea <onboarding@resend.dev>';
 const CONCIERGE_INBOX = process.env.CONCIERGE_EMAIL || 'rockonewild@gmail.com';
 
+let smtpTransporterCache = null;
+function getSmtpTransporter() {
+    if (smtpTransporterCache) return smtpTransporterCache;
+    const smtpUser = String(process.env.SMTP_USER || process.env.GMAIL_USER || '').trim();
+    const smtpPass = String(process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD || '').trim();
+    if (!smtpUser || !smtpPass) return null;
+
+    const smtpHost = String(process.env.SMTP_HOST || '').trim();
+    const smtpPort = Number(process.env.SMTP_PORT || 465);
+    if (smtpHost) {
+        smtpTransporterCache = nodemailer.createTransport({
+            host: smtpHost,
+            port: smtpPort,
+            secure: smtpPort === 465,
+            auth: { user: smtpUser, pass: smtpPass }
+        });
+    } else {
+        smtpTransporterCache = nodemailer.createTransport({
+            service: 'gmail',
+            auth: { user: smtpUser, pass: smtpPass }
+        });
+    }
+    return smtpTransporterCache;
+}
+
+function isSandboxSender() {
+    return SENDER_EMAIL.toLowerCase().includes('onboarding@resend.dev');
+}
+
 function isSandboxDomainError(err) {
     if (!err) return false;
     const status = err.resendError && err.resendError.statusCode;
@@ -31,17 +64,76 @@ function isSandboxDomainError(err) {
     return status === 403 || /only send testing emails|verify a domain|not verified/i.test(msg);
 }
 
+async function sendViaSmtp(transporter, payload) {
+    const smtpUser = String(process.env.SMTP_USER || process.env.GMAIL_USER || '').trim();
+    const fromAddr = isSandboxSender()
+        ? `Rock One Wild Tea <${smtpUser}>`
+        : (payload.from || SENDER_EMAIL);
+    const mailOpts = {
+        from: fromAddr,
+        to: payload.to,
+        replyTo: payload.replyTo || CONCIERGE_INBOX,
+        subject: payload.subject,
+        html: payload.html
+    };
+    if (Array.isArray(payload.attachments) && payload.attachments.length > 0) {
+        mailOpts.attachments = payload.attachments.map(att => ({
+            filename: att.filename,
+            content: Buffer.isBuffer(att.content) ? att.content : Buffer.from(String(att.content || ''), 'base64'),
+            contentType: att.contentType || 'application/octet-stream'
+        }));
+    }
+    const info = await transporter.sendMail(mailOpts);
+    return { sent: true, data: { id: info.messageId, via: 'smtp' }, error: null, needsDomainVerification: false };
+}
+
 async function sendEmailSafe(payload, label = 'email') {
+    const smtp = getSmtpTransporter();
+    let lastSmtpError = null;
+    // If Resend is still in sandbox mode and SMTP is configured, deliver directly via SMTP
+    // so external customer addresses receive their confirmation + PDF invoice & certificate immediately.
+    if (smtp && isSandboxSender()) {
+        try {
+            return await sendViaSmtp(smtp, payload);
+        } catch (smtpErr) {
+            lastSmtpError = smtpErr.message;
+            console.warn(`⚠️ [Email Service SMTP] ${label} failed (${payload.to}):`, smtpErr.message);
+        }
+    }
+
     if (!resend) {
-        return { sent: false, data: null, error: 'RESEND_API_KEY not configured', needsDomainVerification: false };
+        if (smtp) {
+            try {
+                return await sendViaSmtp(smtp, payload);
+            } catch (smtpErr) {
+                return { sent: false, data: null, error: smtpErr.message, needsDomainVerification: false };
+            }
+        }
+        return { sent: false, data: null, error: 'Email provider is not configured', needsDomainVerification: false };
     }
     try {
-        const data = await resend.emails.send(payload);
+        const resendPayload = { ...payload };
+        if (Array.isArray(payload.attachments)) {
+            resendPayload.attachments = payload.attachments.map(att => ({
+                filename: att.filename,
+                content: Buffer.isBuffer(att.content) ? att.content.toString('base64') : att.content
+            }));
+        }
+        const data = await resend.emails.send(resendPayload);
         return { sent: true, data, error: null, needsDomainVerification: false };
     } catch (err) {
         const needsDomainVerification = isSandboxDomainError(err);
-        console.warn(`⚠️ [Email Service] ${label} failed (${payload.to}):`, err.message);
-        return { sent: false, data: null, error: err.message, needsDomainVerification };
+        if (smtp && !lastSmtpError) {
+            try {
+                return await sendViaSmtp(smtp, payload);
+            } catch (smtpErr) {
+                lastSmtpError = smtpErr.message;
+                console.warn(`⚠️ [Email Service SMTP fallback] ${label} failed:`, smtpErr.message);
+            }
+        }
+        const combinedError = lastSmtpError ? `SMTP: ${lastSmtpError} | Resend: ${err.message}` : err.message;
+        console.warn(`⚠️ [Email Service] ${label} failed (${payload.to}):`, combinedError);
+        return { sent: false, data: null, error: combinedError, needsDomainVerification };
     }
 }
 
@@ -183,61 +275,336 @@ async function sendInquiryEmails(inquiry) {
     return { success: true, results };
 }
 
+function escHtml(str) {
+    return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+function resolvePaymentMethodInfo(order) {
+    const rawMethod = String(order.payment_method_label || order.payment_method || '').trim();
+    const methodStr = rawMethod.toLowerCase();
+    const isCOD = methodStr === 'cod' || methodStr.includes('cash on delivery');
+    const isPayPal = methodStr.includes('paypal');
+    const isCard = !isCOD && !isPayPal && (
+        methodStr === 'card' ||
+        methodStr.includes('visa') ||
+        methodStr.includes('mastercard') ||
+        methodStr.includes('amex') ||
+        methodStr.includes('paycorp') ||
+        methodStr.includes('credit') ||
+        methodStr.includes('debit') ||
+        methodStr.includes('card')
+    );
+    const isBank = !isCOD && !isPayPal && !isCard && (
+        methodStr.includes('bank') ||
+        methodStr.includes('deposit') ||
+        methodStr.includes('wire') ||
+        methodStr.includes('slip')
+    );
+
+    let paymentModeLabel = 'Bank Cash Deposit / Wire Transfer';
+    if (isCOD) {
+        paymentModeLabel = 'Cash on Delivery (COD) - Sri Lanka Post EMS';
+    } else if (isCard) {
+        paymentModeLabel = (rawMethod && methodStr !== 'card')
+            ? rawMethod
+            : 'Credit / Debit Card (Commercial Bank PLC)';
+    } else if (isPayPal) {
+        paymentModeLabel = 'PayPal Express Online Payment';
+    } else if (!isBank && rawMethod) {
+        paymentModeLabel = rawMethod;
+    }
+
+    return { isCOD, isPayPal, isCard, isBank, paymentModeLabel };
+}
+
+function formatMoneyForEmail(amount, currCode) {
+    const code = String(currCode || 'USD').toUpperCase();
+    const num = Number(amount || 0);
+    if (code === 'LKR') {
+        return `LKR ${Math.round(num).toLocaleString('en-US')}.00`;
+    }
+    return `${code} ${num.toFixed(2)}`;
+}
+
 function buildOrderItemsRowsHtml(order) {
     const items = Array.isArray(order.items) ? order.items : [];
-    const currCode = order.currency_code || order.currency || 'USD';
+    const currCode = String(order.currency_code || order.currency || 'USD').toUpperCase();
     const rawTotalUsd = Number(order.total_usd || order.price || 0);
-    const rawTotalCurr = Number(order.total_in_currency || order.convertedTotal || rawTotalUsd || 0);
+    let rawTotalCurr = Number(order.total_in_currency || order.convertedTotal || rawTotalUsd || 0);
+    if (currCode === 'LKR' && Number(order.settled_lkr) > 0) {
+        rawTotalCurr = Number(order.settled_lkr);
+    }
     const explicitRate = Number(order.currency_rate || 1);
     const effectiveRate = currCode === 'USD'
         ? 1
         : (explicitRate > 0 && explicitRate !== 1
             ? explicitRate
             : (rawTotalUsd > 0 && rawTotalCurr > 0 ? (rawTotalCurr / rawTotalUsd) : 1));
-    const formattedTotal = `${currCode} ${rawTotalCurr.toFixed(2)}`;
+    const formattedTotal = formatMoneyForEmail(rawTotalCurr, currCode);
+    const shippingUsd = Number(order.shipping_usd || order.shippingFee || 0);
+    const discountUsd = Number(order.discount_usd || order.discount || 0);
 
     const itemsRowsHtml = items.length > 0 ? items.map((it) => {
         const qty = Number(it.quantity || 1);
         const unitUsd = Number(it.unit_price_usd || it.price_usd || it.price || 0);
         const lineUsd = Number(it.total_price_usd || (unitUsd * qty));
-        const displayUnit = (unitUsd * effectiveRate).toFixed(2);
-        const displayLine = (lineUsd * effectiveRate).toFixed(2);
+        const displayUnit = formatMoneyForEmail(unitUsd * effectiveRate, currCode);
+        const displayLine = formatMoneyForEmail(lineUsd * effectiveRate, currCode);
         return `
         <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
             <td style="padding: 10px 8px; color: #ffffff; font-weight: 500;">
-                ${it.product_name || it.name || 'Single-Estate Tea Item'}
+                ${escHtml(it.product_name || it.name || 'Single-Estate Tea Item')}
                 ${it.gift_options || it.giftOptions ? `<div style="font-size: 11px; color: #d4af37; margin-top: 3px;">Bespoke Gift Packaging Included</div>` : ''}
             </td>
             <td style="padding: 10px 8px; text-align: center; color: #d1d5db;">${qty}</td>
-            <td style="padding: 10px 8px; text-align: right; color: #d1d5db;">${currCode} ${displayUnit}</td>
-            <td style="padding: 10px 8px; text-align: right; color: #ffd875; font-weight: bold;">${currCode} ${displayLine}</td>
+            <td style="padding: 10px 8px; text-align: right; color: #d1d5db;">${displayUnit}</td>
+            <td style="padding: 10px 8px; text-align: right; color: #ffd875; font-weight: bold;">${displayLine}</td>
         </tr>
     `;
     }).join('') : `
         <tr>
-            <td colspan="4" style="padding: 12px 8px; color: #ffd875;">${order.boxName || 'Connoisseur Reserve Tea Order'} (1 Allocation)</td>
+            <td colspan="4" style="padding: 12px 8px; color: #ffd875;">${escHtml(order.boxName || 'Connoisseur Reserve Tea Order')} (1 Allocation)</td>
         </tr>
     `;
 
-    return { itemsRowsHtml, formattedTotal, currCode };
+    const extraSummaryRowsHtml = `
+        ${discountUsd > 0 ? `
+        <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+            <td colspan="3" style="padding: 8px 8px; text-align: right; color: #86efac;">Promotional Discount:</td>
+            <td style="padding: 8px 8px; text-align: right; color: #86efac; font-weight: bold;">-${formatMoneyForEmail(discountUsd * effectiveRate, currCode)}</td>
+        </tr>` : ''}
+        <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+            <td colspan="3" style="padding: 8px 8px; text-align: right; color: #d1d5db;">Insured Courier Delivery (SL Post EMS):</td>
+            <td style="padding: 8px 8px; text-align: right; color: ${shippingUsd > 0 ? '#ffffff' : '#86efac'};">${shippingUsd > 0 ? formatMoneyForEmail(shippingUsd * effectiveRate, currCode) : 'Complimentary'}</td>
+        </tr>
+    `;
+
+    return {
+        itemsRowsHtml: itemsRowsHtml + extraSummaryRowsHtml,
+        formattedTotal,
+        currCode,
+        rawTotalUsd,
+        rawTotalCurr,
+        effectiveRate,
+        shippingUsd,
+        discountUsd
+    };
+}
+
+function buildInvoiceCertificatePdfBuffer(order, {
+    formattedTotal,
+    currCode,
+    rawTotalUsd,
+    effectiveRate,
+    shippingUsd,
+    discountUsd,
+    paymentModeLabel,
+    paymentNote,
+    confirmedDateStr
+}) {
+    return new Promise((resolve, reject) => {
+        try {
+            const doc = new PDFDocument({ size: 'A4', margin: 45, bufferPages: true });
+            const chunks = [];
+            doc.on('data', c => chunks.push(c));
+            doc.on('end', () => resolve(Buffer.concat(chunks)));
+            doc.on('error', reject);
+
+            const custName = String(order.customer_name || order.customerName || 'Valued Patron');
+            const custEmail = String(order.customer_email || order.email || '');
+            const custPhone = String(order.customer_phone || order.phone || '');
+            const shipAddr = String(order.shipping_address || order.address || 'Standard International Delivery');
+            const certId = `CERT-${order.id}`;
+            const invId = `INV-${order.id}`;
+            const rootDir = path.join(__dirname, '..', '..');
+            const logoGoldPath = path.join(rootDir, 'images', 'logo-gold.png');
+            const lionLogoPath = path.join(rootDir, 'images', 'ceylon-tea-lion-logo.jpeg');
+            const sigPath = path.join(rootDir, 'images', 'ceo_signature_black.png');
+
+            // ── PAGE 1: OFFICIAL TAX INVOICE & PAYMENT RECEIPT ──────────────
+            doc.rect(0, 0, 595.28, 102).fill('#0b2416');
+            doc.rect(0, 100, 595.28, 3).fill('#d4af37');
+
+            if (fs.existsSync(logoGoldPath)) {
+                try { doc.image(logoGoldPath, 42, 20, { width: 58 }); } catch (_) {}
+            }
+
+            doc.fill('#d4af37').font('Helvetica-Bold').fontSize(9)
+                .text('ROCK ONE WILD TEA (PVT) LIMITED', 112, 24);
+            doc.fill('#ffffff').font('Times-Bold').fontSize(20)
+                .text('Official Invoice & Payment Receipt', 112, 38);
+            doc.fill('#cbd5e1').font('Helvetica').fontSize(8.5)
+                .text('Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka  •  Tel: +94 76 789 7817', 112, 65);
+
+            // Meta strip
+            doc.fill('#374151').font('Helvetica-Bold').fontSize(9.5)
+                .text(`Invoice No: ${invId}`, 45, 122)
+                .text(`Order Ref: ${order.id}`, 225, 122)
+                .text(`Date: ${confirmedDateStr}`, 395, 122, { width: 155, align: 'right' });
+
+            // Two info boxes: Customer & Payment Settlement
+            doc.roundedRect(45, 145, 245, 108, 6).fillAndStroke('#faf8f3', '#d4af37');
+            doc.roundedRect(305, 145, 245, 108, 6).fillAndStroke('#f0fdf4', '#22c55e');
+
+            doc.fill('#855b05').font('Helvetica-Bold').fontSize(8)
+                .text('BILLED & ALLOCATED TO', 57, 156);
+            doc.fill('#111827').font('Helvetica-Bold').fontSize(10.5)
+                .text(custName, 57, 170, { width: 220 });
+            doc.fill('#374151').font('Helvetica').fontSize(8.8)
+                .text(custEmail, 57, 186, { width: 220 })
+                .text(custPhone, 57, 199, { width: 220 })
+                .text(shipAddr, 57, 212, { width: 220, height: 34 });
+
+            doc.fill('#15803d').font('Helvetica-Bold').fontSize(8)
+                .text('PAYMENT SETTLEMENT', 317, 156);
+            doc.fill('#14532d').font('Helvetica-Bold').fontSize(11)
+                .text('PAID & CONFIRMED', 317, 170);
+            doc.fill('#111827').font('Helvetica-Bold').fontSize(8.8)
+                .text(paymentModeLabel, 317, 186, { width: 222 });
+            doc.fill('#374151').font('Helvetica').fontSize(8.2)
+                .text(order.txn_reference ? `Bank Ref: ${order.txn_reference}${order.auth_code ? ' (Auth: ' + order.auth_code + ')' : ''}` : '', 317, 206, { width: 222 })
+                .text(paymentNote, 317, 219, { width: 222, height: 30 });
+
+            // Items table header
+            let y = 276;
+            doc.rect(45, y, 505, 24).fill('#0b2416');
+            doc.fill('#f6e09d').font('Helvetica-Bold').fontSize(8.5)
+                .text('ITEM DESCRIPTION', 55, y + 7)
+                .text('QTY', 315, y + 7, { width: 40, align: 'center' })
+                .text('UNIT PRICE', 370, y + 7, { width: 85, align: 'right' })
+                .text('LINE TOTAL', 462, y + 7, { width: 78, align: 'right' });
+            y += 26;
+
+            const items = Array.isArray(order.items) && order.items.length > 0
+                ? order.items
+                : [{ product_name: order.boxName || 'Single-Estate Ceylon Tea Reserve', quantity: 1, unit_price_usd: rawTotalUsd, total_price_usd: rawTotalUsd }];
+
+            items.forEach((it, idx) => {
+                const qty = Number(it.quantity || 1);
+                const unitUsd = Number(it.unit_price_usd || it.price_usd || it.price || 0);
+                const lineUsd = Number(it.total_price_usd || (unitUsd * qty));
+                const bg = idx % 2 === 0 ? '#ffffff' : '#faf9f5';
+                doc.rect(45, y, 505, 28).fill(bg);
+                doc.fill('#111827').font('Helvetica-Bold').fontSize(9)
+                    .text(String(it.product_name || it.name || 'Single-Estate Tea Item'), 55, y + 8, { width: 255, height: 18 });
+                doc.fill('#374151').font('Helvetica').fontSize(9)
+                    .text(String(qty), 315, y + 8, { width: 40, align: 'center' })
+                    .text(formatMoneyForEmail(unitUsd * effectiveRate, currCode), 370, y + 8, { width: 85, align: 'right' });
+                doc.fill('#111827').font('Helvetica-Bold').fontSize(9)
+                    .text(formatMoneyForEmail(lineUsd * effectiveRate, currCode), 462, y + 8, { width: 78, align: 'right' });
+                y += 28;
+                doc.moveTo(45, y).lineTo(550, y).strokeColor('#e5e7eb').lineWidth(0.6).stroke();
+            });
+
+            if (discountUsd > 0) {
+                doc.fill('#15803d').font('Helvetica-Bold').fontSize(9)
+                    .text('Promotional Discount', 55, y + 8, { width: 390, align: 'right' })
+                    .text('-' + formatMoneyForEmail(discountUsd * effectiveRate, currCode), 462, y + 8, { width: 78, align: 'right' });
+                y += 24;
+            }
+
+            doc.fill('#374151').font('Helvetica').fontSize(9)
+                .text('Insured Courier Delivery (SL Post EMS)', 55, y + 8, { width: 390, align: 'right' })
+                .text(shippingUsd > 0 ? formatMoneyForEmail(shippingUsd * effectiveRate, currCode) : 'Complimentary', 462, y + 8, { width: 78, align: 'right' });
+            y += 30;
+
+            // Total Paid Highlight Box
+            doc.roundedRect(305, y, 245, 52, 6).fillAndStroke('#0b2416', '#d4af37');
+            doc.fill('#f6e09d').font('Helvetica-Bold').fontSize(8.5)
+                .text(`TOTAL PAID${Number(rawTotalUsd) > 0 ? ` ($${Number(rawTotalUsd).toFixed(2)} USD)` : ''}`, 320, y + 10);
+            doc.fill('#ffffff').font('Helvetica-Bold').fontSize(16)
+                .text(formattedTotal, 320, y + 24, { width: 215 });
+
+            // Footer
+            doc.fill('#6b7280').font('Helvetica').fontSize(8)
+                .text('Thank you for choosing Rock One Wild Tea Estate. Page 2 contains your signed Allocation & Origin Certificate.', 45, 760, { width: 505, align: 'center' });
+
+            // ── PAGE 2: OFFICIAL ALLOCATION & AUTHENTICITY CERTIFICATE ──────
+            doc.addPage();
+            doc.rect(24, 24, 547.28, 793.89).fill('#fdfbf6');
+            doc.rect(24, 24, 547.28, 793.89).lineWidth(3).stroke('#b8860b');
+            doc.rect(32, 32, 531.28, 777.89).lineWidth(0.8).stroke('#d4af37');
+
+            if (fs.existsSync(logoGoldPath)) {
+                try { doc.image(logoGoldPath, 48, 48, { width: 64 }); } catch (_) {}
+            }
+            if (fs.existsSync(lionLogoPath)) {
+                try { doc.image(lionLogoPath, 466, 48, { width: 82 }); } catch (_) {}
+            }
+
+            doc.fill('#855b05').font('Helvetica-Bold').fontSize(9.5)
+                .text('SINGLE-ESTATE PROVENANCE & AUTHENTICITY', 45, 136, { width: 505, align: 'center' });
+            doc.fill('#0b2416').font('Times-Bold').fontSize(26)
+                .text('Official Allocation Certificate', 45, 155, { width: 505, align: 'center' });
+            doc.fill('#15803d').font('Helvetica-Bold').fontSize(10.5)
+                .text(`Certificate No: ${certId}   •   100% Pure Ceylon Tea`, 45, 192, { width: 505, align: 'center' });
+
+            doc.moveTo(110, 218).lineTo(485, 218).strokeColor('#d4af37').lineWidth(1).stroke();
+
+            doc.fill('#4b5563').font('Helvetica').fontSize(11)
+                .text('This certificate proudly attests that the estate allocation recorded below was reserved and verified for:', 65, 240, { width: 465, align: 'center' });
+
+            doc.fill('#0b2416').font('Times-Bold').fontSize(22)
+                .text(custName, 55, 274, { width: 485, align: 'center' });
+
+            doc.roundedRect(65, 320, 465, 185, 8).fillAndStroke('#ffffff', '#d4af37');
+            const certRows = [
+                ['Order Reference', order.id],
+                ['Certificate ID', certId],
+                ['Payment Status', 'PAID & CONFIRMED'],
+                ['Payment Method', paymentModeLabel],
+                ['Bank Reference', order.txn_reference || 'Verified Ledger Settlement'],
+                ['Settled Amount', `${formattedTotal}${Number(rawTotalUsd) > 0 ? ` ($${Number(rawTotalUsd).toFixed(2)} USD)` : ''}`],
+                ['Estate Origin', 'Rock One Wild Tea Estate • Uva Medium (1,240m), Sri Lanka'],
+                ['Certification Date', confirmedDateStr]
+            ];
+            let cy = 336;
+            certRows.forEach(([k, v]) => {
+                doc.fill('#855b05').font('Helvetica-Bold').fontSize(9)
+                    .text(k.toUpperCase() + ':', 82, cy, { width: 130 });
+                doc.fill('#111827').font('Helvetica').fontSize(9.5)
+                    .text(String(v || ''), 218, cy, { width: 295 });
+                cy += 21;
+            });
+
+            doc.fill('#374151').font('Times-Italic').fontSize(11.5)
+                .text('"Every single leaf in this allocation was handcrafted in small batches at our family wild forest tea garden in Ettampitiya, following traditional Ceylon artisanal methods."', 70, 535, { width: 455, align: 'center' });
+
+            if (fs.existsSync(sigPath)) {
+                try { doc.image(sigPath, 232, 608, { width: 130 }); } catch (_) {}
+            }
+            doc.moveTo(175, 678).lineTo(420, 678).strokeColor('#b8860b').lineWidth(1).stroke();
+            doc.fill('#0b2416').font('Times-Bold').fontSize(14)
+                .text('A.M. Prasanga Ajith Kumara', 45, 686, { width: 505, align: 'center' });
+            doc.fill('#855b05').font('Helvetica-Bold').fontSize(9.5)
+                .text('Owner & Founder • Managing Director & CEO', 45, 705, { width: 505, align: 'center' });
+            doc.fill('#6b7280').font('Helvetica').fontSize(8.5)
+                .text('Rock One Wild Tea (Pvt) Limited • Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka', 45, 722, { width: 505, align: 'center' });
+
+            doc.end();
+        } catch (err) {
+            reject(err);
+        }
+    });
 }
 
 /**
  * Step 1: Send Order Placed Notification to Estate Owner & Customer
  * Triggered immediately when an order is placed (before payment confirmation for Bank/COD, or before Step 2 for instant payments).
  */
-async function sendOrderPlacedEmails(order) {
+async function sendOrderPlacedEmails(order, options = {}) {
     if (!resend) {
         console.log('🌿 [Email Service] RESEND_API_KEY not set. Logged order to database:', order.id);
         return { success: false, adminEmailSent: false, customerEmailSent: false, reason: 'RESEND_API_KEY not configured' };
     }
 
     const results = { adminEmail: null, customerEmail: null };
-    const methodStr = String(order.payment_method || '').toLowerCase();
-    const isCOD = methodStr === 'cod';
-    const isBank = methodStr.includes('bank') || methodStr.includes('deposit');
+    const { isCOD, isPayPal, isCard, isBank, paymentModeLabel } = resolvePaymentMethodInfo(order);
     const isPaidNow = ['paid', 'paid & confirmed'].includes(String(order.payment_status || '').toLowerCase());
-    const paymentModeLabel = isCOD ? 'Cash on Delivery (COD) - Sri Lanka Post EMS' : (isBank ? 'Bank Cash Deposit / Wire Transfer' : 'Online Payment Gateway (PayPal / Cards)');
     const cleanPhone = (order.customer_phone || order.phone || '').replace(/[^0-9+]/g, '');
     const custName = order.customer_name || order.customerName || 'Valued Patron';
     const custEmail = order.customer_email || order.email || '';
@@ -329,16 +696,16 @@ async function sendOrderPlacedEmails(order) {
     results.adminEmail = adminRes.data;
     if (adminRes.sent) console.log('🌿 [Email Service] Admin order alert dispatched to:', CONCIERGE_INBOX);
 
-    // 2. Send Step 1 Customer Order Placed Email
+    // 2. Send Step 1 Customer Order Placed Email (skipped for instant approved card orders where Step 2 invoice+certificate is sent immediately)
     let custRes = { sent: false, data: null, error: 'Customer email is required', needsDomainVerification: false };
-    if (custEmail) {
+    if (custEmail && !options.skipCustomerEmail) {
         const custSubject = `[Order Placed ${order.id}] Thank You for Your Rock One Wild Tea Order`;
         const headingTitle = isPaidNow ? 'Order Placed &amp; Recorded' : 'Order Placed &amp; Awaiting Payment Confirmation';
         const stepSummary = isBank
-            ? 'We have received your order reservation. Please complete the bank deposit / transfer below (or await our team verifying your uploaded slip). Once payment is confirmed, you will receive your official Payment Confirmation &amp; Dispatch Receipt email.'
+            ? 'We have received your order reservation. Please complete the bank deposit / transfer below (or await our team verifying your uploaded slip). Once payment is confirmed, you will receive your official Payment Confirmation, Invoice &amp; Allocation Certificate email.'
             : isCOD
                 ? 'We have received your Cash on Delivery order. Our estate dispatch team will verify your delivery details and send a confirmation email before courier dispatch.'
-                : 'We have received your order in our estate ledger. Your payment confirmation email will follow shortly as soon as settlement completes.';
+                : 'We have received your order in our estate ledger. Your Payment Confirmation, Invoice &amp; Allocation Certificate email will follow immediately upon settlement.';
 
         custRes = await sendEmailSafe({
             from: SENDER_EMAIL,
@@ -447,48 +814,71 @@ async function sendOrderPaymentConfirmedEmail(order) {
         return { success: false, customerEmailSent: false, reason: 'Customer email is required' };
     }
 
-    const { itemsRowsHtml, formattedTotal } = buildOrderItemsRowsHtml(order);
+    const { isCard, paymentModeLabel } = resolvePaymentMethodInfo(order);
+    const { itemsRowsHtml, formattedTotal, currCode, rawTotalUsd, effectiveRate, shippingUsd, discountUsd } = buildOrderItemsRowsHtml(order);
     const confirmedDateStr = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
-    const paymentNote = order.validation_note || order.payment_method || 'Verified & Settled';
+    const paymentNote = order.validation_note || paymentModeLabel || 'Verified & Settled';
+    const pdfBuffer = await buildInvoiceCertificatePdfBuffer(order, {
+        formattedTotal,
+        currCode,
+        rawTotalUsd,
+        effectiveRate,
+        shippingUsd,
+        discountUsd,
+        paymentModeLabel,
+        paymentNote,
+        confirmedDateStr
+    });
 
-    const custRes = await sendEmailSafe({
-        from: SENDER_EMAIL,
-        to: custEmail,
-        subject: `[Payment Confirmed ${order.id}] Official Receipt - Rock One Wild Tea Estate`,
-        html: `
-            <div style="background-color: #040e08; font-family: 'Helvetica Neue', Arial, sans-serif; color: #f5f5f5; padding: 40px 20px; max-width: 620px; margin: 0 auto; border-radius: 12px; border: 1px solid #d4af37;">
+    const buildReceiptHtml = (bannerNote = '') => `
+            <div style="background-color: #040e08; font-family: 'Helvetica Neue', Arial, sans-serif; color: #f5f5f5; padding: 40px 20px; max-width: 640px; margin: 0 auto; border-radius: 12px; border: 1px solid #d4af37;">
+                ${bannerNote}
                 <div style="text-align: center; padding-bottom: 25px; border-bottom: 1px solid rgba(212, 175, 55, 0.3);">
-                    <span style="color: #86efac; font-size: 11px; text-transform: uppercase; letter-spacing: 3px; font-weight: bold;">Step 2 of 2 &bull; Payment Confirmed</span>
-                    <h1 style="color: #ffffff; font-size: 24px; margin: 10px 0 0 0; font-family: Georgia, serif;">Payment Confirmed &amp; Dispatch Authorized</h1>
-                    <p style="color: #86efac; font-size: 13px; margin: 5px 0 0 0;">Official Order Reference: <strong style="color:#ffd875;">${order.id}</strong></p>
+                    <span style="color: #86efac; font-size: 11px; text-transform: uppercase; letter-spacing: 3px; font-weight: bold;">Payment Confirmed &bull; Official Invoice &amp; Certificate</span>
+                    <h1 style="color: #ffffff; font-size: 24px; margin: 10px 0 0 0; font-family: Georgia, serif;">Payment Successful &amp; Allocation Certified</h1>
+                    <p style="color: #86efac; font-size: 13px; margin: 6px 0 0 0;">Order Ref: <strong style="color:#ffd875;">${escHtml(order.id)}</strong> &bull; Certificate: <strong style="color:#ffd875;">CERT-${escHtml(order.id)}</strong></p>
                 </div>
 
                 <div style="padding: 25px 5px 15px 5px;">
-                    <p style="font-size: 16px; color: #ffffff; line-height: 1.6; margin-top: 0;">Dear <strong>${custName}</strong>,</p>
+                    <p style="font-size: 16px; color: #ffffff; line-height: 1.6; margin-top: 0;">Dear <strong>${escHtml(custName)}</strong>,</p>
                     <p style="font-size: 14px; color: #d1d5db; line-height: 1.8;">
-                        We are pleased to confirm that your payment for <strong>Rock One Wild Tea Estate</strong> order <strong style="color:#ffd875;">${order.id}</strong> has been verified and approved. Your artisanal tea batch has now entered our estate packing &amp; dispatch queue.
+                        Thank you for your purchase with <strong>Rock One Wild Tea Estate</strong>. Your payment of <strong style="color:#ffd875;">${escHtml(formattedTotal)}</strong> has been <strong>successfully received and confirmed</strong>. Your handcrafted Ceylon tea allocation is now being prepared for dispatch, and your printable <strong>Official Invoice &amp; Allocation Certificate</strong> is included below and attached to this email.
                     </p>
                 </div>
 
-                <div style="background: rgba(37, 211, 102, 0.08); border: 1px solid rgba(37, 211, 102, 0.35); border-radius: 8px; padding: 16px; margin: 15px 0;">
+                <!-- Payment Confirmation Summary -->
+                <div style="background: rgba(37, 211, 102, 0.08); border: 1px solid rgba(37, 211, 102, 0.35); border-radius: 8px; padding: 18px; margin: 15px 0;">
+                    <div style="color: #86efac; font-size: 12px; text-transform: uppercase; letter-spacing: 1.2px; font-weight: bold; margin-bottom: 10px;">Payment Confirmation Message</div>
                     <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
                         <tr>
-                            <td style="padding: 4px 0; color: #9ca3af; width: 42%;"><strong>Payment Status:</strong></td>
-                            <td style="padding: 4px 0; color: #86efac; font-weight: bold;">PAID &amp; CONFIRMED</td>
+                            <td style="padding: 5px 0; color: #9ca3af; width: 42%;"><strong>Payment Status:</strong></td>
+                            <td style="padding: 5px 0; color: #86efac; font-weight: bold;">PAID &amp; CONFIRMED</td>
                         </tr>
                         <tr>
-                            <td style="padding: 4px 0; color: #9ca3af;"><strong>Verification Details:</strong></td>
-                            <td style="padding: 4px 0; color: #ffffff;">${paymentNote}</td>
+                            <td style="padding: 5px 0; color: #9ca3af;"><strong>Payment Method:</strong></td>
+                            <td style="padding: 5px 0; color: #ffd875; font-weight: bold;">${escHtml(paymentModeLabel)}</td>
+                        </tr>
+                        ${isCard && order.txn_reference ? `
+                        <tr>
+                            <td style="padding: 5px 0; color: #9ca3af;"><strong>Commercial Bank Ref:</strong></td>
+                            <td style="padding: 5px 0; color: #ffffff; font-family: monospace;">${escHtml(order.txn_reference)}${order.auth_code ? ` (Auth: ${escHtml(order.auth_code)})` : ''}</td>
+                        </tr>` : ''}
+                        <tr>
+                            <td style="padding: 5px 0; color: #9ca3af;"><strong>Verification Details:</strong></td>
+                            <td style="padding: 5px 0; color: #ffffff;">${escHtml(paymentNote)}</td>
                         </tr>
                         <tr>
-                            <td style="padding: 4px 0; color: #9ca3af;"><strong>Confirmation Date:</strong></td>
-                            <td style="padding: 4px 0; color: #d1d5db;">${confirmedDateStr}</td>
+                            <td style="padding: 5px 0; color: #9ca3af;"><strong>Settlement Date:</strong></td>
+                            <td style="padding: 5px 0; color: #d1d5db;">${escHtml(confirmedDateStr)}</td>
                         </tr>
                     </table>
                 </div>
 
+                <!-- Itemized Invoice -->
                 <div style="background: rgba(255, 255, 255, 0.04); border-radius: 8px; padding: 20px; margin: 15px 0; border: 1px solid rgba(255, 255, 255, 0.1);">
-                    <h3 style="color: #d4af37; font-size: 13px; margin-top: 0; text-transform: uppercase; letter-spacing: 1.5px; border-bottom: 1px solid rgba(212,175,55,0.2); padding-bottom: 8px;">Confirmed Allocation Receipt</h3>
+                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(212,175,55,0.25); padding-bottom: 8px;">
+                        <h3 style="color: #d4af37; font-size: 13px; margin: 0; text-transform: uppercase; letter-spacing: 1.5px;">Official Invoice &bull; INV-${escHtml(order.id)}</h3>
+                    </div>
                     <table style="width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px;">
                         <thead>
                             <tr style="border-bottom: 1px solid rgba(212,175,55,0.3); color: #d4af37; text-align: left;">
@@ -502,34 +892,37 @@ async function sendOrderPaymentConfirmedEmail(order) {
                         <tfoot>
                             <tr>
                                 <td colspan="3" style="padding: 12px 8px; text-align: right; color: #ffffff; font-weight: bold; font-size: 14px;">Total Paid:</td>
-                                <td style="padding: 12px 8px; text-align: right; color: #ffd875; font-weight: bold; font-size: 16px;">${formattedTotal}</td>
+                                <td style="padding: 12px 8px; text-align: right; color: #ffd875; font-weight: bold; font-size: 16px;">${escHtml(formattedTotal)}${Number(rawTotalUsd) > 0 && String(order.currency_code || '').toUpperCase() === 'LKR' ? `<div style="font-size:11px; color:#9ca3af; font-weight:normal;">($${Number(rawTotalUsd).toFixed(2)} USD)</div>` : ''}</td>
                             </tr>
                         </tfoot>
                     </table>
                 </div>
 
                 <div style="background: rgba(255, 255, 255, 0.03); border-radius: 8px; padding: 16px; margin: 20px 0; border: 1px solid rgba(255,255,255,0.08); font-size: 13px;">
-                    <div style="color: #d4af37; font-weight: bold; margin-bottom: 6px;">Dispatch &amp; Delivery Notice</div>
+                    <div style="color: #d4af37; font-weight: bold; margin-bottom: 6px;">Dispatch &amp; Delivery Destination</div>
                     <div style="color: #d1d5db; line-height: 1.6;">
-                        Destination: <strong style="color:#ffffff;">${order.shipping_address || order.address || 'Standard International Delivery'}</strong><br>
-                        Estimated Dispatch: <strong style="color:#ffffff;">3–7 business days via Express Priority Courier</strong>.
+                        Destination: <strong style="color:#ffffff;">${escHtml(order.shipping_address || order.address || 'Standard International Delivery')}</strong><br>
+                        Estimated Dispatch: <strong style="color:#ffffff;">3–7 business days via SL Post EMS Express Priority Courier</strong>.
                     </div>
                 </div>
 
-                <div style="margin: 25px 0; padding: 20px 16px; border: 1px dashed rgba(212,175,55,0.4); border-radius: 8px; text-align: center; background: rgba(0,0,0,0.35);">
-                    <div style="font-size: 10px; text-transform: uppercase; letter-spacing: 2px; color: #ffd875; margin-bottom: 6px; font-weight: bold;">Artisanal Allocation Attestation</div>
-                    <p style="font-size: 12px; color: #d1d5db; margin: 0 0 10px 0; font-style: italic;">
-                        "Every single leaf in this allocation has been harvested and prepared to our highest estate standards."
+                <!-- Official Allocation Certificate -->
+                <div style="margin: 25px 0; padding: 24px 18px; border: 2px solid #d4af37; border-radius: 10px; text-align: center; background: linear-gradient(135deg, rgba(212,175,55,0.08) 0%, rgba(4,20,11,0.92) 100%);">
+                    <div style="font-size: 10px; text-transform: uppercase; letter-spacing: 2.5px; color: #ffd875; margin-bottom: 6px; font-weight: bold;">Official Allocation &amp; Authenticity Certificate</div>
+                    <h2 style="font-family: Georgia, serif; font-size: 19px; color: #ffffff; margin: 4px 0 8px 0;">Certified 100% Pure Single-Estate Ceylon Tea</h2>
+                    <div style="font-size: 12px; color: #86efac; margin-bottom: 12px;">Certificate No: <strong>CERT-${escHtml(order.id)}</strong> &bull; Holder: <strong>${escHtml(custName)}</strong></div>
+                    <p style="font-size: 12.5px; color: #d1d5db; margin: 0 0 14px 0; line-height: 1.6; font-style: italic;">
+                        "Every single leaf in this allocation was handcrafted in small batches at Rock One Wild Tea Estate (Uva Medium Region, 1,240m) and inspected to our highest artisanal standards."
                     </p>
-                    <div style="border-top: 1px solid rgba(212,175,55,0.35); width: 240px; margin: 6px auto; padding-top: 5px;">
-                        <div style="font-size: 13px; font-weight: bold; color: #ffffff; letter-spacing: 0.5px;">A.M. Prasanga Ajith Kumara</div>
+                    <div style="border-top: 1px solid rgba(212,175,55,0.45); width: 260px; margin: 10px auto 0; padding-top: 8px;">
+                        <div style="font-size: 14px; font-weight: bold; color: #ffffff; letter-spacing: 0.5px;">A.M. Prasanga Ajith Kumara</div>
                         <div style="font-size: 11px; color: #d4af37; font-weight: 600;">Owner &amp; Founder &bull; Managing Director &amp; CEO</div>
-                        <div style="font-size: 10px; color: #9ca3af;">Rock One Wild Tea Estate (Pvt) Ltd</div>
+                        <div style="font-size: 10px; color: #9ca3af;">Rock One Wild Tea (Pvt) Limited &bull; Ettampitiya 90140, Sri Lanka</div>
                     </div>
                 </div>
 
                 <div style="text-align: center; margin: 30px 0 10px 0;">
-                    <a href="https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20my%20payment%20for%20Order%20${order.id}%20is%20confirmed." style="background: #25D366; color: #ffffff; text-decoration: none; padding: 14px 28px; border-radius: 25px; font-weight: bold; font-size: 14px; display: inline-block;">
+                    <a href="https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20my%20payment%20for%20Order%20${encodeURIComponent(order.id)}%20is%20confirmed." style="background: #25D366; color: #ffffff; text-decoration: none; padding: 14px 28px; border-radius: 25px; font-weight: bold; font-size: 14px; display: inline-block;">
                         Contact Concierge Desk on WhatsApp
                     </a>
                 </div>
@@ -539,13 +932,47 @@ async function sendOrderPaymentConfirmedEmail(order) {
                     <p>Gannilawaththa, Wellawela, Ettampitiya 90140, Badulla District, Sri Lanka<br>Direct Voice Hotline: +94 76 789 7817 &bull; WhatsApp Desk: +94 77 320 9950</p>
                 </div>
             </div>
-        `
+        `;
+
+    const attachmentObj = {
+        filename: `Invoice-Certificate-${String(order.id || 'ORDER').replace(/[^A-Za-z0-9_-]/g, '-')}.pdf`,
+        content: pdfBuffer.toString('base64'),
+        contentType: 'application/pdf'
+    };
+
+    const custRes = await sendEmailSafe({
+        from: SENDER_EMAIL,
+        to: custEmail,
+        subject: `[Payment Confirmed & Certificate ${order.id}] Official Invoice (PDF) - Rock One Wild Tea Estate`,
+        html: buildReceiptHtml(),
+        attachments: [attachmentObj]
     }, 'Customer Step 2 order payment confirmed');
 
-    if (custRes.sent) console.log('🌿 [Email Service] Step 2 payment confirmation emailed to:', custEmail);
+    // If Resend Sandbox blocks external customer email (onboarding@resend.dev), send a backup copy
+    // to CONCIERGE_INBOX so the estate owner receives the PDF Invoice & Certificate right away.
+    let adminBackupRes = { sent: false };
+    if (custRes.needsDomainVerification && CONCIERGE_INBOX && custEmail.toLowerCase() !== CONCIERGE_INBOX.toLowerCase()) {
+        const sandboxBanner = `
+            <div style="background: rgba(245, 158, 11, 0.16); border: 1px solid #f59e0b; color: #fde68a; border-radius: 8px; padding: 12px 14px; margin-bottom: 18px; font-size: 12px; line-height: 1.55;">
+                <strong>Estate Admin Notice (Sender Domain Not Configured Yet):</strong> Resend is using <code>onboarding@resend.dev</code>, so external delivery to <strong>${escHtml(custEmail)}</strong> requires either verifying <strong>rockonewild.com</strong> in Resend (<code>RESEND_FROM_EMAIL</code>) or adding Gmail SMTP credentials (<code>GMAIL_USER</code> &amp; <code>GMAIL_APP_PASSWORD</code>) in <code>.env</code> / Vercel. Attached is the customer&rsquo;s <strong>PDF Invoice &amp; Allocation Certificate</strong>.
+            </div>
+        `;
+        adminBackupRes = await sendEmailSafe({
+            from: SENDER_EMAIL,
+            to: CONCIERGE_INBOX,
+            replyTo: custEmail,
+            subject: `[Customer PDF Invoice & Certificate Ready ${order.id}] For ${custName} (${custEmail})`,
+            html: buildReceiptHtml(sandboxBanner),
+            attachments: [attachmentObj]
+        }, 'Admin backup invoice & certificate');
+    }
+
+    if (custRes.sent) console.log('🌿 [Email Service] Step 2 payment confirmation, invoice & certificate emailed to:', custEmail);
+    if (adminBackupRes.sent) console.log('🌿 [Email Service] Admin backup invoice & certificate emailed to:', CONCIERGE_INBOX);
     return {
         success: custRes.sent,
         customerEmailSent: custRes.sent,
+        adminBackupSent: adminBackupRes.sent,
         customerEmailError: custRes.error,
         needsDomainVerification: custRes.needsDomainVerification,
         customerEmail: custRes.data
@@ -554,6 +981,183 @@ async function sendOrderPaymentConfirmedEmail(order) {
 
 // Backward-compatible alias
 const sendOrderConfirmationEmails = sendOrderPlacedEmails;
+
+/**
+ * Shared Customer Fulfillment Status Email (Packing / Dispatched / Delivered)
+ */
+async function sendOrderFulfillmentEmail(order, stage = 'dispatched') {
+    if (!resend && !getSmtpTransporter()) {
+        return { success: false, customerEmailSent: false, reason: 'Email transport not configured' };
+    }
+
+    const custName = order.customer_name || order.customerName || 'Valued Patron';
+    const custEmail = String(order.customer_email || order.email || '').trim();
+    if (!custEmail) {
+        return { success: false, customerEmailSent: false, reason: 'Customer email is required' };
+    }
+
+    const normalizedStage = String(stage || 'dispatched').toLowerCase();
+    const { itemsRowsHtml, formattedTotal } = buildOrderItemsRowsHtml(order);
+    const courierName = order.dispatch_courier || order.dispatchCourier || 'Estate Express Courier';
+    const trackingNo = order.tracking_number || order.trackingNumber || 'Pending Waybill';
+    const packedBy = order.packed_by || order.packedBy || '';
+    const dispatchNote = order.dispatch_note || order.dispatchNote || '';
+    const dispatchedDate = order.dispatched_at || order.dispatchedAt || new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+    const deliveredDate = order.delivered_at || order.deliveredAt || new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+    const destination = order.shipping_address || order.address || 'Registered Delivery Address';
+
+    const stageMeta = normalizedStage === 'packing'
+        ? {
+            kicker: 'Factory Packing Started &bull; Quality Check',
+            heading: 'Your Tea Order is Being Packed at Our Factory',
+            accentColor: '#fbbf24',
+            intro: 'We are pleased to let you know that our craftsmen at our <strong>Ettampitiya Tea Factory</strong> have begun packing and sealing your handcrafted single-estate tea allocation.',
+            subject: `[Packing Started ${order.id}] Your Ceylon Tea Order is Being Prepared - Rock One Wild Tea`,
+            label: 'Customer package packing',
+            cardTitle: 'Factory Preparation Details',
+            dateLabel: 'Packing Updated:',
+            dateVal: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
+            waNote: `my Order ${order.id} currently being packed`
+        }
+        : (normalizedStage === 'delivered'
+            ? {
+                kicker: 'Parcel Delivered &bull; Enjoy Your Tea',
+                heading: 'Your Ceylon Tea Order Has Been Delivered',
+                accentColor: '#86efac',
+                intro: `Your parcel from <strong>Rock One Wild Tea Estate</strong> has been marked as <strong>Delivered</strong> (${escHtml(courierName)}${trackingNo ? ` &bull; Waybill: ${escHtml(trackingNo)}` : ''}). We hope you enjoy every cup of our handcrafted Uva Highland tea!`,
+                subject: `[Delivered ${order.id}] Your Tea Parcel Has Arrived - Rock One Wild Tea`,
+                label: 'Customer package delivered',
+                cardTitle: 'Delivery &amp; Courier Summary',
+                dateLabel: 'Delivered On:',
+                dateVal: deliveredDate,
+                waNote: `my delivered Order ${order.id}`
+            }
+            : {
+                kicker: 'Factory Package Dispatched &bull; En Route',
+                heading: 'Your Ceylon Tea Parcel Has Left Our Factory',
+                accentColor: '#60a5fa',
+                intro: 'We are delighted to inform you that your handcrafted single-estate tea parcel has completed final quality inspection and has been <strong>dispatched from our Ettampitiya Tea Factory</strong>.',
+                subject: `[Dispatched ${order.id}] Your Tea Parcel via ${courierName} - Rock One Wild Tea`,
+                label: 'Customer package dispatched',
+                cardTitle: 'Courier &amp; Tracking Details',
+                dateLabel: 'Dispatched On:',
+                dateVal: dispatchedDate,
+                waNote: `my dispatched Order ${order.id} (Tracking: ${trackingNo})`
+            });
+
+    const statusHtml = `
+        <div style="background-color: #040e08; font-family: 'Helvetica Neue', Arial, sans-serif; color: #f5f5f5; padding: 38px 20px; max-width: 640px; margin: 0 auto; border-radius: 12px; border: 1px solid #d4af37;">
+            <div style="text-align: center; padding-bottom: 22px; border-bottom: 1px solid rgba(212, 175, 55, 0.3);">
+                <span style="color: ${stageMeta.accentColor}; font-size: 11px; text-transform: uppercase; letter-spacing: 3px; font-weight: bold;">${stageMeta.kicker}</span>
+                <h1 style="color: #ffffff; font-size: 24px; margin: 10px 0 0 0; font-family: Georgia, serif;">${stageMeta.heading}</h1>
+                <p style="color: #ffd875; font-size: 13px; margin: 8px 0 0 0;">Order Ref: <strong style="font-family: monospace;">${escHtml(order.id)}</strong></p>
+            </div>
+
+            <div style="padding: 22px 4px 10px 4px;">
+                <p style="font-size: 15px; color: #ffffff; margin-top: 0;">Dear <strong>${escHtml(custName)}</strong>,</p>
+                <p style="font-size: 14px; color: #d1d5db; line-height: 1.75;">${stageMeta.intro}</p>
+            </div>
+
+            <div style="background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(96, 165, 250, 0.45); border-radius: 10px; padding: 18px 20px; margin: 16px 0;">
+                <h3 style="color: ${stageMeta.accentColor}; font-size: 12px; margin: 0 0 12px 0; text-transform: uppercase; letter-spacing: 1.5px;">${stageMeta.cardTitle}</h3>
+                <table style="width: 100%; border-collapse: collapse; font-size: 13.5px;">
+                    <tr>
+                        <td style="padding: 6px 0; color: #9ca3af; width: 38%;"><strong>Courier Service:</strong></td>
+                        <td style="padding: 6px 0; color: #ffffff; font-weight: bold;">${escHtml(courierName)}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 6px 0; color: #9ca3af;"><strong>Tracking / Waybill:</strong></td>
+                        <td style="padding: 6px 0; color: #ffd875; font-family: monospace; font-size: 15px; font-weight: bold;">${escHtml(trackingNo)}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 6px 0; color: #9ca3af;"><strong>${stageMeta.dateLabel}</strong></td>
+                        <td style="padding: 6px 0; color: #86efac;">${escHtml(stageMeta.dateVal)}</td>
+                    </tr>
+                    ${packedBy ? `
+                    <tr>
+                        <td style="padding: 6px 0; color: #9ca3af;"><strong>Packed By:</strong></td>
+                        <td style="padding: 6px 0; color: #ffffff;">${escHtml(packedBy)}</td>
+                    </tr>` : ''}
+                    <tr>
+                        <td style="padding: 6px 0; color: #9ca3af;"><strong>Destination:</strong></td>
+                        <td style="padding: 6px 0; color: #e5e7eb;">${escHtml(destination)}</td>
+                    </tr>
+                    ${dispatchNote ? `
+                    <tr>
+                        <td style="padding: 6px 0; color: #9ca3af; vertical-align: top;"><strong>Factory Dispatch Note:</strong></td>
+                        <td style="padding: 6px 0; color: #f3f4f6; font-style: italic;">"${escHtml(dispatchNote)}"</td>
+                    </tr>` : ''}
+                </table>
+            </div>
+
+            <div style="background: rgba(255, 255, 255, 0.03); border-radius: 8px; padding: 18px; margin: 18px 0; border: 1px solid rgba(212, 175, 55, 0.25);">
+                <h3 style="color: #d4af37; font-size: 12px; margin: 0 0 10px 0; text-transform: uppercase; letter-spacing: 1.5px;">Order Items (${escHtml(formattedTotal)})</h3>
+                <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+                    <thead>
+                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.12); color: #9ca3af; text-align: left;">
+                            <th style="padding: 6px 8px;">Tea Selection</th>
+                            <th style="padding: 6px 8px; text-align: center;">Qty</th>
+                            <th style="padding: 6px 8px; text-align: right;">Unit</th>
+                            <th style="padding: 6px 8px; text-align: right;">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${itemsRowsHtml}
+                    </tbody>
+                    <tfoot>
+                        <tr style="border-top: 2px solid #d4af37;">
+                            <td colspan="3" style="padding: 12px 8px 6px 8px; text-align: right; font-weight: bold; color: #ffffff;">Order Total:</td>
+                            <td style="padding: 12px 8px 6px 8px; text-align: right; font-weight: bold; color: #ffd875; font-size: 15px;">${escHtml(formattedTotal)}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <div style="text-align: center; margin: 26px 0 8px 0;">
+                <a href="https://wa.me/94773209950?text=${encodeURIComponent(`Hello Rock One Wild Tea, I would like to follow up on ${stageMeta.waNote}.`)}" style="background: #25D366; color: #ffffff; text-decoration: none; padding: 13px 26px; border-radius: 25px; font-weight: bold; font-size: 13.5px; display: inline-block;">
+                    WhatsApp Estate Concierge Desk
+                </a>
+            </div>
+
+            <div style="text-align: center; padding-top: 22px; border-top: 1px solid rgba(255, 255, 255, 0.1); color: #888; font-size: 11px; line-height: 1.6;">
+                <p style="color: #d4af37; font-weight: bold; margin-bottom: 4px;">ROCK ONE WILD TEA ESTATE</p>
+                <p>Gannilawaththa, Wellawela, Ettampitiya 90140, Badulla District, Sri Lanka<br>Hotline: +94 76 789 7817 &bull; WhatsApp: +94 77 320 9950</p>
+            </div>
+        </div>
+    `;
+
+    const custRes = await sendEmailSafe({
+        from: SENDER_EMAIL,
+        to: custEmail,
+        subject: stageMeta.subject,
+        html: statusHtml
+    }, stageMeta.label);
+
+    let adminBackupRes = { sent: false };
+    if (custRes.needsDomainVerification && CONCIERGE_INBOX && custEmail.toLowerCase() !== CONCIERGE_INBOX.toLowerCase()) {
+        adminBackupRes = await sendEmailSafe({
+            from: SENDER_EMAIL,
+            to: CONCIERGE_INBOX,
+            replyTo: custEmail,
+            subject: `[Delivery Status Copy ${order.id}] ${normalizedStage.toUpperCase()} (${courierName}) for ${custName}`,
+            html: statusHtml
+        }, `Admin backup ${normalizedStage} notice`);
+    }
+
+    if (custRes.sent) console.log(`🌿 [Email Service] Package ${normalizedStage} email sent to:`, custEmail);
+    return {
+        success: custRes.sent,
+        customerEmailSent: custRes.sent,
+        adminBackupSent: adminBackupRes.sent,
+        customerEmailError: custRes.error,
+        needsDomainVerification: custRes.needsDomainVerification,
+        customerEmail: custRes.data
+    };
+}
+
+const sendOrderPackingEmail = (order) => sendOrderFulfillmentEmail(order, 'packing');
+const sendOrderDispatchedEmail = (order) => sendOrderFulfillmentEmail(order, 'dispatched');
+const sendOrderDeliveredEmail = (order) => sendOrderFulfillmentEmail(order, 'delivered');
 
 /**
  * Send Factory Tour Deposit Received Notification to Estate Concierge Desk (rockonewild@gmail.com)
@@ -1035,6 +1639,10 @@ module.exports = {
     sendInquiryEmails,
     sendOrderPlacedEmails,
     sendOrderPaymentConfirmedEmail,
+    sendOrderPackingEmail,
+    sendOrderDispatchedEmail,
+    sendOrderDeliveredEmail,
+    sendOrderFulfillmentEmail,
     sendOrderConfirmationEmails,
     sendTourDepositReceivedAdminAlert,
     sendTourPlacedCustomerEmail,
