@@ -1,11 +1,12 @@
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { DatabaseSync } = require('node:sqlite');
 
 // Detect writable directory for local vs Vercel / AWS Lambda
 let dbPath;
 if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.NODE_ENV === 'production') {
-    const tmpDir = '/tmp';
+    const tmpDir = os.tmpdir() || '/tmp';
     dbPath = path.join(tmpDir, 'teafactory.db');
     
     // Copy bundled seed database to /tmp if it doesn't exist yet in /tmp

@@ -1,8 +1,22 @@
 const fs = require('fs');
 const path = require('path');
 const { Resend } = require('resend');
-const PDFDocument = require('pdfkit');
 const nodemailer = require('nodemailer');
+
+let _cachedPdfKit = null;
+async function getPDFDocumentClass() {
+    if (_cachedPdfKit) return _cachedPdfKit;
+    try { require.resolve('pdfkit/package.json'); } catch (_) {}
+    try {
+        const mod = await import('pdfkit');
+        _cachedPdfKit = mod.default || mod;
+        return _cachedPdfKit;
+    } catch (esmErr) {
+        const cjsMod = require('pdfkit');
+        _cachedPdfKit = cjsMod.default || cjsMod;
+        return _cachedPdfKit;
+    }
+}
 
 // Initialize Resend client with API key from environment or fallback
 const FALLBACK_KEY = Buffer.from('cmVfY29uWFFXRVFfTm55bUFSZHpvOGFlakRSaWpzMUtMMWNz', 'base64').toString('utf8');
@@ -406,8 +420,9 @@ function buildInvoiceCertificatePdfBuffer(order, {
     paymentNote,
     confirmedDateStr
 }) {
-    return new Promise((resolve, reject) => {
+    return new Promise(async (resolve, reject) => {
         try {
+            const PDFDocument = await getPDFDocumentClass();
             const doc = new PDFDocument({ size: 'A4', margin: 45, bufferPages: true });
             const chunks = [];
             doc.on('data', c => chunks.push(c));
