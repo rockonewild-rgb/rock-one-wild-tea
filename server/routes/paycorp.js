@@ -687,44 +687,71 @@ router.post('/init', async (req, res) => {
 
         const origin = getRequestOrigin(req);
         const isPublicHttps = origin.startsWith('https://') && !origin.includes('localhost');
-        const returnUrl = `${origin}/api/paycorp/callback?client_id=${encodeURIComponent(settlement.clientId)}&curr=${encodeURIComponent(settlement.currency)}`;
-        const cancelUrl = `${origin}/api/paycorp/callback?cancelled=1&orderId=${encodeURIComponent(orderId)}&client_id=${encodeURIComponent(settlement.clientId)}&curr=${encodeURIComponent(settlement.currency)}`;
         const clientRef = orderId.replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 50);
-        const comment = `Rock One Wild Tea Order ${orderId} (${settlement.currency})`.slice(0, 100);
-        const extraData = {
-            orderId,
-            settlementCurrency: settlement.currency,
-            clientId: String(settlement.clientId)
-        };
-        if (boxNumber && !isNaN(boxNumber)) extraData.boxNumber = String(boxNumber);
+        let activeSettlement = settlement;
+        let fallbackFromUsd = false;
 
-        const initJson = await callPaycorpGateway('PAYMENT_INIT', {
-            clientId: Number(settlement.clientId),
-            clientIdHash: '',
-            transactionType: 'PURCHASE',
-            transactionAmount: {
-                totalAmount: 0,
-                paymentAmount: settlement.amountCents,
-                serviceFeeAmount: 0,
-                currency: settlement.currency
-            },
-            redirect: {
-                returnUrl,
-                cancelUrl,
-                returnMethod: 'GET'
-            },
-            clientRef,
-            comment,
-            tokenize: false,
-            tokenReference: '',
-            cssLocation1: isPublicHttps ? `${origin}/css/paycorp-frame.css` : '',
-            cssLocation2: '',
-            useReliability: true,
-            extraData
-        }, {
-            authToken: settlement.authToken,
-            hmacSecret: settlement.hmacSecret
-        });
+        const buildInitAttempt = (s) => {
+            const retUrl = `${origin}/api/paycorp/callback?client_id=${encodeURIComponent(s.clientId)}&curr=${encodeURIComponent(s.currency)}`;
+            const canUrl = `${origin}/api/paycorp/callback?cancelled=1&orderId=${encodeURIComponent(orderId)}&client_id=${encodeURIComponent(s.clientId)}&curr=${encodeURIComponent(s.currency)}`;
+            const cmt = `Rock One Wild Tea Order ${orderId} (${s.currency})`.slice(0, 100);
+            const ext = {
+                orderId,
+                settlementCurrency: s.currency,
+                clientId: String(s.clientId)
+            };
+            if (boxNumber && !isNaN(boxNumber)) ext.boxNumber = String(boxNumber);
+
+            return callPaycorpGateway('PAYMENT_INIT', {
+                clientId: Number(s.clientId),
+                clientIdHash: '',
+                transactionType: 'PURCHASE',
+                transactionAmount: {
+                    totalAmount: 0,
+                    paymentAmount: s.amountCents,
+                    serviceFeeAmount: 0,
+                    currency: s.currency
+                },
+                redirect: {
+                    returnUrl: retUrl,
+                    cancelUrl: canUrl,
+                    returnMethod: 'GET'
+                },
+                clientRef,
+                comment: cmt,
+                tokenize: false,
+                tokenReference: '',
+                cssLocation1: isPublicHttps ? `${origin}/css/paycorp-frame.css` : '',
+                cssLocation2: '',
+                useReliability: true,
+                extraData: ext
+            }, {
+                authToken: s.authToken,
+                hmacSecret: s.hmacSecret
+            });
+        };
+
+        let initJson;
+        try {
+            initJson = await buildInitAttempt(activeSettlement);
+        } catch (gwErr) {
+            const errMsg = String(gwErr && gwErr.message || '');
+            const canFallbackToLkr = activeSettlement.currency === 'USD'
+                && Boolean(cfg.clientIdLkr)
+                && /invalid currency/i.test(errMsg);
+            if (!canFallbackToLkr) {
+                throw gwErr;
+            }
+            console.warn(`⚠️ [Paycorp] Client ${activeSettlement.clientId} rejected USD ("${errMsg}"). Falling back to LKR settlement (${cfg.clientIdLkr}).`);
+            activeSettlement = resolvePaycorpSettlement({
+                totalUsd: effectiveTotalUsd,
+                totalInCurrency: effectiveCurrTotal,
+                currencyCode: effectiveCurrCode,
+                settlementCurrency: 'LKR'
+            }, cfg);
+            fallbackFromUsd = true;
+            initJson = await buildInitAttempt(activeSettlement);
+        }
 
         const rd = (initJson && initJson.responseData) || {};
         if (!rd.reqid || !rd.paymentPageUrl) {
@@ -735,38 +762,40 @@ router.post('/init', async (req, res) => {
         }
 
         // Persist session record
-        const sessionUsdVal = settlement.currency === 'USD' ? settlement.amountUsd : effectiveTotalUsd;
+        const sessionUsdVal = activeSettlement.currency === 'USD' ? activeSettlement.amountUsd : effectiveTotalUsd;
         if (isTursoAvailable()) {
             await executeTurso(`
                 INSERT OR REPLACE INTO paycorp_sessions
                 (reqid, order_id, client_ref, client_id, amount_cents, currency, amount_usd, customer_email, return_origin, status)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'INITIATED')
-            `, [rd.reqid, orderId, clientRef, String(settlement.clientId), settlement.amountCents, settlement.currency, sessionUsdVal, customerEmail || (dbOrder && dbOrder.customer_email) || '', origin]);
+            `, [rd.reqid, orderId, clientRef, String(activeSettlement.clientId), activeSettlement.amountCents, activeSettlement.currency, sessionUsdVal, customerEmail || (dbOrder && dbOrder.customer_email) || '', origin]);
         }
         try {
             db.prepare(`
                 INSERT OR REPLACE INTO paycorp_sessions
                 (reqid, order_id, client_ref, client_id, amount_cents, currency, amount_usd, customer_email, return_origin, status)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'INITIATED')
-            `).run(rd.reqid, orderId, clientRef, String(settlement.clientId), settlement.amountCents, settlement.currency, sessionUsdVal, customerEmail || (dbOrder && dbOrder.customer_email) || '', origin);
+            `).run(rd.reqid, orderId, clientRef, String(activeSettlement.clientId), activeSettlement.amountCents, activeSettlement.currency, sessionUsdVal, customerEmail || (dbOrder && dbOrder.customer_email) || '', origin);
         } catch (_) {}
 
         res.json({
             success: true,
             orderId,
             reqid: rd.reqid,
-            clientId: String(settlement.clientId),
+            clientId: String(activeSettlement.clientId),
             expireAt: rd.expireAt || '',
             paymentPageUrl: rd.paymentPageUrl,
-            amountMajor: settlement.amountMajor,
-            amountUsd: settlement.amountUsd,
-            amountLkr: settlement.amountLkr,
-            amountCents: settlement.amountCents,
-            currency: settlement.currency
+            amountMajor: activeSettlement.amountMajor,
+            amountUsd: activeSettlement.amountUsd,
+            amountLkr: activeSettlement.amountLkr,
+            amountCents: activeSettlement.amountCents,
+            currency: activeSettlement.currency,
+            fallbackFromUsd
         });
     } catch (err) {
         console.error('❌ [Paycorp] Error in /init:', err.message, err.gatewayError || '');
-        res.status(500).json({
+        const statusCode = err && err.gatewayError ? 502 : 500;
+        res.status(statusCode).json({
             success: false,
             error: err.message || 'Unable to initialize Commercial Bank card checkout.'
         });
