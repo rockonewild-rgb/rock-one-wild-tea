@@ -66,7 +66,10 @@ const UPSERT_GALLERY_SQL = `
         updated_at = excluded.updated_at
 `;
 
+let gallerySeededVerified = false;
+
 async function ensureGallerySeeded() {
+    if (gallerySeededVerified) return;
     const now = new Date().toISOString();
     if (isTursoAvailable()) {
         try {
@@ -86,9 +89,12 @@ async function ensureGallerySeeded() {
                     ['gallery_seeded_v1', now]
                 );
             }
+            gallerySeededVerified = true;
         } catch (e) {
             console.warn('ℹ️ [Turso] Gallery seed note:', e.message);
         }
+    } else {
+        gallerySeededVerified = true;
     }
 
     try {

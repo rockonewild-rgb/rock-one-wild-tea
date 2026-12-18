@@ -361,6 +361,14 @@ function buildOrderItemsRowsHtml(order) {
     const formattedTotal = formatMoneyForEmail(rawTotalCurr, currCode);
     const shippingUsd = Number(order.shipping_usd || order.shippingFee || 0);
     const discountUsd = Number(order.discount_usd || order.discount || 0);
+    const rawCourierHint = String(
+        order.dispatch_courier || order.dispatchCourier || order.courier_name || order.shipping_method || order.shippingMethod || order.bespoke_notes || ''
+    ).toLowerCase();
+    const isDhlCourier = rawCourierHint.includes('dhl');
+    const courierLabel = isDhlCourier ? 'DHL Express Worldwide' : 'SL Post EMS';
+    const shippingRowLabel = isDhlCourier
+        ? 'International Express Courier (DHL Express Worldwide):'
+        : 'Insured Courier Delivery (SL Post EMS):';
 
     const itemsRowsHtml = items.length > 0 ? items.map((it) => {
         const qty = Number(it.quantity || 1);
@@ -392,7 +400,7 @@ function buildOrderItemsRowsHtml(order) {
             <td style="padding: 8px 8px; text-align: right; color: #86efac; font-weight: bold;">-${formatMoneyForEmail(discountUsd * effectiveRate, currCode)}</td>
         </tr>` : ''}
         <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
-            <td colspan="3" style="padding: 8px 8px; text-align: right; color: #d1d5db;">Insured Courier Delivery (SL Post EMS):</td>
+            <td colspan="3" style="padding: 8px 8px; text-align: right; color: #d1d5db;">${shippingRowLabel}</td>
             <td style="padding: 8px 8px; text-align: right; color: ${shippingUsd > 0 ? '#ffffff' : '#86efac'};">${shippingUsd > 0 ? formatMoneyForEmail(shippingUsd * effectiveRate, currCode) : 'Complimentary'}</td>
         </tr>
     `;
@@ -405,7 +413,9 @@ function buildOrderItemsRowsHtml(order) {
         rawTotalCurr,
         effectiveRate,
         shippingUsd,
-        discountUsd
+        discountUsd,
+        courierLabel,
+        isDhlCourier
     };
 }
 
@@ -435,6 +445,12 @@ function buildInvoiceCertificatePdfBuffer(order, {
             const shipAddr = String(order.shipping_address || order.address || 'Standard International Delivery');
             const certId = `CERT-${order.id}`;
             const invId = `INV-${order.id}`;
+            const rawCourierHint = String(
+                order.dispatch_courier || order.dispatchCourier || order.courier_name || order.shipping_method || order.shippingMethod || order.bespoke_notes || ''
+            ).toLowerCase();
+            const pdfCourierLabel = rawCourierHint.includes('dhl')
+                ? 'Express Courier Delivery (DHL Express Worldwide)'
+                : 'Insured Courier Delivery (SL Post EMS)';
             const rootDir = path.join(__dirname, '..', '..');
             const logoGoldPath = path.join(rootDir, 'images', 'logo-gold.png');
             const lionLogoPath = path.join(rootDir, 'images', 'ceylon-tea-lion-logo.jpeg');
@@ -523,7 +539,7 @@ function buildInvoiceCertificatePdfBuffer(order, {
             }
 
             doc.fill('#374151').font('Helvetica').fontSize(9)
-                .text('Insured Courier Delivery (SL Post EMS)', 55, y + 8, { width: 390, align: 'right' })
+                .text(pdfCourierLabel, 55, y + 8, { width: 390, align: 'right' })
                 .text(shippingUsd > 0 ? formatMoneyForEmail(shippingUsd * effectiveRate, currCode) : 'Complimentary', 462, y + 8, { width: 78, align: 'right' });
             y += 30;
 
@@ -623,7 +639,7 @@ async function sendOrderPlacedEmails(order, options = {}) {
     const cleanPhone = (order.customer_phone || order.phone || '').replace(/[^0-9+]/g, '');
     const custName = order.customer_name || order.customerName || 'Valued Patron';
     const custEmail = order.customer_email || order.email || '';
-    const { itemsRowsHtml, formattedTotal } = buildOrderItemsRowsHtml(order);
+    const { itemsRowsHtml, formattedTotal, courierLabel } = buildOrderItemsRowsHtml(order);
 
     // 1. Send Admin Order Notification to Estate Concierge Desk
     const adminRes = await sendEmailSafe({
@@ -657,6 +673,10 @@ async function sendOrderPlacedEmails(order, options = {}) {
                         <tr>
                             <td style="padding: 6px 0; color: #9ca3af;"><strong>Shipping Address:</strong></td>
                             <td style="padding: 6px 0; color: #ffffff;">${order.shipping_address || order.address || 'Standard International Delivery'}</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 6px 0; color: #9ca3af;"><strong>Courier Service:</strong></td>
+                            <td style="padding: 6px 0; color: #ffd875; font-weight: bold;">${escHtml(courierLabel)}</td>
                         </tr>
                         <tr>
                             <td style="padding: 6px 0; color: #9ca3af;"><strong>Payment Method:</strong></td>
@@ -780,9 +800,10 @@ async function sendOrderPlacedEmails(order, options = {}) {
                     ` : ''}
 
                     <div style="background: rgba(255, 255, 255, 0.03); border-radius: 8px; padding: 16px; margin: 20px 0; border: 1px solid rgba(255,255,255,0.08); font-size: 13px;">
-                        <div style="color: #d4af37; font-weight: bold; margin-bottom: 6px;">Delivery Destination</div>
+                        <div style="color: #d4af37; font-weight: bold; margin-bottom: 6px;">Delivery Destination &amp; Courier Service</div>
                         <div style="color: #d1d5db; line-height: 1.6;">
-                            <strong style="color:#ffffff;">${order.shipping_address || order.address || 'Standard International Delivery'}</strong>
+                            Address: <strong style="color:#ffffff;">${order.shipping_address || order.address || 'Standard International Delivery'}</strong><br>
+                            Courier: <strong style="color:#ffd875;">${escHtml(courierLabel)}</strong>
                         </div>
                     </div>
 
@@ -830,7 +851,7 @@ async function sendOrderPaymentConfirmedEmail(order) {
     }
 
     const { isCard, paymentModeLabel } = resolvePaymentMethodInfo(order);
-    const { itemsRowsHtml, formattedTotal, currCode, rawTotalUsd, effectiveRate, shippingUsd, discountUsd } = buildOrderItemsRowsHtml(order);
+    const { itemsRowsHtml, formattedTotal, currCode, rawTotalUsd, effectiveRate, shippingUsd, discountUsd, courierLabel, isDhlCourier } = buildOrderItemsRowsHtml(order);
     const confirmedDateStr = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
     const paymentNote = order.validation_note || paymentModeLabel || 'Verified & Settled';
     const pdfBuffer = await buildInvoiceCertificatePdfBuffer(order, {
@@ -917,7 +938,8 @@ async function sendOrderPaymentConfirmedEmail(order) {
                     <div style="color: #d4af37; font-weight: bold; margin-bottom: 6px;">Dispatch &amp; Delivery Destination</div>
                     <div style="color: #d1d5db; line-height: 1.6;">
                         Destination: <strong style="color:#ffffff;">${escHtml(order.shipping_address || order.address || 'Standard International Delivery')}</strong><br>
-                        Estimated Dispatch: <strong style="color:#ffffff;">3–7 business days via SL Post EMS Express Priority Courier</strong>.
+                        Courier Service: <strong style="color:#ffd875;">${escHtml(courierLabel)}</strong><br>
+                        Estimated Dispatch: <strong style="color:#ffffff;">${isDhlCourier ? '2–4 business days via DHL Express Worldwide' : '3–7 business days via SL Post EMS Express Priority Courier'}</strong>.
                     </div>
                 </div>
 
@@ -1012,7 +1034,7 @@ async function sendOrderFulfillmentEmail(order, stage = 'dispatched') {
     }
 
     const normalizedStage = String(stage || 'dispatched').toLowerCase();
-    const { itemsRowsHtml, formattedTotal } = buildOrderItemsRowsHtml(order);
+    const { itemsRowsHtml, formattedTotal, courierLabel } = buildOrderItemsRowsHtml(order);
     const courierName = order.dispatch_courier || order.dispatchCourier || 'Estate Express Courier';
     const trackingNo = order.tracking_number || order.trackingNumber || 'Pending Waybill';
     const packedBy = order.packed_by || order.packedBy || '';

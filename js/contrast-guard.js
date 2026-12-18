@@ -159,19 +159,20 @@
     }
 
     function textPass(all) {
+        var writes = [];
         for (var j = 0; j < all.length; j++) {
             var el = all[j];
             if (SKIP_TAGS[el.tagName.toUpperCase()]) continue;
+            if (el.closest && el.closest('.view-section:not(.active)')) continue;
             var hasText = false;
             for (var k = 0; k < el.childNodes.length; k++) {
                 var nd = el.childNodes[k];
                 if (nd.nodeType === 3 && nd.textContent.trim()) { hasText = true; break; }
             }
             if (!hasText) continue;
-            var r = el.getBoundingClientRect();
-            if (r.width < 2 || r.height < 2) continue;
             var cs = getComputedStyle(el);
             if (cs.visibility === 'hidden' || cs.display === 'none') continue;
+            if (cs.position !== 'fixed' && !el.offsetWidth && !el.offsetHeight && el.getClientRects().length === 0) continue;
             if (cs.webkitTextFillColor === 'rgba(0, 0, 0, 0)' || cs.webkitTextFillColor === 'transparent') continue;
             var fg = parse(cs.color);
             if (!fg) continue;
@@ -179,8 +180,11 @@
             if (s.unknown) continue;
             var eff = fg.a < 1 ? over(fg, s.color) : fg;
             if (ratio(eff, s.color) >= MIN_RATIO) continue;
-            el.style.setProperty('color', fixColor(fg, lum(s.color)), 'important');
-            el.setAttribute('data-cg', '1');
+            writes.push([el, fixColor(fg, lum(s.color))]);
+        }
+        for (var w = 0; w < writes.length; w++) {
+            writes[w][0].style.setProperty('color', writes[w][1], 'important');
+            writes[w][0].setAttribute('data-cg', '1');
         }
     }
 
@@ -199,15 +203,36 @@
 
     function schedule() {
         if (timer) clearTimeout(timer);
-        timer = setTimeout(run, 90);
+        timer = setTimeout(function () {
+            if (typeof window.requestIdleCallback === 'function') {
+                window.requestIdleCallback(run, { timeout: 600 });
+            } else {
+                run();
+            }
+        }, 260);
+    }
+
+    function shouldIgnoreMutation(m) {
+        if (m.type !== 'attributes') return false;
+        var t = m.target;
+        if (!t || !t.classList) return false;
+        return t.classList.contains('hero-slide') || t.classList.contains('hero-dot') || t.id === 'estate-custom-cursor' || t.id === 'cursor-dot' || t.id === 'cursor-ring';
     }
 
     function init() {
         run();
-        var obs = new MutationObserver(function () { if (!running) schedule(); });
+        var obs = new MutationObserver(function (mutations) {
+            if (running) return;
+            for (var i = 0; i < mutations.length; i++) {
+                if (!shouldIgnoreMutation(mutations[i])) {
+                    schedule();
+                    return;
+                }
+            }
+        });
         obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
-        window.addEventListener('load', schedule);
-        window.addEventListener('resize', schedule);
+        window.addEventListener('load', schedule, { once: true });
+        window.addEventListener('resize', schedule, { passive: true });
         window.appRunContrastGuard = run;
     }
 

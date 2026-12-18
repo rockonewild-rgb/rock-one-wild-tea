@@ -113,13 +113,18 @@ function formatBatchRow(row, productMap = {}) {
 }
 
 async function listAllBatches() {
-    const productMap = await fetchProductLookupMap();
     if (isTursoAvailable()) {
-        const rows = await queryTurso('SELECT * FROM traceability_batches ORDER BY created_at DESC');
+        const [productMap, rows] = await Promise.all([
+            fetchProductLookupMap(),
+            queryTurso('SELECT * FROM traceability_batches ORDER BY created_at DESC')
+        ]);
         if (Array.isArray(rows)) {
             return rows.map(r => formatBatchRow(r, productMap));
         }
+        const localRows = db.prepare('SELECT * FROM traceability_batches ORDER BY created_at DESC').all();
+        return localRows.map(r => formatBatchRow(r, productMap));
     }
+    const productMap = await fetchProductLookupMap();
     const rows = db.prepare('SELECT * FROM traceability_batches ORDER BY created_at DESC').all();
     return rows.map(r => formatBatchRow(r, productMap));
 }
@@ -127,14 +132,23 @@ async function listAllBatches() {
 async function findBatchByNumber(batchNumber) {
     const slug = sanitizeBatchSlug(batchNumber);
     if (!slug) return null;
-    const productMap = await fetchProductLookupMap();
 
     if (isTursoAvailable()) {
-        const rows = await queryTurso('SELECT * FROM traceability_batches WHERE UPPER(batch_number) = ? LIMIT 1', [slug]);
+        const [productMap, rows] = await Promise.all([
+            fetchProductLookupMap(),
+            queryTurso('SELECT * FROM traceability_batches WHERE UPPER(batch_number) = ? LIMIT 1', [slug])
+        ]);
         if (Array.isArray(rows)) {
             return rows.length > 0 ? formatBatchRow(rows[0], productMap) : null;
         }
+        try {
+            const row = db.prepare('SELECT * FROM traceability_batches WHERE UPPER(batch_number) = ? LIMIT 1').get(slug);
+            return row ? formatBatchRow(row, productMap) : null;
+        } catch (_) {
+            return null;
+        }
     }
+    const productMap = await fetchProductLookupMap();
     try {
         const row = db.prepare('SELECT * FROM traceability_batches WHERE UPPER(batch_number) = ? LIMIT 1').get(slug);
         return row ? formatBatchRow(row, productMap) : null;

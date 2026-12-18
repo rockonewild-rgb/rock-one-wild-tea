@@ -129,7 +129,7 @@
                         </span>
                     </label>
 
-                    <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap; margin-top:0.65rem; padding-left:1.75rem;">
+                    <div class="legal-consent-actions" style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap; margin-top:0.65rem; padding-left:1.75rem;">
                         <button type="button" id="${prefix}-toggle-inline-terms-btn" aria-expanded="false" aria-controls="${prefix}-inline-terms-reader" style="background:${btnBg}; border:1px solid ${btnBorder}; color:${linkColor}; border-radius:6px; padding:0.28rem 0.65rem; font-size:0.74rem; font-weight:600; cursor:pointer;">
                             Review Terms Here &darr;
                         </button>
@@ -374,6 +374,70 @@
             }
         },
 
+        renderCardLogosHtml({ compact = false, includeAll = true } = {}) {
+            const h = compact ? 18 : 24;
+            const w = compact ? 30 : 40;
+            const visaSvg = `
+                <span class="card-logo-pill" title="Visa (Credit &amp; Debit)" aria-label="Visa" style="display:inline-flex;align-items:center;justify-content:center;height:${h}px;padding:0 ${compact ? 4 : 6}px;background:#ffffff;border:1px solid #d1d5db;border-radius:5px;box-shadow:0 1px 2px rgba(0,0,0,0.05);">
+                    <svg width="${compact ? 28 : 34}" height="${compact ? 11 : 13}" viewBox="0 0 48 16" xmlns="http://www.w3.org/2000/svg" role="img" aria-hidden="true">
+                        <path d="M18.9 1.2L15.6 14.8H12.4L15.7 1.2H18.9ZM33.4 9.9L35.1 5.2L36.1 9.9H33.4ZM37 14.8H39.9L37.4 1.2H34.7C34 1.2 33.4 1.6 33.1 2.2L27.9 14.8H31.2L31.9 12.9H36L37 14.8ZM28.5 10.3C28.5 6.7 23.5 6.5 23.5 4.9C23.5 4.4 24 3.9 25 3.8C25.5 3.7 26.9 3.7 28.4 4.4L29 1.6C28.2 1.3 27.1 1 25.8 1C22.7 1 20.5 2.7 20.5 5.1C20.5 6.9 22.1 7.9 23.3 8.5C24.5 9.1 24.9 9.5 24.9 10C24.9 10.9 23.9 11.3 22.9 11.3C21.3 11.3 20.3 10.9 19.6 10.5L19 13.4C19.8 13.8 21.3 14.1 22.8 14.1C26.1 14.1 28.5 12.4 28.5 10.3ZM13.5 1.2L8.4 14.8H5.1L2.6 3.7C2.4 3 2.3 2.7 1.7 2.4C0.9 1.9 0 1.6 0 1.6L0.1 1.2H5.4C6.1 1.2 6.7 1.7 6.9 2.5L8.2 9.4L10.3 1.2H13.5Z" fill="#1434CB"/>
+                    </svg>
+                </span>`;
+
+            const mcSvg = `
+                <span class="card-logo-pill" title="Mastercard (Credit &amp; Debit)" aria-label="Mastercard" style="display:inline-flex;align-items:center;justify-content:center;gap:3px;height:${h}px;padding:0 ${compact ? 4 : 6}px;background:#ffffff;border:1px solid #d1d5db;border-radius:5px;box-shadow:0 1px 2px rgba(0,0,0,0.05);">
+                    <svg width="${compact ? 22 : 26}" height="${compact ? 14 : 16}" viewBox="0 0 36 22" xmlns="http://www.w3.org/2000/svg" role="img" aria-hidden="true">
+                        <circle cx="13" cy="11" r="8.5" fill="#EB001B"/>
+                        <circle cx="23" cy="11" r="8.5" fill="#F79E1B"/>
+                        <path d="M18 4.4A8.48 8.48 0 0 1 21.5 11A8.48 8.48 0 0 1 18 17.6A8.48 8.48 0 0 1 14.5 11A8.48 8.48 0 0 1 18 4.4Z" fill="#FF5F00"/>
+                    </svg>
+                    ${compact ? '' : '<span style="font-family:system-ui,sans-serif;font-size:9px;font-weight:800;color:#1f2937;letter-spacing:-0.2px;">mastercard</span>'}
+                </span>`;
+
+            const amexSvg = `
+                <span class="card-logo-pill" title="American Express (AMEX)" aria-label="American Express" style="display:inline-flex;align-items:center;justify-content:center;height:${h}px;padding:0 ${compact ? 4 : 6}px;background:#006FCF;border:1px solid #0057a3;border-radius:5px;box-shadow:0 1px 2px rgba(0,0,0,0.08);">
+                    <svg width="${compact ? 26 : 34}" height="${compact ? 11 : 13}" viewBox="0 0 46 16" xmlns="http://www.w3.org/2000/svg" role="img" aria-hidden="true">
+                        <text x="23" y="11.5" text-anchor="middle" fill="#ffffff" font-family="Arial Black,system-ui,sans-serif" font-size="10" font-weight="900" letter-spacing="0.4">AMEX</text>
+                    </svg>
+                </span>`;
+
+            if (!includeAll) {
+                return `<span class="card-logos-row" style="display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;">${visaSvg}${mcSvg}${amexSvg}</span>`;
+            }
+
+            const unionPaySvg = `
+                <span class="card-logo-pill" title="UnionPay International (UPI)" aria-label="UnionPay" style="display:inline-flex;align-items:center;justify-content:center;height:${h}px;padding:0 5px;background:#ffffff;border:1px solid #d1d5db;border-radius:5px;box-shadow:0 1px 2px rgba(0,0,0,0.05);">
+                    <svg width="${w + 14}" height="16" viewBox="0 0 64 20" xmlns="http://www.w3.org/2000/svg" role="img" aria-hidden="true">
+                        <polygon points="4,2 18,2 14,18 0,18" fill="#E21836"/>
+                        <polygon points="16,2 30,2 26,18 12,18" fill="#00447C"/>
+                        <polygon points="28,2 42,2 38,18 24,18" fill="#007B84"/>
+                        <text x="21" y="13.5" text-anchor="middle" fill="#ffffff" font-family="system-ui,sans-serif" font-size="7.5" font-weight="800">UnionPay</text>
+                        <text x="52" y="13.5" text-anchor="middle" fill="#00447C" font-family="system-ui,sans-serif" font-size="8" font-weight="800">UPI</text>
+                    </svg>
+                </span>`;
+
+            const discoverSvg = `
+                <span class="card-logo-pill" title="Discover Network" aria-label="Discover" style="display:inline-flex;align-items:center;justify-content:center;height:${h}px;padding:0 6px;background:#ffffff;border:1px solid #d1d5db;border-radius:5px;box-shadow:0 1px 2px rgba(0,0,0,0.05);">
+                    <svg width="46" height="14" viewBox="0 0 60 18" xmlns="http://www.w3.org/2000/svg" role="img" aria-hidden="true">
+                        <text x="2" y="12.5" fill="#231F20" font-family="Arial,sans-serif" font-size="8.5" font-weight="900" letter-spacing="0.2">DISC</text>
+                        <circle cx="33" cy="9.2" r="4.3" fill="#FF6000"/>
+                        <text x="39" y="12.5" fill="#231F20" font-family="Arial,sans-serif" font-size="8.5" font-weight="900" letter-spacing="0.2">VER</text>
+                    </svg>
+                </span>`;
+
+            const dinersSvg = `
+                <span class="card-logo-pill" title="Diners Club International" aria-label="Diners Club" style="display:inline-flex;align-items:center;justify-content:center;height:${h}px;padding:0 6px;background:#ffffff;border:1px solid #d1d5db;border-radius:5px;box-shadow:0 1px 2px rgba(0,0,0,0.05);">
+                    <svg width="48" height="16" viewBox="0 0 62 20" xmlns="http://www.w3.org/2000/svg" role="img" aria-hidden="true">
+                        <circle cx="10" cy="10" r="8" fill="#004B87"/>
+                        <rect x="6.2" y="4.5" width="2.4" height="11" rx="1" fill="#ffffff"/>
+                        <rect x="11.4" y="4.5" width="2.4" height="11" rx="1" fill="#ffffff"/>
+                        <text x="22" y="13" fill="#004B87" font-family="system-ui,sans-serif" font-size="8.5" font-weight="800">Diners</text>
+                    </svg>
+                </span>`;
+
+            return `<div class="card-logos-row" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">${visaSvg}${mcSvg}${amexSvg}${unionPaySvg}${discoverSvg}${dinersSvg}</div>`;
+        },
+
         /**
          * Shared Commercial Bank Card Panel HTML renderer used across all checkout views
          */
@@ -409,12 +473,14 @@
                             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
                             <strong style="color: ${textColor}; font-size: 0.93rem;">Commercial Bank PLC &bull; Credit / Debit Card</strong>
                         </div>
-                        <div class="card-brand-chips" style="display: flex; align-items: center; gap: 0.3rem;">
-                            <span class="card-chip-badge visa-badge">VISA</span>
-                            <span class="card-chip-badge mc-badge">MC</span>
-                            <span class="card-chip-badge amex-badge">AMEX</span>
-                            <span style="background: #dcfce7; color: #15803d; border: 1px solid #86efac; font-size: 0.62rem; font-weight: 800; padding: 0.12rem 0.45rem; border-radius: 4px; letter-spacing: 0.5px;">LIVE</span>
+                        <span style="background: #dcfce7; color: #15803d; border: 1px solid #86efac; font-size: 0.64rem; font-weight: 800; padding: 0.14rem 0.5rem; border-radius: 4px; letter-spacing: 0.5px;">LIVE GATEWAY</span>
+                    </div>
+
+                    <div class="accepted-cards-showcase" style="background: ${rowBg}; border: 1px solid ${rowBorder}; border-radius: 8px; padding: 0.65rem 0.85rem; margin-bottom: 0.75rem;">
+                        <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.7px; color: ${mutedColor}; margin-bottom: 0.45rem;">
+                            Accepted Card Networks (Credit &amp; Debit)
                         </div>
+                        ${this.renderCardLogosHtml({ compact: false, includeAll: true })}
                     </div>
 
                     <p style="font-size: 0.8rem; line-height: 1.5; color: ${mutedColor}; margin: 0 0 0.85rem 0;">
@@ -437,7 +503,7 @@
                         <span id="${btnId}-text">Continue to Payment &bull; ${esc(amountDisplay)}</span>
                     </button>
 
-                    <div style="display: flex; align-items: center; justify-content: center; gap: 0.45rem; font-size: 0.7rem; color: ${mutedColor}; margin-top: 0.65rem; text-align: center;">
+                    <div class="pay-card-trust-line" style="display: flex; align-items: center; justify-content: center; gap: 0.45rem; flex-wrap: wrap; font-size: 0.7rem; color: ${mutedColor}; margin-top: 0.65rem; text-align: center;">
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
                         <span>Commercial Bank PLC &bull; 256-Bit SSL &bull; 3D Secure Ready</span>
                     </div>
@@ -550,7 +616,7 @@
             // so we transition cleanly in the top-level browser window to their hosted 3DS page.
             modal.innerHTML = `
                 <div style="background:#ffffff; border:2px solid #d4af37; border-radius:16px; width:100%; max-width:460px; overflow:hidden; box-shadow:0 28px 70px rgba(0,0,0,0.45); text-align:center;">
-                    <div style="background:linear-gradient(135deg, #0b2416 0%, #143524 100%); color:#ffffff; padding:1rem 1.25rem; display:flex; align-items:center; justify-content:space-between; gap:0.75rem; border-bottom:1.5px solid #d4af37; text-align:left;">
+                    <div style="background:linear-gradient(135deg, #0b2416 0%, #143524 100%); color:#ffffff; padding:1rem 1.25rem; display:flex; align-items:center; justify-content:space-between; gap:0.75rem; flex-wrap:wrap; border-bottom:1.5px solid #d4af37; text-align:left;">
                         <div>
                             <span style="font-size:0.68rem; text-transform:uppercase; letter-spacing:1.4px; color:#f1d279; font-weight:700;">Commercial Bank PLC &bull; Secure Card Checkout (${esc(curr)})</span>
                             <div style="font-size:0.92rem; font-weight:700; margin-top:2px;">

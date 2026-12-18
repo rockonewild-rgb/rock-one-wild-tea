@@ -248,15 +248,15 @@
 
     renderProgress(currentProgress);
 
-    // Natural smooth progress increments over ~1.4 seconds
-    const intervalMs = 60;
+    // Smooth progress increments ready for fast TTI (~550ms once DOM interactive/complete)
+    const intervalMs = 35;
     const progressTimer = setInterval(() => {
         if (isDismissed) return;
-        if (currentProgress < 90) {
-            renderProgress(currentProgress + (Math.random() * 5 + 3));
+        if (currentProgress < 88) {
+            renderProgress(currentProgress + 9);
         } else if (currentProgress < 100) {
-            if (windowLoaded || document.readyState === 'complete') {
-                renderProgress(currentProgress + 4);
+            if (windowLoaded || document.readyState !== 'loading') {
+                renderProgress(currentProgress + 8);
                 if (currentProgress >= 100) {
                     finishAndFadeOut();
                 }
@@ -277,8 +277,8 @@
                 if (preloader.parentNode) {
                     preloader.style.display = 'none';
                 }
-            }, 850);
-        }, 220);
+            }, 460);
+        }, 80);
     }
 
     function dismissImmediately() {
@@ -291,12 +291,15 @@
             if (preloader.parentNode) {
                 preloader.style.display = 'none';
             }
-        }, 400);
+        }, 320);
     }
 
-    if (document.readyState === 'complete') {
+    if (document.readyState !== 'loading') {
         windowLoaded = true;
     } else {
+        document.addEventListener('DOMContentLoaded', () => {
+            windowLoaded = true;
+        }, { once: true });
         window.addEventListener('load', () => {
             windowLoaded = true;
         }, { once: true });
@@ -313,7 +316,7 @@
     // Absolute fallback safety timeout
     setTimeout(() => {
         if (!isDismissed) finishAndFadeOut();
-    }, 2400);
+    }, 1150);
 })();
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -500,6 +503,171 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
+    function captureCartCheckoutSnapshot(bodyEl) {
+        if (!bodyEl) return null;
+        const stagePayment = document.getElementById('cart-stage-payment');
+        const isStage2 = window.__activeCartCheckoutStage === 2 || (stagePayment && stagePayment.style.display !== 'none');
+        const inputs = {};
+        const checks = {};
+        bodyEl.querySelectorAll('input, select, textarea').forEach(el => {
+            if (!el.id || el.type === 'file') return;
+            if (el.type === 'checkbox' || el.type === 'radio') {
+                checks[el.id] = !!el.checked;
+            } else {
+                inputs[el.id] = el.value;
+            }
+        });
+        const shippingMethod = bodyEl.querySelector('input[name="cart-shipping-method"]:checked')?.value || null;
+        const activePayMethod = bodyEl.querySelector('#cart-checkout-form .pay-tab.active')?.getAttribute('data-method') || null;
+        const bankZone = document.getElementById('cart-bank-slip-zone');
+        const cashZone = document.getElementById('cart-cash-slip-zone');
+        const bankPrev = document.getElementById('cart-slip-preview');
+        const cashPrev = document.getElementById('cart-cash-slip-preview');
+        const cartOverlay = document.getElementById('cart-drawer-overlay');
+        return {
+            stage: isStage2 ? 2 : 1,
+            inputs,
+            checks,
+            shippingMethod,
+            activePayMethod,
+            bankSlip: bankZone?.dataset?.fileBase64 || '',
+            cashSlip: cashZone?.dataset?.fileBase64 || '',
+            bankPreviewHtml: bankPrev ? bankPrev.innerHTML : '',
+            bankPreviewDisplay: bankPrev ? bankPrev.style.display : 'none',
+            cashPreviewHtml: cashPrev ? cashPrev.innerHTML : '',
+            cashPreviewDisplay: cashPrev ? cashPrev.style.display : 'none',
+            scrollTop: cartOverlay ? cartOverlay.scrollTop : 0
+        };
+    }
+
+    function restoreCartCheckoutSnapshot(bodyEl, snap) {
+        if (!bodyEl || !snap) return;
+        const countryEl = bodyEl.querySelector('#cart-cust-country');
+        if (countryEl && snap.inputs && snap.inputs['cart-cust-country'] !== undefined) {
+            countryEl.value = snap.inputs['cart-cust-country'];
+            if (typeof countryEl.onchange === 'function') countryEl.onchange();
+        }
+        if (snap.inputs) {
+            Object.keys(snap.inputs).forEach(id => {
+                if (id === 'cart-cust-country') return;
+                const el = bodyEl.querySelector(`#${id}`);
+                if (el) el.value = snap.inputs[id];
+            });
+        }
+        if (snap.checks) {
+            Object.keys(snap.checks).forEach(id => {
+                const el = bodyEl.querySelector(`#${id}`);
+                if (el) el.checked = !!snap.checks[id];
+            });
+        }
+        if (snap.shippingMethod) {
+            const r = bodyEl.querySelector(`input[name="cart-shipping-method"][value="${snap.shippingMethod}"]`);
+            if (r) {
+                r.checked = true;
+                if (typeof r.onchange === 'function') r.onchange();
+            }
+        }
+        if (snap.activePayMethod) {
+            const tab = bodyEl.querySelector(`#cart-checkout-form .pay-tab[data-method="${snap.activePayMethod}"]`);
+            if (tab) tab.click();
+        }
+        if (snap.bankSlip) {
+            const z = document.getElementById('cart-bank-slip-zone');
+            if (z) z.dataset.fileBase64 = snap.bankSlip;
+            const p = document.getElementById('cart-slip-preview');
+            if (p && snap.bankPreviewHtml) {
+                p.innerHTML = snap.bankPreviewHtml;
+                p.style.display = snap.bankPreviewDisplay || 'block';
+            }
+        }
+        if (snap.cashSlip) {
+            const z = document.getElementById('cart-cash-slip-zone');
+            if (z) z.dataset.fileBase64 = snap.cashSlip;
+            const p = document.getElementById('cart-cash-slip-preview');
+            if (p && snap.cashPreviewHtml) {
+                p.innerHTML = snap.cashPreviewHtml;
+                p.style.display = snap.cashPreviewDisplay || 'block';
+            }
+        }
+        if (window.TeaFactoryLegalConsent && typeof window.TeaFactoryLegalConsent.syncGate === 'function') {
+            window.TeaFactoryLegalConsent.syncGate('cart');
+        }
+        const cartOverlay = document.getElementById('cart-drawer-overlay');
+        if (cartOverlay && typeof snap.scrollTop === 'number') {
+            cartOverlay.scrollTop = snap.scrollTop;
+        }
+    }
+
+    function captureQuickDrawerSnapshot() {
+        if (!drawerFormContainer) return null;
+        const quickPaymentStage = document.getElementById('quick-stage-payment');
+        const isStage2 = !!(quickPaymentStage && quickPaymentStage.style.display !== 'none');
+        const inputs = {};
+        const checks = {};
+        drawerFormContainer.querySelectorAll('input, select, textarea').forEach(el => {
+            if (!el.id || el.type === 'file') return;
+            if (el.type === 'checkbox' || el.type === 'radio') {
+                checks[el.id] = !!el.checked;
+            } else {
+                inputs[el.id] = el.value;
+            }
+        });
+        const shippingMethod = drawerFormContainer.querySelector('input[name="quick-shipping-method"]:checked')?.value || null;
+        const activePayMethod = drawerFormContainer.querySelector('.pay-tab.active, .payment-method-card-btn.active')?.getAttribute('data-method') || null;
+        return {
+            stage: isStage2 ? 2 : 1,
+            inputs,
+            checks,
+            shippingMethod,
+            activePayMethod,
+            scrollTop: drawerOverlay ? drawerOverlay.scrollTop : 0
+        };
+    }
+
+    function restoreQuickDrawerSnapshot(snap) {
+        if (!drawerFormContainer || !snap) return;
+        if (snap.stage === 2) {
+            const tabPayment = document.getElementById('quick-tab-payment');
+            if (tabPayment) tabPayment.click();
+        }
+        const countryEl = drawerFormContainer.querySelector('#quick-cust-country');
+        if (countryEl && snap.inputs && snap.inputs['quick-cust-country'] !== undefined) {
+            countryEl.value = snap.inputs['quick-cust-country'];
+            if (typeof countryEl.onchange === 'function') countryEl.onchange();
+        }
+        if (snap.inputs) {
+            Object.keys(snap.inputs).forEach(id => {
+                if (id === 'quick-cust-country') return;
+                const el = drawerFormContainer.querySelector(`#${id}`);
+                if (el) el.value = snap.inputs[id];
+            });
+        }
+        if (snap.checks) {
+            Object.keys(snap.checks).forEach(id => {
+                const el = drawerFormContainer.querySelector(`#${id}`);
+                if (el) el.checked = !!snap.checks[id];
+            });
+        }
+        if (snap.shippingMethod) {
+            const r = drawerFormContainer.querySelector(`input[name="quick-shipping-method"][value="${snap.shippingMethod}"]`);
+            if (r) {
+                r.checked = true;
+                if (typeof r.onchange === 'function') r.onchange();
+            }
+        }
+        if (snap.activePayMethod) {
+            const tab = drawerFormContainer.querySelector(`.pay-tab[data-method="${snap.activePayMethod}"], .payment-method-card-btn[data-method="${snap.activePayMethod}"]`);
+            if (tab) tab.click();
+        }
+        if (window.TeaFactoryLegalConsent && typeof window.TeaFactoryLegalConsent.syncGate === 'function') {
+            window.TeaFactoryLegalConsent.syncGate('quick');
+            window.TeaFactoryLegalConsent.syncGate('box');
+        }
+        if (drawerOverlay && typeof snap.scrollTop === 'number') {
+            drawerOverlay.scrollTop = snap.scrollTop;
+        }
+    }
+
     function refreshOpenCommerceViews() {
         try {
             if (window.TeaFactoryStore && typeof window.TeaFactoryStore.getCart === 'function') {
@@ -510,27 +678,54 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             const cartOverlay = document.getElementById('cart-drawer-overlay');
             if (cartOverlay && cartOverlay.classList.contains('open') && window.UIComponents && window.UIComponents.renderCartDrawer) {
-                window.UIComponents.renderCartDrawer('cart-drawer-body');
-                if (window.appBindCartDrawerEvents) window.appBindCartDrawerEvents();
+                const cartBody = document.getElementById('cart-drawer-body');
+                const stagePayment = document.getElementById('cart-stage-payment');
+                const isStage2Active = window.__activeCartCheckoutStage === 2 || (stagePayment && stagePayment.style.display !== 'none');
+                const hasSuccessView = !!(cartBody && cartBody.querySelector('.cart-success-view'));
+                const isFocusedInside = !!(cartBody && document.activeElement && cartBody.contains(document.activeElement));
+                const hasUploadedSlip = !!(
+                    document.getElementById('cart-bank-slip-zone')?.dataset?.fileBase64 ||
+                    document.getElementById('cart-cash-slip-zone')?.dataset?.fileBase64
+                );
+                // Never blow away Delivery & Payment, active form input, slip upload, or confirmation screen during background sync
+                if (!isStage2Active && !hasSuccessView && !isFocusedInside && !hasUploadedSlip) {
+                    const snap = captureCartCheckoutSnapshot(cartBody);
+                    window.__preserveCartCheckoutOnNextBind = true;
+                    window.UIComponents.renderCartDrawer('cart-drawer-body');
+                    if (window.appBindCartDrawerEvents) window.appBindCartDrawerEvents();
+                    restoreCartCheckoutSnapshot(document.getElementById('cart-drawer-body'), snap);
+                }
             }
             if (drawerOverlay && drawerOverlay.classList.contains('active') && currentDrawerContext && ['product', 'box'].includes(currentDrawerContext.type)) {
-                const savedInputs = {};
-                if (drawerFormContainer) {
-                    drawerFormContainer.querySelectorAll('input, select, textarea').forEach(el => {
-                        if (el.id && el.type !== 'file') savedInputs[el.id] = el.value;
-                    });
-                }
-                if (typeof openDrawer === 'function') {
-                    openDrawer(currentDrawerContext.type, currentDrawerContext.id, currentDrawerContext.data);
-                }
-                if (drawerFormContainer) {
-                    Object.keys(savedInputs).forEach(id => {
-                        const el = drawerFormContainer.querySelector(`#${id}`);
-                        if (el) el.value = savedInputs[id];
-                    });
+                const quickStagePayment = document.getElementById('quick-stage-payment');
+                const isQuickStage2 = !!(quickStagePayment && quickStagePayment.style.display !== 'none');
+                const hasSuccessView = !!(drawerFormContainer && drawerFormContainer.querySelector('.cart-success-view'));
+                const isFocusedInside = !!(drawerFormContainer && document.activeElement && drawerFormContainer.contains(document.activeElement));
+                const hasSlip = !!(
+                    document.getElementById('quick-bank-slip-zone')?.dataset?.fileBase64 ||
+                    document.getElementById('quick-cash-slip-zone')?.dataset?.fileBase64 ||
+                    document.getElementById('box-purchase-bank-slip-zone')?.dataset?.fileBase64
+                );
+                if (!isQuickStage2 && !hasSuccessView && !isFocusedInside && !hasSlip) {
+                    const snap = captureQuickDrawerSnapshot();
+                    if (typeof openDrawer === 'function') {
+                        openDrawer(currentDrawerContext.type, currentDrawerContext.id, currentDrawerContext.data);
+                    }
+                    restoreQuickDrawerSnapshot(snap);
                 }
             }
         } catch (e) {}
+    }
+
+    let syncRenderTimer = null;
+    function scheduleSyncRender(refreshCommerce = true) {
+        if (syncRenderTimer) clearTimeout(syncRenderTimer);
+        syncRenderTimer = setTimeout(() => {
+            syncRenderTimer = null;
+            if (typeof activeTab !== 'string') return;
+            renderTabContent(activeTab);
+            if (refreshCommerce) refreshOpenCommerceViews();
+        }, 65);
     }
 
     window.addEventListener('tea_store_synced', () => {
@@ -554,18 +749,17 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
         }
-        renderTabContent(activeTab);
-        refreshOpenCommerceViews();
+        scheduleSyncRender(true);
     });
 
     window.addEventListener('tea_gallery_synced', () => {
         if (activeTab === 'home' || activeTab === 'gallery') {
-            renderTabContent(activeTab);
+            scheduleSyncRender(false);
         }
     });
 
     window.addEventListener('tea_google_reviews_synced', () => {
-        if (activeTab === 'home' && window.UIComponents && typeof window.UIComponents.renderTestimonials === 'function') {
+        if (activeTab === 'home' && !syncRenderTimer && window.UIComponents && typeof window.UIComponents.renderTestimonials === 'function') {
             window.UIComponents.renderTestimonials('home-testimonials-container');
             bindReviewEvents();
         }
@@ -2279,34 +2473,23 @@ document.addEventListener('DOMContentLoaded', () => {
         // 3. Update Cart Badges
         if (window.appUpdateCartBadges) window.appUpdateCartBadges();
 
-        // 4. If Cart Drawer is open, re-render it
+        // 4. If Cart Drawer is open, re-render it while preserving stage, inputs, payment tab & slip
         const cartOverlay = document.getElementById('cart-drawer-overlay');
         if (cartOverlay && cartOverlay.classList.contains('open')) {
             if (window.UIComponents && window.UIComponents.renderCartDrawer) {
+                const snap = captureCartCheckoutSnapshot(document.getElementById('cart-drawer-body'));
+                window.__preserveCartCheckoutOnNextBind = true;
                 window.UIComponents.renderCartDrawer('cart-drawer-body');
                 if (window.appBindCartDrawerEvents) window.appBindCartDrawerEvents();
+                restoreCartCheckoutSnapshot(document.getElementById('cart-drawer-body'), snap);
             }
         }
 
-        // 5. If a Main Stage Drawer is open, refresh it preserving typed fields
+        // 5. If a Main Stage Drawer is open, refresh it preserving stage, typed fields & selected tabs
         if (currentDrawerContext && currentDrawerContext.type) {
-            const savedInputs = {};
-            if (drawerFormContainer) {
-                drawerFormContainer.querySelectorAll('input, select, textarea').forEach(el => {
-                    if (el.id && el.type !== 'file') {
-                        savedInputs[el.id] = el.value;
-                    }
-                });
-            }
-
+            const snap = captureQuickDrawerSnapshot();
             openDrawer(currentDrawerContext.type, currentDrawerContext.id, currentDrawerContext.data);
-
-            if (drawerFormContainer) {
-                Object.keys(savedInputs).forEach(id => {
-                    const el = drawerFormContainer.querySelector(`#${id}`);
-                    if (el) el.value = savedInputs[id];
-                });
-            }
+            restoreQuickDrawerSnapshot(snap);
         }
 
         // 6. Update background view
@@ -3062,7 +3245,9 @@ document.addEventListener('DOMContentLoaded', () => {
                                         ? `SL Post EMS (Cash on Delivery &bull; ${order.formattedShipping || (order.shippingFee > 0 ? `Rs ${Math.round((order.shippingFee || 0) * 305).toLocaleString()} LKR` : 'Free')})`
                                         : (order.country === 'Sri Lanka'
                                             ? `SL Post EMS Express (Local &bull; ${order.formattedShipping || (order.shippingFee > 0 ? `Rs ${Math.round((order.shippingFee || 0) * 305).toLocaleString()} LKR` : 'Free')})`
-                                            : 'SL Post EMS International Priority Air')}
+                                            : (order.shippingMethod === 'dhl_express' || order.dispatchCourier === 'DHL Express Worldwide'
+                                                ? `DHL Express Worldwide Courier (2–4 Days)`
+                                                : 'SL Post EMS International Priority Air'))}
                                 </span>
                             </div>
                             <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.5rem; margin-bottom: 0.5rem;">
@@ -3291,23 +3476,23 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 if (selectedMethod === 'cod') {
                     if (codCard) {
-                        codCard.style.border = '1.5px solid #25d366';
-                        codCard.style.background = 'rgba(37,211,102,0.1)';
+                        codCard.style.border = '1.5px solid #16a34a';
+                        codCard.style.background = '#f0fdf4';
                     }
                     if (emsCard) {
-                        emsCard.style.border = '1.5px solid rgba(255,255,255,0.15)';
-                        emsCard.style.background = 'rgba(0,0,0,0.3)';
+                        emsCard.style.border = '1.5px solid #e5e0d8';
+                        emsCard.style.background = '#ffffff';
                     }
                     if (codPanel) codPanel.style.display = 'block';
                     if (prepaidPanel) prepaidPanel.style.display = 'none';
                 } else {
                     if (emsCard) {
-                        emsCard.style.border = '1.5px solid var(--color-gold)';
-                        emsCard.style.background = 'rgba(212,175,55,0.08)';
+                        emsCard.style.border = '1.5px solid #b8860b';
+                        emsCard.style.background = '#faf8f5';
                     }
                     if (codCard) {
-                        codCard.style.border = '1.5px solid rgba(255,255,255,0.15)';
-                        codCard.style.background = 'rgba(0,0,0,0.3)';
+                        codCard.style.border = '1.5px solid #e5e0d8';
+                        codCard.style.background = '#ffffff';
                     }
                     if (codPanel) codPanel.style.display = 'none';
                     if (prepaidPanel) prepaidPanel.style.display = 'block';
@@ -4095,7 +4280,10 @@ document.addEventListener('DOMContentLoaded', () => {
                                             <span class="pay-card-badge" style="background: #fef3c7; color: #92400e; font-weight: 700;">COMING SOON</span>
                                         </button>
                                         <button type="button" class="pay-tab payment-method-card-btn" data-method="card">
-                                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
+                                            ${window.TeaFactoryPaycorp && typeof window.TeaFactoryPaycorp.renderCardLogosHtml === 'function'
+                                                ? window.TeaFactoryPaycorp.renderCardLogosHtml({ compact: true, includeAll: false })
+                                                : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>'
+                                            }
                                             <span class="pay-card-title">Credit / Card</span>
                                             <span class="pay-card-badge" style="background: #dcfce7; color: #15803d; font-weight: 700;">LIVE</span>
                                         </button>
@@ -4971,26 +5159,43 @@ document.addEventListener('DOMContentLoaded', () => {
                 ? (data.shipping_lkr !== undefined ? data.shipping_lkr : data.shippingCharge_lkr)
                 : (product.shipping_lkr !== undefined ? product.shipping_lkr : product.shippingCharge_lkr);
             const itemDefinedShippingLkr = (rawQuickShipLkr !== undefined && rawQuickShipLkr !== null && !isNaN(Number(rawQuickShipLkr))) ? Math.max(0, Math.round(Number(rawQuickShipLkr))) : 500;
-            
+            const quickRates0 = (window.calculateProductShippingRates)
+                ? window.calculateProductShippingRates({ ...product, shippingCharge: itemDefinedShipping, shipping_lkr: itemDefinedShippingLkr }, Number(data && data.qty) || 1)
+                : { baseLkr: itemDefinedShippingLkr, extraLkr: 0, localLkr: itemDefinedShippingLkr, baseEms: itemDefinedShipping, extraEms: 0, emsUsd: itemDefinedShipping, dhlEnabled: true, baseDhl: 45.0, extraDhl: 0, dhlUsd: 45.0 };
+
             const selectedCountry = window.lastSelectedCheckoutCountry || 'Sri Lanka';
             const isSriLanka = selectedCountry === 'Sri Lanka';
             const currInfo = window.getCountryCurrency ? window.getCountryCurrency(selectedCountry) : (isSriLanka ? { code: 'LKR', symbol: 'Rs ', rate: 305, decimals: 0 } : { code: 'USD', symbol: '$', rate: 1.0, decimals: 2 });
             
             let currentQuickQty = Number(data && data.qty) || 1;
             let activeProdPromo = null; // { code, percent, label, savingsUSD }
+            let quickInitialShipMethod = (!isSriLanka && quickRates0.dhlEnabled && window.lastSelectedCartShippingMethod === 'dhl_express') ? 'dhl_express' : 'ems_express';
 
             let subtotalUSD = unitPriceUSD * currentQuickQty;
             let discountUSD = 0;
             let discountedSubtotalUSD = subtotalUSD;
-            let shippingUSD = window.calculateShippingFee ? window.calculateShippingFee(discountedSubtotalUSD, selectedCountry, itemDefinedShipping, itemDefinedShippingLkr) : (isSriLanka ? Number((itemDefinedShippingLkr / 305).toFixed(4)) : itemDefinedShipping);
+            let shippingUSD = window.calculateShippingFee
+                ? window.calculateShippingFee(discountedSubtotalUSD, selectedCountry, quickRates0.baseEms, quickRates0.baseLkr, {
+                    method: quickInitialShipMethod,
+                    quantity: currentQuickQty,
+                    extraLkr: quickRates0.extraLkr,
+                    extraUsd: quickRates0.extraEms,
+                    dhlUsd: quickRates0.baseDhl,
+                    dhlExtraUsd: quickRates0.extraDhl
+                })
+                : (isSriLanka ? Number((quickRates0.localLkr / 305).toFixed(4)) : (quickInitialShipMethod === 'dhl_express' ? quickRates0.dhlUsd : quickRates0.emsUsd));
             let grandTotalUSD = discountedSubtotalUSD + shippingUSD;
 
             let formattedSubtotal = window.formatAmountInCurrency ? window.formatAmountInCurrency(subtotalUSD, currInfo) : `$${subtotalUSD.toFixed(2)}`;
+            let formattedEmsQuick = isSriLanka
+                ? (quickRates0.localLkr > 0 ? `Rs ${quickRates0.localLkr.toLocaleString()} LKR` : 'Complimentary')
+                : (quickRates0.emsUsd > 0 ? (window.formatAmountInCurrency ? window.formatAmountInCurrency(quickRates0.emsUsd, currInfo) : `$${quickRates0.emsUsd.toFixed(2)}`) : 'Complimentary');
+            let formattedDhlQuick = quickRates0.dhlUsd > 0 ? (window.formatAmountInCurrency ? window.formatAmountInCurrency(quickRates0.dhlUsd, currInfo) : `$${quickRates0.dhlUsd.toFixed(2)}`) : 'Complimentary';
             let formattedShipping = isSriLanka
-                ? (itemDefinedShippingLkr > 0 ? `Rs ${itemDefinedShippingLkr.toLocaleString()} LKR` : 'Complimentary')
-                : (shippingUSD > 0 ? (window.formatAmountInCurrency ? window.formatAmountInCurrency(shippingUSD, currInfo) : `$${shippingUSD.toFixed(2)}`) : 'Complimentary');
+                ? (quickRates0.localLkr > 0 ? `Rs ${quickRates0.localLkr.toLocaleString()} LKR` : 'Complimentary')
+                : (quickInitialShipMethod === 'dhl_express' ? formattedDhlQuick : formattedEmsQuick);
             let grandTotalLKR = isSriLanka
-                ? (Math.round(discountedSubtotalUSD * 305) + itemDefinedShippingLkr)
+                ? (Math.round(discountedSubtotalUSD * 305) + quickRates0.localLkr)
                 : Math.round(grandTotalUSD * 305);
             let formattedGrandTotal = isSriLanka
                 ? `Rs ${grandTotalLKR.toLocaleString()} LKR`
@@ -5188,15 +5393,28 @@ document.addEventListener('DOMContentLoaded', () => {
                                     </div>
 
                                     <div style="display: flex; flex-direction: column; gap: 0.65rem;">
-                                        <label class="radio-card" id="quick-shipping-card-ems" style="display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.95rem 1.1rem; border: 1.5px solid #b8860b; border-radius: 10px; background: #faf8f5; cursor: pointer;">
-                                            <input type="radio" name="quick-shipping-method" id="quick-ship-ems" value="ems_express" checked style="margin-top: 0.25rem;">
+                                        <label class="radio-card" id="quick-shipping-card-ems" style="display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.95rem 1.1rem; border: 1.5px solid ${quickInitialShipMethod === 'ems_express' ? '#b8860b' : '#e5e0d8'}; border-radius: 10px; background: ${quickInitialShipMethod === 'ems_express' ? '#faf8f5' : '#ffffff'}; cursor: pointer;">
+                                            <input type="radio" name="quick-shipping-method" id="quick-ship-ems" value="ems_express" ${quickInitialShipMethod === 'ems_express' ? 'checked' : ''} style="margin-top: 0.25rem;">
                                             <div style="flex: 1;">
                                                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
                                                     <strong id="quick-shipping-ems-title" style="color: #111827; font-size: 0.9rem;">${isSriLanka ? 'SL Post EMS Courier (Domestic Sri Lanka)' : 'SL Post EMS International Priority Air'}</strong>
-                                                    <span id="quick-shipping-ems-price-pill" style="color: #15803d; font-size: 0.82rem; font-weight: 700;">${formattedShipping}</span>
+                                                    <span id="quick-shipping-ems-price-pill" style="color: #15803d; font-size: 0.82rem; font-weight: 700;">${formattedEmsQuick}</span>
                                                 </div>
                                                 <p id="quick-shipping-ems-desc" style="font-size: 0.74rem; color: #4b5563; line-height: 1.45; margin: 0;">
-                                                    ${isSriLanka ? 'Door-to-door express parcel courier with official SL Post tracking ID across Sri Lanka (Rs ' + itemDefinedShippingLkr + ' LKR). Estimated delivery: 2-3 business days.' : 'Official SL Post EMS International Priority Air Courier with end-to-end tracking number. Estimated transit: 5-10 business days.'}
+                                                    ${isSriLanka ? 'Door-to-door express parcel courier with official SL Post tracking ID across Sri Lanka (Rs ' + quickRates0.localLkr.toLocaleString() + ' LKR). Estimated delivery: 2-3 business days.' : 'Official SL Post EMS International Priority Air Courier with end-to-end tracking number. Estimated transit: 5-10 business days.'}
+                                                </p>
+                                            </div>
+                                        </label>
+
+                                        <label class="radio-card" id="quick-shipping-card-dhl" style="display: ${!isSriLanka && quickRates0.dhlEnabled ? 'flex' : 'none'}; align-items: flex-start; gap: 0.75rem; padding: 0.95rem 1.1rem; border: 1.5px solid ${quickInitialShipMethod === 'dhl_express' ? '#d97706' : '#e5e0d8'}; border-radius: 10px; background: ${quickInitialShipMethod === 'dhl_express' ? '#fffbeb' : '#ffffff'}; cursor: pointer;">
+                                            <input type="radio" name="quick-shipping-method" id="quick-ship-dhl" value="dhl_express" ${quickInitialShipMethod === 'dhl_express' ? 'checked' : ''} style="margin-top: 0.25rem;">
+                                            <div style="flex: 1;">
+                                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
+                                                    <strong id="quick-shipping-dhl-title" style="color: #92400e; font-size: 0.9rem;">🟡 DHL Express Worldwide Courier (Fast Priority)</strong>
+                                                    <span id="quick-shipping-dhl-price-pill" style="color: #b45309; font-size: 0.84rem; font-weight: 800;">${formattedDhlQuick}</span>
+                                                </div>
+                                                <p id="quick-shipping-dhl-desc" style="font-size: 0.74rem; color: #78350f; line-height: 1.45; margin: 0;">
+                                                    Express international door-to-door air delivery via DHL Express Worldwide with live tracking. Estimated transit: 2-4 business days.
                                                 </p>
                                             </div>
                                         </label>
@@ -5345,7 +5563,10 @@ document.addEventListener('DOMContentLoaded', () => {
                                             <span class="pay-card-badge" style="background: #fef3c7; color: #92400e; font-weight: 700;">COMING SOON</span>
                                         </button>
                                         <button type="button" class="pay-tab payment-method-card-btn" data-method="card">
-                                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
+                                            ${window.TeaFactoryPaycorp && typeof window.TeaFactoryPaycorp.renderCardLogosHtml === 'function'
+                                                ? window.TeaFactoryPaycorp.renderCardLogosHtml({ compact: true, includeAll: false })
+                                                : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>'
+                                            }
                                             <span class="pay-card-title">Credit / Card</span>
                                             <span class="pay-card-badge" style="background: #dcfce7; color: #15803d; font-weight: 700;">LIVE</span>
                                         </button>
@@ -5564,7 +5785,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                     <strong id="quick-discount-amt">-$0.00</strong>
                                 </div>
                                 <div class="checkout-totals-row">
-                                    <span id="quick-summary-shipping-label">${isSriLanka ? 'SL Post EMS Courier (Local Sri Lanka)' : 'SL Post EMS Priority Air'}</span>
+                                    <span id="quick-summary-shipping-label">${isSriLanka ? 'SL Post EMS Courier (Local Sri Lanka)' : (quickInitialShipMethod === 'dhl_express' ? 'DHL Express Worldwide (2–4 Days)' : 'SL Post EMS Priority Air')}</span>
                                     <span id="quick-summary-shipping" style="color: ${shippingUSD > 0 ? '#15803d' : '#855b05'}; font-weight: 600;">${formattedShipping}</span>
                                 </div>
                                 <div class="checkout-grand-total-row">
@@ -5642,7 +5863,9 @@ document.addEventListener('DOMContentLoaded', () => {
                                         ? `SL Post EMS (Cash on Delivery &bull; ${order.formattedShipping || (order.shippingFee > 0 ? `Rs ${Math.round((order.shippingFee || 0) * 305).toLocaleString()} LKR` : 'Free')})`
                                         : (order.country === 'Sri Lanka'
                                             ? `SL Post EMS Express (Local &bull; ${order.formattedShipping || (order.shippingFee > 0 ? `Rs ${Math.round((order.shippingFee || 0) * 305).toLocaleString()} LKR` : 'Free')})`
-                                            : 'SL Post EMS International Priority Air')}
+                                            : (order.shippingMethod === 'dhl_express' || order.dispatchCourier === 'DHL Express Worldwide'
+                                                ? `DHL Express Worldwide Courier (2–4 Days)`
+                                                : 'SL Post EMS International Priority Air'))}
                                 </span>
                             </div>
                             <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.5rem; margin-bottom: 0.5rem;">
@@ -5675,7 +5898,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><line x1="9" y1="15" x2="15" y2="15"></line></svg>
                                 Download Luxury Allocation Certificate (PDF)
                             </button>
-                            <a href="https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%20Concierge%2C%20I%20have%20placed%20Order%20${order.id}%20for%20${encodeURIComponent(order.formattedPrice)}%20via%20${encodeURIComponent(isCOD ? 'Cash on Delivery' : 'Pre-paid EMS')}.%20Please%20confirm%20my%20dispatch." target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="padding: 0.85rem 1.5rem; font-size: 0.9rem; display: flex; align-items: center; justify-content: center; gap: 0.5rem; background: #25d366; border-color: #25d366; color: #040e08; font-weight: 700;">
+                            <a href="https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%20Concierge%2C%20I%20have%20placed%20Order%20${order.id}%20for%20${encodeURIComponent(order.formattedPrice)}%20via%20${encodeURIComponent(isCOD ? 'Cash on Delivery' : (order.dispatchCourier || (order.shippingMethod === 'dhl_express' ? 'DHL Express Worldwide' : 'SL Post EMS')))}.%20Please%20confirm%20my%20dispatch." target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="padding: 0.85rem 1.5rem; font-size: 0.9rem; display: flex; align-items: center; justify-content: center; gap: 0.5rem; background: #25d366; border-color: #25d366; color: #040e08; font-weight: 700;">
                                 <span>Notify Concierge on WhatsApp</span>
                             </a>
                             <button type="button" class="btn btn-outline" onclick="closeDrawer(); window.appSwitchTab ? window.appSwitchTab('order') : (document.getElementById('nav-order') &amp;&amp; document.getElementById('nav-order').click())" style="padding: 0.8rem; font-size: 0.85rem; border-color: rgba(255,255,255,0.25); color: #fff;">
@@ -5721,14 +5944,17 @@ document.addEventListener('DOMContentLoaded', () => {
                     const lName = document.getElementById('quick-cust-lastname')?.value?.trim() || '';
                     const city = document.getElementById('quick-cust-city')?.value?.trim() || '';
                     const country = document.getElementById('quick-cust-country')?.value || 'Sri Lanka';
-                    const emsTitle = document.getElementById('quick-shipping-ems-title')?.textContent || 'SL Post EMS';
+                    const checkedShip = document.querySelector('input[name="quick-shipping-method"]:checked')?.value || 'ems_express';
+                    const courierDisplay = country === 'Sri Lanka'
+                        ? (checkedShip === 'cod' ? 'SL Post EMS (Cash on Delivery)' : 'SL Post EMS Courier')
+                        : (checkedShip === 'dhl_express' ? 'DHL Express Worldwide' : (document.getElementById('quick-shipping-ems-title')?.textContent || 'SL Post EMS International Priority Air'));
 
                     const reviewNameEl = document.getElementById('quick-review-cust-name');
                     if (reviewNameEl) reviewNameEl.textContent = `${fName} ${lName}`.trim() || 'Guest Patron';
                     const reviewDestEl = document.getElementById('quick-review-cust-dest');
                     if (reviewDestEl) reviewDestEl.textContent = `${city ? city + ', ' : ''}${country}`;
                     const reviewCourierEl = document.getElementById('quick-review-cust-courier');
-                    if (reviewCourierEl) reviewCourierEl.textContent = emsTitle;
+                    if (reviewCourierEl) reviewCourierEl.textContent = courierDisplay;
 
                     currentCheckoutStage = 2;
                     if (stageDelivery) stageDelivery.style.display = 'none';
@@ -5811,12 +6037,69 @@ document.addEventListener('DOMContentLoaded', () => {
             };
 
             // Dynamic Currency & Shipping Calculation
+            const applyQuickShippingVisuals = () => {
+                const selectedMethod = document.querySelector('input[name="quick-shipping-method"]:checked')?.value || 'ems_express';
+                const codCard = document.getElementById('quick-shipping-card-cod');
+                const emsCard = document.getElementById('quick-shipping-card-ems');
+                const dhlCard = document.getElementById('quick-shipping-card-dhl');
+                const codPanel = document.getElementById('quick-pay-panel-cod');
+                const prepaidPanel = document.getElementById('quick-pay-panel-prepaid');
+
+                if (selectedMethod === 'cod') {
+                    if (codCard) { codCard.style.border = '1.5px solid #16a34a'; codCard.style.background = '#f0fdf4'; }
+                    if (emsCard) { emsCard.style.border = '1.5px solid #e5e0d8'; emsCard.style.background = '#ffffff'; }
+                    if (dhlCard) { dhlCard.style.border = '1.5px solid #e5e0d8'; dhlCard.style.background = '#ffffff'; }
+                    if (codPanel) codPanel.style.display = 'block';
+                    if (prepaidPanel) prepaidPanel.style.display = 'none';
+                } else if (selectedMethod === 'dhl_express') {
+                    if (dhlCard) { dhlCard.style.border = '1.5px solid #d97706'; dhlCard.style.background = '#fffbeb'; }
+                    if (emsCard) { emsCard.style.border = '1.5px solid #e5e0d8'; emsCard.style.background = '#ffffff'; }
+                    if (codCard) { codCard.style.border = '1.5px solid #e5e0d8'; codCard.style.background = '#ffffff'; }
+                    if (codPanel) codPanel.style.display = 'none';
+                    if (prepaidPanel) prepaidPanel.style.display = 'block';
+                } else {
+                    if (emsCard) { emsCard.style.border = '1.5px solid #b8860b'; emsCard.style.background = '#faf8f5'; }
+                    if (dhlCard) { dhlCard.style.border = '1.5px solid #e5e0d8'; dhlCard.style.background = '#ffffff'; }
+                    if (codCard) { codCard.style.border = '1.5px solid #e5e0d8'; codCard.style.background = '#ffffff'; }
+                    if (codPanel) codPanel.style.display = 'none';
+                    if (prepaidPanel) prepaidPanel.style.display = 'block';
+                }
+            };
+
             const updateQuickPricing = () => {
                 const country = document.getElementById('quick-cust-country')?.value || (window.lastSelectedCheckoutCountry || 'Sri Lanka');
                 window.lastSelectedCheckoutCountry = country;
                 const isLK = country === 'Sri Lanka';
                 const cur = window.getCountryCurrency ? window.getCountryCurrency(country) : (isLK ? { code: 'LKR', symbol: 'Rs ', rate: 305, decimals: 0 } : { code: 'USD', symbol: '$', rate: 1.0, decimals: 2 });
-                
+                const prodRates = (window.calculateProductShippingRates)
+                    ? window.calculateProductShippingRates({ ...product, shippingCharge: itemDefinedShipping, shipping_lkr: itemDefinedShippingLkr }, currentQuickQty)
+                    : { baseLkr: itemDefinedShippingLkr, extraLkr: 0, localLkr: itemDefinedShippingLkr, baseEms: itemDefinedShipping, extraEms: 0, emsUsd: itemDefinedShipping, dhlEnabled: true, baseDhl: 45.0, extraDhl: 0, dhlUsd: 45.0 };
+
+                const emsRadio = document.getElementById('quick-ship-ems');
+                const dhlRadio = document.getElementById('quick-ship-dhl');
+                const dhlCard = document.getElementById('quick-shipping-card-dhl');
+                const codCard = document.getElementById('quick-shipping-card-cod');
+
+                if (isLK) {
+                    if (dhlCard) dhlCard.style.display = 'none';
+                    if (codCard) codCard.style.display = 'flex';
+                    if (dhlRadio && dhlRadio.checked && emsRadio) emsRadio.checked = true;
+                } else {
+                    if (codCard) codCard.style.display = 'none';
+                    if (dhlCard) dhlCard.style.display = prodRates.dhlEnabled ? 'flex' : 'none';
+                    if (dhlRadio && dhlRadio.checked && !prodRates.dhlEnabled && emsRadio) {
+                        emsRadio.checked = true;
+                    }
+                    const codRadio = document.getElementById('quick-ship-cod');
+                    if (codRadio && codRadio.checked && emsRadio) emsRadio.checked = true;
+                }
+
+                const checkedShip = document.querySelector('input[name="quick-shipping-method"]:checked')?.value || 'ems_express';
+                if (!isLK && (checkedShip === 'ems_express' || checkedShip === 'dhl_express')) {
+                    window.lastSelectedCartShippingMethod = checkedShip;
+                }
+                const activeIntlMethod = (!isLK && prodRates.dhlEnabled && checkedShip === 'dhl_express') ? 'dhl_express' : 'ems_express';
+
                 subtotalUSD = unitPriceUSD * currentQuickQty;
                 discountUSD = 0;
                 if (activeProdPromo) {
@@ -5824,16 +6107,31 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 discountedSubtotalUSD = Math.max(0, subtotalUSD - discountUSD);
 
-                shippingUSD = window.calculateShippingFee ? window.calculateShippingFee(discountedSubtotalUSD, country, itemDefinedShipping, itemDefinedShippingLkr) : (isLK ? Number((itemDefinedShippingLkr / 305).toFixed(4)) : itemDefinedShipping);
+                shippingUSD = window.calculateShippingFee
+                    ? window.calculateShippingFee(discountedSubtotalUSD, country, prodRates.baseEms, prodRates.baseLkr, {
+                        method: activeIntlMethod,
+                        quantity: currentQuickQty,
+                        extraLkr: prodRates.extraLkr,
+                        extraUsd: prodRates.extraEms,
+                        dhlUsd: prodRates.baseDhl,
+                        dhlExtraUsd: prodRates.extraDhl
+                    })
+                    : (isLK ? Number((prodRates.localLkr / 305).toFixed(4)) : (activeIntlMethod === 'dhl_express' ? prodRates.dhlUsd : prodRates.emsUsd));
                 grandTotalUSD = discountedSubtotalUSD + shippingUSD;
 
                 formattedSubtotal = window.formatAmountInCurrency ? window.formatAmountInCurrency(subtotalUSD, cur) : `$${subtotalUSD.toFixed(2)}`;
                 const formattedDiscount = discountUSD > 0 ? (window.formatAmountInCurrency ? window.formatAmountInCurrency(discountUSD, cur) : `$${discountUSD.toFixed(2)}`) : '';
+                const formattedEmsRate = isLK
+                    ? (prodRates.localLkr > 0 ? `Rs ${prodRates.localLkr.toLocaleString()} LKR` : 'Complimentary')
+                    : (prodRates.emsUsd > 0 ? (window.formatAmountInCurrency ? window.formatAmountInCurrency(prodRates.emsUsd, cur) : `$${prodRates.emsUsd.toFixed(2)}`) : 'Complimentary');
+                const formattedDhlRate = prodRates.dhlUsd > 0
+                    ? (window.formatAmountInCurrency ? window.formatAmountInCurrency(prodRates.dhlUsd, cur) : `$${prodRates.dhlUsd.toFixed(2)}`)
+                    : 'Complimentary';
                 formattedShipping = isLK
-                    ? (itemDefinedShippingLkr > 0 ? `Rs ${itemDefinedShippingLkr.toLocaleString()} LKR` : 'Complimentary')
-                    : (shippingUSD > 0 ? (window.formatAmountInCurrency ? window.formatAmountInCurrency(shippingUSD, cur) : `$${shippingUSD.toFixed(2)}`) : 'Complimentary');
+                    ? formattedEmsRate
+                    : (activeIntlMethod === 'dhl_express' ? formattedDhlRate : formattedEmsRate);
                 grandTotalLKR = isLK
-                    ? (Math.round(discountedSubtotalUSD * 305) + itemDefinedShippingLkr)
+                    ? (Math.round(discountedSubtotalUSD * 305) + prodRates.localLkr)
                     : Math.round(grandTotalUSD * 305);
                 formattedGrandTotal = isLK
                     ? `Rs ${grandTotalLKR.toLocaleString()} LKR`
@@ -5853,7 +6151,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 const subEl = document.getElementById('quick-summary-subtotal');
                 if (subEl) subEl.textContent = formattedSubtotal;
                 const shipLabel = document.getElementById('quick-summary-shipping-label');
-                if (shipLabel) shipLabel.textContent = isLK ? 'SL Post EMS Courier (Local Sri Lanka)' : 'SL Post EMS Priority Air';
+                if (shipLabel) {
+                    shipLabel.textContent = isLK
+                        ? 'SL Post EMS Courier (Local Sri Lanka)'
+                        : (activeIntlMethod === 'dhl_express' ? 'DHL Express Worldwide (2–4 Days)' : 'SL Post EMS Priority Air');
+                }
                 const shipEl = document.getElementById('quick-summary-shipping');
                 if (shipEl) {
                     shipEl.textContent = formattedShipping;
@@ -5899,22 +6201,22 @@ document.addEventListener('DOMContentLoaded', () => {
                 const emsTitle = document.getElementById('quick-shipping-ems-title');
                 if (emsTitle) emsTitle.textContent = isLK ? 'SL Post EMS Courier (Domestic Sri Lanka)' : 'SL Post EMS International Priority Air';
                 const emsDesc = document.getElementById('quick-shipping-ems-desc');
-                if (emsDesc) emsDesc.textContent = isLK ? `Door-to-door express parcel courier with official SL Post tracking ID across Sri Lanka (Rs ${itemDefinedShippingLkr} LKR). Estimated delivery: 2-3 business days.` : 'Official SL Post EMS International Priority Air Courier with end-to-end tracking number. Estimated transit: 5-10 business days.';
+                if (emsDesc) emsDesc.textContent = isLK ? `Door-to-door express parcel courier with official SL Post tracking ID across Sri Lanka (Rs ${prodRates.localLkr.toLocaleString()} LKR). Estimated delivery: 2-3 business days.` : 'Official SL Post EMS International Priority Air Courier with end-to-end tracking number. Estimated transit: 5-10 business days.';
                 const emsPill = document.getElementById('quick-shipping-ems-price-pill');
-                if (emsPill) emsPill.textContent = formattedShipping;
+                if (emsPill) emsPill.textContent = formattedEmsRate;
+                const dhlPill = document.getElementById('quick-shipping-dhl-price-pill');
+                if (dhlPill) dhlPill.textContent = formattedDhlRate;
 
-                const codCard = document.getElementById('quick-shipping-card-cod');
-                const emsRadio = document.getElementById('quick-ship-ems');
                 const codPill = document.getElementById('quick-shipping-cod-price-pill');
-                if (codPill) codPill.textContent = formattedShipping;
+                if (codPill) codPill.textContent = formattedEmsRate;
 
-                if (isLK) {
-                    if (codCard) codCard.style.display = 'flex';
-                } else {
-                    if (codCard) codCard.style.display = 'none';
-                    if (emsRadio) emsRadio.checked = true;
-                    syncQuickShippingSelection();
+                const reviewCourierEl = document.getElementById('quick-review-cust-courier');
+                if (reviewCourierEl) {
+                    reviewCourierEl.textContent = isLK
+                        ? (checkedShip === 'cod' ? 'SL Post EMS (Cash on Delivery)' : 'SL Post EMS Courier')
+                        : (activeIntlMethod === 'dhl_express' ? 'DHL Express Worldwide' : 'SL Post EMS International Priority Air');
                 }
+                applyQuickShippingVisuals();
 
                 // Cash on Delivery is strictly valid and visible only for Sri Lanka
                 const codPayTab = document.getElementById('quick-pay-tab-cod');
@@ -6055,35 +6357,8 @@ document.addEventListener('DOMContentLoaded', () => {
             };
 
             const syncQuickShippingSelection = () => {
-                const selectedMethod = document.querySelector('input[name="quick-shipping-method"]:checked')?.value || 'ems_express';
-                const codCard = document.getElementById('quick-shipping-card-cod');
-                const emsCard = document.getElementById('quick-shipping-card-ems');
-                const codPanel = document.getElementById('quick-pay-panel-cod');
-                const prepaidPanel = document.getElementById('quick-pay-panel-prepaid');
-
-                if (selectedMethod === 'cod') {
-                    if (codCard) {
-                        codCard.style.border = '1.5px solid #25d366';
-                        codCard.style.background = 'rgba(37,211,102,0.1)';
-                    }
-                    if (emsCard) {
-                        emsCard.style.border = '1.5px solid rgba(255,255,255,0.15)';
-                        emsCard.style.background = 'rgba(0,0,0,0.3)';
-                    }
-                    if (codPanel) codPanel.style.display = 'block';
-                    if (prepaidPanel) prepaidPanel.style.display = 'none';
-                } else {
-                    if (emsCard) {
-                        emsCard.style.border = '1.5px solid var(--color-gold)';
-                        emsCard.style.background = 'rgba(212,175,55,0.08)';
-                    }
-                    if (codCard) {
-                        codCard.style.border = '1.5px solid rgba(255,255,255,0.15)';
-                        codCard.style.background = 'rgba(0,0,0,0.3)';
-                    }
-                    if (codPanel) codPanel.style.display = 'none';
-                    if (prepaidPanel) prepaidPanel.style.display = 'block';
-                }
+                applyQuickShippingVisuals();
+                updateQuickPricing();
             };
 
             // Stepper
@@ -6287,6 +6562,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
                             const fullAddress = `${street}${suite ? ', ' + suite : ''}, ${city}, ${region ? region + ', ' : ''}${postal}, ${country}`;
 
+                            const selectedQuickShip = document.querySelector('input[name="quick-shipping-method"]:checked')?.value || (country !== 'Sri Lanka' && window.lastSelectedQuickShippingMethod === 'dhl_express' ? 'dhl_express' : 'ems_express');
+                            const selectedQuickCourier = selectedQuickShip === 'dhl_express' ? 'DHL Express Worldwide' : 'SL Post EMS';
+
                             const result = window.TeaFactoryStore.bookProduct(product.id, {
                                 name: customerName,
                                 email,
@@ -6297,6 +6575,8 @@ document.addEventListener('DOMContentLoaded', () => {
                                 notes,
                                 quantity: currentQuickQty,
                                 preferredDate: prefDate,
+                                shippingMethod: selectedQuickShip,
+                                dispatchCourier: selectedQuickCourier,
                                 paymentMethod: 'paypal',
                                 slipImage: ''
                             });
@@ -6321,7 +6601,9 @@ document.addEventListener('DOMContentLoaded', () => {
                                         total_in_currency: grandTotalUSD,
                                         payment_method: 'paypal',
                                         payment_status: 'paid',
-                                        bespoke_notes: (activeProdPromo ? `Promo: ${activeProdPromo.code} (${activeProdPromo.percent}% off) | ` : '') + notes,
+                                        shipping_method: order.shippingMethod || selectedQuickShip,
+                                        courier_name: order.dispatchCourier || selectedQuickCourier,
+                                        bespoke_notes: `[Courier: ${order.dispatchCourier || selectedQuickCourier}] ` + (activeProdPromo ? `Promo: ${activeProdPromo.code} (${activeProdPromo.percent}% off) | ` : '') + notes,
                                         items: [{ id: product.id, name: product.name, quantity: currentQuickQty, price: unitPriceUSD, shippingCharge: shippingUSD }],
                                         ...(window.TeaFactoryLegalConsent ? window.TeaFactoryLegalConsent.getConsentState('quick') : { termsAccepted: true, termsVersion: '2026-12-17' })
                                     }).then(() => fetch(`/api/orders/${encodeURIComponent(order.id)}/confirm`, {
@@ -6462,7 +6744,9 @@ document.addEventListener('DOMContentLoaded', () => {
                             currency_code: activeCur.code,
                             currency_rate: activeCur.rate || 1,
                             total_in_currency: convertedTotal,
-                            bespoke_notes: `${activeProdPromo ? `Promo: ${activeProdPromo.code} (${activeProdPromo.percent}% off) | ` : ''}${notes}`.trim(),
+                            shipping_method: shippingMethod,
+                            courier_name: shippingMethod === 'dhl_express' ? 'DHL Express Worldwide' : 'SL Post EMS',
+                            bespoke_notes: `[Courier: ${shippingMethod === 'dhl_express' ? 'DHL Express Worldwide' : 'SL Post EMS'}] ${activeProdPromo ? `Promo: ${activeProdPromo.code} (${activeProdPromo.percent}% off) | ` : ''}${notes}`.trim(),
                             items: [{ id: product.id, name: product.name, quantity: currentQuickQty, price: unitPriceUSD, shippingCharge: shippingUSD }]
                         },
                         contextType: 'quick',
@@ -6505,6 +6789,13 @@ document.addEventListener('DOMContentLoaded', () => {
                     city,
                     notes,
                     quantity: currentQuickQty,
+                    subtotal: subtotalUSD,
+                    discount: discountUSD,
+                    shippingFee: shippingUSD,
+                    price: grandTotalUSD,
+                    currency: currInfo.code,
+                    formattedPrice: paymentMethod === 'cod' ? `Rs ${grandTotalLKR.toLocaleString()} LKR` : formattedGrandTotal,
+                    formattedShipping,
                     preferredDate: prefDate,
                     paymentMethod,
                     shippingMethod,
@@ -6516,6 +6807,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     order.city = city;
                     order.country = country;
                     order.shippingMethod = shippingMethod;
+                    order.dispatchCourier = shippingMethod === 'dhl_express' ? 'DHL Express Worldwide' : 'SL Post EMS';
                     order.formattedPrice = paymentMethod === 'cod' ? `Rs ${grandTotalLKR.toLocaleString()} LKR` : formattedGrandTotal;
 
                     window.TeaFactoryStore.saveRecentOrderId(order.id);
@@ -6532,9 +6824,11 @@ document.addEventListener('DOMContentLoaded', () => {
                             shipping_usd: shippingUSD,
                             total_usd: grandTotalUSD,
                             currency_code: currInfo.code,
-                            total_in_currency: grandTotalUSD,
+                            total_in_currency: currInfo.code === 'LKR' ? grandTotalLKR : grandTotalUSD,
                             payment_method: paymentMethod,
-                            bespoke_notes: (activeProdPromo ? `Promo: ${activeProdPromo.code} (${activeProdPromo.percent}% off) | ` : '') + notes,
+                            shipping_method: shippingMethod,
+                            courier_name: order.dispatchCourier,
+                            bespoke_notes: `[Courier: ${order.dispatchCourier}] ${(activeProdPromo ? `Promo: ${activeProdPromo.code} (${activeProdPromo.percent}% off) | ` : '') + notes}`,
                             items: [{ id: product.id, name: product.name, quantity: currentQuickQty, price: unitPriceUSD, shippingCharge: shippingUSD }],
                             termsAccepted: consentCheck.termsAccepted,
                             termsVersion: consentCheck.termsVersion,
@@ -12621,6 +12915,11 @@ document.addEventListener('DOMContentLoaded', () => {
             const prodAmountInput = document.getElementById('prod-amount-input');
             const prodShippingAmountInput = document.getElementById('prod-shipping-amount-input');
             const prodShippingLkrInput = document.getElementById('prod-shipping-lkr-input');
+            const prodShippingExtraLkrInput = document.getElementById('prod-shipping-extra-lkr-input');
+            const prodEmsExtraUsdInput = document.getElementById('prod-ems-extra-usd-input');
+            const prodDhlUsdInput = document.getElementById('prod-dhl-usd-input');
+            const prodDhlExtraUsdInput = document.getElementById('prod-dhl-extra-usd-input');
+            const prodDhlEnabledInput = document.getElementById('prod-dhl-enabled-input');
             const prodCounterpartPrice = document.getElementById('prod-counterpart-price');
             const prodCounterpartShipping = document.getElementById('prod-counterpart-shipping');
 
@@ -12628,6 +12927,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const prodPriceLkr = document.getElementById('prod-price-lkr');
             const prodShip = document.getElementById('prod-shipping');
             const prodShipLkr = document.getElementById('prod-shipping-lkr');
+            const prodDhlShip = document.getElementById('prod-dhl-shipping');
             const prodDonationPercentInput = document.getElementById('prod-donation-percent');
             const prodDonationCauseInput = document.getElementById('prod-donation-cause');
             const prodDonationAmtUsd = document.getElementById('prod-donation-amt-usd');
@@ -12689,15 +12989,54 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (prodShip) prodShip.value = sUsd > 0 ? sUsd.toFixed(2) : '0';
 
                 const sLkrVal = parseFloat(prodShippingLkrInput?.value);
-                const sLkr = (!isNaN(sLkrVal) && sLkrVal >= 0) ? sLkrVal : 500;
+                const sLkr = (!isNaN(sLkrVal) && sLkrVal >= 0) ? Math.round(sLkrVal) : 500;
                 if (prodShipLkr) prodShipLkr.value = sLkr;
+
+                const sExtraLkrVal = parseFloat(prodShippingExtraLkrInput?.value);
+                const sExtraLkr = (!isNaN(sExtraLkrVal) && sExtraLkrVal >= 0) ? Math.round(sExtraLkrVal) : 0;
+
+                const sEmsExtraVal = parseFloat(prodEmsExtraUsdInput?.value);
+                const sEmsExtra = (!isNaN(sEmsExtraVal) && sEmsExtraVal >= 0) ? sEmsExtraVal : 0;
+
+                const dhlEnabled = prodDhlEnabledInput ? Boolean(prodDhlEnabledInput.checked) : true;
+                const sDhlVal = parseFloat(prodDhlUsdInput?.value);
+                const sDhl = (!isNaN(sDhlVal) && sDhlVal >= 0) ? sDhlVal : 0;
+                const sDhlExtraVal = parseFloat(prodDhlExtraUsdInput?.value);
+                const sDhlExtra = (!isNaN(sDhlExtraVal) && sDhlExtraVal >= 0) ? sDhlExtraVal : 0;
+                if (prodDhlShip) prodDhlShip.value = sDhl.toFixed(2);
+                if (prodDhlUsdInput) prodDhlUsdInput.disabled = !dhlEnabled;
+                if (prodDhlExtraUsdInput) prodDhlExtraUsdInput.disabled = !dhlEnabled;
+
+                const dhlNote = document.getElementById('prod-dhl-preview-note');
+                if (dhlNote) {
+                    dhlNote.textContent = dhlEnabled
+                        ? `DHL Express Worldwide enabled ($${sDhl.toFixed(2)} USD 1st pack${sDhlExtra > 0 ? `, +$${sDhlExtra.toFixed(2)}/extra pack` : ' flat'}). Est: 2–4 days.`
+                        : 'DHL Express Worldwide disabled for this product (only SL Post EMS shown).';
+                }
+
+                const calcPreviewText = document.getElementById('prod-calc-preview-text');
+                if (calcPreviewText) {
+                    const fmtTier = (q) => {
+                        const lkrQ = sLkr + (q - 1) * sExtraLkr;
+                        const emsQ = sUsd + (q - 1) * sEmsExtra;
+                        const dhlQ = dhlEnabled ? (sDhl + (q - 1) * sDhlExtra) : null;
+                        return `${q} Pack${q > 1 ? 's' : ''}: LK Rs ${lkrQ.toLocaleString()} | EMS $${emsQ.toFixed(2)} | DHL ${dhlQ !== null ? `$${dhlQ.toFixed(2)}` : 'Off'}`;
+                    };
+                    calcPreviewText.textContent = `${fmtTier(1)}  •  ${fmtTier(2)}  •  ${fmtTier(5)}`;
+                }
             };
 
             prodAmountInput?.addEventListener('input', syncProductPricing);
             prodShippingAmountInput?.addEventListener('input', syncProductPricing);
             prodShippingLkrInput?.addEventListener('input', syncProductPricing);
+            prodShippingExtraLkrInput?.addEventListener('input', syncProductPricing);
+            prodEmsExtraUsdInput?.addEventListener('input', syncProductPricing);
+            prodDhlUsdInput?.addEventListener('input', syncProductPricing);
+            prodDhlExtraUsdInput?.addEventListener('input', syncProductPricing);
+            prodDhlEnabledInput?.addEventListener('change', syncProductPricing);
             prodDonationPercentInput?.addEventListener('input', syncProductPricing);
             prodDonationCauseInput?.addEventListener('input', syncProductPricing);
+            syncProductPricing();
 
             // One-click Save Donation % inside Composer Section 02 (when editing an existing product)
             const composerQuickSaveDonBtn = document.getElementById('btn-composer-quick-save-donation');
@@ -12769,6 +13108,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 const shippingLkr = (!isNaN(rawShippingLkrInputVal) && rawShippingLkrInputVal >= 0)
                     ? Math.round(rawShippingLkrInputVal)
                     : ((!isNaN(rawShippingLkrHiddenVal) && rawShippingLkrHiddenVal >= 0) ? Math.round(rawShippingLkrHiddenVal) : 500);
+                const rawExtraLkrSubmit = parseFloat(document.getElementById('prod-shipping-extra-lkr-input')?.value);
+                const shippingExtraLkr = (!isNaN(rawExtraLkrSubmit) && rawExtraLkrSubmit >= 0) ? Math.round(rawExtraLkrSubmit) : 0;
+                const rawEmsExtraSubmit = parseFloat(document.getElementById('prod-ems-extra-usd-input')?.value);
+                const emsExtraUsd = (!isNaN(rawEmsExtraSubmit) && rawEmsExtraSubmit >= 0) ? rawEmsExtraSubmit : 0;
+                const rawDhlUsdSubmit = parseFloat(document.getElementById('prod-dhl-usd-input')?.value ?? document.getElementById('prod-dhl-shipping')?.value);
+                const dhlShippingCharge = (!isNaN(rawDhlUsdSubmit) && rawDhlUsdSubmit >= 0) ? rawDhlUsdSubmit : 45.0;
+                const rawDhlExtraSubmit = parseFloat(document.getElementById('prod-dhl-extra-usd-input')?.value);
+                const dhlExtraUsd = (!isNaN(rawDhlExtraSubmit) && rawDhlExtraSubmit >= 0) ? rawDhlExtraSubmit : 0;
+                const dhlEnabledEl = document.getElementById('prod-dhl-enabled-input');
+                const dhlEnabled = dhlEnabledEl ? Boolean(dhlEnabledEl.checked) : true;
                 const rawDonationPctSubmit = parseFloat(document.getElementById('prod-donation-percent')?.value);
                 const donationPercent = (!isNaN(rawDonationPctSubmit) && rawDonationPctSubmit >= 0) ? Math.min(100, rawDonationPctSubmit) : 0;
                 const donationCause = document.getElementById('prod-donation-cause')?.value?.trim() || 'Cancer Hospital, Sri Lanka';
@@ -12818,7 +13167,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 const productPayload = {
                     name, category, subcategory, sub_category: subcategory, price, price_lkr: priceLkr,
                     shippingCharge, shippingCharge_lkr: shippingLkr, shipping_lkr: shippingLkr,
+                    shipping_extra_lkr: shippingExtraLkr, shippingExtraLkr: shippingExtraLkr,
                     shippingFee: shippingCharge, shipping_fee_usd: shippingCharge,
+                    ems_extra_usd: emsExtraUsd, emsShippingExtraUsd: emsExtraUsd,
+                    dhl_shipping_usd: dhlShippingCharge, dhlShippingCharge: dhlShippingCharge, dhlShippingFee: dhlShippingCharge,
+                    dhl_extra_usd: dhlExtraUsd, dhlShippingExtraUsd: dhlExtraUsd,
+                    dhl_enabled: dhlEnabled, dhlEnabled: dhlEnabled,
                     donationPercent, donationCause,
                     weight, symbol, stock, desc, leafGrade, steepTemp, steepTime,
                     flavorProfile: flavorProfile || (tastingNotes.length > 0 ? tastingNotes.join(', ') : 'Single-Estate Reserve'),
@@ -12897,9 +13251,19 @@ document.addEventListener('DOMContentLoaded', () => {
                 const pAmt = document.getElementById('prod-amount-input');
                 if (pAmt) pAmt.value = '';
                 const pShipAmt = document.getElementById('prod-shipping-amount-input');
-                if (pShipAmt) pShipAmt.value = '';
+                if (pShipAmt) pShipAmt.value = '19.00';
                 const pShipLkrInput = document.getElementById('prod-shipping-lkr-input');
                 if (pShipLkrInput) pShipLkrInput.value = '500';
+                const pShipExtraLkr = document.getElementById('prod-shipping-extra-lkr-input');
+                if (pShipExtraLkr) pShipExtraLkr.value = '0';
+                const pEmsExtraUsd = document.getElementById('prod-ems-extra-usd-input');
+                if (pEmsExtraUsd) pEmsExtraUsd.value = '0.00';
+                const pDhlUsdReset = document.getElementById('prod-dhl-usd-input');
+                if (pDhlUsdReset) pDhlUsdReset.value = '45.00';
+                const pDhlExtraReset = document.getElementById('prod-dhl-extra-usd-input');
+                if (pDhlExtraReset) pDhlExtraReset.value = '0.00';
+                const pDhlEnReset = document.getElementById('prod-dhl-enabled-input');
+                if (pDhlEnReset) pDhlEnReset.checked = true;
                 const pDonPctReset = document.getElementById('prod-donation-percent');
                 if (pDonPctReset) pDonPctReset.value = '5';
                 const pDonCauseReset = document.getElementById('prod-donation-cause');
@@ -12975,39 +13339,54 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
 
-        // Inline Quick-Save Shipping Fee (Sri Lanka LKR + International USD) in Products Catalog table
+        // Inline Quick-Save Shipping Fee (Sri Lanka LKR + International EMS & DHL Express USD) in Products Catalog table
         document.querySelectorAll('.btn-quick-save-shipping').forEach(btn => {
             btn.addEventListener('click', () => {
                 const prodId = btn.getAttribute('data-id');
                 const lkrInput = document.querySelector(`.quick-ship-lkr-input[data-id="${prodId}"]`);
                 const usdInput = document.querySelector(`.quick-ship-usd-input[data-id="${prodId}"]`);
+                const dhlUsdInput = document.querySelector(`.quick-ship-dhl-usd-input[data-id="${prodId}"]`);
+                const dhlEnInput = document.querySelector(`.quick-ship-dhl-enabled[data-id="${prodId}"]`);
                 if (!prodId || !lkrInput) return;
                 const rawLkr = parseFloat(lkrInput.value);
                 const rawUsd = usdInput ? parseFloat(usdInput.value) : parseFloat(lkrInput.getAttribute('data-intl'));
-                if (isNaN(rawLkr) || rawLkr < 0 || (usdInput && (isNaN(rawUsd) || rawUsd < 0))) {
+                const rawDhlUsd = dhlUsdInput ? parseFloat(dhlUsdInput.value) : 45.0;
+                if (isNaN(rawLkr) || rawLkr < 0 || (usdInput && (isNaN(rawUsd) || rawUsd < 0)) || (dhlUsdInput && (isNaN(rawDhlUsd) || rawDhlUsd < 0))) {
                     showToast('Invalid Shipping Fee', 'Please enter a valid non-negative shipping amount.', 'error');
                     return;
                 }
                 const cleanLkr = Math.round(rawLkr);
                 const cleanUsd = (!isNaN(rawUsd) && rawUsd >= 0) ? rawUsd : 19.0;
+                const cleanDhlUsd = (!isNaN(rawDhlUsd) && rawDhlUsd >= 0) ? rawDhlUsd : 45.0;
+                const cleanDhlEnabled = dhlEnInput ? Boolean(dhlEnInput.checked) : true;
                 if (window.TeaFactoryStore.updateProductShipping) {
-                    window.TeaFactoryStore.updateProductShipping(prodId, cleanUsd, cleanLkr);
+                    window.TeaFactoryStore.updateProductShipping(prodId, cleanUsd, cleanLkr, {
+                        dhlUsd: cleanDhlUsd,
+                        dhlEnabled: cleanDhlEnabled
+                    });
                 } else {
-                    if (window.TeaFactoryStore.saveShippingConfig) window.TeaFactoryStore.saveShippingConfig(prodId, cleanUsd, cleanLkr);
+                    if (window.TeaFactoryStore.saveShippingConfig) {
+                        window.TeaFactoryStore.saveShippingConfig(prodId, cleanUsd, cleanLkr, {
+                            dhlUsd: cleanDhlUsd,
+                            dhlEnabled: cleanDhlEnabled
+                        });
+                    }
                     window.TeaFactoryStore.updateProduct(prodId, {
                         shippingCharge: cleanUsd, shippingFee: cleanUsd, shipping_fee_usd: cleanUsd,
+                        dhl_shipping_usd: cleanDhlUsd, dhlShippingCharge: cleanDhlUsd, dhlShippingFee: cleanDhlUsd,
+                        dhl_enabled: cleanDhlEnabled, dhlEnabled: cleanDhlEnabled,
                         shippingCharge_lkr: cleanLkr, shipping_lkr: cleanLkr
                     });
                 }
                 showToast(
                     'Shipping Updated',
-                    `Sri Lanka: ${cleanLkr > 0 ? `Rs ${cleanLkr.toLocaleString()} LKR` : 'Free'} • International: ${cleanUsd > 0 ? `$${cleanUsd.toFixed(2)} USD` : 'Free'}. Synced live across Shop Now & Checkout.`,
+                    `Sri Lanka: ${cleanLkr > 0 ? `Rs ${cleanLkr.toLocaleString()} LKR` : 'Free'} • SL Post EMS: $${cleanUsd.toFixed(2)} • DHL Express Worldwide: ${cleanDhlEnabled ? `$${cleanDhlUsd.toFixed(2)} USD` : 'Disabled'}.`,
                     'success'
                 );
                 renderTabContent('admin');
             });
         });
-        document.querySelectorAll('.quick-ship-lkr-input, .quick-ship-usd-input').forEach(inp => {
+        document.querySelectorAll('.quick-ship-lkr-input, .quick-ship-usd-input, .quick-ship-dhl-usd-input').forEach(inp => {
             inp.addEventListener('keydown', (e) => {
                 if (e.key === 'Enter') {
                     e.preventDefault();
@@ -13032,6 +13411,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 const shipping = (rawShippingAttr !== null && rawShippingAttr !== '') ? rawShippingAttr : '0';
                 const rawShippingLkrAttr = btn.getAttribute('data-shipping-lkr');
                 const shippingLkr = (rawShippingLkrAttr !== null && rawShippingLkrAttr !== '') ? rawShippingLkrAttr : '500';
+                const shippingExtraLkr = btn.getAttribute('data-shipping-extra-lkr') || '0';
+                const emsExtraUsd = btn.getAttribute('data-ems-extra') || '0';
+                const dhlShippingUsd = btn.getAttribute('data-dhl-shipping') || '45.00';
+                const dhlExtraUsd = btn.getAttribute('data-dhl-extra') || '0';
+                const dhlEnabledAttr = btn.getAttribute('data-dhl-enabled');
+                const dhlEnabled = dhlEnabledAttr === null ? true : (dhlEnabledAttr === '1' || dhlEnabledAttr === 'true');
                 const donationPercent = btn.getAttribute('data-donation-percent') !== null ? btn.getAttribute('data-donation-percent') : '5';
                 const donationCause = btn.getAttribute('data-donation-cause') || 'Cancer Hospital, Sri Lanka';
                 const weight = btn.getAttribute('data-weight');
@@ -13097,6 +13482,19 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (pShipAmt) pShipAmt.value = parseFloat(shipping) > 0 ? parseFloat(shipping).toFixed(2) : '0';
                 const pShipLkrInput = document.getElementById('prod-shipping-lkr-input');
                 if (pShipLkrInput) pShipLkrInput.value = shippingLkr !== '' ? shippingLkr : '500';
+                const pExtraLkrInput = document.getElementById('prod-shipping-extra-lkr-input');
+                if (pExtraLkrInput) pExtraLkrInput.value = shippingExtraLkr;
+                const pEmsExtraInput = document.getElementById('prod-ems-extra-usd-input');
+                if (pEmsExtraInput) pEmsExtraInput.value = parseFloat(emsExtraUsd || 0).toFixed(2);
+                const pDhlUsdInput = document.getElementById('prod-dhl-usd-input');
+                if (pDhlUsdInput) pDhlUsdInput.value = parseFloat(dhlShippingUsd || 45).toFixed(2);
+                const pDhlExtraInput = document.getElementById('prod-dhl-extra-usd-input');
+                if (pDhlExtraInput) pDhlExtraInput.value = parseFloat(dhlExtraUsd || 0).toFixed(2);
+                const pDhlEnInput = document.getElementById('prod-dhl-enabled-input');
+                if (pDhlEnInput) pDhlEnInput.checked = dhlEnabled;
+                const pDhlHiddenInput = document.getElementById('prod-dhl-shipping');
+                if (pDhlHiddenInput) pDhlHiddenInput.value = parseFloat(dhlShippingUsd || 45).toFixed(2);
+                if (pDhlUsdInput) pDhlUsdInput.dispatchEvent(new Event('input'));
                 if (priceInput) priceInput.value = parseFloat(price).toFixed(2);
                 if (priceLkrInput) priceLkrInput.value = priceLkr;
                 if (shippingInput) shippingInput.value = parseFloat(shipping) > 0 ? parseFloat(shipping).toFixed(2) : '0';
@@ -13219,9 +13617,19 @@ document.addEventListener('DOMContentLoaded', () => {
                 const pAmt = document.getElementById('prod-amount-input');
                 if (pAmt) pAmt.value = '';
                 const pShipAmt = document.getElementById('prod-shipping-amount-input');
-                if (pShipAmt) pShipAmt.value = '';
+                if (pShipAmt) pShipAmt.value = '19.00';
                 const pShipLkrInput = document.getElementById('prod-shipping-lkr-input');
                 if (pShipLkrInput) pShipLkrInput.value = '500';
+                const pShipExtraLkr = document.getElementById('prod-shipping-extra-lkr-input');
+                if (pShipExtraLkr) pShipExtraLkr.value = '0';
+                const pEmsExtraUsd = document.getElementById('prod-ems-extra-usd-input');
+                if (pEmsExtraUsd) pEmsExtraUsd.value = '0.00';
+                const pDhlUsdReset = document.getElementById('prod-dhl-usd-input');
+                if (pDhlUsdReset) pDhlUsdReset.value = '45.00';
+                const pDhlExtraReset = document.getElementById('prod-dhl-extra-usd-input');
+                if (pDhlExtraReset) pDhlExtraReset.value = '0.00';
+                const pDhlEnReset = document.getElementById('prod-dhl-enabled-input');
+                if (pDhlEnReset) pDhlEnReset.checked = true;
                 const pDonPctReset = document.getElementById('prod-donation-percent');
                 if (pDonPctReset) pDonPctReset.value = '5';
                 const pDonCauseReset = document.getElementById('prod-donation-cause');
@@ -16711,6 +17119,13 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
         let ringX = -100;
         let ringY = -100;
         let isVisible = false;
+        let cursorRafId = null;
+
+        function scheduleCursorLoop() {
+            if (!cursorRafId && isVisible && !document.hidden) {
+                cursorRafId = requestAnimationFrame(renderCursor);
+            }
+        }
 
         window.addEventListener('mousemove', (e) => {
             mouseX = e.clientX;
@@ -16725,43 +17140,59 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                 ring.style.opacity = '1';
                 ringX = mouseX;
                 ringY = mouseY;
+                ring.style.left = ringX + 'px';
+                ring.style.top = ringY + 'px';
             }
-        });
+            scheduleCursorLoop();
+        }, { passive: true });
 
         document.addEventListener('mouseleave', () => {
             isVisible = false;
             dot.style.opacity = '0';
             ring.style.opacity = '0';
+            if (cursorRafId) {
+                cancelAnimationFrame(cursorRafId);
+                cursorRafId = null;
+            }
         });
 
         document.addEventListener('mouseenter', () => {
             isVisible = true;
             dot.style.opacity = '1';
             ring.style.opacity = '1';
+            scheduleCursorLoop();
         });
 
         // Mouse click feedback
         window.addEventListener('mousedown', () => {
             dot.classList.add('cursor-active');
             ring.classList.add('cursor-active');
-        });
+        }, { passive: true });
 
         window.addEventListener('mouseup', () => {
             dot.classList.remove('cursor-active');
             ring.classList.remove('cursor-active');
-        });
+        }, { passive: true });
 
-        // Trailing animation physics loop
+        // Trailing animation physics loop (sleeps cleanly when ring catches up)
         function renderCursor() {
-            if (isVisible) {
-                ringX += (mouseX - ringX) * 0.18;
-                ringY += (mouseY - ringY) * 0.18;
+            cursorRafId = null;
+            if (!isVisible || document.hidden) return;
+            const dx = mouseX - ringX;
+            const dy = mouseY - ringY;
+            if (Math.abs(dx) < 0.25 && Math.abs(dy) < 0.25) {
+                ringX = mouseX;
+                ringY = mouseY;
                 ring.style.left = ringX + 'px';
                 ring.style.top = ringY + 'px';
+                return;
             }
-            requestAnimationFrame(renderCursor);
+            ringX += dx * 0.18;
+            ringY += dy * 0.18;
+            ring.style.left = ringX + 'px';
+            ring.style.top = ringY + 'px';
+            cursorRafId = requestAnimationFrame(renderCursor);
         }
-        requestAnimationFrame(renderCursor);
 
         // Hover highlighting on interactive elements
         const interactiveSelector = 'a, button, input, select, textarea, .btn, .nav-link, .box-card, .product-card, .announcement-card, .gallery-item-card, .testimonial-card-item, .star-item, .hero-nav-arrow, .hero-dot, .filter-tab-btn, .admin-tab-btn, .footer-social-link, .package-card, .card-image, [role="button"], [style*="cursor: pointer"], [onclick]';
@@ -17511,10 +17942,33 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
             const body = document.getElementById('cart-drawer-body');
             if (!body) return;
 
+            if (!body.dataset.stageGuardBound) {
+                body.dataset.stageGuardBound = '1';
+                body.addEventListener('click', (e) => {
+                    if (e.target && e.target.closest('.cart-qty-btn, .cart-item-remove-btn')) {
+                        const stagePaymentEl = document.getElementById('cart-stage-payment');
+                        const isCurrentlyStage2 = window.__activeCartCheckoutStage === 2 || (stagePaymentEl && stagePaymentEl.style.display !== 'none');
+                        if (isCurrentlyStage2) {
+                            window.__pendingCartStage2Snap = captureCartCheckoutSnapshot(body);
+                            window.__preserveCartCheckoutOnNextBind = true;
+                        }
+                    }
+                }, true);
+            }
+
             // Two-Stage Checkout Transitions (Stage 1: Overview, Dossier & Reviews <-> Stage 2: Delivery & Payment)
-            let currentCartCheckoutStage = 1;
-            const setCartCheckoutStage = (stage) => {
+            const preserveStage = !!window.__preserveCartCheckoutOnNextBind;
+            const pendingSnap = window.__pendingCartStage2Snap || null;
+            window.__preserveCartCheckoutOnNextBind = false;
+            window.__pendingCartStage2Snap = null;
+            const hasPaymentStage = !!document.getElementById('cart-stage-payment');
+            const initialStage = (hasPaymentStage && preserveStage && window.__activeCartCheckoutStage === 2) ? 2 : 1;
+            let currentCartCheckoutStage = initialStage;
+            window.__activeCartCheckoutStage = initialStage;
+
+            const setCartCheckoutStage = (stage, opts = {}) => {
                 currentCartCheckoutStage = stage;
+                window.__activeCartCheckoutStage = stage;
                 const stageOverview = document.getElementById('cart-stage-overview');
                 const stagePayment = document.getElementById('cart-stage-payment');
                 const masterBtnText = document.getElementById('cart-action-btn-text');
@@ -17532,9 +17986,11 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                     if (masterBtn) {
                         masterBtn.setAttribute('title', 'Proceed to Delivery & Payment');
                     }
-                    const scrollContainer = document.getElementById('cart-drawer-body') || document.querySelector('.drawer-container.checkout-mode') || window;
-                    if (scrollContainer && scrollContainer.scrollTo) {
-                        scrollContainer.scrollTo({ top: 0, behavior: 'smooth' });
+                    if (!opts.skipScroll) {
+                        const scrollContainer = document.getElementById('cart-drawer-body') || document.querySelector('.drawer-container.checkout-mode') || window;
+                        if (scrollContainer && scrollContainer.scrollTo) {
+                            scrollContainer.scrollTo({ top: 0, behavior: 'smooth' });
+                        }
                     }
                 } else {
                     if (stageOverview) stageOverview.style.display = 'none';
@@ -17545,19 +18001,32 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                     if (masterBtn) {
                         masterBtn.setAttribute('title', 'Confirm and Place Order');
                     }
-                    const scrollContainer = document.getElementById('cart-drawer-body') || document.querySelector('.drawer-container.checkout-mode') || window;
-                    if (scrollContainer && scrollContainer.scrollTo) {
-                        scrollContainer.scrollTo({ top: 0, behavior: 'smooth' });
+                    if (!opts.skipScroll) {
+                        const scrollContainer = document.getElementById('cart-drawer-body') || document.querySelector('.drawer-container.checkout-mode') || window;
+                        if (scrollContainer && scrollContainer.scrollTo) {
+                            scrollContainer.scrollTo({ top: 0, behavior: 'smooth' });
+                        }
                     }
-                    setTimeout(() => {
-                        const firstInput = document.getElementById('cart-cust-firstname');
-                        if (firstInput) firstInput.focus();
-                    }, 120);
+                    if (!opts.skipFocus) {
+                        setTimeout(() => {
+                            const firstInput = document.getElementById('cart-cust-firstname');
+                            if (firstInput) firstInput.focus();
+                        }, 120);
+                    }
                 }
                 if (window.TeaFactoryLegalConsent) {
                     window.TeaFactoryLegalConsent.syncGate('cart');
                 }
             };
+
+            if (initialStage === 2) {
+                setCartCheckoutStage(2, { skipScroll: true, skipFocus: true });
+                if (pendingSnap) {
+                    setTimeout(() => {
+                        restoreCartCheckoutSnapshot(document.getElementById('cart-drawer-body'), pendingSnap);
+                    }, 0);
+                }
+            }
 
             // 1. Quantity Plus
             body.querySelectorAll('.cart-qty-plus').forEach(btn => {
@@ -17642,29 +18111,83 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
             const checkoutForm = document.getElementById('cart-checkout-form');
             const countryInput = document.getElementById('cart-cust-country');
 
+            const applyCartShippingVisuals = () => {
+                const selectedMethod = document.querySelector('input[name="cart-shipping-method"]:checked')?.value || 'ems_express';
+                const codCard = document.getElementById('cart-shipping-card-cod');
+                const emsCard = document.getElementById('cart-shipping-card-ems');
+                const dhlCard = document.getElementById('cart-shipping-card-dhl');
+                const codPanel = document.getElementById('cart-pay-panel-cod');
+                const prepaidPanel = document.getElementById('cart-pay-panel-prepaid');
+
+                if (selectedMethod === 'cod') {
+                    if (codCard) { codCard.style.border = '1.5px solid #16a34a'; codCard.style.background = '#f0fdf4'; }
+                    if (emsCard) { emsCard.style.border = '1.5px solid #e5e0d8'; emsCard.style.background = '#ffffff'; }
+                    if (dhlCard) { dhlCard.style.border = '1.5px solid #e5e0d8'; dhlCard.style.background = '#ffffff'; }
+                    if (codPanel) codPanel.style.display = 'block';
+                    if (prepaidPanel) prepaidPanel.style.display = 'none';
+                } else if (selectedMethod === 'dhl_express') {
+                    if (dhlCard) { dhlCard.style.border = '1.5px solid #d97706'; dhlCard.style.background = '#fffbeb'; }
+                    if (emsCard) { emsCard.style.border = '1.5px solid #e5e0d8'; emsCard.style.background = '#ffffff'; }
+                    if (codCard) { codCard.style.border = '1.5px solid #e5e0d8'; codCard.style.background = '#ffffff'; }
+                    if (codPanel) codPanel.style.display = 'none';
+                    if (prepaidPanel) prepaidPanel.style.display = 'block';
+                } else {
+                    if (emsCard) { emsCard.style.border = '1.5px solid #b8860b'; emsCard.style.background = '#faf8f5'; }
+                    if (dhlCard) { dhlCard.style.border = '1.5px solid #e5e0d8'; dhlCard.style.background = '#ffffff'; }
+                    if (codCard) { codCard.style.border = '1.5px solid #e5e0d8'; codCard.style.background = '#ffffff'; }
+                    if (codPanel) codPanel.style.display = 'none';
+                    if (prepaidPanel) prepaidPanel.style.display = 'block';
+                }
+            };
+
             const updateCheckoutCurrencyAndShipping = () => {
                 const country = countryInput ? countryInput.value : (window.lastSelectedCheckoutCountry || 'Sri Lanka');
                 window.lastSelectedCheckoutCountry = country;
                 const isSriLanka = country === 'Sri Lanka';
                 const currInfo = window.getCountryCurrency ? window.getCountryCurrency(country) : (isSriLanka ? { code: 'LKR', symbol: 'Rs ', rate: 305, decimals: 0 } : { code: 'USD', symbol: '$', rate: 1.0, decimals: 2 });
-                
+
+                const emsRadio = document.getElementById('cart-ship-ems');
+                const dhlRadio = document.getElementById('cart-ship-dhl');
+                const codRadio = document.getElementById('cart-ship-cod');
+                if (isSriLanka) {
+                    if (dhlRadio && dhlRadio.checked && emsRadio) emsRadio.checked = true;
+                } else {
+                    if (codRadio && codRadio.checked && emsRadio) emsRadio.checked = true;
+                }
+                const checkedMethod = document.querySelector('input[name="cart-shipping-method"]:checked')?.value || (window.lastSelectedCartShippingMethod || 'ems_express');
                 const subtotalUSD = window.TeaFactoryStore.getCartSubtotal();
+                const promoDiscUSD = (window.activeCartPromo && window.activeCartPromo.percent)
+                    ? Number((subtotalUSD * (window.activeCartPromo.percent / 100)).toFixed(2))
+                    : 0;
+                const discountedSubUSD = Math.max(0, subtotalUSD - promoDiscUSD);
                 const shippingInfo = window.TeaFactoryStore.getCartShippingInfo
-                    ? window.TeaFactoryStore.getCartShippingInfo(country)
+                    ? window.TeaFactoryStore.getCartShippingInfo(country, checkedMethod)
                     : (() => {
-                        const usd = window.TeaFactoryStore.getCartShippingTotal ? window.TeaFactoryStore.getCartShippingTotal(country) : 0;
-                        return { isDomestic: isSriLanka, lkr: Math.round(usd * 305), usd };
+                        const usd = window.TeaFactoryStore.getCartShippingTotal ? window.TeaFactoryStore.getCartShippingTotal(country, checkedMethod) : 0;
+                        return { isDomestic: isSriLanka, method: checkedMethod, lkr: Math.round(usd * 305), usd, emsUsd: usd, emsLkr: Math.round(usd * 305), dhlUsd: 45, dhlLkr: 45 * 305, dhlAvailable: !isSriLanka };
                     })();
+                if (!isSriLanka && !shippingInfo.dhlAvailable && dhlRadio && dhlRadio.checked && emsRadio) {
+                    emsRadio.checked = true;
+                }
+                if (!isSriLanka && (shippingInfo.method === 'dhl_express' || shippingInfo.method === 'ems_express')) {
+                    window.lastSelectedCartShippingMethod = shippingInfo.method;
+                }
+                const activeCartMethod = shippingInfo.method || 'ems_express';
                 const shippingUSD = shippingInfo.usd;
-                const grandTotalUSD = subtotalUSD + shippingUSD;
+                const grandTotalUSD = discountedSubUSD + shippingUSD;
                 const grandTotalLKR = isSriLanka
-                    ? (Math.round(subtotalUSD * 305) + shippingInfo.lkr)
+                    ? (Math.round(discountedSubUSD * 305) + shippingInfo.lkr)
                     : Math.round(grandTotalUSD * 305);
                 
                 const formattedSubtotal = window.formatAmountInCurrency ? window.formatAmountInCurrency(subtotalUSD, currInfo) : `$${subtotalUSD.toFixed(2)}`;
-                const formattedShipping = isSriLanka
+                const fmtCartShipAmt = (amt) => amt > 0 ? (window.formatAmountInCurrency ? window.formatAmountInCurrency(amt, currInfo) : `$${amt.toFixed(2)}`) : 'Complimentary';
+                const formattedEmsShipping = isSriLanka
                     ? (shippingInfo.lkr > 0 ? `Rs ${shippingInfo.lkr.toLocaleString()} LKR` : 'Complimentary')
-                    : (shippingUSD > 0 ? (window.formatAmountInCurrency ? window.formatAmountInCurrency(shippingUSD, currInfo) : `$${shippingUSD.toFixed(2)}`) : 'Complimentary');
+                    : fmtCartShipAmt(shippingInfo.emsUsd !== undefined ? shippingInfo.emsUsd : shippingUSD);
+                const formattedDhlShipping = fmtCartShipAmt(shippingInfo.dhlUsd || 0);
+                const formattedShipping = isSriLanka
+                    ? formattedEmsShipping
+                    : (activeCartMethod === 'dhl_express' ? formattedDhlShipping : formattedEmsShipping);
                 const formattedGrandTotal = isSriLanka
                     ? `Rs ${grandTotalLKR.toLocaleString()} LKR`
                     : (window.formatAmountInCurrency ? window.formatAmountInCurrency(grandTotalUSD, currInfo) : `$${grandTotalUSD.toFixed(2)}`);
@@ -17695,7 +18218,9 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                 }
                 const shippingLabelEl = document.getElementById('cart-summary-shipping-label');
                 if (shippingLabelEl) {
-                    shippingLabelEl.textContent = isSriLanka ? 'SL Post EMS Courier' : 'SL Post EMS International Priority Air';
+                    shippingLabelEl.textContent = isSriLanka
+                        ? 'SL Post EMS Courier'
+                        : (activeCartMethod === 'dhl_express' ? 'DHL Express Worldwide (2–4 Days)' : 'SL Post EMS International Priority Air');
                 }
                 const totalEl = document.getElementById('cart-summary-total');
                 if (totalEl) {
@@ -17721,19 +18246,26 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                 // Update Section 4 Shipping Badges and Rate Note
                 const emsPricePill = document.getElementById('cart-shipping-ems-price-pill');
                 if (emsPricePill) {
-                    emsPricePill.textContent = formattedShipping;
-                    emsPricePill.style.color = shippingUSD > 0 ? '#15803d' : 'var(--color-gold)';
+                    emsPricePill.textContent = formattedEmsShipping;
+                    emsPricePill.style.color = (isSriLanka ? shippingInfo.lkr : (shippingInfo.emsUsd || 0)) > 0 ? '#15803d' : 'var(--color-gold)';
+                }
+                const dhlPricePill = document.getElementById('cart-shipping-dhl-price-pill');
+                if (dhlPricePill) {
+                    dhlPricePill.textContent = formattedDhlShipping;
+                    dhlPricePill.style.color = (shippingInfo.dhlUsd || 0) > 0 ? '#b45309' : 'var(--color-gold)';
                 }
                 const codPricePill = document.getElementById('cart-shipping-cod-price-pill');
                 if (codPricePill) {
-                    codPricePill.textContent = formattedShipping;
+                    codPricePill.textContent = formattedEmsShipping;
                     codPricePill.style.color = shippingUSD > 0 ? '#15803d' : 'var(--color-gold)';
                 }
                 const rateNote = document.getElementById('cart-shipping-rate-note');
                 if (rateNote) {
                     rateNote.textContent = isSriLanka 
                         ? `${shippingInfo.lkr > 0 ? `Rs ${shippingInfo.lkr.toLocaleString()} LKR` : 'Free'} SL Post EMS Domestic Courier` 
-                        : (shippingUSD > 0 ? `${formattedShipping} International EMS Priority Air` : 'Complimentary International EMS Priority Air');
+                        : (activeCartMethod === 'dhl_express'
+                            ? `${formattedDhlShipping} DHL Express Worldwide (2–4 Days)`
+                            : (shippingUSD > 0 ? `${formattedEmsShipping} International EMS Priority Air` : 'Complimentary International EMS Priority Air'));
                 }
 
                 // 3. Update COD Panel (Sri Lanka Only)
@@ -17832,55 +18364,38 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                     }
                 }
 
-                // 7. Update Shipping Options (Show COD only for Sri Lanka)
+                // 7. Update Shipping Options (Show COD only for Sri Lanka; DHL Express only for International)
                 const codCard = document.getElementById('cart-shipping-card-cod');
+                const dhlCard = document.getElementById('cart-shipping-card-dhl');
                 const emsTitle = document.getElementById('cart-shipping-ems-title');
                 const emsDesc = document.getElementById('cart-shipping-ems-desc');
-                const emsRadio = document.getElementById('cart-ship-ems');
 
                 if (isSriLanka) {
                     if (codCard) codCard.style.display = 'flex';
+                    if (dhlCard) dhlCard.style.display = 'none';
                     if (emsTitle) emsTitle.textContent = 'SL Post EMS Express (Pre-paid)';
-                    if (emsDesc) emsDesc.textContent = 'Door-to-door express parcel courier with official SL Post tracking ID. Settle online via PayPal/Card or Direct Bank Transfer.';
+                    if (emsDesc) emsDesc.textContent = 'Door-to-door express parcel courier with official SL Post tracking ID. Settle online via Commercial Bank Card or Direct Bank Transfer.';
                 } else {
                     if (codCard) codCard.style.display = 'none';
-                    if (emsRadio) emsRadio.checked = true;
+                    if (dhlCard) dhlCard.style.display = shippingInfo.dhlAvailable ? 'flex' : 'none';
+                    if (activeCartMethod === 'dhl_express' && shippingInfo.dhlAvailable && dhlRadio) {
+                        dhlRadio.checked = true;
+                    } else if (emsRadio) {
+                        emsRadio.checked = true;
+                    }
                     if (emsTitle) emsTitle.textContent = 'SL Post EMS International Priority Air Courier';
                     if (emsDesc) emsDesc.textContent = 'Official SL Post EMS International Priority Air Courier with end-to-end international tracking number. Estimated transit: 5-10 business days.';
-                    syncShippingSelection();
                 }
+                applyCartShippingVisuals();
             };
 
             const syncShippingSelection = () => {
                 const selectedMethod = document.querySelector('input[name="cart-shipping-method"]:checked')?.value || 'ems_express';
-                const codCard = document.getElementById('cart-shipping-card-cod');
-                const emsCard = document.getElementById('cart-shipping-card-ems');
-                const codPanel = document.getElementById('cart-pay-panel-cod');
-                const prepaidPanel = document.getElementById('cart-pay-panel-prepaid');
-
-                if (selectedMethod === 'cod') {
-                    if (codCard) {
-                        codCard.style.border = '1.5px solid #25d366';
-                        codCard.style.background = 'rgba(37,211,102,0.1)';
-                    }
-                    if (emsCard) {
-                        emsCard.style.border = '1.5px solid rgba(255,255,255,0.15)';
-                        emsCard.style.background = 'rgba(0,0,0,0.3)';
-                    }
-                    if (codPanel) codPanel.style.display = 'block';
-                    if (prepaidPanel) prepaidPanel.style.display = 'none';
-                } else {
-                    if (emsCard) {
-                        emsCard.style.border = '1.5px solid var(--color-gold)';
-                        emsCard.style.background = 'rgba(212,175,55,0.08)';
-                    }
-                    if (codCard) {
-                        codCard.style.border = '1.5px solid rgba(255,255,255,0.15)';
-                        codCard.style.background = 'rgba(0,0,0,0.3)';
-                    }
-                    if (codPanel) codPanel.style.display = 'none';
-                    if (prepaidPanel) prepaidPanel.style.display = 'block';
+                if (selectedMethod === 'ems_express' || selectedMethod === 'dhl_express') {
+                    window.lastSelectedCartShippingMethod = selectedMethod;
                 }
+                applyCartShippingVisuals();
+                updateCheckoutCurrencyAndShipping();
             };
 
             if (countryInput) {
@@ -17938,7 +18453,9 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                                         ? `SL Post EMS (Cash on Delivery &bull; ${order.formattedShipping || (order.shippingFee > 0 ? `Rs ${Math.round((order.shippingFee || 0) * 305).toLocaleString()} LKR` : 'Free')})`
                                         : (order.country === 'Sri Lanka'
                                             ? `SL Post EMS Express (Local &bull; ${order.formattedShipping || (order.shippingFee > 0 ? `Rs ${Math.round((order.shippingFee || 0) * 305).toLocaleString()} LKR` : 'Free')})`
-                                            : 'SL Post EMS International Priority Air')}
+                                            : (order.shippingMethod === 'dhl_express' || order.dispatchCourier === 'DHL Express Worldwide'
+                                                ? `DHL Express Worldwide Courier (2–4 Days)`
+                                                : 'SL Post EMS International Priority Air'))}
                                 </span>
                             </div>
                             <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.5rem; margin-bottom: 0.5rem;">
@@ -17971,7 +18488,7 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><line x1="9" y1="15" x2="15" y2="15"></line></svg>
                                 Download Luxury Allocation Certificate (PDF)
                             </button>
-                            <a href="https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%20Concierge%2C%20I%20have%20placed%20Order%20${order.id}%20for%20${encodeURIComponent(order.formattedPrice)}%20via%20${encodeURIComponent(isCOD ? 'Cash on Delivery' : 'Pre-paid EMS')}.%20Please%20confirm%20my%20dispatch." target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="padding: 0.85rem 1.5rem; font-size: 0.9rem; display: flex; align-items: center; justify-content: center; gap: 0.5rem; background: #25d366; border-color: #25d366; color: #040e08; font-weight: 700;">
+                            <a href="https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%20Concierge%2C%20I%20have%20placed%20Order%20${order.id}%20for%20${encodeURIComponent(order.formattedPrice)}%20via%20${encodeURIComponent(isCOD ? 'Cash on Delivery' : (order.dispatchCourier || (order.shippingMethod === 'dhl_express' ? 'DHL Express Worldwide' : 'SL Post EMS')))}.%20Please%20confirm%20my%20dispatch." target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="padding: 0.85rem 1.5rem; font-size: 0.9rem; display: flex; align-items: center; justify-content: center; gap: 0.5rem; background: #25d366; border-color: #25d366; color: #040e08; font-weight: 700;">
                                 <span>Notify Concierge on WhatsApp</span>
                             </a>
                             <button type="button" class="btn btn-outline" onclick="if(window.appCloseCart){window.appCloseCart()} window.appSwitchTab ? window.appSwitchTab('order') : (document.getElementById('nav-order') &amp;&amp; document.getElementById('nav-order').click())" style="padding: 0.8rem; font-size: 0.85rem; border-color: rgba(255,255,255,0.25); color: #fff;">
@@ -17995,8 +18512,13 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                     const cartItems = window.TeaFactoryStore.getCart();
                     if (!cartItems || cartItems.length === 0) return;
 
+                    const cartCountry = countryInput ? countryInput.value : (window.lastSelectedCheckoutCountry || 'Sri Lanka');
+                    const cartShipMethod = document.querySelector('input[name="cart-shipping-method"]:checked')?.value || 'ems_express';
                     const cartSubtotal = cartItems.reduce((sum, item) => sum + ((Number(item.price) || 0) * (item.quantity || 1)), 0);
-                    const cartShipping = cartSubtotal >= 100 || cartSubtotal === 0 ? 0 : 15;
+                    const cartShipInfo = window.TeaFactoryStore.getCartShippingInfo
+                        ? window.TeaFactoryStore.getCartShippingInfo(cartCountry, cartShipMethod)
+                        : { usd: (cartSubtotal >= 100 || cartSubtotal === 0 ? 0 : 15) };
+                    const cartShipping = cartShipInfo.usd || 0;
                     const cartTotal = cartSubtotal + cartShipping;
 
                     window.TeaFactoryPayPal.renderButtons({
@@ -18039,9 +18561,11 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                             const notes = document.getElementById('cart-cust-notes')?.value?.trim() || '';
                             const fullAddress = [suite, street, city, region, postal, country].filter(Boolean).join(', ');
 
+                            const selectedPayPalShip = document.querySelector('input[name="cart-shipping-method"]:checked')?.value || 'ems_express';
+                            const selectedPayPalCourier = selectedPayPalShip === 'dhl_express' ? 'DHL Express Worldwide' : 'SL Post EMS';
                             const custData = {
                                 firstName, lastName, name, email, phone, street, suite, city, postalCode: postal, country, region,
-                                address: fullAddress, notes, preferredDate: prefDate, shippingMethod: 'ems_express', paymentMethod: 'paypal',
+                                address: fullAddress, notes, preferredDate: prefDate, shippingMethod: selectedPayPalShip, dispatchCourier: selectedPayPalCourier, paymentMethod: 'paypal',
                                 currency: 'USD', currencyRate: 1.0, convertedTotal: cartTotal
                             };
                             const checkoutRes = window.TeaFactoryStore.checkoutCart(custData, 'paypal', '', prefDate);
@@ -18067,7 +18591,9 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                                         total_in_currency: order.price,
                                         payment_method: 'paypal',
                                         payment_status: 'paid',
-                                        bespoke_notes: `PayPal Ref: ${paypalOrderId}${notes ? ' | ' + notes : ''}`,
+                                        shipping_method: order.shippingMethod || selectedPayPalShip,
+                                        courier_name: order.dispatchCourier || selectedPayPalCourier,
+                                        bespoke_notes: `[Courier: ${order.dispatchCourier || selectedPayPalCourier}] PayPal Ref: ${paypalOrderId}${notes ? ' | ' + notes : ''}`,
                                         items: order.items || [],
                                         ...(window.TeaFactoryLegalConsent ? window.TeaFactoryLegalConsent.getConsentState('cart') : { termsAccepted: true, termsVersion: '2026-12-17' })
                                     }).then(() => fetch(`/api/orders/${encodeURIComponent(order.id)}/confirm`, {
@@ -18155,13 +18681,19 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                         const isLKCard = country === 'Sri Lanka';
                         const currInfo = window.getCountryCurrency ? window.getCountryCurrency(country) : (isLKCard ? { code: 'LKR', rate: 305 } : { code: 'USD', rate: 1.0 });
                         const subtotalUSD = window.TeaFactoryStore.getCartSubtotal();
+                        const promoDiscCardUSD = (window.activeCartPromo && window.activeCartPromo.percent)
+                            ? Number((subtotalUSD * (window.activeCartPromo.percent / 100)).toFixed(2))
+                            : 0;
+                        const discountedCardSubUSD = Math.max(0, subtotalUSD - promoDiscCardUSD);
                         const shipInfo = window.TeaFactoryStore.getCartShippingInfo
-                            ? window.TeaFactoryStore.getCartShippingInfo(country)
-                            : { isDomestic: isLKCard, lkr: 0, usd: window.TeaFactoryStore.getCartShippingTotal ? window.TeaFactoryStore.getCartShippingTotal(country) : 0 };
+                            ? window.TeaFactoryStore.getCartShippingInfo(country, selectedShipping)
+                            : { isDomestic: isLKCard, lkr: 0, usd: window.TeaFactoryStore.getCartShippingTotal ? window.TeaFactoryStore.getCartShippingTotal(country, selectedShipping) : 0 };
+                        const resolvedCartMethod = shipInfo.method || selectedShipping;
+                        const resolvedCartCourier = resolvedCartMethod === 'dhl_express' ? 'DHL Express Worldwide' : 'SL Post EMS';
                         const shippingUSD = shipInfo.usd;
-                        const grandTotalUSD = subtotalUSD + shippingUSD;
+                        const grandTotalUSD = discountedCardSubUSD + shippingUSD;
                         const convertedTotal = isLKCard
-                            ? (Math.round(subtotalUSD * 305) + shipInfo.lkr)
+                            ? (Math.round(discountedCardSubUSD * 305) + shipInfo.lkr)
                             : Math.round(grandTotalUSD * currInfo.rate * 100) / 100;
                         const formattedGrandTotal = isLKCard
                             ? `Rs ${convertedTotal.toLocaleString()} LKR`
@@ -18195,7 +18727,8 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                             address: fullAddress,
                             notes,
                             preferredDate: prefDate,
-                            shippingMethod: selectedShipping,
+                            shippingMethod: resolvedCartMethod,
+                            dispatchCourier: resolvedCartCourier,
                             paymentMethod: 'card',
                             pendingCard: true,
                             currency: currInfo.code,
@@ -18226,7 +18759,9 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                                 currency_code: currInfo.code,
                                 currency_rate: currInfo.rate,
                                 total_in_currency: convertedTotal,
-                                bespoke_notes: notes ? notes : 'Online Credit / Debit Card Order (Commercial Bank PLC)',
+                                shipping_method: order.shippingMethod || resolvedCartMethod,
+                                courier_name: order.dispatchCourier || resolvedCartCourier,
+                                bespoke_notes: `[Courier: ${order.dispatchCourier || resolvedCartCourier}] ${notes ? notes : 'Online Credit / Debit Card Order (Commercial Bank PLC)'}`,
                                 items: order.items || []
                             },
                             contextType: 'cart',
@@ -18264,13 +18799,19 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                     const fullAddress = [suite, street, city, region, postal, country].filter(Boolean).join(', ');
                     const currInfo = window.getCountryCurrency ? window.getCountryCurrency(country) : (country === 'Sri Lanka' ? { code: 'LKR', rate: 305 } : { code: 'USD', rate: 1.0 });
                     const subtotalUSD = window.TeaFactoryStore.getCartSubtotal();
+                    const promoDiscCartUSD = (window.activeCartPromo && window.activeCartPromo.percent)
+                        ? Number((subtotalUSD * (window.activeCartPromo.percent / 100)).toFixed(2))
+                        : 0;
+                    const discountedCartSubUSD = Math.max(0, subtotalUSD - promoDiscCartUSD);
                     const shipInfo = window.TeaFactoryStore.getCartShippingInfo
-                        ? window.TeaFactoryStore.getCartShippingInfo(country)
-                        : { isDomestic: country === 'Sri Lanka', lkr: 0, usd: window.TeaFactoryStore.getCartShippingTotal ? window.TeaFactoryStore.getCartShippingTotal(country) : 0 };
+                        ? window.TeaFactoryStore.getCartShippingInfo(country, selectedShipping)
+                        : { isDomestic: country === 'Sri Lanka', lkr: 0, usd: window.TeaFactoryStore.getCartShippingTotal ? window.TeaFactoryStore.getCartShippingTotal(country, selectedShipping) : 0 };
+                    const resolvedCartMethod = shipInfo.method || selectedShipping;
+                    const resolvedCartCourier = resolvedCartMethod === 'dhl_express' ? 'DHL Express Worldwide' : 'SL Post EMS';
                     const shippingUSD = shipInfo.usd;
-                    const grandTotalUSD = subtotalUSD + shippingUSD;
+                    const grandTotalUSD = discountedCartSubUSD + shippingUSD;
                     const convertedTotal = country === 'Sri Lanka'
-                        ? (Math.round(subtotalUSD * 305) + shipInfo.lkr)
+                        ? (Math.round(discountedCartSubUSD * 305) + shipInfo.lkr)
                         : Math.round(grandTotalUSD * currInfo.rate * 100) / 100;
 
                     const custData = {
@@ -18288,7 +18829,8 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                         address: fullAddress,
                         notes,
                         preferredDate: prefDate,
-                        shippingMethod: selectedShipping,
+                        shippingMethod: resolvedCartMethod,
+                        dispatchCourier: resolvedCartCourier,
                         paymentMethod,
                         currency: currInfo.code,
                         currencyRate: currInfo.rate,
@@ -18320,8 +18862,10 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                                 total_in_currency: convertedTotal,
                                 payment_method: paymentMethod,
                                 payment_status: isCOD ? 'pending_cod' : 'pending_deposit',
+                                shipping_method: order.shippingMethod || resolvedCartMethod,
+                                courier_name: order.dispatchCourier || resolvedCartCourier,
                                 slip_image: slipImg || '',
-                                bespoke_notes: `${isCOD ? '[COD Order - Pay Courier Upon Delivery] ' : ''}${order.ownerNote || ''}${prefDate ? ' | Preferred Dispatch: ' + prefDate : ''}`,
+                                bespoke_notes: `[Courier: ${order.dispatchCourier || resolvedCartCourier}] ${isCOD ? '[COD Order - Pay Courier Upon Delivery] ' : ''}${order.ownerNote || ''}${prefDate ? ' | Preferred Dispatch: ' + prefDate : ''}`,
                                 items: order.items || [],
                                 termsAccepted: consentCheck.termsAccepted,
                                 termsVersion: consentCheck.termsVersion,
@@ -18444,14 +18988,20 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
             // Promo Code wiring for Cart
             const cartPromoBtn = document.getElementById('cart-apply-promo-btn');
             const cartPromoInput = document.getElementById('cart-promo-code');
+            const reRenderCartPreservingState = () => {
+                if (window.UIComponents && window.UIComponents.renderCartDrawer) {
+                    const snap = captureCartCheckoutSnapshot(document.getElementById('cart-drawer-body'));
+                    window.__preserveCartCheckoutOnNextBind = true;
+                    window.UIComponents.renderCartDrawer('cart-drawer-body');
+                    bindCartDrawerEvents();
+                    restoreCartCheckoutSnapshot(document.getElementById('cart-drawer-body'), snap);
+                }
+            };
             if (cartPromoBtn && cartPromoInput) {
                 const handleCartPromo = () => {
                     if (window.activeCartPromo) {
                         window.activeCartPromo = null;
-                        if (window.UIComponents && window.UIComponents.renderCartDrawer) {
-                            window.UIComponents.renderCartDrawer('cart-drawer-body');
-                            bindCartDrawerEvents();
-                        }
+                        reRenderCartPreservingState();
                         showToast("Voucher Removed", "Promotional voucher removed from cart.", "info");
                         return;
                     }
@@ -18464,10 +19014,7 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                     const res = window.validatePromoCode(val, subtotal);
                     if (res.valid) {
                         window.activeCartPromo = res;
-                        if (window.UIComponents && window.UIComponents.renderCartDrawer) {
-                            window.UIComponents.renderCartDrawer('cart-drawer-body');
-                            bindCartDrawerEvents();
-                        }
+                        reRenderCartPreservingState();
                         showToast("Voucher Applied!", `${res.label} (${res.percent}%) applied successfully!`, "success");
                     } else {
                         showToast("Invalid Voucher", res.message || "Invalid promotional code.", "warning");
@@ -18494,10 +19041,7 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                     const res = window.validatePromoCode(code, subtotal);
                     if (res.valid) {
                         window.activeCartPromo = res;
-                        if (window.UIComponents && window.UIComponents.renderCartDrawer) {
-                            window.UIComponents.renderCartDrawer('cart-drawer-body');
-                            bindCartDrawerEvents();
-                        }
+                        reRenderCartPreservingState();
                         showToast("Voucher Applied!", `${res.label} (${res.percent}%) applied successfully!`, "success");
                     } else {
                         showToast("Invalid Voucher", res.message || "Invalid promotional code.", "warning");
@@ -19667,8 +20211,10 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
 
         const mainScroll = document.querySelector('.main-content') || document.documentElement;
 
-        // Show/hide on scroll
-        function onScroll() {
+        // Show/hide on scroll (rAF-throttled)
+        let scrollTicking = false;
+        function updateScrollButton() {
+            scrollTicking = false;
             const scrollY = window.scrollY || document.documentElement.scrollTop;
             if (scrollY > 300) {
                 btn.classList.add('visible');
@@ -19676,9 +20222,15 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                 btn.classList.remove('visible');
             }
         }
+        function onScroll() {
+            if (!scrollTicking) {
+                scrollTicking = true;
+                requestAnimationFrame(updateScrollButton);
+            }
+        }
 
         window.addEventListener('scroll', onScroll, { passive: true });
-        onScroll(); // run once on load
+        updateScrollButton(); // run once on load
 
         // Smooth scroll to top on click
         btn.addEventListener('click', () => {
@@ -19751,9 +20303,9 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
     })();
 
     // ─── Initialize Active Seasonal Theme on Startup ───
-    setTimeout(() => {
+    requestAnimationFrame(() => {
         if (window.appApplyTheme) window.appApplyTheme();
-    }, 120);
+    });
 });
 
 // ════════════════════════════════════════════════════════════════════════
@@ -20432,10 +20984,14 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
         resizeCanvas();
 
         let resizeTimer = null;
-        window.addEventListener('resize', () => {
+        if (window._teaAmbientResizeHandler) {
+            window.removeEventListener('resize', window._teaAmbientResizeHandler);
+        }
+        window._teaAmbientResizeHandler = () => {
             clearTimeout(resizeTimer);
             resizeTimer = setTimeout(resizeCanvas, 200);
-        }, { passive: true });
+        };
+        window.addEventListener('resize', window._teaAmbientResizeHandler, { passive: true });
 
         const isMobile = window.innerWidth < 768;
         const particleCount = isMobile ? 12 : 24;

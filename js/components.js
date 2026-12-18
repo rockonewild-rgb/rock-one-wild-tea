@@ -478,12 +478,29 @@ const UIComponents = {
         const additionalProducts = allProducts.slice(1);
 
         const unitPriceUsd = Number(product.price) > 0 ? Number(product.price) : 17.0;
-        const rawShowcaseShipUsd = product.shipping_fee_usd !== undefined ? product.shipping_fee_usd : (product.shippingCharge !== undefined ? product.shippingCharge : product.shippingFee);
-        const showcaseShipUsd = (rawShowcaseShipUsd !== undefined && rawShowcaseShipUsd !== null && !isNaN(Number(rawShowcaseShipUsd))) ? Math.max(0, Number(rawShowcaseShipUsd)) : 19.0;
-        const rawShowcaseShipLkr = product.shipping_lkr !== undefined ? product.shipping_lkr : product.shippingCharge_lkr;
-        const showcaseShipLkr = (rawShowcaseShipLkr !== undefined && rawShowcaseShipLkr !== null && !isNaN(Number(rawShowcaseShipLkr))) ? Math.max(0, Math.round(Number(rawShowcaseShipLkr))) : 500;
+        const showcaseShipRates = (window.calculateProductShippingRates)
+            ? window.calculateProductShippingRates(product, 1)
+            : (() => {
+                const rawEms = product.shipping_fee_usd !== undefined ? product.shipping_fee_usd : (product.shippingCharge !== undefined ? product.shippingCharge : product.shippingFee);
+                const ems = (rawEms !== undefined && rawEms !== null && !isNaN(Number(rawEms))) ? Math.max(0, Number(rawEms)) : 19.0;
+                const rawLkr = product.shipping_lkr !== undefined ? product.shipping_lkr : product.shippingCharge_lkr;
+                const lkr = (rawLkr !== undefined && rawLkr !== null && !isNaN(Number(rawLkr))) ? Math.max(0, Math.round(Number(rawLkr))) : 500;
+                const rawDhl = product.dhl_shipping_usd !== undefined ? product.dhl_shipping_usd : product.dhlShippingCharge;
+                const dhl = (rawDhl !== undefined && rawDhl !== null && !isNaN(Number(rawDhl))) ? Math.max(0, Number(rawDhl)) : 45.0;
+                const dhlEn = product.dhl_enabled !== undefined ? Boolean(product.dhl_enabled) : true;
+                return { baseLkr: lkr, extraLkr: 0, localLkr: lkr, baseEms: ems, extraEms: 0, emsUsd: ems, dhlEnabled: dhlEn, baseDhl: dhl, extraDhl: 0, dhlUsd: dhlEn ? dhl : 0 };
+            })();
+        const showcaseShipUsd = showcaseShipRates.emsUsd;
+        const showcaseShipLkr = showcaseShipRates.localLkr;
+        const showcaseDhlUsd = showcaseShipRates.dhlUsd;
+        const showcaseDhlEnabled = showcaseShipRates.dhlEnabled;
+        if (!window.lastSelectedCartShippingMethod) {
+            window.lastSelectedCartShippingMethod = 'ems_express';
+        }
+        const preferredShopCourier = (window.lastSelectedCartShippingMethod === 'dhl_express' && showcaseDhlEnabled) ? 'dhl_express' : 'ems_express';
         const showcaseLocalShipLabel = showcaseShipLkr > 0 ? `Rs ${showcaseShipLkr.toLocaleString()} LKR (SL Post EMS)` : 'Free (SL Post EMS)';
         const showcaseIntlShipLabel = showcaseShipUsd > 0 ? `$${showcaseShipUsd.toFixed(2)} USD` : 'Free';
+        const showcaseDhlShipLabel = showcaseDhlUsd > 0 ? `$${showcaseDhlUsd.toFixed(2)} USD` : 'Free';
         const donationPct = product.donationPercent !== undefined && product.donationPercent !== null
             ? Math.max(0, Math.min(100, Number(product.donationPercent) || 0))
             : 0;
@@ -690,6 +707,46 @@ const UIComponents = {
             });
         };
 
+        window.updateShopShowcaseShippingUI = function() {
+            const input = document.getElementById('shop-showcase-qty');
+            const current = input ? Math.max(1, parseInt(input.value, 10) || 1) : 1;
+            const liveProds = window.TeaFactoryStore && window.TeaFactoryStore.getProducts ? window.TeaFactoryStore.getProducts() : [];
+            const liveProd = liveProds.find(p => p && p.id === product.id) || liveProds[0] || product;
+            const liveUnitUsd = Number(liveProd.price) > 0 ? Number(liveProd.price) : unitPriceUsd;
+            const rates = window.calculateProductShippingRates
+                ? window.calculateProductShippingRates(liveProd, current)
+                : showcaseShipRates;
+            const selMethod = (window.lastSelectedCartShippingMethod === 'dhl_express' && rates.dhlEnabled) ? 'dhl_express' : 'ems_express';
+            const subUsd = Number((liveUnitUsd * current).toFixed(2));
+            const subLkr = Math.round(subUsd * 305);
+
+            const lkrValEl = document.getElementById('shop-ship-calc-lkr');
+            const emsValEl = document.getElementById('shop-ship-calc-ems');
+            const dhlValEl = document.getElementById('shop-ship-calc-dhl');
+            const totalHintEl = document.getElementById('shop-calc-estimated-total');
+            if (lkrValEl) lkrValEl.textContent = rates.localLkr > 0 ? `Rs ${rates.localLkr.toLocaleString()} LKR` : 'Free';
+            if (emsValEl) emsValEl.textContent = rates.emsUsd > 0 ? `$${rates.emsUsd.toFixed(2)} USD` : 'Free';
+            if (dhlValEl) dhlValEl.textContent = rates.dhlUsd > 0 ? `$${rates.dhlUsd.toFixed(2)} USD` : 'Free';
+            if (totalHintEl) {
+                const chosenShipUsd = selMethod === 'dhl_express' ? rates.dhlUsd : rates.emsUsd;
+                const estTotalUsd = Number((subUsd + chosenShipUsd).toFixed(2));
+                const estTotalLkr = subLkr + rates.localLkr;
+                totalHintEl.innerHTML = `<strong>${current} Pack${current > 1 ? 's' : ''} Est. Total:</strong> 🇱🇰 Rs ${estTotalLkr.toLocaleString()} LKR &bull; 🌍 <strong>$${estTotalUsd.toFixed(2)} USD</strong> (${selMethod === 'dhl_express' ? 'DHL Express Worldwide' : 'SL Post EMS Intl'})`;
+            }
+            document.querySelectorAll('.shop-courier-pill-btn').forEach(btn => {
+                const m = btn.getAttribute('data-method');
+                const isAct = m === selMethod;
+                btn.style.borderColor = isAct ? (m === 'dhl_express' ? '#d97706' : '#96700a') : '#e5e0d8';
+                btn.style.background = isAct ? (m === 'dhl_express' ? '#fffbeb' : '#fdfbf4') : '#ffffff';
+                btn.style.boxShadow = isAct ? '0 2px 8px rgba(180,83,9,0.12)' : 'none';
+            });
+        };
+
+        window.selectShopShowcaseCourier = function(method) {
+            window.lastSelectedCartShippingMethod = (method === 'dhl_express') ? 'dhl_express' : 'ems_express';
+            if (window.updateShopShowcaseShippingUI) window.updateShopShowcaseShippingUI();
+        };
+
         window.changeShopQuantity = function(delta) {
             const input = document.getElementById('shop-showcase-qty');
             if (!input) return;
@@ -710,6 +767,7 @@ const UIComponents = {
                 if (donUsdEl) donUsdEl.textContent = `$${totalDonUsd.toFixed(2)}`;
                 if (donLkrEl) donLkrEl.textContent = `Rs ${totalDonLkr.toLocaleString()} LKR`;
             }
+            if (window.updateShopShowcaseShippingUI) window.updateShopShowcaseShippingUI();
         };
 
         window.addShopShowcaseToBag = function() {
@@ -961,9 +1019,37 @@ const UIComponents = {
                                     </button>
                                 </div>
 
-                                <!-- Shipping Line -->
-                                <div id="shop-shipping-summary-line" style="font-size: 0.8rem; color: #525c56; line-height: 1.5; border-top: 1px solid #ede8e1; padding-top: 0.6rem;">
-                                    <strong>Sri Lanka:</strong> ${showcaseLocalShipLabel} &bull; <strong>International:</strong> ${showcaseIntlShipLabel} &bull; Dispatched fresh from our family estate in Ettampitiya
+                                <!-- Product-Level Courier & International Shipping Estimator (SL Post EMS & DHL Express Worldwide) -->
+                                <div id="shop-shipping-summary-line" style="background: #faf8f5; border: 1px solid #e7decb; border-radius: 10px; padding: 0.72rem 0.88rem; display: flex; flex-direction: column; gap: 0.45rem;">
+                                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.35rem;">
+                                        <span style="font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.9px; color: #855b05;">
+                                            🚚 Delivery &amp; Worldwide Courier Rates
+                                        </span>
+                                        <span style="font-size: 0.72rem; color: #15803d; font-weight: 700;">
+                                            🇱🇰 Sri Lanka: <strong id="shop-ship-calc-lkr">${showcaseShipLkr > 0 ? `Rs ${showcaseShipLkr.toLocaleString()} LKR` : 'Free'}</strong>
+                                        </span>
+                                    </div>
+                                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 0.45rem;">
+                                        <button type="button" class="shop-courier-pill-btn" data-method="ems_express" onclick="window.selectShopShowcaseCourier && window.selectShopShowcaseCourier('ems_express')" style="text-align: left; padding: 0.5rem 0.68rem; border-radius: 8px; border: 1.5px solid ${preferredShopCourier === 'ems_express' ? '#96700a' : '#e5e0d8'}; background: ${preferredShopCourier === 'ems_express' ? '#fdfbf4' : '#ffffff'}; cursor: pointer; display: flex; flex-direction: column; gap: 0.12rem;">
+                                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.35rem; width: 100%;">
+                                                <span style="font-size: 0.74rem; font-weight: 800; color: #18201b;">✈️ SL Post EMS Intl</span>
+                                                <strong id="shop-ship-calc-ems" style="font-size: 0.76rem; color: #855b05;">${showcaseIntlShipLabel}</strong>
+                                            </div>
+                                            <span style="font-size: 0.66rem; color: #6b7280;">Priority Air &bull; 5–10 Business Days</span>
+                                        </button>
+                                        ${showcaseDhlEnabled ? `
+                                        <button type="button" class="shop-courier-pill-btn" data-method="dhl_express" onclick="window.selectShopShowcaseCourier && window.selectShopShowcaseCourier('dhl_express')" style="text-align: left; padding: 0.5rem 0.68rem; border-radius: 8px; border: 1.5px solid ${preferredShopCourier === 'dhl_express' ? '#d97706' : '#e5e0d8'}; background: ${preferredShopCourier === 'dhl_express' ? '#fffbeb' : '#ffffff'}; cursor: pointer; display: flex; flex-direction: column; gap: 0.12rem;">
+                                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.35rem; width: 100%;">
+                                                <span style="font-size: 0.74rem; font-weight: 800; color: #92400e;">🟡 DHL Express Worldwide</span>
+                                                <strong id="shop-ship-calc-dhl" style="font-size: 0.76rem; color: #b45309;">${showcaseDhlShipLabel}</strong>
+                                            </div>
+                                            <span style="font-size: 0.66rem; color: #92400e;">Express Courier &bull; 2–4 Business Days</span>
+                                        </button>
+                                        ` : ''}
+                                    </div>
+                                    <div id="shop-calc-estimated-total" style="font-size: 0.72rem; color: #4b5563; line-height: 1.4; padding-top: 0.25rem; border-top: 1px dashed #e5dfd3;">
+                                        <strong>1 Pack Est. Total:</strong> 🇱🇰 Rs ${(Math.round(unitPriceUsd * 305) + showcaseShipLkr).toLocaleString()} LKR &bull; 🌍 <strong>$${(unitPriceUsd + (preferredShopCourier === 'dhl_express' ? showcaseDhlUsd : showcaseShipUsd)).toFixed(2)} USD</strong> (${preferredShopCourier === 'dhl_express' ? 'DHL Express Worldwide' : 'SL Post EMS Intl'})
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -1369,7 +1455,7 @@ const UIComponents = {
                             <!-- Step 1 -->
                             <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column;">
                                 <div style="height: 165px; position: relative; overflow: hidden;">
-                                    <img src="images/1 (5).jpeg" alt="01. Fresh Leaf Selection — Careful Selection" style="width: 100%; height: 100%; object-fit: cover;">
+                                    <img src="images/1 (5).jpeg" alt="01. Fresh Leaf Selection — Careful Selection" style="width: 100%; height: 100%; object-fit: cover;" loading="lazy" decoding="async">
                                     <span style="position: absolute; top: 0.6rem; left: 0.6rem; max-width: calc(100% - 1.2rem); background: rgba(255,255,255,0.94); color: #96700a; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.35px; padding: 0.25rem 0.55rem; border-radius: 5px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); line-height: 1.25;">01. FRESH LEAF SELECTION</span>
                                 </div>
                                 <div style="padding: 1.25rem; flex-grow: 1;">
@@ -1381,7 +1467,7 @@ const UIComponents = {
                             <!-- Step 2 -->
                             <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column;">
                                 <div style="height: 165px; position: relative; overflow: hidden;">
-                                    <img src="images/1 (9).jpeg" alt="02. Withering — Natural Withering" style="width: 100%; height: 100%; object-fit: cover;">
+                                    <img src="images/1 (9).jpeg" alt="02. Withering — Natural Withering" style="width: 100%; height: 100%; object-fit: cover;" loading="lazy" decoding="async">
                                     <span style="position: absolute; top: 0.6rem; left: 0.6rem; max-width: calc(100% - 1.2rem); background: rgba(255,255,255,0.94); color: #96700a; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.35px; padding: 0.25rem 0.55rem; border-radius: 5px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); line-height: 1.25;">02. WITHERING</span>
                                 </div>
                                 <div style="padding: 1.25rem; flex-grow: 1;">
@@ -1393,7 +1479,7 @@ const UIComponents = {
                             <!-- Step 3 -->
                             <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column;">
                                 <div style="height: 165px; position: relative; overflow: hidden;">
-                                    <img src="images/1 (10).jpeg" alt="03. Rolling — Traditional Tea Rolling" style="width: 100%; height: 100%; object-fit: cover;">
+                                    <img src="images/1 (10).jpeg" alt="03. Rolling — Traditional Tea Rolling" style="width: 100%; height: 100%; object-fit: cover;" loading="lazy" decoding="async">
                                     <span style="position: absolute; top: 0.6rem; left: 0.6rem; max-width: calc(100% - 1.2rem); background: rgba(255,255,255,0.94); color: #96700a; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.35px; padding: 0.25rem 0.55rem; border-radius: 5px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); line-height: 1.25;">03. ROLLING</span>
                                 </div>
                                 <div style="padding: 1.25rem; flex-grow: 1;">
@@ -1405,7 +1491,7 @@ const UIComponents = {
                             <!-- Step 4 -->
                             <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column;">
                                 <div style="height: 165px; position: relative; overflow: hidden;">
-                                    <img src="images/1 (14).jpeg" alt="04. Fermentation — Natural Oxidation" style="width: 100%; height: 100%; object-fit: cover;">
+                                    <img src="images/1 (14).jpeg" alt="04. Fermentation — Natural Oxidation" style="width: 100%; height: 100%; object-fit: cover;" loading="lazy" decoding="async">
                                     <span style="position: absolute; top: 0.6rem; left: 0.6rem; max-width: calc(100% - 1.2rem); background: rgba(255,255,255,0.94); color: #96700a; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.35px; padding: 0.25rem 0.55rem; border-radius: 5px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); line-height: 1.25;">04. FERMENTATION</span>
                                 </div>
                                 <div style="padding: 1.25rem; flex-grow: 1;">
@@ -1417,7 +1503,7 @@ const UIComponents = {
                             <!-- Step 5 -->
                             <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column;">
                                 <div style="height: 165px; position: relative; overflow: hidden;">
-                                    <img src="images/1 (12).jpeg" alt="05. Final Drying — Gentle Hot-Air Drying" style="width: 100%; height: 100%; object-fit: cover;">
+                                    <img src="images/1 (12).jpeg" alt="05. Final Drying — Gentle Hot-Air Drying" style="width: 100%; height: 100%; object-fit: cover;" loading="lazy" decoding="async">
                                     <span style="position: absolute; top: 0.6rem; left: 0.6rem; max-width: calc(100% - 1.2rem); background: rgba(255,255,255,0.94); color: #96700a; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.35px; padding: 0.25rem 0.55rem; border-radius: 5px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); line-height: 1.25;">05. FINAL DRYING</span>
                                 </div>
                                 <div style="padding: 1.25rem; flex-grow: 1;">
@@ -1429,7 +1515,7 @@ const UIComponents = {
                             <!-- Step 6 -->
                             <div style="background: #faf8f5; border: 1px solid #ede8e1; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column;">
                                 <div style="height: 165px; position: relative; overflow: hidden;">
-                                    <img src="images/products/rock_one_black_tea_7.jpg" alt="06. Hand Selection &amp; Packaging — From Our Hands to Yours" style="width: 100%; height: 100%; object-fit: cover;">
+                                    <img src="images/products/rock_one_black_tea_7.jpg" alt="06. Hand Selection &amp; Packaging — From Our Hands to Yours" style="width: 100%; height: 100%; object-fit: cover;" loading="lazy" decoding="async">
                                     <span style="position: absolute; top: 0.6rem; left: 0.6rem; max-width: calc(100% - 1.2rem); background: rgba(255,255,255,0.94); color: #96700a; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.35px; padding: 0.25rem 0.55rem; border-radius: 5px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); line-height: 1.25;">06. HAND SELECTION &amp; PACKAGING</span>
                                 </div>
                                 <div style="padding: 1.25rem; flex-grow: 1;">
@@ -1585,12 +1671,13 @@ const UIComponents = {
                     <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.5rem;">
                         ${additionalProducts.map(ap => {
                             const apPrice = Number(ap.price || ap.price_usd || 0);
+                            const apRates = window.calculateProductShippingRates ? window.calculateProductShippingRates(ap, 1) : { localLkr: Number(ap.shipping_lkr || 500), emsUsd: Number(ap.shippingCharge ?? ap.shipping_fee_usd ?? 19), dhlEnabled: ap.dhl_enabled !== false, dhlUsd: Number(ap.dhl_shipping_usd ?? ap.dhlShippingCharge ?? 45) };
                             const apImg = ap.image || (Array.isArray(ap.images) && ap.images[0]) || 'images/Product.jpeg';
                             const apIdEsc = escHtml(ap.id).replace(/'/g, "\\'");
                             return `
                             <div class="shop-additional-product-card" style="background: #ffffff; border: 1px solid #e8e4df; border-radius: 16px; overflow: hidden; box-shadow: 0 8px 24px rgba(24,32,27,0.05); display: flex; flex-direction: column;">
                                 <div style="width: 100%; height: 240px; background: #faf9f6; border-bottom: 1px solid #ede8e1; display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative;">
-                                    <img src="${escHtml(apImg)}" alt="${escHtml(ap.name)}" style="width: 100%; height: 100%; object-fit: cover; display: block;" onerror="window.handleImageError && window.handleImageError(this, 'product')">
+                                    <img src="${escHtml(apImg)}" alt="${escHtml(ap.name)}" style="width: 100%; height: 100%; object-fit: cover; display: block;" loading="lazy" decoding="async" onerror="window.handleImageError && window.handleImageError(this, 'product')">
                                     ${Array.isArray(ap.images) && ap.images.length > 1 ? `<span style="position: absolute; bottom: 0.5rem; right: 0.5rem; background: rgba(255,255,255,0.92); color: #8a6408; font-size: 0.68rem; font-weight: 700; padding: 0.2rem 0.5rem; border-radius: 12px; border: 1px solid rgba(184,134,11,0.3);">${ap.images.length} Photos</span>` : ''}
                                 </div>
                                 <div style="padding: 1.25rem; display: flex; flex-direction: column; gap: 0.6rem; flex: 1;">
@@ -1600,6 +1687,9 @@ const UIComponents = {
                                     </div>
                                     <h4 style="font-family: var(--font-serif); font-size: 1.15rem; color: #18201b; margin: 0; font-weight: 700;">${escHtml(ap.name)}</h4>
                                     <p style="font-size: 0.84rem; color: #4b5563; line-height: 1.55; margin: 0; flex: 1;">${escHtml((ap.desc || ap.description || '').slice(0, 120))}</p>
+                                    <div style="font-size: 0.7rem; color: #525c56; background: #faf8f5; border: 1px solid #ede8e1; border-radius: 7px; padding: 0.35rem 0.55rem; line-height: 1.45;">
+                                        🇱🇰 Rs ${apRates.localLkr.toLocaleString()} LKR &bull; ✈️ EMS $${apRates.emsUsd.toFixed(2)}${apRates.dhlEnabled ? ` &bull; 🟡 DHL Express $${apRates.dhlUsd.toFixed(2)}` : ''}
+                                    </div>
                                     <div style="display: flex; align-items: center; justify-content: space-between; padding-top: 0.65rem; border-top: 1px solid #ede8e1; margin-top: 0.25rem;">
                                         <span style="font-size: 1.35rem; font-weight: 800; color: #96700a; font-family: var(--font-serif);">$${apPrice.toFixed(2)}</span>
                                         <button type="button" onclick="(function(){ var p=(window.TeaFactoryStore.getProducts()||[]).find(function(x){return String(x.id)==='${apIdEsc}';}); if(p && window.TeaFactoryStore.addToCart){ window.TeaFactoryStore.addToCart(p, 1); if(window.updateCartBadges) window.updateCartBadges(); if(window.showToast) window.showToast('Added '+p.name+' to Cart.','success'); if(window.openCart) window.openCart(); } })()" style="background: linear-gradient(135deg, #b8860b 0%, #96700a 100%); color: #fff; border: none; border-radius: 8px; padding: 0.55rem 1rem; font-size: 0.78rem; font-weight: 700; cursor: pointer;">
@@ -1891,8 +1981,11 @@ const UIComponents = {
                 ? "Discover our handcrafted premium Ceylon black tea, grown in our family-owned tea garden surrounded by natural forest landscapes in Sri Lanka’s Uva Medium Growing Region. Made from TRI 2025 tea cultivar, each small batch is carefully hand-rolled and traditionally crafted by our family." 
                 : this.highlightText(p.desc || p.description || '', searchFilter);
             const displayGrade = this.highlightText(p.leafGrade || p.grade || 'Orthodox Hand-Rolled Black Tea (TRI 2025)', searchFilter);
-            const rawShipUsd = p.shippingCharge !== undefined ? p.shippingCharge : (p.shippingFee !== undefined ? p.shippingFee : p.shipping_fee_usd);
-            const shipVal = (rawShipUsd !== undefined && rawShipUsd !== null && !isNaN(Number(rawShipUsd))) ? Math.max(0, Number(rawShipUsd)) : 19.0;
+            const cardRates = window.calculateProductShippingRates ? window.calculateProductShippingRates(p, 1) : { localLkr: 500, emsUsd: 19, dhlEnabled: true, dhlUsd: 45 };
+            const shipVal = cardRates.emsUsd;
+            const shipLkr = cardRates.localLkr;
+            const dhlShipVal = cardRates.dhlUsd;
+            const dhlEn = cardRates.dhlEnabled;
             const tastingNotesText = isPrimary 
                 ? 'Smooth & Naturally Sweet • Delicate Floral Notes • Gentle Honey-Like Aroma • Distinctive Citrus Character.' 
                 : (p.flavorProfile || (p.tastingNotes && p.tastingNotes.length > 0 ? p.tastingNotes.join(' • ') : 'Single-Estate Ceylon Harvest'));
@@ -1908,9 +2001,7 @@ const UIComponents = {
             const discountPct = 15;
             const formattedOrig = window.TeaFactoryStore.formatCurrency(origPriceVal);
             const formattedPrice = window.TeaFactoryStore.formatCurrency(basePrice);
-            const rawShipLkr = p.shipping_lkr !== undefined ? p.shipping_lkr : p.shippingCharge_lkr;
-            const shipLkr = (rawShipLkr !== undefined && rawShipLkr !== null && !isNaN(Number(rawShipLkr))) ? Math.max(0, Math.round(Number(rawShipLkr))) : 500;
-            const formattedShip = `${shipLkr > 0 ? `Rs ${shipLkr.toLocaleString()} LKR` : 'Free'} (Sri Lanka) • ${shipVal > 0 ? `$${shipVal.toFixed(2)} USD Intl` : 'Complimentary Intl'}`;
+            const formattedShip = `${shipLkr > 0 ? `Rs ${shipLkr.toLocaleString()} LKR` : 'Free'} (Sri Lanka) • EMS $${shipVal.toFixed(2)}${dhlEn ? ` • DHL Express $${dhlShipVal.toFixed(2)}` : ''}`;
             const cardImg = 'images/products/rock_one_black_tea_7.jpg';
 
             return `
@@ -3856,7 +3947,7 @@ const UIComponents = {
                             isPaidOrCod,
                             isCancelled,
                             fulfillmentStatus: ['processing', 'packing', 'dispatched', 'delivered'].includes(fStage) ? fStage : 'processing',
-                            dispatchCourier: b.dispatchCourier || b.dispatch_courier || (/sri lanka/i.test(`${shipCountry} ${shipAddress}`) ? 'Sri Lanka Post EMS' : 'DHL Express'),
+                            dispatchCourier: b.dispatchCourier || b.dispatch_courier || (b.shippingMethod === 'dhl_express' ? 'DHL Express Worldwide' : (/sri lanka/i.test(`${shipCountry} ${shipAddress}`) ? 'Sri Lanka Post EMS' : 'DHL Express Worldwide')),
                             hasSavedCourier: !!(b.dispatchCourier || b.dispatch_courier),
                             trackingNumber: b.trackingNumber || b.tracking_number || '',
                             dispatchedAt: b.dispatchedAt || b.dispatched_at || '',
@@ -3879,6 +3970,7 @@ const UIComponents = {
 
             const courierOptions = [
                 'Sri Lanka Post EMS',
+                'DHL Express Worldwide',
                 'Domex Courier',
                 'Pronto Lanka',
                 'Certis / Citypak',
@@ -5364,17 +5456,17 @@ const UIComponents = {
 
                         <!-- Products Table -->
                         <div class="table-responsive" style="border: 1px solid #e8e4df; border-radius: 10px; overflow-x: auto; background: #ffffff;">
-                            <table class="modern-product-table" id="admin-products-table" style="width: 100%; min-width: 820px;">
+                            <table class="modern-product-table" id="admin-products-table" style="width: 100%; min-width: 960px;">
                                 <thead>
                                     <tr>
-                                        <th style="width: 65px; text-align: center;">Photo</th>
-                                        <th style="min-width: 180px;">Product &amp; Harvest Details</th>
-                                        <th style="min-width: 140px;">Category &amp; Brewing</th>
-                                        <th style="min-width: 100px;">Packaging</th>
-                                        <th style="min-width: 125px;">Pricing &amp; Shipping</th>
-                                        <th style="min-width: 145px;">Charity Donation</th>
-                                        <th style="min-width: 95px;">Stock</th>
-                                        <th style="min-width: 120px; text-align: right;">Actions</th>
+                                        <th style="width: 72px; text-align: center;">Photo</th>
+                                        <th style="min-width: 215px;">Product &amp; Harvest Details</th>
+                                        <th style="min-width: 145px;">Category &amp; Brewing</th>
+                                        <th style="width: 82px;">Packaging</th>
+                                        <th style="min-width: 245px;">Pricing &amp; Shipping</th>
+                                        <th style="min-width: 170px;">Charity Donation</th>
+                                        <th style="width: 92px; text-align: center;">Stock</th>
+                                        <th style="width: 96px; text-align: right;">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -5384,6 +5476,12 @@ const UIComponents = {
                                         const shippingVal = (rawShipVal !== undefined && rawShipVal !== null && !isNaN(Number(rawShipVal))) ? Math.max(0, Number(rawShipVal)) : 0;
                                         const rawShipLkrVal = prod.shipping_lkr !== undefined ? prod.shipping_lkr : prod.shippingCharge_lkr;
                                         const shippingLkrVal = (rawShipLkrVal !== undefined && rawShipLkrVal !== null && !isNaN(Number(rawShipLkrVal))) ? Math.max(0, Math.round(Number(rawShipLkrVal))) : 500;
+                                        const shipExtraLkrVal = (prod.shipping_extra_lkr !== undefined && !isNaN(Number(prod.shipping_extra_lkr))) ? Math.max(0, Math.round(Number(prod.shipping_extra_lkr))) : 0;
+                                        const emsExtraUsdVal = (prod.ems_extra_usd !== undefined && !isNaN(Number(prod.ems_extra_usd))) ? Math.max(0, Number(prod.ems_extra_usd)) : 0;
+                                        const rawDhlShipVal = prod.dhl_shipping_usd !== undefined ? prod.dhl_shipping_usd : (prod.dhlShippingCharge !== undefined ? prod.dhlShippingCharge : prod.dhlShippingFee);
+                                        const dhlShippingVal = (rawDhlShipVal !== undefined && rawDhlShipVal !== null && !isNaN(Number(rawDhlShipVal))) ? Math.max(0, Number(rawDhlShipVal)) : 45.0;
+                                        const dhlExtraUsdVal = (prod.dhl_extra_usd !== undefined && !isNaN(Number(prod.dhl_extra_usd))) ? Math.max(0, Number(prod.dhl_extra_usd)) : 0;
+                                        const dhlEnabledBool = prod.dhl_enabled !== undefined ? Boolean(prod.dhl_enabled) : true;
                                         const leafGradeStr = prod.leafGrade || prod.leaf_grade || 'Finest Harvest';
                                         const categoryStr = prod.category || 'Black Tea';
                                         const subcategoryStr = prod.subcategory || prod.sub_category || 'Hot Tea (Gongfu style)';
@@ -5413,83 +5511,105 @@ const UIComponents = {
 
                                         return `
                                         <tr class="prod-table-row" data-name="${(prod.name || '').toLowerCase()}" data-category="${categoryStr}" data-grade="${leafGradeStr.toLowerCase()}" data-flavor="${flavorProfileStr.toLowerCase()}">
-                                            <td>
-                                                <div style="position: relative; width: 50px; height: 50px; display: inline-block;">
-                                                    <img src="${prodImg}" alt="${prod.name}" style="width: 50px; height: 50px; object-fit: contain; border-radius: 8px; border: 1.5px solid rgba(212,175,55,0.4); background: #ffffff; display: block; box-shadow: 0 2px 6px rgba(0,0,0,0.06);" onerror="window.handleImageError && window.handleImageError(this, 'product')" loading="lazy" decoding="async">
-                                                    <span style="position: absolute; bottom: -4px; right: -4px; background: ${prodImagesCount > 1 ? '#855b05' : '#4b5563'}; border: 1.5px solid #ffffff; color: #ffffff; font-size: 0.58rem; font-weight: 700; padding: 0.1rem 0.35rem; border-radius: 8px; line-height: 1; display: inline-flex; align-items: center; gap: 0.2rem; box-shadow: 0 2px 5px rgba(0,0,0,0.2);" title="${prodImagesCount} photo(s) in gallery">
+                                            <td style="text-align: center;">
+                                                <div style="position: relative; width: 54px; height: 54px; display: inline-block;">
+                                                    <img src="${prodImg}" alt="${prod.name}" style="width: 54px; height: 54px; object-fit: contain; border-radius: 8px; border: 1.5px solid rgba(212,175,55,0.4); background: #ffffff; display: block; box-shadow: 0 2px 6px rgba(0,0,0,0.06);" onerror="window.handleImageError && window.handleImageError(this, 'product')" loading="lazy" decoding="async">
+                                                    <span style="position: absolute; bottom: -5px; right: -5px; background: ${prodImagesCount > 1 ? '#855b05' : '#4b5563'}; border: 1.5px solid #ffffff; color: #ffffff; font-size: 0.58rem; font-weight: 700; padding: 0.12rem 0.36rem; border-radius: 8px; line-height: 1; display: inline-flex; align-items: center; gap: 0.2rem; box-shadow: 0 2px 5px rgba(0,0,0,0.2);" title="${prodImagesCount} photo(s) in gallery">
                                                         <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
                                                         <span>${prodImagesCount}</span>
                                                     </span>
                                                 </div>
                                             </td>
                                             <td>
-                                                <div style="font-weight: 700; font-size: 0.92rem; color: #111827;">${prod.name}</div>
-                                                <div style="display: inline-flex; align-items: center; gap: 0.35rem; margin-top: 2px;">
-                                                    <span style="font-size: 0.7rem; font-weight: 600; color: #855b05; background: #fdf6e7; border: 1px solid #e8d7a8; padding: 0.1rem 0.45rem; border-radius: 4px;">${leafGradeStr}</span>
-                                                    ${elevationStr ? `<span style="font-size: 0.68rem; color: #64748b;">• ${elevationStr}</span>` : ''}
+                                                <div style="font-weight: 700; font-size: 0.92rem; color: #111827; line-height: 1.35; margin-bottom: 0.32rem;">${prod.name}</div>
+                                                <div style="margin-bottom: 0.26rem;">
+                                                    <span style="display: inline-block; font-size: 0.69rem; font-weight: 600; color: #855b05; background: #fdf6e7; border: 1px solid #e8d7a8; padding: 0.14rem 0.5rem; border-radius: 5px; line-height: 1.3;">${leafGradeStr}</span>
                                                 </div>
-                                                ${flavorProfileStr ? `<div style="color: #6b7280; font-size: 0.74rem; font-style: italic; margin-top: 3px;">🫖 ${flavorProfileStr}</div>` : ''}
+                                                ${elevationStr ? `<div style="font-size: 0.72rem; color: #64748b; line-height: 1.35;">⛰️ ${elevationStr}</div>` : ''}
+                                                ${flavorProfileStr ? `<div style="color: #6b7280; font-size: 0.73rem; font-style: italic; margin-top: 0.28rem; line-height: 1.4;">🫖 ${flavorProfileStr}</div>` : ''}
                                             </td>
                                             <td>
-                                                <span style="font-weight: 600; font-size: 0.82rem; color: #111827;">${categoryStr}</span><br>
-                                                <span style="font-size: 0.7rem; color: #4b5563; background: #f3f4f6; padding: 0.15rem 0.45rem; border-radius: 4px; display: inline-block; margin-top: 3px;">${subcategoryStr}</span>
-                                                <div style="font-size: 0.68rem; color: #64748b; margin-top: 3px;">
-                                                    ${prod.steepTemp || '85°C'} • ${prod.steepTime || '3-4 mins'}
+                                                <div style="font-weight: 700; font-size: 0.84rem; color: #111827;">${categoryStr}</div>
+                                                <span style="font-size: 0.7rem; color: #4b5563; background: #f3f4f6; padding: 0.16rem 0.48rem; border-radius: 5px; display: inline-block; margin-top: 0.3rem; white-space: nowrap;">${subcategoryStr}</span>
+                                                <div style="font-size: 0.71rem; color: #64748b; margin-top: 0.3rem; white-space: nowrap;">
+                                                    ${prod.steepTemp || '85°C'} &bull; ${prod.steepTime || '3-4 mins'}
                                                 </div>
                                             </td>
                                             <td>
-                                                <span style="font-size: 0.82rem; font-weight: 600; color: #374151;">${weightStr}</span>
-                                                ${prod.symbol ? `<br><small style="font-size: 0.68rem; color: #855b05;">Symbol: ${prod.symbol}</small>` : ''}
+                                                <span style="font-size: 0.84rem; font-weight: 700; color: #1f2937; white-space: nowrap;">${weightStr}</span>
+                                                ${prod.symbol ? `<div style="font-size: 0.68rem; color: #855b05; margin-top: 0.2rem;">Symbol: ${prod.symbol}</div>` : ''}
                                             </td>
                                             <td>
-                                                <div style="font-weight: 700; font-size: 0.92rem; color: #111827;">$${priceVal.toFixed(2)}</div>
-                                                <div style="font-size: 0.72rem; color: #64748b;">Rs ${(prod.price_lkr || Math.round(priceVal * 305)).toLocaleString()} LKR</div>
-                                                <div style="font-size: 0.68rem; color: #15803d; font-weight: 700; margin-top: 2px;">
-                                                    🇱🇰 ${shippingLkrVal > 0 ? `Rs ${shippingLkrVal.toLocaleString()} LKR` : 'Free'} (Sri Lanka)
+                                                <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.45rem;">
+                                                    <span style="font-weight: 800; font-size: 1rem; color: #111827;">$${priceVal.toFixed(2)}</span>
+                                                    <span style="font-size: 0.72rem; color: #64748b; font-weight: 600;">Rs ${(prod.price_lkr || Math.round(priceVal * 305)).toLocaleString()} LKR</span>
                                                 </div>
-                                                <div style="font-size: 0.65rem; color: #6b7280;">
-                                                    ✈️ ${shippingVal > 0 ? `$${shippingVal.toFixed(2)} USD Intl` : 'Free Intl'}
-                                                </div>
-                                                <div style="display: inline-flex; align-items: center; gap: 0.25rem; margin-top: 0.35rem; flex-wrap: wrap;">
-                                                    <span style="font-size: 0.66rem; font-weight: 700; color: #15803d;">Rs</span>
-                                                    <input type="number" step="1" min="0" class="quick-ship-lkr-input" data-id="${prod.id}" data-intl="${shippingVal}" value="${shippingLkrVal}" title="Edit Sri Lanka local shipping (LKR)" style="width: 60px; padding: 0.16rem 0.3rem; font-size: 0.7rem; font-weight: 700; color: #15803d; border: 1.5px solid #86efac; border-radius: 5px; background: #ffffff; text-align: center;">
-                                                    <span style="font-size: 0.66rem; font-weight: 700; color: #855b05;">$</span>
-                                                    <input type="number" step="0.01" min="0" class="quick-ship-usd-input" data-id="${prod.id}" value="${shippingVal.toFixed(2)}" title="Edit International shipping (USD)" style="width: 56px; padding: 0.16rem 0.3rem; font-size: 0.7rem; font-weight: 700; color: #855b05; border: 1.5px solid #e8d7a8; border-radius: 5px; background: #ffffff; text-align: center;">
-                                                    <button type="button" class="btn-quick-save-shipping" data-id="${prod.id}" style="background: #15803d; color: #ffffff; border: none; border-radius: 5px; padding: 0.2rem 0.48rem; font-size: 0.66rem; font-weight: 700; cursor: pointer; white-space: nowrap;">
-                                                        Save
+                                                <div style="background: #faf8f5; border: 1px solid #e7e1d5; border-radius: 8px; padding: 0.5rem 0.6rem; display: flex; flex-direction: column; gap: 0.38rem;">
+                                                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.4rem;">
+                                                        <span style="font-size: 0.7rem; font-weight: 700; color: #15803d; white-space: nowrap;" title="Sri Lanka Local Courier (LKR)">🇱🇰 Sri Lanka</span>
+                                                        <div style="display: inline-flex; align-items: center; gap: 0.25rem;">
+                                                            <span style="font-size: 0.68rem; font-weight: 700; color: #15803d;">Rs</span>
+                                                            <input type="number" step="1" min="0" class="quick-ship-lkr-input catalog-inline-num" data-id="${prod.id}" data-intl="${shippingVal}" value="${shippingLkrVal}" title="Edit Sri Lanka local shipping (LKR)" style="width: 66px; color: #15803d; border: 1.5px solid #86efac !important; background: #ffffff !important;">
+                                                        </div>
+                                                    </div>
+                                                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.4rem;">
+                                                        <span style="font-size: 0.7rem; font-weight: 700; color: #855b05; white-space: nowrap;" title="SL Post EMS International ($ USD)">✈️ SL Post EMS</span>
+                                                        <div style="display: inline-flex; align-items: center; gap: 0.25rem;">
+                                                            <span style="font-size: 0.68rem; font-weight: 700; color: #855b05;">$</span>
+                                                            <input type="number" step="0.01" min="0" class="quick-ship-usd-input catalog-inline-num" data-id="${prod.id}" value="${shippingVal.toFixed(2)}" title="Edit SL Post EMS International (USD)" style="width: 66px; color: #855b05; border: 1.5px solid #e8d7a8 !important; background: #ffffff !important;">
+                                                        </div>
+                                                    </div>
+                                                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.4rem;">
+                                                        <label class="catalog-inline-check-label" style="font-size: 0.7rem; font-weight: 700; color: ${dhlEnabledBool ? '#b45309' : '#64748b'}; white-space: nowrap;" title="Enable DHL Express Worldwide">
+                                                            <input type="checkbox" class="quick-ship-dhl-enabled" data-id="${prod.id}" ${dhlEnabledBool ? 'checked' : ''} style="accent-color: #b45309; width: 13px; height: 13px; margin: 0;">
+                                                            <span>🟡 DHL Express</span>
+                                                        </label>
+                                                        <div style="display: inline-flex; align-items: center; gap: 0.25rem;">
+                                                            <span style="font-size: 0.68rem; font-weight: 700; color: #b45309;">$</span>
+                                                            <input type="number" step="0.01" min="0" class="quick-ship-dhl-usd-input catalog-inline-num" data-id="${prod.id}" value="${dhlShippingVal.toFixed(2)}" title="Edit DHL Express Worldwide base rate (USD)" style="width: 66px; color: #b45309; border: 1.5px solid #fcd34d !important; background: ${dhlEnabledBool ? '#fffbeb' : '#f1f5f9'} !important; opacity: ${dhlEnabledBool ? '1' : '0.6'};">
+                                                        </div>
+                                                    </div>
+                                                    ${(shipExtraLkrVal > 0 || emsExtraUsdVal > 0 || dhlExtraUsdVal > 0) ? `
+                                                        <div style="font-size: 0.63rem; color: #64748b; text-align: right; border-top: 1px dashed #e5e0d5; padding-top: 0.25rem;">
+                                                            +Extra pack: ${shipExtraLkrVal > 0 ? `Rs ${shipExtraLkrVal} ` : ''}${emsExtraUsdVal > 0 ? `| EMS +$${emsExtraUsdVal.toFixed(2)} ` : ''}${dhlExtraUsdVal > 0 ? `| DHL +$${dhlExtraUsdVal.toFixed(2)}` : ''}
+                                                        </div>
+                                                    ` : ''}
+                                                    <button type="button" class="btn-quick-save-shipping" data-id="${prod.id}" style="width: 100%; margin-top: 0.1rem; background: #15803d; color: #ffffff; border: none; border-radius: 6px; padding: 0.34rem 0.6rem; font-size: 0.7rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 0.3rem; transition: background 0.15s ease;">
+                                                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                                                        <span>Save Shipping Rates</span>
                                                     </button>
                                                 </div>
                                             </td>
                                             <td>
                                                 ${donationPctVal > 0 ? `
-                                                    <div style="display: inline-flex; align-items: center; gap: 0.25rem; background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; font-size: 0.72rem; font-weight: 800; padding: 0.14rem 0.5rem; border-radius: 6px;">
+                                                    <div style="display: inline-flex; align-items: center; gap: 0.3rem; background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; font-size: 0.72rem; font-weight: 800; padding: 0.22rem 0.55rem; border-radius: 6px; white-space: nowrap;">
                                                         <span>💛</span>
-                                                        <span>${parseFloat(Number(donationPctVal).toFixed(2))}% ($${donationPerPackUsd.toFixed(2)}/pack)</span>
+                                                        <span>${parseFloat(Number(donationPctVal).toFixed(2))}% &bull; $${donationPerPackUsd.toFixed(2)}/pack</span>
                                                     </div>
-                                                    <div style="font-size: 0.68rem; color: #78350f; font-weight: 600; margin-top: 3px;">
+                                                    <div style="font-size: 0.7rem; color: #78350f; font-weight: 600; margin-top: 0.3rem;">
                                                         ≈ Rs ${donationPerPackLkr.toLocaleString()} LKR
                                                     </div>
-                                                    <div style="font-size: 0.65rem; color: #64748b; margin-top: 1px; line-height: 1.3;">
+                                                    <div style="font-size: 0.68rem; color: #64748b; margin-top: 0.12rem; line-height: 1.35;">
                                                         ${donationCauseStr}
                                                     </div>
                                                 ` : `
                                                     <span style="font-size: 0.7rem; color: #94a3b8; font-style: italic; display: block;">Hidden on website (0%)</span>
                                                 `}
-                                                <div style="display: inline-flex; align-items: center; gap: 0.25rem; margin-top: 0.4rem;">
-                                                    <input type="number" step="any" min="0" max="100" class="quick-donation-pct-input" data-id="${prod.id}" data-price="${priceVal}" data-cause="${donationCauseStr.replace(/"/g, '&quot;')}" value="${parseFloat(Number(donationPctVal).toFixed(2))}" title="Edit donation percentage (0–100%)" style="width: 56px; padding: 0.2rem 0.35rem; font-size: 0.72rem; font-weight: 700; color: #9a3412; border: 1.5px solid #e7c697; border-radius: 5px; background: #ffffff; text-align: center;">
-                                                    <span style="font-size: 0.72rem; font-weight: 800; color: #9a3412;">%</span>
-                                                    <button type="button" class="btn-quick-save-donation" data-id="${prod.id}" style="background: #9a3412; color: #ffffff; border: none; border-radius: 5px; padding: 0.22rem 0.52rem; font-size: 0.68rem; font-weight: 700; cursor: pointer; white-space: nowrap;">
+                                                <div style="display: inline-flex; align-items: center; gap: 0.3rem; margin-top: 0.45rem;">
+                                                    <input type="number" step="any" min="0" max="100" class="quick-donation-pct-input catalog-inline-num" data-id="${prod.id}" data-price="${priceVal}" data-cause="${donationCauseStr.replace(/"/g, '&quot;')}" value="${parseFloat(Number(donationPctVal).toFixed(2))}" title="Edit donation percentage (0–100%)" style="width: 54px; color: #9a3412; border: 1.5px solid #e7c697 !important; background: #ffffff !important;">
+                                                    <span style="font-size: 0.74rem; font-weight: 800; color: #9a3412;">%</span>
+                                                    <button type="button" class="btn-quick-save-donation" data-id="${prod.id}" style="height: 28px; background: #9a3412; color: #ffffff; border: none; border-radius: 6px; padding: 0 0.65rem; font-size: 0.7rem; font-weight: 700; cursor: pointer; white-space: nowrap;">
                                                         Save
                                                     </button>
                                                 </div>
                                             </td>
-                                            <td>
-                                                <span class="box-badge ${stockStr === 'In Stock' ? 'status-available' : (stockStr === 'Rare Reserve' ? 'status-reserve' : 'status-pending')}" style="font-size: 0.68rem; padding: 0.2rem 0.55rem; border-radius: 6px; white-space: nowrap; display: inline-block;">
+                                            <td style="text-align: center;">
+                                                <span class="box-badge ${stockStr === 'In Stock' ? 'status-available' : (stockStr === 'Rare Reserve' ? 'status-reserve' : 'status-pending')}" style="font-size: 0.68rem; padding: 0.24rem 0.6rem; border-radius: 6px; white-space: nowrap; display: inline-block;">
                                                     ${stockStr}
                                                 </span>
                                             </td>
                                             <td style="text-align: right; white-space: nowrap;">
-                                                <div style="display: inline-flex; gap: 0.45rem; align-items: center;">
+                                                <div style="display: flex; flex-direction: column; gap: 0.4rem; align-items: stretch; min-width: 84px;">
                                                     <button class="btn-edit-prod" 
                                                             data-id="${prod.id}" 
                                                             data-name="${prod.name}" 
@@ -5499,6 +5619,11 @@ const UIComponents = {
                                                             data-price-lkr="${prod.price_lkr || Math.round(priceVal * 305)}"
                                                             data-shipping="${shippingVal}" 
                                                             data-shipping-lkr="${shippingLkrVal}"
+                                                            data-shipping-extra-lkr="${shipExtraLkrVal}"
+                                                            data-ems-extra="${emsExtraUsdVal}"
+                                                            data-dhl-shipping="${dhlShippingVal}"
+                                                            data-dhl-extra="${dhlExtraUsdVal}"
+                                                            data-dhl-enabled="${dhlEnabledBool ? '1' : '0'}"
                                                             data-donation-percent="${donationPctVal}"
                                                             data-donation-cause="${donationCauseStr.replace(/"/g, '&quot;')}"
                                                             data-weight="${weightStr}" 
@@ -5529,12 +5654,12 @@ const UIComponents = {
                                                             data-caffeine="${(prod.caffeine || '').replace(/"/g, '&quot;')}" 
                                                             data-preparation="${(prod.preparation || '').replace(/"/g, '&quot;')}" 
                                                             data-benefits="${(prod.benefits || '').replace(/"/g, '&quot;')}" 
-                                                            style="background: #fdf6e7; border: 1.5px solid #d4af37; color: #855b05; padding: 0.4rem 0.75rem; font-size: 0.75rem; font-weight: 700; border-radius: 5px; cursor: pointer; transition: all 0.2s ease; display: inline-flex; align-items: center; gap: 0.35rem;" 
+                                                            style="background: #fdf6e7; border: 1.5px solid #d4af37; color: #855b05; padding: 0.42rem 0.7rem; font-size: 0.74rem; font-weight: 700; border-radius: 6px; cursor: pointer; transition: all 0.2s ease; display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;" 
                                                             title="Edit Product Details">
                                                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
                                                         Edit
                                                     </button>
-                                                    <button class="btn-delete-prod" data-id="${prod.id}" data-name="${prod.name}" style="background: transparent; border: 1.5px solid #fca5a5; color: #dc2626; padding: 0.4rem 0.75rem; font-size: 0.75rem; font-weight: 600; border-radius: 5px; cursor: pointer; transition: all 0.2s ease; display: inline-flex; align-items: center; gap: 0.35rem;" title="Delete product">
+                                                    <button class="btn-delete-prod" data-id="${prod.id}" data-name="${prod.name}" style="background: #fff5f5; border: 1.5px solid #fca5a5; color: #dc2626; padding: 0.42rem 0.7rem; font-size: 0.74rem; font-weight: 600; border-radius: 6px; cursor: pointer; transition: all 0.2s ease; display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;" title="Delete product">
                                                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
                                                         Delete
                                                     </button>
@@ -5586,6 +5711,7 @@ const UIComponents = {
                             <input type="hidden" id="prod-price-lkr" value="13725">
                             <input type="hidden" id="prod-shipping" value="19.00">
                             <input type="hidden" id="prod-shipping-lkr" value="500">
+                            <input type="hidden" id="prod-dhl-shipping" value="45.00">
 
                             <!-- SECTION 1: Product Identity & Classifications -->
                             <div class="composer-section-card">
@@ -5684,33 +5810,96 @@ const UIComponents = {
                                     </div>
                                 </div>
 
-                                <!-- Dedicated Shipping Setup: Sri Lanka Local vs International -->
-                                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.15rem; margin-bottom: 1.15rem; background: #faf8f5; border: 1.5px solid #d4af37; border-radius: 10px; padding: 1.1rem;">
-                                    <div class="form-group">
-                                        <label class="form-label" id="prod-shipping-lkr-label" for="prod-shipping-lkr-input" style="color: #15803d; font-weight: 700; display: flex; align-items: center; gap: 0.35rem;">
-                                            <span>🇱🇰 Sri Lanka Local Delivery (LKR) *</span>
-                                            <span style="font-size: 0.65rem; background: #dcfce7; color: #15803d; padding: 0.1rem 0.4rem; border-radius: 4px;">Domestic Only</span>
-                                        </label>
-                                        <div style="position: relative;">
-                                            <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-weight: 700; color: #15803d; font-size: 0.88rem;">Rs</span>
-                                            <input class="form-input" type="number" step="1" min="0" id="prod-shipping-lkr-input" value="500" placeholder="500" style="font-weight: 700; padding-left: 2.2rem; border-color: #86efac; color: #15803d;">
+                                <!-- Dedicated Shipping Setup: Sri Lanka Local vs International Couriers (SL Post EMS & DHL Express Worldwide) -->
+                                <div style="margin-bottom: 1.15rem; background: #faf8f5; border: 1.5px solid #d4af37; border-radius: 10px; padding: 1.15rem;">
+                                    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.9rem; padding-bottom: 0.55rem; border-bottom: 1px dashed #e2d5b5;">
+                                        <div style="font-size: 0.82rem; font-weight: 800; color: #855b05; letter-spacing: 0.4px; text-transform: uppercase;">
+                                            Courier &amp; Product-Level Shipping Configuration
                                         </div>
-                                        <div style="font-size: 0.72rem; color: #15803d; font-weight: 600; margin-top: 0.25rem;">
-                                            Applies only when customer selects Sri Lanka (SL Post EMS Courier). Default: 500 LKR.
+                                        <span style="font-size: 0.68rem; font-weight: 700; color: #855b05; background: #fef3c7; border: 1px solid #fcd34d; padding: 0.15rem 0.55rem; border-radius: 12px;">
+                                            Formula: Base Rate + (Qty &minus; 1) &times; Additional Pack Fee
+                                        </span>
+                                    </div>
+
+                                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1rem;">
+                                        <!-- Tier 1: Sri Lanka Domestic -->
+                                        <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 0.9rem;">
+                                            <div class="form-group" style="margin-bottom: 0.65rem;">
+                                                <label class="form-label" id="prod-shipping-lkr-label" for="prod-shipping-lkr-input" style="color: #15803d; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 0.35rem;">
+                                                    <span>🇱🇰 Sri Lanka Local (LKR) *</span>
+                                                    <span style="font-size: 0.62rem; background: #dcfce7; color: #15803d; padding: 0.1rem 0.4rem; border-radius: 4px;">Domestic EMS</span>
+                                                </label>
+                                                <div style="position: relative;">
+                                                    <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-weight: 700; color: #15803d; font-size: 0.85rem;">Rs</span>
+                                                    <input class="form-input" type="number" step="1" min="0" id="prod-shipping-lkr-input" value="500" placeholder="500" style="font-weight: 700; padding-left: 2.15rem; border-color: #86efac; color: #15803d;">
+                                                </div>
+                                            </div>
+                                            <div class="form-group" style="margin-bottom: 0;">
+                                                <label class="form-label" for="prod-shipping-extra-lkr-input" style="font-size: 0.72rem; color: #166534; font-weight: 600;">Additional Pack Fee (LKR / Extra Pack)</label>
+                                                <div style="position: relative;">
+                                                    <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-weight: 700; color: #166534; font-size: 0.78rem;">+Rs</span>
+                                                    <input class="form-input" type="number" step="1" min="0" id="prod-shipping-extra-lkr-input" value="0" placeholder="0" style="font-weight: 600; padding-left: 2.4rem; border-color: #bbf7d0; color: #166534; font-size: 0.84rem;">
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <!-- Tier 2: International SL Post EMS -->
+                                        <div style="background: #ffffff; border: 1px solid #e8d7a8; border-radius: 8px; padding: 0.9rem;">
+                                            <div class="form-group" style="margin-bottom: 0.65rem;">
+                                                <label class="form-label" id="prod-shipping-label" for="prod-shipping-amount-input" style="color: #855b05; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 0.35rem;">
+                                                    <span>✈️ SL Post EMS Intl ($ USD)</span>
+                                                    <span style="font-size: 0.62rem; background: #fef9c3; color: #854d0e; padding: 0.1rem 0.4rem; border-radius: 4px;">5–10 Days</span>
+                                                </label>
+                                                <div style="position: relative;">
+                                                    <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-weight: 700; color: #855b05; font-size: 0.88rem;">$</span>
+                                                    <input class="form-input" type="number" step="0.01" min="0" id="prod-shipping-amount-input" placeholder="19.00" value="19.00" style="font-weight: 700; padding-left: 1.8rem;">
+                                                </div>
+                                            </div>
+                                            <div class="form-group" style="margin-bottom: 0;">
+                                                <label class="form-label" for="prod-ems-extra-usd-input" style="font-size: 0.72rem; color: #78350f; font-weight: 600;">Additional Pack Fee ($ USD / Extra Pack)</label>
+                                                <div style="position: relative;">
+                                                    <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-weight: 700; color: #78350f; font-size: 0.78rem;">+$</span>
+                                                    <input class="form-input" type="number" step="0.01" min="0" id="prod-ems-extra-usd-input" value="0.00" placeholder="0.00" style="font-weight: 600; padding-left: 2.1rem; font-size: 0.84rem;">
+                                                </div>
+                                            </div>
+                                            <div id="prod-counterpart-shipping" style="font-size: 0.7rem; color: #64748b; font-weight: 600; margin-top: 0.3rem;">
+                                                SL Post EMS Priority Air base rate.
+                                            </div>
+                                        </div>
+
+                                        <!-- Tier 3: DHL Express Worldwide Courier -->
+                                        <div style="background: #fffbeb; border: 1.5px solid #f59e0b; border-radius: 8px; padding: 0.9rem;">
+                                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; margin-bottom: 0.45rem;">
+                                                <label class="form-label" for="prod-dhl-usd-input" style="color: #b45309; font-weight: 800; margin-bottom: 0; display: flex; align-items: center; gap: 0.3rem;">
+                                                    <span>🟡 DHL Express Worldwide ($ USD)</span>
+                                                </label>
+                                                <label style="display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.72rem; font-weight: 700; color: #92400e; cursor: pointer; margin: 0;">
+                                                    <input type="checkbox" id="prod-dhl-enabled-input" checked style="accent-color: #d97706; width: 15px; height: 15px;">
+                                                    <span>Enabled</span>
+                                                </label>
+                                            </div>
+                                            <div class="form-group" style="margin-bottom: 0.65rem;">
+                                                <div style="position: relative;">
+                                                    <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-weight: 700; color: #b45309; font-size: 0.88rem;">$</span>
+                                                    <input class="form-input" type="number" step="0.01" min="0" id="prod-dhl-usd-input" placeholder="45.00" value="45.00" style="font-weight: 800; padding-left: 1.8rem; border-color: #fcd34d; color: #92400e;">
+                                                </div>
+                                            </div>
+                                            <div class="form-group" style="margin-bottom: 0;">
+                                                <label class="form-label" for="prod-dhl-extra-usd-input" style="font-size: 0.72rem; color: #92400e; font-weight: 600;">Additional Pack Fee ($ USD / Extra Pack)</label>
+                                                <div style="position: relative;">
+                                                    <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-weight: 700; color: #92400e; font-size: 0.78rem;">+$</span>
+                                                    <input class="form-input" type="number" step="0.01" min="0" id="prod-dhl-extra-usd-input" value="0.00" placeholder="0.00" style="font-weight: 600; padding-left: 2.1rem; border-color: #fde68a; font-size: 0.84rem;">
+                                                </div>
+                                            </div>
+                                            <div id="prod-dhl-preview-note" style="font-size: 0.7rem; color: #92400e; font-weight: 600; margin-top: 0.3rem;">
+                                                Express door-to-door air courier (2–4 business days).
+                                            </div>
                                         </div>
                                     </div>
-                                    <div class="form-group">
-                                        <label class="form-label" id="prod-shipping-label" for="prod-shipping-amount-input" style="color: #855b05; font-weight: 700; display: flex; align-items: center; gap: 0.35rem;">
-                                            <span>✈️ International Shipping Charge ($ USD)</span>
-                                            <span style="font-size: 0.65rem; background: #fef9c3; color: #854d0e; padding: 0.1rem 0.4rem; border-radius: 4px;">Worldwide Air</span>
-                                        </label>
-                                        <div style="position: relative;">
-                                            <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-weight: 700; color: #855b05; font-size: 0.88rem;">$</span>
-                                            <input class="form-input" type="number" step="0.01" min="0" id="prod-shipping-amount-input" placeholder="19.00" value="19.00" style="font-weight: 700; padding-left: 1.8rem;">
-                                        </div>
-                                        <div id="prod-counterpart-shipping" style="font-size: 0.72rem; color: #64748b; font-weight: 600; margin-top: 0.25rem;">
-                                            Flat worldwide air courier fee for orders outside Sri Lanka.
-                                        </div>
+
+                                    <!-- Product-Level Multi-Quantity Shipping Calculation Preview -->
+                                    <div id="prod-shipping-calc-preview" style="margin-top: 0.85rem; padding: 0.7rem 0.9rem; background: #ffffff; border: 1px solid #e5dfd3; border-radius: 8px; display: flex; flex-wrap: wrap; gap: 0.85rem; align-items: center; justify-content: space-between; font-size: 0.74rem; color: #374151;">
+                                        <span><strong style="color:#855b05;">Product-Level Shipping Preview:</strong> <span id="prod-calc-preview-text">1 Pack: LK Rs 500 | EMS $19.00 | DHL $45.00 &bull; 2 Packs: LK Rs 500 | EMS $19.00 | DHL $45.00</span></span>
                                     </div>
                                 </div>
 
@@ -7260,7 +7449,7 @@ const UIComponents = {
                             loop
                             playsinline
                             controls
-                            preload="auto"
+                            preload="metadata"
                             aria-label="Rock One Wild Tea Artisanal Tea Preparation Video"
                         >
                             <source src="images/tea-preparation.mp4" type="video/mp4">
@@ -9494,7 +9683,7 @@ const UIComponents = {
                             <div class="landmark-photo-card" style="background: #ffffff; border: 1.5px solid #e8e4df; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; transition: transform 0.3s cubic-bezier(0.16,1,0.3,1), box-shadow 0.3s cubic-bezier(0.16,1,0.3,1), border-color 0.3s ease; box-shadow: 0 4px 18px rgba(0,0,0,0.04);">
                                 <!-- Photo Container -->
                                 <div style="position: relative; height: 210px; overflow: hidden; background: #f3eee7; border-bottom: 1px solid #ebd9b8;">
-                                    <img src="${place.image}" alt="${place.name}" style="width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s cubic-bezier(0.16,1,0.3,1); display: block;" class="landmark-img" onerror="window.handleImageError && window.handleImageError(this, 'gallery')" loading="eager" decoding="async">
+                                    <img src="${place.image}" alt="${place.name}" style="width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s cubic-bezier(0.16,1,0.3,1); display: block;" class="landmark-img" onerror="window.handleImageError && window.handleImageError(this, 'gallery')" loading="lazy" decoding="async">
                                     <div style="position: absolute; top: 12px; right: 12px; background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1.5px solid #b8860b; color: #7a5a06; font-size: 0.72rem; font-weight: 800; padding: 0.3rem 0.75rem; border-radius: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
                                         Approx. ${place.dist} • ~${place.time}
                                     </div>
@@ -10990,20 +11179,27 @@ const UIComponents = {
         }
         const discountedSubtotalUSD = Math.max(0, subtotalUSD - promoDiscountUSD);
 
+        const initialShipMethod = (!isSriLanka && window.lastSelectedCartShippingMethod === 'dhl_express') ? 'dhl_express' : 'ems_express';
         const shippingInfo = window.TeaFactoryStore.getCartShippingInfo
-            ? window.TeaFactoryStore.getCartShippingInfo(selectedCountry)
+            ? window.TeaFactoryStore.getCartShippingInfo(selectedCountry, initialShipMethod)
             : (() => {
-                const usd = window.TeaFactoryStore.getCartShippingTotal ? window.TeaFactoryStore.getCartShippingTotal(selectedCountry) : (window.calculateShippingFee ? window.calculateShippingFee(discountedSubtotalUSD, selectedCountry) : (isSriLanka ? 1.6393 : 19.0));
-                return { isDomestic: isSriLanka, lkr: Math.round(usd * 305), usd };
+                const usd = window.TeaFactoryStore.getCartShippingTotal ? window.TeaFactoryStore.getCartShippingTotal(selectedCountry, initialShipMethod) : (window.calculateShippingFee ? window.calculateShippingFee(discountedSubtotalUSD, selectedCountry) : (isSriLanka ? 1.6393 : 19.0));
+                return { isDomestic: isSriLanka, method: initialShipMethod, lkr: Math.round(usd * 305), usd, emsUsd: usd, emsLkr: Math.round(usd * 305), dhlUsd: 45, dhlLkr: 45 * 305, dhlAvailable: !isSriLanka };
             })();
+        const activeCartShipMethod = (!isSriLanka && shippingInfo.dhlAvailable && shippingInfo.method === 'dhl_express') ? 'dhl_express' : 'ems_express';
         const shippingUSD = shippingInfo.usd;
         const grandTotalUSD = discountedSubtotalUSD + shippingUSD;
 
         const formattedSubtotal = window.formatAmountInCurrency ? window.formatAmountInCurrency(subtotalUSD, currInfo) : `$${subtotalUSD.toFixed(2)}`;
         const formattedDiscount = promoDiscountUSD > 0 ? (window.formatAmountInCurrency ? window.formatAmountInCurrency(promoDiscountUSD, currInfo) : `$${promoDiscountUSD.toFixed(2)}`) : '';
+        const fmtCartShipUsd = (amt) => (amt > 0 ? (window.formatAmountInCurrency ? window.formatAmountInCurrency(amt, currInfo) : `$${amt.toFixed(2)}`) : (window._t ? window._t('bespoke_complimentary', 'Complimentary') : 'Complimentary'));
+        const formattedEmsShipping = isSriLanka
+            ? (shippingInfo.lkr > 0 ? `Rs ${shippingInfo.lkr.toLocaleString()} LKR` : (window._t ? window._t('bespoke_complimentary', 'Complimentary') : 'Complimentary'))
+            : fmtCartShipUsd(shippingInfo.emsUsd !== undefined ? shippingInfo.emsUsd : shippingUSD);
+        const formattedDhlShipping = fmtCartShipUsd(shippingInfo.dhlUsd || 0);
         const formattedShipping = isSriLanka
             ? (shippingInfo.lkr > 0 ? `Rs ${shippingInfo.lkr.toLocaleString()} LKR` : (window._t ? window._t('bespoke_complimentary', 'Complimentary') : 'Complimentary'))
-            : (shippingUSD > 0 ? (window.formatAmountInCurrency ? window.formatAmountInCurrency(shippingUSD, currInfo) : `$${shippingUSD.toFixed(2)}`) : (window._t ? window._t('bespoke_complimentary', 'Complimentary') : 'Complimentary'));
+            : fmtCartShipUsd(shippingUSD);
         const grandTotalLKR = isSriLanka
             ? (Math.round(discountedSubtotalUSD * 305) + shippingInfo.lkr)
             : Math.round(grandTotalUSD * 305);
@@ -11106,7 +11302,7 @@ const UIComponents = {
                     <div class="checkout-item-meta">
                         <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem;">
                             <h5 class="checkout-item-name">${item.name}</h5>
-                            <button type="button" class="cart-item-remove-btn" data-cart-key="${item.cartKey}" title="Remove item" style="background: none; border: none; color: rgba(255,255,255,0.35); cursor: pointer; padding: 0.15rem; display: flex; align-items: center; transition: color 0.2s;">
+                            <button type="button" class="cart-item-remove-btn" data-cart-key="${item.cartKey}" title="Remove item" style="background: none; border: none; color: #64748b; cursor: pointer; padding: 0.15rem; display: flex; align-items: center; transition: color 0.2s;">
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                             </button>
                         </div>
@@ -11135,10 +11331,10 @@ const UIComponents = {
                         ` : ''}
 
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.5rem;">
-                            <div class="cart-qty-stepper" style="display: inline-flex; align-items: center; border: 1px solid rgba(212,175,55,0.3); border-radius: 6px; overflow: hidden; background: rgba(0,0,0,0.5);">
-                                <button type="button" class="cart-qty-btn cart-qty-minus" data-cart-key="${item.cartKey}" style="background: none; border: none; color: var(--color-gold); width: 26px; height: 26px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 0.95rem;">-</button>
-                                <span class="cart-qty-val" style="width: 28px; text-align: center; font-size: 0.78rem; font-weight: 600; color: #fff;">${itemQty}</span>
-                                <button type="button" class="cart-qty-btn cart-qty-plus" data-cart-key="${item.cartKey}" style="background: none; border: none; color: var(--color-gold); width: 26px; height: 26px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 0.95rem;">+</button>
+                            <div class="cart-qty-stepper" style="display: inline-flex; align-items: center; border: 1.5px solid #d4af37; border-radius: 6px; overflow: hidden; background: #ffffff;">
+                                <button type="button" class="cart-qty-btn cart-qty-minus" data-cart-key="${item.cartKey}" style="background: none; border: none; color: #855b05; width: 26px; height: 26px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 0.95rem;">-</button>
+                                <span class="cart-qty-val" style="width: 28px; text-align: center; font-size: 0.78rem; font-weight: 700; color: #111827;">${itemQty}</span>
+                                <button type="button" class="cart-qty-btn cart-qty-plus" data-cart-key="${item.cartKey}" style="background: none; border: none; color: #855b05; width: 26px; height: 26px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 0.95rem;">+</button>
                             </div>
                             <span class="checkout-item-price">${lineTotal}</span>
                         </div>
@@ -11425,15 +11621,28 @@ const UIComponents = {
                             </div>
 
                             <div style="display: flex; flex-direction: column; gap: 0.65rem;">
-                                <label class="radio-card" id="cart-shipping-card-ems" style="display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.85rem 1rem; border: 1.5px solid var(--color-gold); border-radius: 10px; background: rgba(212,175,55,0.08); cursor: pointer;">
-                                    <input type="radio" name="cart-shipping-method" id="cart-ship-ems" value="ems_express" checked style="margin-top: 0.25rem;">
+                                <label class="radio-card" id="cart-shipping-card-ems" style="display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.85rem 1rem; border: 1.5px solid ${activeCartShipMethod === 'ems_express' ? 'var(--color-gold)' : '#d1d5db'}; border-radius: 10px; background: ${activeCartShipMethod === 'ems_express' ? 'rgba(212,175,55,0.08)' : '#ffffff'}; cursor: pointer;">
+                                    <input type="radio" name="cart-shipping-method" id="cart-ship-ems" value="ems_express" ${activeCartShipMethod === 'ems_express' ? 'checked' : ''} style="margin-top: 0.25rem;">
                                     <div style="flex: 1;">
                                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.2rem;">
                                             <strong id="cart-shipping-ems-title" style="color: var(--color-text-primary); font-size: 0.88rem;">${isSriLanka ? 'SL Post EMS Express (Pre-paid)' : 'SL Post EMS International Priority Air'}</strong>
-                                            <span id="cart-shipping-ems-price-pill" style="color: ${shippingUSD > 0 ? '#15803d' : 'var(--color-gold)'}; font-size: 0.8rem; font-weight: 700;">${formattedShipping}</span>
+                                            <span id="cart-shipping-ems-price-pill" style="color: ${(isSriLanka ? shippingInfo.lkr : shippingInfo.emsUsd) > 0 ? '#15803d' : 'var(--color-gold)'}; font-size: 0.8rem; font-weight: 700;">${formattedEmsShipping}</span>
                                         </div>
                                         <p id="cart-shipping-ems-desc" style="font-size: 0.72rem; color: var(--color-text-muted); line-height: 1.4; margin: 0;">
-                                            ${isSriLanka ? 'Door-to-door express parcel courier with official SL Post tracking ID. Settle online via PayPal/Card or Direct Bank Transfer.' : 'Official SL Post EMS International Priority Air Courier with end-to-end tracking number. Estimated transit: 5-10 business days.'}
+                                            ${isSriLanka ? 'Door-to-door express parcel courier with official SL Post tracking ID. Settle online via Card or Direct Bank Transfer.' : 'Official SL Post EMS International Priority Air Courier with end-to-end tracking number. Estimated transit: 5-10 business days.'}
+                                        </p>
+                                    </div>
+                                </label>
+
+                                <label class="radio-card" id="cart-shipping-card-dhl" style="display: ${!isSriLanka && shippingInfo.dhlAvailable ? 'flex' : 'none'}; align-items: flex-start; gap: 0.75rem; padding: 0.85rem 1rem; border: 1.5px solid ${activeCartShipMethod === 'dhl_express' ? '#d97706' : '#d1d5db'}; border-radius: 10px; background: ${activeCartShipMethod === 'dhl_express' ? '#fffbeb' : '#ffffff'}; cursor: pointer;">
+                                    <input type="radio" name="cart-shipping-method" id="cart-ship-dhl" value="dhl_express" ${activeCartShipMethod === 'dhl_express' ? 'checked' : ''} style="margin-top: 0.25rem;">
+                                    <div style="flex: 1;">
+                                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.2rem;">
+                                            <strong style="color: #92400e; font-size: 0.88rem;">🟡 DHL Express Worldwide Courier (Fast Priority)</strong>
+                                            <span id="cart-shipping-dhl-price-pill" style="color: #b45309; font-size: 0.82rem; font-weight: 800;">${formattedDhlShipping}</span>
+                                        </div>
+                                        <p id="cart-shipping-dhl-desc" style="font-size: 0.72rem; color: #78350f; line-height: 1.4; margin: 0;">
+                                            Express door-to-door international air delivery via DHL Express Worldwide with live DHL waybill tracking. Estimated transit: 2-4 business days.
                                         </p>
                                     </div>
                                 </label>
@@ -11467,52 +11676,55 @@ const UIComponents = {
 
                             <!-- COD Panel -->
                             <div id="cart-pay-panel-cod" style="display: none;">
-                                <div style="background: rgba(37,211,102,0.08); border: 1.5px solid rgba(37,211,102,0.4); border-radius: 10px; padding: 1.15rem; text-align: center; margin-bottom: 1rem;">
-                                    <h4 style="color: #4ade80; font-size: 1.05rem; margin-bottom: 0.35rem; font-weight: 700;">Cash on Delivery (COD) Active</h4>
-                                    <p style="font-size: 0.78rem; color: #cbd5e1; line-height: 1.5; margin: 0 0 0.85rem 0;">
+                                <div style="background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 10px; padding: 1.15rem; text-align: center; margin-bottom: 1rem;">
+                                    <h4 style="color: #15803d; font-size: 1.05rem; margin-bottom: 0.35rem; font-weight: 700;">Cash on Delivery (COD) Active</h4>
+                                    <p style="font-size: 0.78rem; color: #374151; line-height: 1.5; margin: 0 0 0.85rem 0;">
                                         The SL Post EMS courier will collect the cash amount upon parcel handover.
                                     </p>
-                                    <div style="background: rgba(0,0,0,0.45); border: 1px solid rgba(212,175,55,0.25); border-radius: 8px; padding: 0.65rem 1rem; display: inline-flex; align-items: center; gap: 0.75rem;">
-                                        <span style="font-size: 0.78rem; color: #9ca3af;">Payable to Courier:</span>
-                                        <strong id="cart-cod-amount-display" style="font-size: 1.25rem; color: var(--color-gold); font-family: monospace;">Rs ${grandTotalLKR.toLocaleString()} LKR</strong>
+                                    <div style="background: #ffffff; border: 1px solid #bbf7d0; border-radius: 8px; padding: 0.65rem 1rem; display: inline-flex; align-items: center; gap: 0.75rem;">
+                                        <span style="font-size: 0.78rem; color: #4b5563; font-weight: 600;">Payable to Courier:</span>
+                                        <strong id="cart-cod-amount-display" style="font-size: 1.25rem; color: #7a5a06; font-family: monospace;">Rs ${grandTotalLKR.toLocaleString()} LKR</strong>
                                     </div>
                                 </div>
                             </div>
 
                             <!-- Pre-Paid Panels -->
                             <div id="cart-pay-panel-prepaid">
-                                <div class="payment-method-tabs" style="margin-bottom: 0.75rem; display: flex; flex-wrap: wrap; gap: 0.35rem;">
+                                <div class="payment-method-tabs" style="margin-bottom: 0.75rem; display: flex; flex-wrap: wrap; gap: 0.45rem;">
                                     <button type="button" class="pay-tab active" data-method="bank" style="display:inline-flex; align-items:center; gap:0.35rem;">
                                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"></path><path d="M3 10h18"></path><path d="M5 6l7-3 7 3"></path><path d="M4 10v11"></path><path d="M20 10v11"></path><path d="M8 14v3"></path><path d="M12 14v3"></path><path d="M16 14v3"></path></svg>
-                                        Bank Transfer (Live)
+                                        <span class="pay-tab-label">Bank Transfer (Live)</span>
                                     </button>
                                     <button type="button" class="pay-tab" data-method="slip" style="display:inline-flex; align-items:center; gap:0.35rem;">
                                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
-                                        Cash Deposit Slip (Live)
+                                        <span class="pay-tab-label">Cash Deposit Slip (Live)</span>
                                     </button>
-                                    <button type="button" class="pay-tab" data-method="paypal" style="display:inline-flex; align-items:center; gap:0.35rem; border-color: rgba(0,121,193,0.5);">
+                                    <button type="button" class="pay-tab" data-method="paypal" style="display:inline-flex; align-items:center; gap:0.35rem; border-color: rgba(0,121,193,0.45);">
                                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
                                             <path fill-rule="evenodd" clip-rule="evenodd" d="M7.076 21.337H2.47a.641.641 0 0 1-.633-.74L4.944 3.72a.78.78 0 0 1 .77-.643h7.14c3.04 0 5.25.707 6.42 2.054 1.157 1.332 1.34 3.23.542 5.645-.034.103-.073.208-.117.313-.884 2.658-2.825 4.14-5.772 4.407l-.234.015h-2.15a.91.91 0 0 0-.9.774l-.994 4.887a.641.641 0 0 1-.613.519zm7.14-15.76h-5.9a.28.28 0 0 0-.276.23L5.352 20.337h2.72l.9-4.428a1.41 1.41 0 0 1 1.385-1.129h2.15c2.475-.224 4.123-1.464 4.887-3.76.037-.09.07-.179.1-.27.674-2.04.53-3.567-.432-4.673-.956-1.098-2.766-1.517-5.046-1.517z" fill="#003087"/>
                                             <path fill-rule="evenodd" clip-rule="evenodd" d="M10.154 9.172a.65.65 0 0 1 .639-.537h4.82c1.928 0 3.33.448 4.072 1.302.734.845.85 2.05.344 3.582-.56 1.686-1.792 2.626-3.662 2.795l-.148.01h-1.364a.577.577 0 0 0-.57.49l-.63 3.102a.407.407 0 0 1-.389.329H9.986a.407.407 0 0 1-.402-.47l1.72-8.468a.5.5 0 0 1 .49-.404h-1.64z" fill="#0079C1"/>
                                         </svg>
                                         <span style="font-weight:700;"><span style="color:#0079C1;">Pay</span><span style="color:#00457C;">Pal</span></span>
-                                        <span style="font-size:0.6rem; padding:0.1rem 0.35rem; border-radius:3px; background:rgba(245,158,11,0.25); color:#fbbf24; font-weight:700;">COMING SOON</span>
+                                        <span style="font-size:0.6rem; padding:0.1rem 0.38rem; border-radius:4px; background:#fef3c7; border:1px solid #fcd34d; color:#92400e; font-weight:700;">COMING SOON</span>
                                     </button>
-                                    <button type="button" class="pay-tab" data-method="card" style="display:inline-flex; align-items:center; gap:0.35rem; border-color: rgba(22,163,74,0.55);">
-                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
-                                        <span>Credit / Card</span>
-                                        <span style="font-size:0.6rem; padding:0.1rem 0.35rem; border-radius:3px; background:rgba(22,163,74,0.22); color:#4ade80; font-weight:700;">LIVE</span>
+                                    <button type="button" class="pay-tab" data-method="card" style="display:inline-flex; align-items:center; gap:0.4rem; border-color: rgba(22,163,74,0.5);">
+                                        ${window.TeaFactoryPaycorp && typeof window.TeaFactoryPaycorp.renderCardLogosHtml === 'function'
+                                            ? window.TeaFactoryPaycorp.renderCardLogosHtml({ compact: true, includeAll: false })
+                                            : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>'
+                                        }
+                                        <span class="pay-tab-label" style="color:#111827;">Credit / Card</span>
+                                        <span style="font-size:0.6rem; padding:0.1rem 0.38rem; border-radius:4px; background:#dcfce7; border:1px solid #86efac; color:#15803d; font-weight:700;">LIVE</span>
                                     </button>
                                 </div>
 
                                 <!-- Bank Transfer Panel -->
                                 <div id="cart-pay-panel-bank" class="pay-panel pay-panel-bank active">
-                                    <div class="bank-details-block" style="background: rgba(4,14,8,0.7); border: 1px solid rgba(212,175,55,0.25); border-radius: 8px; padding: 0.95rem;">
-                                        <div class="bank-detail-row" style="display:flex; justify-content:space-between; margin-bottom:0.35rem; font-size:0.8rem;"><span style="color:var(--color-text-muted);">Bank Name:</span><strong style="color:#ffffff;">Bank of Ceylon</strong></div>
-                                        <div class="bank-detail-row" style="display:flex; justify-content:space-between; margin-bottom:0.35rem; font-size:0.8rem;"><span style="color:var(--color-text-muted);">Account Name:</span><strong style="color:var(--color-gold);">Rock one wild tea</strong></div>
-                                        <div class="bank-detail-row" style="display:flex; justify-content:space-between; margin-bottom:0.35rem; font-size:0.8rem;"><span style="color:var(--color-text-muted);">Account Number:</span><strong style="color:#ffffff; font-family:monospace; font-size:0.95rem; letter-spacing:1px;">94945708</strong></div>
-                                        <div class="bank-detail-row" style="display:flex; justify-content:space-between; margin-bottom:0.35rem; font-size:0.8rem;"><span style="color:var(--color-text-muted);">Branch:</span><strong style="color:#ffffff;">Ettampitiya branch</strong></div>
-                                        <div class="bank-detail-row" style="display:flex; justify-content:space-between; border-top:1px dashed rgba(212,175,55,0.2); padding-top:0.45rem; margin-top:0.35rem; font-size:0.85rem;"><span style="color:var(--color-text-muted);">Amount Due:</span><strong id="cart-bank-amount-display" style="color:var(--color-gold); font-size:1rem;">${bankAmountFormatted}</strong></div>
+                                    <div class="bank-details-block" style="background: #faf8f5; border: 1.5px solid #d4af37; border-radius: 10px; padding: 1.05rem;">
+                                        <div class="bank-detail-row" style="display:flex; justify-content:space-between; margin-bottom:0.35rem; font-size:0.82rem;"><span style="color:#4b5563;">Bank Name:</span><strong style="color:#111827;">Bank of Ceylon</strong></div>
+                                        <div class="bank-detail-row" style="display:flex; justify-content:space-between; margin-bottom:0.35rem; font-size:0.82rem;"><span style="color:#4b5563;">Account Name:</span><strong style="color:#855b05;">Rock one wild tea</strong></div>
+                                        <div class="bank-detail-row" style="display:flex; justify-content:space-between; margin-bottom:0.35rem; font-size:0.82rem;"><span style="color:#4b5563;">Account Number:</span><strong style="color:#111827; font-family:monospace; font-size:0.95rem; letter-spacing:1px;">94945708</strong></div>
+                                        <div class="bank-detail-row" style="display:flex; justify-content:space-between; margin-bottom:0.35rem; font-size:0.82rem;"><span style="color:#4b5563;">Branch:</span><strong style="color:#111827;">Ettampitiya branch</strong></div>
+                                        <div class="bank-detail-row" style="display:flex; justify-content:space-between; border-top:1px dashed rgba(184,134,11,0.3); padding-top:0.45rem; margin-top:0.35rem; font-size:0.85rem;"><span style="color:#4b5563;">Amount Due:</span><strong id="cart-bank-amount-display" style="color:#7a5a06; font-size:1rem;">${bankAmountFormatted}</strong></div>
                                     </div>
                                     <div class="form-group" style="margin-top:0.65rem; margin-bottom: 0;">
                                         <label style="font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: var(--color-gold);">Upload Bank Transfer Slip *</label>
@@ -11528,12 +11740,12 @@ const UIComponents = {
 
                                 <!-- Cash Deposit Panel -->
                                 <div id="cart-pay-panel-slip" class="pay-panel pay-panel-slip">
-                                    <div class="bank-details-block" style="background: rgba(4,14,8,0.7); border: 1px solid rgba(212,175,55,0.25); border-radius: 8px; padding: 0.95rem;">
-                                        <div class="bank-detail-row" style="display:flex; justify-content:space-between; margin-bottom:0.35rem; font-size:0.8rem;"><span style="color:var(--color-text-muted);">Bank Name:</span><strong style="color:#ffffff;">Bank of Ceylon</strong></div>
-                                        <div class="bank-detail-row" style="display:flex; justify-content:space-between; margin-bottom:0.35rem; font-size:0.8rem;"><span style="color:var(--color-text-muted);">Account Name:</span><strong style="color:var(--color-gold);">Rock one wild tea</strong></div>
-                                        <div class="bank-detail-row" style="display:flex; justify-content:space-between; margin-bottom:0.35rem; font-size:0.8rem;"><span style="color:var(--color-text-muted);">Account Number:</span><strong style="color:#ffffff; font-family:monospace; font-size:0.95rem; letter-spacing:1px;">94945708</strong></div>
-                                        <div class="bank-detail-row" style="display:flex; justify-content:space-between; margin-bottom:0.35rem; font-size:0.8rem;"><span style="color:var(--color-text-muted);">Branch:</span><strong style="color:#ffffff;">Ettampitiya branch</strong></div>
-                                        <div class="bank-detail-row" style="display:flex; justify-content:space-between; border-top:1px dashed rgba(212,175,55,0.2); padding-top:0.45rem; margin-top:0.35rem; font-size:0.85rem;"><span style="color:var(--color-text-muted);">Amount Due:</span><strong id="cart-deposit-amount-display" style="color:var(--color-gold); font-size:1rem;">${bankAmountFormatted}</strong></div>
+                                    <div class="bank-details-block" style="background: #faf8f5; border: 1.5px solid #d4af37; border-radius: 10px; padding: 1.05rem;">
+                                        <div class="bank-detail-row" style="display:flex; justify-content:space-between; margin-bottom:0.35rem; font-size:0.82rem;"><span style="color:#4b5563;">Bank Name:</span><strong style="color:#111827;">Bank of Ceylon</strong></div>
+                                        <div class="bank-detail-row" style="display:flex; justify-content:space-between; margin-bottom:0.35rem; font-size:0.82rem;"><span style="color:#4b5563;">Account Name:</span><strong style="color:#855b05;">Rock one wild tea</strong></div>
+                                        <div class="bank-detail-row" style="display:flex; justify-content:space-between; margin-bottom:0.35rem; font-size:0.82rem;"><span style="color:#4b5563;">Account Number:</span><strong style="color:#111827; font-family:monospace; font-size:0.95rem; letter-spacing:1px;">94945708</strong></div>
+                                        <div class="bank-detail-row" style="display:flex; justify-content:space-between; margin-bottom:0.35rem; font-size:0.82rem;"><span style="color:#4b5563;">Branch:</span><strong style="color:#111827;">Ettampitiya branch</strong></div>
+                                        <div class="bank-detail-row" style="display:flex; justify-content:space-between; border-top:1px dashed rgba(184,134,11,0.3); padding-top:0.45rem; margin-top:0.35rem; font-size:0.85rem;"><span style="color:#4b5563;">Amount Due:</span><strong id="cart-deposit-amount-display" style="color:#7a5a06; font-size:1rem;">${bankAmountFormatted}</strong></div>
                                     </div>
                                     <div class="form-group" style="margin-top:0.65rem; margin-bottom: 0;">
                                         <label style="font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: var(--color-gold);">Upload Cash Deposit Slip *</label>
@@ -11661,7 +11873,7 @@ const UIComponents = {
                                 <strong id="cart-discount-amt">-${formattedDiscount}</strong>
                             </div>
                             <div class="checkout-totals-row">
-                                <span id="cart-summary-shipping-label">${isSriLanka ? 'SL Post EMS Courier' : 'SL Post EMS Priority Air'}</span>
+                                <span id="cart-summary-shipping-label">${isSriLanka ? 'SL Post EMS Courier' : (activeCartShipMethod === 'dhl_express' ? 'DHL Express Worldwide (2–4 Days)' : 'SL Post EMS Priority Air')}</span>
                                 <span id="cart-summary-shipping" style="color: ${shippingUSD > 0 ? '#15803d' : 'var(--color-gold)'}; font-weight: 600;">${formattedShipping}</span>
                             </div>
                             <div class="checkout-grand-total-row">

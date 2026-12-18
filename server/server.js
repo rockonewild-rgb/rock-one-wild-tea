@@ -65,8 +65,8 @@ app.use(express.static(path.join(__dirname, '..'), {
             res.setHeader('Pragma', 'no-cache');
             res.setHeader('Expires', '0');
             res.setHeader('Content-Type', 'text/html; charset=utf-8');
-        } else if (filePath.match(/\.(jpg|jpeg|png|webp|svg|gif|ico|mp3|wav|ogg)$/i)) {
-            res.setHeader('Cache-Control', 'public, max-age=86400, must-revalidate');
+        } else if (filePath.match(/\.(jpg|jpeg|png|webp|svg|gif|ico|mp3|wav|ogg|mp4|webm)$/i)) {
+            res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
         } else if (filePath.match(/\.(css|js)$/i)) {
             res.setHeader('Cache-Control', 'no-cache, must-revalidate');
             if (filePath.endsWith('.js')) {

@@ -590,33 +590,96 @@ if (typeof window !== 'undefined') {
         return `${curr.symbol}${formattedNum} ${curr.code}`;
     };
 
-    window.calculateShippingFee = function(subtotalUSD, country, itemDefinedShipping = null, itemDefinedShippingLkr = null) {
+    window.calculateProductShippingRates = function(product, quantity = 1) {
+        const p = product || {};
+        const bg = (typeof p.brewing_guide === 'string' ? (() => { try { return JSON.parse(p.brewing_guide); } catch (_) { return {}; } })() : p.brewing_guide) || {};
+        const qty = Math.max(1, parseInt(quantity, 10) || 1);
+        const extraQty = Math.max(0, qty - 1);
+
+        const rawLkr = p.shipping_lkr !== undefined ? p.shipping_lkr : (p.shippingCharge_lkr !== undefined ? p.shippingCharge_lkr : bg.shipping_lkr);
+        const baseLkr = (rawLkr !== undefined && rawLkr !== null && rawLkr !== '' && !isNaN(Number(rawLkr))) ? Math.max(0, Math.round(Number(rawLkr))) : 500;
+        const rawExtraLkr = p.shipping_extra_lkr !== undefined ? p.shipping_extra_lkr : (p.shippingExtraLkr !== undefined ? p.shippingExtraLkr : bg.shipping_extra_lkr);
+        const extraLkr = (rawExtraLkr !== undefined && rawExtraLkr !== null && rawExtraLkr !== '' && !isNaN(Number(rawExtraLkr))) ? Math.max(0, Math.round(Number(rawExtraLkr))) : 0;
+        const localLkr = Math.round(baseLkr + extraQty * extraLkr);
+
+        const rawEms = p.shipping_fee_usd !== undefined ? p.shipping_fee_usd : (p.shippingCharge !== undefined ? p.shippingCharge : (p.shippingFee !== undefined ? p.shippingFee : bg.shipping_fee_usd));
+        const baseEms = (rawEms !== undefined && rawEms !== null && rawEms !== '' && !isNaN(Number(rawEms))) ? Math.max(0, Number(rawEms)) : 19.0;
+        const rawEmsExtra = p.ems_extra_usd !== undefined ? p.ems_extra_usd : (p.emsShippingExtraUsd !== undefined ? p.emsShippingExtraUsd : bg.ems_extra_usd);
+        const extraEms = (rawEmsExtra !== undefined && rawEmsExtra !== null && rawEmsExtra !== '' && !isNaN(Number(rawEmsExtra))) ? Math.max(0, Number(rawEmsExtra)) : 0;
+        const emsUsd = Number((baseEms + extraQty * extraEms).toFixed(2));
+
+        const rawDhlEnabled = p.dhl_enabled !== undefined ? p.dhl_enabled : (p.dhlEnabled !== undefined ? p.dhlEnabled : bg.dhl_enabled);
+        const dhlEnabled = rawDhlEnabled !== undefined && rawDhlEnabled !== null
+            ? (rawDhlEnabled === true || rawDhlEnabled === 'true' || rawDhlEnabled === 1 || rawDhlEnabled === '1')
+            : true;
+        const rawDhl = p.dhl_shipping_usd !== undefined ? p.dhl_shipping_usd : (p.dhlShippingCharge !== undefined ? p.dhlShippingCharge : (p.dhlShippingFee !== undefined ? p.dhlShippingFee : bg.dhl_shipping_usd));
+        const baseDhl = (rawDhl !== undefined && rawDhl !== null && rawDhl !== '' && !isNaN(Number(rawDhl))) ? Math.max(0, Number(rawDhl)) : 45.0;
+        const rawDhlExtra = p.dhl_extra_usd !== undefined ? p.dhl_extra_usd : (p.dhlShippingExtraUsd !== undefined ? p.dhlShippingExtraUsd : bg.dhl_extra_usd);
+        const extraDhl = (rawDhlExtra !== undefined && rawDhlExtra !== null && rawDhlExtra !== '' && !isNaN(Number(rawDhlExtra))) ? Math.max(0, Number(rawDhlExtra)) : 0;
+        const dhlUsd = dhlEnabled ? Number((baseDhl + extraQty * extraDhl).toFixed(2)) : 0;
+
+        return {
+            quantity: qty,
+            baseLkr,
+            extraLkr,
+            localLkr,
+            localUsd: Number((localLkr / 305).toFixed(4)),
+            baseEms,
+            extraEms,
+            emsUsd,
+            emsLkr: Math.round(emsUsd * 305),
+            dhlEnabled,
+            baseDhl,
+            extraDhl,
+            dhlUsd,
+            dhlLkr: Math.round(dhlUsd * 305)
+        };
+    };
+
+    window.calculateShippingFee = function(subtotalUSD, country, itemDefinedShipping = null, itemDefinedShippingLkr = null, opts = {}) {
         const isDomestic = !country || country === 'Sri Lanka' || country.toLowerCase().includes('sri lanka');
         subtotalUSD = Number(subtotalUSD || 0);
+        const cfg = typeof opts === 'string' ? { method: opts } : (opts || {});
+        const qty = Math.max(1, parseInt(cfg.quantity, 10) || 1);
+        const extraQty = Math.max(0, qty - 1);
+        const method = String(cfg.method || 'ems_express').toLowerCase();
 
         if (isDomestic) {
             // Domestic Sri Lanka Local Delivery (LKR -> USD exact ratio)
             const hasCustomLkr = itemDefinedShippingLkr !== null && itemDefinedShippingLkr !== undefined && itemDefinedShippingLkr !== '' && !isNaN(Number(itemDefinedShippingLkr));
-            const lkrFee = hasCustomLkr ? Math.max(0, Number(itemDefinedShippingLkr)) : 500;
+            const baseLkr = hasCustomLkr ? Math.max(0, Number(itemDefinedShippingLkr)) : 500;
+            const extraLkr = (cfg.extraLkr !== undefined && cfg.extraLkr !== null && !isNaN(Number(cfg.extraLkr))) ? Math.max(0, Number(cfg.extraLkr)) : 0;
+            const lkrFee = baseLkr + extraQty * extraLkr;
             return Number((lkrFee / 305).toFixed(4));
+        } else if (method === 'dhl_express') {
+            // International DHL Express Worldwide Courier
+            const hasDhl = cfg.dhlUsd !== undefined && cfg.dhlUsd !== null && cfg.dhlUsd !== '' && !isNaN(Number(cfg.dhlUsd));
+            const baseDhl = hasDhl ? Math.max(0, Number(cfg.dhlUsd)) : 45.0;
+            const extraDhl = (cfg.dhlExtraUsd !== undefined && cfg.dhlExtraUsd !== null && !isNaN(Number(cfg.dhlExtraUsd))) ? Math.max(0, Number(cfg.dhlExtraUsd)) : 0;
+            return Number((baseDhl + extraQty * extraDhl).toFixed(2));
         } else {
             // International SL Post EMS Priority Air Courier
             if (itemDefinedShipping !== null && itemDefinedShipping !== undefined && itemDefinedShipping !== '' && !isNaN(Number(itemDefinedShipping))) {
-                return Math.max(0, Number(itemDefinedShipping));
+                const baseEms = Math.max(0, Number(itemDefinedShipping));
+                const extraEms = (cfg.extraUsd !== undefined && cfg.extraUsd !== null && !isNaN(Number(cfg.extraUsd))) ? Math.max(0, Number(cfg.extraUsd)) : 0;
+                return Number((baseEms + extraQty * extraEms).toFixed(2));
             }
             return subtotalUSD >= 150 ? 0 : 19.0;
         }
     };
 
-    window.calculateShippingFeeLkr = function(country, itemDefinedShippingLkr = null, itemDefinedShippingUsd = null) {
+    window.calculateShippingFeeLkr = function(country, itemDefinedShippingLkr = null, itemDefinedShippingUsd = null, opts = {}) {
         const isDomestic = !country || country === 'Sri Lanka' || country.toLowerCase().includes('sri lanka');
+        const cfg = typeof opts === 'string' ? { method: opts } : (opts || {});
+        const qty = Math.max(1, parseInt(cfg.quantity, 10) || 1);
+        const extraQty = Math.max(0, qty - 1);
         if (isDomestic) {
             const hasCustomLkr = itemDefinedShippingLkr !== null && itemDefinedShippingLkr !== undefined && itemDefinedShippingLkr !== '' && !isNaN(Number(itemDefinedShippingLkr));
-            return hasCustomLkr ? Math.max(0, Number(itemDefinedShippingLkr)) : 500;
+            const baseLkr = hasCustomLkr ? Math.max(0, Number(itemDefinedShippingLkr)) : 500;
+            const extraLkr = (cfg.extraLkr !== undefined && cfg.extraLkr !== null && !isNaN(Number(cfg.extraLkr))) ? Math.max(0, Number(cfg.extraLkr)) : 0;
+            return Math.round(baseLkr + extraQty * extraLkr);
         }
-        const usdFee = (itemDefinedShippingUsd !== null && itemDefinedShippingUsd !== undefined && itemDefinedShippingUsd !== '' && !isNaN(Number(itemDefinedShippingUsd)))
-            ? Math.max(0, Number(itemDefinedShippingUsd))
-            : 19.0;
+        const usdFee = window.calculateShippingFee(0, country, itemDefinedShippingUsd, itemDefinedShippingLkr, cfg);
         return Math.round(usdFee * 305);
     };
 }
@@ -641,20 +704,27 @@ class TeaFactoryStore {
         this._productsMutationSeq = 0;
         this._productsSyncPromise = Promise.resolve({ success: true });
         this._productsFastPromise = null;
+        this._shippingOverridesCache = null;
+        this._donationOverridesCache = null;
         this.loadState();
         if (typeof window !== 'undefined') {
             setTimeout(() => this.syncProductsFast(), 0);
-            setTimeout(() => this.syncHeroSlides(), 20);
-            setTimeout(() => this.syncGallery(), 30);
-            setTimeout(() => this.syncWithBackend(), 120);
+            setTimeout(() => this.syncHeroSlides(), 15);
+            setTimeout(() => this.syncGallery(), 25);
+            setTimeout(() => this.syncWithBackend(), 40);
         }
     }
 
     _getAllShippingOverrides() {
+        if (this._shippingOverridesCache !== null) return this._shippingOverridesCache;
         try {
-            if (typeof localStorage === 'undefined') return {};
+            if (typeof localStorage === 'undefined') {
+                this._shippingOverridesCache = {};
+                return this._shippingOverridesCache;
+            }
             const raw = localStorage.getItem(this.shippingConfigKey);
-            return raw ? JSON.parse(raw) : {};
+            this._shippingOverridesCache = raw ? JSON.parse(raw) : {};
+            return this._shippingOverridesCache;
         } catch (e) {
             return {};
         }
@@ -666,7 +736,7 @@ class TeaFactoryStore {
         return map[String(productId)] || null;
     }
 
-    saveShippingConfig(productId, shippingUsd, shippingLkr) {
+    saveShippingConfig(productId, shippingUsd, shippingLkr, extraCfg = {}) {
         if (!productId) return;
         try {
             if (typeof localStorage === 'undefined') return;
@@ -674,18 +744,35 @@ class TeaFactoryStore {
             const parsedUsd = parseFloat(shippingUsd);
             const parsedLkr = parseFloat(shippingLkr);
             const prev = map[String(productId)] || {};
+            const cfg = extraCfg || {};
             const cleanUsd = (!isNaN(parsedUsd) && parsedUsd >= 0) ? parsedUsd : (prev.shippingUsd !== undefined ? prev.shippingUsd : 19.0);
             const cleanLkr = (!isNaN(parsedLkr) && parsedLkr >= 0) ? Math.round(parsedLkr) : (prev.shippingLkr !== undefined ? prev.shippingLkr : 500);
+            const parsedEmsExtra = parseFloat(cfg.emsExtraUsd);
+            const cleanEmsExtra = (!isNaN(parsedEmsExtra) && parsedEmsExtra >= 0) ? parsedEmsExtra : (prev.emsExtraUsd !== undefined ? prev.emsExtraUsd : 0);
+            const parsedDhlUsd = parseFloat(cfg.dhlUsd);
+            const cleanDhlUsd = (!isNaN(parsedDhlUsd) && parsedDhlUsd >= 0) ? parsedDhlUsd : (prev.dhlUsd !== undefined ? prev.dhlUsd : 45.0);
+            const parsedDhlExtra = parseFloat(cfg.dhlExtraUsd);
+            const cleanDhlExtra = (!isNaN(parsedDhlExtra) && parsedDhlExtra >= 0) ? parsedDhlExtra : (prev.dhlExtraUsd !== undefined ? prev.dhlExtraUsd : 0);
+            const cleanDhlEnabled = cfg.dhlEnabled !== undefined ? Boolean(cfg.dhlEnabled) : (prev.dhlEnabled !== undefined ? Boolean(prev.dhlEnabled) : true);
+            const parsedExtraLkr = parseFloat(cfg.shippingExtraLkr);
+            const cleanExtraLkr = (!isNaN(parsedExtraLkr) && parsedExtraLkr >= 0) ? Math.round(parsedExtraLkr) : (prev.shippingExtraLkr !== undefined ? prev.shippingExtraLkr : 0);
+
             map[String(productId)] = {
                 shippingUsd: cleanUsd,
                 shippingLkr: cleanLkr,
+                shippingExtraLkr: cleanExtraLkr,
+                emsExtraUsd: cleanEmsExtra,
+                dhlUsd: cleanDhlUsd,
+                dhlExtraUsd: cleanDhlExtra,
+                dhlEnabled: cleanDhlEnabled,
                 updatedAt: Date.now()
             };
+            this._shippingOverridesCache = map;
             localStorage.setItem(this.shippingConfigKey, JSON.stringify(map));
         } catch (e) {}
     }
 
-    updateProductShipping(productId, shippingUsd, shippingLkr) {
+    updateProductShipping(productId, shippingUsd, shippingLkr, extraCfg = {}) {
         const parsedUsd = parseFloat(shippingUsd);
         const parsedLkr = parseFloat(shippingLkr);
         const existing = (this.state.products || []).find(p => p && String(p.id) === String(productId)) || {};
@@ -693,23 +780,56 @@ class TeaFactoryStore {
         const fallbackLkr = existing.shipping_lkr !== undefined ? Number(existing.shipping_lkr) : 500;
         const cleanUsd = (!isNaN(parsedUsd) && parsedUsd >= 0) ? parsedUsd : fallbackUsd;
         const cleanLkr = (!isNaN(parsedLkr) && parsedLkr >= 0) ? Math.round(parsedLkr) : fallbackLkr;
-        this.saveShippingConfig(productId, cleanUsd, cleanLkr);
+        const cfg = extraCfg || {};
+        const parsedEmsExtra = parseFloat(cfg.emsExtraUsd);
+        const cleanEmsExtra = (!isNaN(parsedEmsExtra) && parsedEmsExtra >= 0) ? parsedEmsExtra : (existing.ems_extra_usd !== undefined ? Number(existing.ems_extra_usd) : 0);
+        const parsedDhlUsd = parseFloat(cfg.dhlUsd);
+        const cleanDhlUsd = (!isNaN(parsedDhlUsd) && parsedDhlUsd >= 0) ? parsedDhlUsd : (existing.dhl_shipping_usd !== undefined ? Number(existing.dhl_shipping_usd) : 45.0);
+        const parsedDhlExtra = parseFloat(cfg.dhlExtraUsd);
+        const cleanDhlExtra = (!isNaN(parsedDhlExtra) && parsedDhlExtra >= 0) ? parsedDhlExtra : (existing.dhl_extra_usd !== undefined ? Number(existing.dhl_extra_usd) : 0);
+        const cleanDhlEnabled = cfg.dhlEnabled !== undefined ? Boolean(cfg.dhlEnabled) : (existing.dhl_enabled !== undefined ? Boolean(existing.dhl_enabled) : true);
+        const parsedExtraLkr = parseFloat(cfg.shippingExtraLkr);
+        const cleanExtraLkr = (!isNaN(parsedExtraLkr) && parsedExtraLkr >= 0) ? Math.round(parsedExtraLkr) : (existing.shipping_extra_lkr !== undefined ? Number(existing.shipping_extra_lkr) : 0);
+
+        this.saveShippingConfig(productId, cleanUsd, cleanLkr, {
+            emsExtraUsd: cleanEmsExtra,
+            dhlUsd: cleanDhlUsd,
+            dhlExtraUsd: cleanDhlExtra,
+            dhlEnabled: cleanDhlEnabled,
+            shippingExtraLkr: cleanExtraLkr
+        });
         const updated = this.updateProduct(productId, {
             shippingCharge: cleanUsd,
             shippingFee: cleanUsd,
             shipping_fee_usd: cleanUsd,
+            ems_extra_usd: cleanEmsExtra,
+            emsShippingExtraUsd: cleanEmsExtra,
+            dhl_shipping_usd: cleanDhlUsd,
+            dhlShippingCharge: cleanDhlUsd,
+            dhlShippingFee: cleanDhlUsd,
+            dhl_extra_usd: cleanDhlExtra,
+            dhlShippingExtraUsd: cleanDhlExtra,
+            dhl_enabled: cleanDhlEnabled,
+            dhlEnabled: cleanDhlEnabled,
             shippingCharge_lkr: cleanLkr,
-            shipping_lkr: cleanLkr
+            shipping_lkr: cleanLkr,
+            shipping_extra_lkr: cleanExtraLkr,
+            shippingExtraLkr: cleanExtraLkr
         });
         this.getCart();
         return updated;
     }
 
     _getAllDonationOverrides() {
+        if (this._donationOverridesCache !== null) return this._donationOverridesCache;
         try {
-            if (typeof localStorage === 'undefined') return {};
+            if (typeof localStorage === 'undefined') {
+                this._donationOverridesCache = {};
+                return this._donationOverridesCache;
+            }
             const raw = localStorage.getItem(this.donationConfigKey);
-            return raw ? JSON.parse(raw) : {};
+            this._donationOverridesCache = raw ? JSON.parse(raw) : {};
+            return this._donationOverridesCache;
         } catch (e) {
             return {};
         }
@@ -734,6 +854,7 @@ class TeaFactoryStore {
                 donationCause: cleanCause,
                 updatedAt: Date.now()
             };
+            this._donationOverridesCache = map;
             localStorage.setItem(this.donationConfigKey, JSON.stringify(map));
         } catch (e) {}
     }
@@ -823,6 +944,21 @@ class TeaFactoryStore {
                         const savedShipLkr = overrideShipCfg && overrideShipCfg.shippingLkr !== undefined
                             ? Number(overrideShipCfg.shippingLkr)
                             : ((prevShipLkrRaw !== undefined && prevShipLkrRaw !== null && !isNaN(Number(prevShipLkrRaw))) ? Number(prevShipLkrRaw) : 500);
+                        const savedDhlUsd = overrideShipCfg && overrideShipCfg.dhlUsd !== undefined
+                            ? Number(overrideShipCfg.dhlUsd)
+                            : ((prevProd.dhl_shipping_usd !== undefined && prevProd.dhl_shipping_usd !== null && !isNaN(Number(prevProd.dhl_shipping_usd))) ? Number(prevProd.dhl_shipping_usd) : 45.0);
+                        const savedDhlExtraUsd = overrideShipCfg && overrideShipCfg.dhlExtraUsd !== undefined
+                            ? Number(overrideShipCfg.dhlExtraUsd)
+                            : (Number(prevProd.dhl_extra_usd || 0) || 0);
+                        const savedDhlEnabled = overrideShipCfg && overrideShipCfg.dhlEnabled !== undefined
+                            ? Boolean(overrideShipCfg.dhlEnabled)
+                            : (prevProd.dhl_enabled !== undefined ? Boolean(prevProd.dhl_enabled) : true);
+                        const savedEmsExtraUsd = overrideShipCfg && overrideShipCfg.emsExtraUsd !== undefined
+                            ? Number(overrideShipCfg.emsExtraUsd)
+                            : (Number(prevProd.ems_extra_usd || 0) || 0);
+                        const savedShipExtraLkr = overrideShipCfg && overrideShipCfg.shippingExtraLkr !== undefined
+                            ? Number(overrideShipCfg.shippingExtraLkr)
+                            : (Number(prevProd.shipping_extra_lkr || 0) || 0);
                         const preservedImage = (prevProd.image && String(prevProd.image).trim()) ? prevProd.image : premierProd.image;
                         const preservedImages = (Array.isArray(prevProd.images) && prevProd.images.length > 0) ? prevProd.images : premierProd.images;
                         const preservedGallery = (Array.isArray(prevProd.gallery) && prevProd.gallery.length > 0) ? prevProd.gallery : preservedImages;
@@ -851,8 +987,19 @@ class TeaFactoryStore {
                             shipping_fee_usd: savedShipUsd,
                             shippingCharge: savedShipUsd,
                             shippingFee: savedShipUsd,
+                            ems_extra_usd: savedEmsExtraUsd,
+                            emsShippingExtraUsd: savedEmsExtraUsd,
+                            dhl_shipping_usd: savedDhlUsd,
+                            dhlShippingCharge: savedDhlUsd,
+                            dhlShippingFee: savedDhlUsd,
+                            dhl_extra_usd: savedDhlExtraUsd,
+                            dhlShippingExtraUsd: savedDhlExtraUsd,
+                            dhl_enabled: savedDhlEnabled,
+                            dhlEnabled: savedDhlEnabled,
                             shipping_lkr: savedShipLkr,
                             shippingCharge_lkr: savedShipLkr,
+                            shipping_extra_lkr: savedShipExtraLkr,
+                            shippingExtraLkr: savedShipExtraLkr,
                             weight: prevProd.weight || '50g',
                             netWeight: prevProd.netWeight || '50g Pack',
                             donationPercent: isNaN(savedDonationPct) ? 5 : savedDonationPct,
@@ -875,9 +1022,29 @@ class TeaFactoryStore {
                                 p.shippingFee = Number(shipCfg.shippingUsd);
                                 p.shipping_lkr = Number(shipCfg.shippingLkr);
                                 p.shippingCharge_lkr = Number(shipCfg.shippingLkr);
+                                p.ems_extra_usd = Number(shipCfg.emsExtraUsd || 0);
+                                p.emsShippingExtraUsd = p.ems_extra_usd;
+                                p.dhl_shipping_usd = Number(shipCfg.dhlUsd !== undefined ? shipCfg.dhlUsd : 45.0);
+                                p.dhlShippingCharge = p.dhl_shipping_usd;
+                                p.dhlShippingFee = p.dhl_shipping_usd;
+                                p.dhl_extra_usd = Number(shipCfg.dhlExtraUsd || 0);
+                                p.dhlShippingExtraUsd = p.dhl_extra_usd;
+                                p.dhl_enabled = shipCfg.dhlEnabled !== undefined ? Boolean(shipCfg.dhlEnabled) : true;
+                                p.dhlEnabled = p.dhl_enabled;
+                                p.shipping_extra_lkr = Number(shipCfg.shippingExtraLkr || 0);
+                                p.shippingExtraLkr = p.shipping_extra_lkr;
                             } else {
                                 if (p.shipping_lkr === undefined || p.shipping_lkr === null) p.shipping_lkr = 500;
                                 if (p.shippingCharge_lkr === undefined || p.shippingCharge_lkr === null) p.shippingCharge_lkr = p.shipping_lkr;
+                                if (p.dhl_shipping_usd === undefined || p.dhl_shipping_usd === null) {
+                                    p.dhl_shipping_usd = 45.0;
+                                    p.dhlShippingCharge = 45.0;
+                                    p.dhlShippingFee = 45.0;
+                                }
+                                if (p.dhl_enabled === undefined) {
+                                    p.dhl_enabled = true;
+                                    p.dhlEnabled = true;
+                                }
                             }
                             const cfg = this.getSavedDonationConfig(p.id);
                             if (cfg) {
@@ -1283,8 +1450,19 @@ class TeaFactoryStore {
                 shipping_fee_usd: 37.0,
                 shippingCharge: 37.0,
                 shippingFee: 37.0,
+                ems_extra_usd: 0,
+                emsShippingExtraUsd: 0,
+                dhl_shipping_usd: 45.0,
+                dhlShippingCharge: 45.0,
+                dhlShippingFee: 45.0,
+                dhl_extra_usd: 0,
+                dhlShippingExtraUsd: 0,
+                dhl_enabled: true,
+                dhlEnabled: true,
                 shipping_lkr: 500,
                 shippingCharge_lkr: 500,
+                shipping_extra_lkr: 0,
+                shippingExtraLkr: 0,
                 donationPercent: 5,
                 donationCause: 'Cancer Hospital, Sri Lanka',
                 weight: '50g',
@@ -1730,11 +1908,33 @@ class TeaFactoryStore {
                 const rawSL = (p.shipping_lkr !== undefined && p.shipping_lkr !== null) ? p.shipping_lkr : (p.shippingCharge_lkr !== undefined ? p.shippingCharge_lkr : (savedShipCfg ? savedShipCfg.shippingLkr : undefined));
                 const finalSU = (rawSU !== undefined && rawSU !== null && !isNaN(Number(rawSU))) ? Math.max(0, Number(rawSU)) : 37.0;
                 const finalSL = (rawSL !== undefined && rawSL !== null && !isNaN(Number(rawSL))) ? Math.max(0, Math.round(Number(rawSL))) : 500;
+                const rockBgShip = (typeof p.brewing_guide === 'string' ? (() => { try { return JSON.parse(p.brewing_guide); } catch(e) { return {}; } })() : p.brewing_guide) || {};
+                const rawEmsExtraRock = p.ems_extra_usd !== undefined ? p.ems_extra_usd : (p.emsShippingExtraUsd !== undefined ? p.emsShippingExtraUsd : (rockBgShip.ems_extra_usd !== undefined ? rockBgShip.ems_extra_usd : (savedShipCfg ? savedShipCfg.emsExtraUsd : undefined)));
+                const rawDhlUsdRock = p.dhl_shipping_usd !== undefined ? p.dhl_shipping_usd : (p.dhlShippingCharge !== undefined ? p.dhlShippingCharge : (p.dhlShippingFee !== undefined ? p.dhlShippingFee : (rockBgShip.dhl_shipping_usd !== undefined ? rockBgShip.dhl_shipping_usd : (savedShipCfg ? savedShipCfg.dhlUsd : undefined))));
+                const rawDhlExtraRock = p.dhl_extra_usd !== undefined ? p.dhl_extra_usd : (p.dhlShippingExtraUsd !== undefined ? p.dhlShippingExtraUsd : (rockBgShip.dhl_extra_usd !== undefined ? rockBgShip.dhl_extra_usd : (savedShipCfg ? savedShipCfg.dhlExtraUsd : undefined)));
+                const rawDhlEnRock = p.dhl_enabled !== undefined ? p.dhl_enabled : (p.dhlEnabled !== undefined ? p.dhlEnabled : (rockBgShip.dhl_enabled !== undefined ? rockBgShip.dhl_enabled : (savedShipCfg ? savedShipCfg.dhlEnabled : undefined)));
+                const rawExtraLkrRock = p.shipping_extra_lkr !== undefined ? p.shipping_extra_lkr : (p.shippingExtraLkr !== undefined ? p.shippingExtraLkr : (rockBgShip.shipping_extra_lkr !== undefined ? rockBgShip.shipping_extra_lkr : (savedShipCfg ? savedShipCfg.shippingExtraLkr : undefined)));
+                const finalEmsExtraRock = (rawEmsExtraRock !== undefined && rawEmsExtraRock !== null && !isNaN(Number(rawEmsExtraRock))) ? Math.max(0, Number(rawEmsExtraRock)) : 0;
+                const finalDhlUsdRock = (rawDhlUsdRock !== undefined && rawDhlUsdRock !== null && !isNaN(Number(rawDhlUsdRock))) ? Math.max(0, Number(rawDhlUsdRock)) : 45.0;
+                const finalDhlExtraRock = (rawDhlExtraRock !== undefined && rawDhlExtraRock !== null && !isNaN(Number(rawDhlExtraRock))) ? Math.max(0, Number(rawDhlExtraRock)) : 0;
+                const finalDhlEnRock = rawDhlEnRock !== undefined && rawDhlEnRock !== null ? (rawDhlEnRock === true || rawDhlEnRock === 'true' || rawDhlEnRock === 1 || rawDhlEnRock === '1') : true;
+                const finalExtraLkrRock = (rawExtraLkrRock !== undefined && rawExtraLkrRock !== null && !isNaN(Number(rawExtraLkrRock))) ? Math.max(0, Math.round(Number(rawExtraLkrRock))) : 0;
                 p.shipping_fee_usd = finalSU;
                 p.shippingCharge = finalSU;
                 p.shippingFee = finalSU;
+                p.ems_extra_usd = finalEmsExtraRock;
+                p.emsShippingExtraUsd = finalEmsExtraRock;
+                p.dhl_shipping_usd = finalDhlUsdRock;
+                p.dhlShippingCharge = finalDhlUsdRock;
+                p.dhlShippingFee = finalDhlUsdRock;
+                p.dhl_extra_usd = finalDhlExtraRock;
+                p.dhlShippingExtraUsd = finalDhlExtraRock;
+                p.dhl_enabled = finalDhlEnRock;
+                p.dhlEnabled = finalDhlEnRock;
                 p.shipping_lkr = finalSL;
                 p.shippingCharge_lkr = finalSL;
+                p.shipping_extra_lkr = finalExtraLkrRock;
+                p.shippingExtraLkr = finalExtraLkrRock;
                 p.weight = '50g';
                 const existingProdImg = String(p.image || p.image_url || '').trim();
                 const firstGalleryImg = Array.isArray(p.images) && p.images.length > 0 ? String(p.images[0] || '').trim() : '';
@@ -1799,11 +1999,32 @@ class TeaFactoryStore {
                         : (savedProdShipCfg ? savedProdShipCfg.shippingLkr : undefined)));
             const finalProdShipUsd = (rawProdShipUsd !== undefined && rawProdShipUsd !== null && !isNaN(Number(rawProdShipUsd))) ? Math.max(0, Number(rawProdShipUsd)) : 37.0;
             const finalProdShipLkr = (rawProdShipLkr !== undefined && rawProdShipLkr !== null && !isNaN(Number(rawProdShipLkr))) ? Math.max(0, Math.round(Number(rawProdShipLkr))) : 500;
+            const rawProdEmsExtra = p.ems_extra_usd !== undefined ? p.ems_extra_usd : (p.emsShippingExtraUsd !== undefined ? p.emsShippingExtraUsd : (bgObj.ems_extra_usd !== undefined ? bgObj.ems_extra_usd : (savedProdShipCfg ? savedProdShipCfg.emsExtraUsd : undefined)));
+            const rawProdDhlUsd = p.dhl_shipping_usd !== undefined ? p.dhl_shipping_usd : (p.dhlShippingCharge !== undefined ? p.dhlShippingCharge : (p.dhlShippingFee !== undefined ? p.dhlShippingFee : (bgObj.dhl_shipping_usd !== undefined ? bgObj.dhl_shipping_usd : (savedProdShipCfg ? savedProdShipCfg.dhlUsd : undefined))));
+            const rawProdDhlExtra = p.dhl_extra_usd !== undefined ? p.dhl_extra_usd : (p.dhlShippingExtraUsd !== undefined ? p.dhlShippingExtraUsd : (bgObj.dhl_extra_usd !== undefined ? bgObj.dhl_extra_usd : (savedProdShipCfg ? savedProdShipCfg.dhlExtraUsd : undefined)));
+            const rawProdDhlEn = p.dhl_enabled !== undefined ? p.dhl_enabled : (p.dhlEnabled !== undefined ? p.dhlEnabled : (bgObj.dhl_enabled !== undefined ? bgObj.dhl_enabled : (savedProdShipCfg ? savedProdShipCfg.dhlEnabled : undefined)));
+            const rawProdExtraLkr = p.shipping_extra_lkr !== undefined ? p.shipping_extra_lkr : (p.shippingExtraLkr !== undefined ? p.shippingExtraLkr : (bgObj.shipping_extra_lkr !== undefined ? bgObj.shipping_extra_lkr : (savedProdShipCfg ? savedProdShipCfg.shippingExtraLkr : undefined)));
+            const finalProdEmsExtra = (rawProdEmsExtra !== undefined && rawProdEmsExtra !== null && !isNaN(Number(rawProdEmsExtra))) ? Math.max(0, Number(rawProdEmsExtra)) : 0;
+            const finalProdDhlUsd = (rawProdDhlUsd !== undefined && rawProdDhlUsd !== null && !isNaN(Number(rawProdDhlUsd))) ? Math.max(0, Number(rawProdDhlUsd)) : 45.0;
+            const finalProdDhlExtra = (rawProdDhlExtra !== undefined && rawProdDhlExtra !== null && !isNaN(Number(rawProdDhlExtra))) ? Math.max(0, Number(rawProdDhlExtra)) : 0;
+            const finalProdDhlEn = rawProdDhlEn !== undefined && rawProdDhlEn !== null ? (rawProdDhlEn === true || rawProdDhlEn === 'true' || rawProdDhlEn === 1 || rawProdDhlEn === '1') : true;
+            const finalProdExtraLkr = (rawProdExtraLkr !== undefined && rawProdExtraLkr !== null && !isNaN(Number(rawProdExtraLkr))) ? Math.max(0, Math.round(Number(rawProdExtraLkr))) : 0;
             p.shipping_fee_usd = finalProdShipUsd;
             p.shippingCharge = finalProdShipUsd;
             p.shippingFee = finalProdShipUsd;
+            p.ems_extra_usd = finalProdEmsExtra;
+            p.emsShippingExtraUsd = finalProdEmsExtra;
+            p.dhl_shipping_usd = finalProdDhlUsd;
+            p.dhlShippingCharge = finalProdDhlUsd;
+            p.dhlShippingFee = finalProdDhlUsd;
+            p.dhl_extra_usd = finalProdDhlExtra;
+            p.dhlShippingExtraUsd = finalProdDhlExtra;
+            p.dhl_enabled = finalProdDhlEn;
+            p.dhlEnabled = finalProdDhlEn;
             p.shipping_lkr = finalProdShipLkr;
             p.shippingCharge_lkr = finalProdShipLkr;
+            p.shipping_extra_lkr = finalProdExtraLkr;
+            p.shippingExtraLkr = finalProdExtraLkr;
             if (!p.leafGrade && p.leaf_grade) p.leafGrade = p.leaf_grade;
             if (!p.desc && p.description) p.desc = p.description;
             if (!p.image && p.image_url) p.image = p.image_url;
@@ -3292,6 +3513,15 @@ class TeaFactoryStore {
         const shipUsd = (rawShipUsd !== undefined && rawShipUsd !== null && !isNaN(Number(rawShipUsd))) ? Math.max(0, Number(rawShipUsd)) : 0;
         const rawShipLkr = productData.shipping_lkr !== undefined ? productData.shipping_lkr : productData.shippingCharge_lkr;
         const shipLkr = (rawShipLkr !== undefined && rawShipLkr !== null && !isNaN(Number(rawShipLkr))) ? Math.max(0, Math.round(Number(rawShipLkr))) : 500;
+        const rawExtraShipLkr = productData.shipping_extra_lkr !== undefined ? productData.shipping_extra_lkr : productData.shippingExtraLkr;
+        const extraShipLkr = (rawExtraShipLkr !== undefined && rawExtraShipLkr !== null && !isNaN(Number(rawExtraShipLkr))) ? Math.max(0, Math.round(Number(rawExtraShipLkr))) : 0;
+        const rawEmsExtra = productData.ems_extra_usd !== undefined ? productData.ems_extra_usd : productData.emsShippingExtraUsd;
+        const emsExtraUsd = (rawEmsExtra !== undefined && rawEmsExtra !== null && !isNaN(Number(rawEmsExtra))) ? Math.max(0, Number(rawEmsExtra)) : 0;
+        const rawDhlUsd = productData.dhl_shipping_usd !== undefined ? productData.dhl_shipping_usd : (productData.dhlShippingCharge !== undefined ? productData.dhlShippingCharge : productData.dhlShippingFee);
+        const dhlUsd = (rawDhlUsd !== undefined && rawDhlUsd !== null && !isNaN(Number(rawDhlUsd))) ? Math.max(0, Number(rawDhlUsd)) : 45.0;
+        const rawDhlExtra = productData.dhl_extra_usd !== undefined ? productData.dhl_extra_usd : productData.dhlShippingExtraUsd;
+        const dhlExtraUsd = (rawDhlExtra !== undefined && rawDhlExtra !== null && !isNaN(Number(rawDhlExtra))) ? Math.max(0, Number(rawDhlExtra)) : 0;
+        const dhlEnabled = productData.dhl_enabled !== undefined ? Boolean(productData.dhl_enabled) : (productData.dhlEnabled !== undefined ? Boolean(productData.dhlEnabled) : true);
         const sensoryRadar = productData.sensoryRadar || { floral: 80, malty: 75, sweetness: 80, astringency: 40, body: 80, aroma: 90 };
         const tastingNotes = Array.isArray(productData.tastingNotes) ? productData.tastingNotes : (Array.isArray(productData.flavor_notes) ? productData.flavor_notes : ['Single Estate', 'Artisanal Harvest']);
         const flavorProfile = productData.flavorProfile || (tastingNotes.length > 0 ? tastingNotes.join(', ') : 'Single-Estate Reserve');
@@ -3322,8 +3552,19 @@ class TeaFactoryStore {
             shippingCharge: shipUsd,
             shippingFee: shipUsd,
             shipping_fee_usd: shipUsd,
+            ems_extra_usd: emsExtraUsd,
+            emsShippingExtraUsd: emsExtraUsd,
+            dhl_shipping_usd: dhlUsd,
+            dhlShippingCharge: dhlUsd,
+            dhlShippingFee: dhlUsd,
+            dhl_extra_usd: dhlExtraUsd,
+            dhlShippingExtraUsd: dhlExtraUsd,
+            dhl_enabled: dhlEnabled,
+            dhlEnabled: dhlEnabled,
             shipping_lkr: shipLkr,
             shippingCharge_lkr: shipLkr,
+            shipping_extra_lkr: extraShipLkr,
+            shippingExtraLkr: extraShipLkr,
             donationPercent: donationPercent,
             donationCause: donationCause,
             weight: productData.weight || '100g Vintage Tin',
@@ -3366,7 +3607,12 @@ class TeaFactoryStore {
                 donationCause: donationCause,
                 shippingCharge: shipUsd,
                 shipping_fee_usd: shipUsd,
+                ems_extra_usd: emsExtraUsd,
+                dhl_shipping_usd: dhlUsd,
+                dhl_extra_usd: dhlExtraUsd,
+                dhl_enabled: dhlEnabled,
                 shipping_lkr: shipLkr,
+                shipping_extra_lkr: extraShipLkr,
                 images: prodImages
             },
             headline: productData.headline || 'Smooth & Naturally Sweet • Delicate Floral Notes • Gentle Honey-Like Aroma • Distinctive Citrus Finish.',
@@ -3380,7 +3626,7 @@ class TeaFactoryStore {
 
         this.state.products.unshift(newProduct);
         this.saveDonationConfig(id, donationPercent, donationCause);
-        this.saveShippingConfig(id, shipUsd, shipLkr);
+        this.saveShippingConfig(id, shipUsd, shipLkr, { emsExtraUsd, dhlUsd, dhlExtraUsd, dhlEnabled, shippingExtraLkr: extraShipLkr });
         this.saveState();
 
         this._trackProductWrite(() => {
@@ -3406,6 +3652,19 @@ class TeaFactoryStore {
         const rawShipLkr = updatedData.shipping_lkr !== undefined ? updatedData.shipping_lkr : updatedData.shippingCharge_lkr;
         const curShipLkr = current.shipping_lkr !== undefined ? current.shipping_lkr : (current.shippingCharge_lkr !== undefined ? current.shippingCharge_lkr : 500);
         const finalShipLkr = (rawShipLkr !== undefined && rawShipLkr !== null && !isNaN(Number(rawShipLkr))) ? Math.max(0, Math.round(Number(rawShipLkr))) : Number(curShipLkr || 500);
+        const rawExtraShipLkr = updatedData.shipping_extra_lkr !== undefined ? updatedData.shipping_extra_lkr : updatedData.shippingExtraLkr;
+        const curExtraShipLkr = current.shipping_extra_lkr !== undefined ? current.shipping_extra_lkr : 0;
+        const finalExtraShipLkr = (rawExtraShipLkr !== undefined && rawExtraShipLkr !== null && !isNaN(Number(rawExtraShipLkr))) ? Math.max(0, Math.round(Number(rawExtraShipLkr))) : Number(curExtraShipLkr || 0);
+        const rawEmsExtra = updatedData.ems_extra_usd !== undefined ? updatedData.ems_extra_usd : updatedData.emsShippingExtraUsd;
+        const curEmsExtra = current.ems_extra_usd !== undefined ? current.ems_extra_usd : 0;
+        const finalEmsExtra = (rawEmsExtra !== undefined && rawEmsExtra !== null && !isNaN(Number(rawEmsExtra))) ? Math.max(0, Number(rawEmsExtra)) : Number(curEmsExtra || 0);
+        const rawDhlUsd = updatedData.dhl_shipping_usd !== undefined ? updatedData.dhl_shipping_usd : (updatedData.dhlShippingCharge !== undefined ? updatedData.dhlShippingCharge : updatedData.dhlShippingFee);
+        const curDhlUsd = current.dhl_shipping_usd !== undefined ? current.dhl_shipping_usd : (current.dhlShippingCharge !== undefined ? current.dhlShippingCharge : 45.0);
+        const finalDhlUsd = (rawDhlUsd !== undefined && rawDhlUsd !== null && !isNaN(Number(rawDhlUsd))) ? Math.max(0, Number(rawDhlUsd)) : Number(curDhlUsd || 45.0);
+        const rawDhlExtra = updatedData.dhl_extra_usd !== undefined ? updatedData.dhl_extra_usd : updatedData.dhlShippingExtraUsd;
+        const curDhlExtra = current.dhl_extra_usd !== undefined ? current.dhl_extra_usd : 0;
+        const finalDhlExtra = (rawDhlExtra !== undefined && rawDhlExtra !== null && !isNaN(Number(rawDhlExtra))) ? Math.max(0, Number(rawDhlExtra)) : Number(curDhlExtra || 0);
+        const finalDhlEnabled = updatedData.dhl_enabled !== undefined ? Boolean(updatedData.dhl_enabled) : (updatedData.dhlEnabled !== undefined ? Boolean(updatedData.dhlEnabled) : (current.dhl_enabled !== undefined ? Boolean(current.dhl_enabled) : true));
         const tastingNotes = updatedData.tastingNotes !== undefined ? updatedData.tastingNotes : (current.tastingNotes || current.flavor_notes || ['Single Estate', 'Artisanal Harvest']);
         const flavorProfile = updatedData.flavorProfile !== undefined ? updatedData.flavorProfile : (current.flavorProfile || (tastingNotes.length > 0 ? tastingNotes.join(', ') : ''));
         const tastingAroma = updatedData.tastingAroma !== undefined ? String(updatedData.tastingAroma || '').trim() : (current.tastingAroma || '');
@@ -3439,8 +3698,19 @@ class TeaFactoryStore {
             shippingCharge: finalShipUsd,
             shippingFee: finalShipUsd,
             shipping_fee_usd: finalShipUsd,
+            ems_extra_usd: finalEmsExtra,
+            emsShippingExtraUsd: finalEmsExtra,
+            dhl_shipping_usd: finalDhlUsd,
+            dhlShippingCharge: finalDhlUsd,
+            dhlShippingFee: finalDhlUsd,
+            dhl_extra_usd: finalDhlExtra,
+            dhlShippingExtraUsd: finalDhlExtra,
+            dhl_enabled: finalDhlEnabled,
+            dhlEnabled: finalDhlEnabled,
             shipping_lkr: finalShipLkr,
             shippingCharge_lkr: finalShipLkr,
+            shipping_extra_lkr: finalExtraShipLkr,
+            shippingExtraLkr: finalExtraShipLkr,
             donationPercent: donationPercent,
             donationCause: donationCause,
             elevation: elevation,
@@ -3479,14 +3749,19 @@ class TeaFactoryStore {
                 donationCause: donationCause,
                 shippingCharge: finalShipUsd,
                 shipping_fee_usd: finalShipUsd,
+                ems_extra_usd: finalEmsExtra,
+                dhl_shipping_usd: finalDhlUsd,
+                dhl_extra_usd: finalDhlExtra,
+                dhl_enabled: finalDhlEnabled,
                 shipping_lkr: finalShipLkr,
+                shipping_extra_lkr: finalExtraShipLkr,
                 images: updatedImages
             }
         };
 
         this.state.products[idx] = updated;
         this.saveDonationConfig(productId, donationPercent, donationCause);
-        this.saveShippingConfig(productId, finalShipUsd, finalShipLkr);
+        this.saveShippingConfig(productId, finalShipUsd, finalShipLkr, { emsExtraUsd: finalEmsExtra, dhlUsd: finalDhlUsd, dhlExtraUsd: finalDhlExtra, dhlEnabled: finalDhlEnabled, shippingExtraLkr: finalExtraShipLkr });
         this.saveState();
         this.getCart();
 
@@ -3811,13 +4086,31 @@ Rock One Wild Tea Tour Coordinators
 
         const dateNow = new Date();
         const options = { year: 'numeric', month: 'long', day: 'numeric' };
-        
-        // Calculate Expected Delivery Range (3 to 7 days from now)
+        const qty = Math.max(1, parseInt(customerData.quantity, 10) || 1);
+        const shipMethod = String(customerData.shippingMethod || (customerData.paymentMethod === 'cod' ? 'cod' : 'ems_express')).toLowerCase();
+        const isDhl = shipMethod === 'dhl_express';
+        const dispatchCourier = isDhl ? 'DHL Express Worldwide' : 'SL Post EMS';
+
+        // Calculate Expected Delivery Range
         const deliveryStart = new Date();
-        deliveryStart.setDate(dateNow.getDate() + 3);
+        deliveryStart.setDate(dateNow.getDate() + (isDhl ? 2 : 3));
         const deliveryEnd = new Date();
-        deliveryEnd.setDate(dateNow.getDate() + 7);
+        deliveryEnd.setDate(dateNow.getDate() + (isDhl ? 4 : 7));
         const deliveryRange = `${deliveryStart.toLocaleDateString('en-US', options)} - ${deliveryEnd.toLocaleDateString('en-US', options)}`;
+
+        const unitPrice = Number(product.price) || 0;
+        const subtotalUSD = customerData.subtotal !== undefined ? Number(customerData.subtotal) : Number((unitPrice * qty).toFixed(2));
+        const discountUSD = customerData.discount !== undefined ? Number(customerData.discount) : 0;
+        const country = customerData.country || (typeof window !== 'undefined' ? (window.lastSelectedCheckoutCountry || 'Sri Lanka') : 'Sri Lanka');
+        const prodRates = (typeof window !== 'undefined' && window.calculateProductShippingRates)
+            ? window.calculateProductShippingRates(product, qty)
+            : null;
+        const isLK = !country || country === 'Sri Lanka' || country.toLowerCase().includes('sri lanka');
+        const computedShipUsd = prodRates
+            ? (isLK ? prodRates.localUsd : (isDhl && prodRates.dhlEnabled ? prodRates.dhlUsd : prodRates.emsUsd))
+            : 0;
+        const shippingUSD = customerData.shippingFee !== undefined ? Number(customerData.shippingFee) : computedShipUsd;
+        const totalUSD = customerData.price !== undefined ? Number(customerData.price) : Number(Math.max(0, subtotalUSD - discountUSD + shippingUSD).toFixed(2));
 
         const bookingId = customerData.id || `PRD-${product.id}-${Date.now().toString().slice(-4)}`;
         const isPendingCard = Boolean(customerData.pendingCard);
@@ -3828,7 +4121,17 @@ Rock One Wild Tea Tour Coordinators
             productId: product.id,
             productName: product.name,
             weight: product.weight,
-            price: product.price,
+            quantity: qty,
+            unitPrice: unitPrice,
+            subtotal: subtotalUSD,
+            discount: discountUSD,
+            shippingFee: shippingUSD,
+            price: totalUSD,
+            shippingMethod: shipMethod,
+            dispatchCourier: dispatchCourier,
+            country: country,
+            address: customerData.address || '',
+            city: customerData.city || '',
             customerName: customerData.name,
             email: customerData.email,
             phone: customerData.phone,
@@ -3839,8 +4142,9 @@ Rock One Wild Tea Tour Coordinators
             giftMessage: customerData.giftMessage || "",
             waxSealColor: customerData.waxSealColor || "Imperial Gold",
             monogramInitials: customerData.monogramInitials || "",
-            currency: this.getActiveCurrency(),
-            formattedPrice: this.formatCurrency(product.price),
+            currency: customerData.currency || this.getActiveCurrency(),
+            formattedPrice: customerData.formattedPrice || this.formatCurrency(totalUSD),
+            formattedShipping: customerData.formattedShipping || (shippingUSD > 0 ? this.formatCurrency(shippingUSD) : 'Complimentary'),
             status: isPendingCard ? "Order Created" : (customerData.slipImage ? "Pending Verification" : (customerData.status || "Awaiting Payment")),
             paymentStatus: isPendingCard ? "pending_card" : (customerData.paymentStatus || ""),
             socialChannel: customerData.socialChannel || "WhatsApp",
@@ -3978,6 +4282,11 @@ Direct Desk: +94 76 789 7817 (Voice) | +94 77 320 9950 (WhatsApp) | rockonewild@
                 }
                 const liveShipUsd = matched.shipping_fee_usd !== undefined ? Number(matched.shipping_fee_usd) : (matched.shippingCharge !== undefined ? Number(matched.shippingCharge) : 19.0);
                 const liveShipLkr = matched.shipping_lkr !== undefined ? Number(matched.shipping_lkr) : (matched.shippingCharge_lkr !== undefined ? Number(matched.shippingCharge_lkr) : 500);
+                const liveEmsExtra = matched.ems_extra_usd !== undefined ? Number(matched.ems_extra_usd) : 0;
+                const liveDhlUsd = matched.dhl_shipping_usd !== undefined ? Number(matched.dhl_shipping_usd) : 45.0;
+                const liveDhlExtra = matched.dhl_extra_usd !== undefined ? Number(matched.dhl_extra_usd) : 0;
+                const liveDhlEnabled = matched.dhl_enabled !== undefined ? Boolean(matched.dhl_enabled) : true;
+                const liveExtraLkr = matched.shipping_extra_lkr !== undefined ? Number(matched.shipping_extra_lkr) : 0;
                 if (ci.shippingCharge !== liveShipUsd || ci.shipping_fee_usd !== liveShipUsd) {
                     ci.shippingCharge = liveShipUsd;
                     ci.shippingFee = liveShipUsd;
@@ -3987,6 +4296,15 @@ Direct Desk: +94 76 789 7817 (Voice) | +94 77 320 9950 (WhatsApp) | rockonewild@
                 if (ci.shipping_lkr !== liveShipLkr || ci.shippingCharge_lkr !== liveShipLkr) {
                     ci.shipping_lkr = liveShipLkr;
                     ci.shippingCharge_lkr = liveShipLkr;
+                    changed = true;
+                }
+                if (ci.ems_extra_usd !== liveEmsExtra || ci.dhl_shipping_usd !== liveDhlUsd || ci.dhl_extra_usd !== liveDhlExtra || ci.dhl_enabled !== liveDhlEnabled || ci.shipping_extra_lkr !== liveExtraLkr) {
+                    ci.ems_extra_usd = liveEmsExtra;
+                    ci.dhl_shipping_usd = liveDhlUsd;
+                    ci.dhlShippingCharge = liveDhlUsd;
+                    ci.dhl_extra_usd = liveDhlExtra;
+                    ci.dhl_enabled = liveDhlEnabled;
+                    ci.shipping_extra_lkr = liveExtraLkr;
                     changed = true;
                 }
             } else {
@@ -4062,6 +4380,12 @@ Direct Desk: +94 76 789 7817 (Voice) | +94 77 320 9950 (WhatsApp) | rockonewild@
         const rawItemShipLkr = itemData.shipping_lkr !== undefined ? itemData.shipping_lkr : itemData.shippingCharge_lkr;
         const itemShipUsd = (rawItemShipUsd !== undefined && rawItemShipUsd !== null && !isNaN(Number(rawItemShipUsd))) ? Math.max(0, Number(rawItemShipUsd)) : 19.0;
         const itemShipLkr = (rawItemShipLkr !== undefined && rawItemShipLkr !== null && !isNaN(Number(rawItemShipLkr))) ? Math.max(0, Math.round(Number(rawItemShipLkr))) : 500;
+        const itemEmsExtraUsd = (itemData.ems_extra_usd !== undefined && !isNaN(Number(itemData.ems_extra_usd))) ? Math.max(0, Number(itemData.ems_extra_usd)) : 0;
+        const rawItemDhlUsd = itemData.dhl_shipping_usd !== undefined ? itemData.dhl_shipping_usd : itemData.dhlShippingCharge;
+        const itemDhlUsd = (rawItemDhlUsd !== undefined && rawItemDhlUsd !== null && !isNaN(Number(rawItemDhlUsd))) ? Math.max(0, Number(rawItemDhlUsd)) : 45.0;
+        const itemDhlExtraUsd = (itemData.dhl_extra_usd !== undefined && !isNaN(Number(itemData.dhl_extra_usd))) ? Math.max(0, Number(itemData.dhl_extra_usd)) : 0;
+        const itemDhlEnabled = itemData.dhl_enabled !== undefined ? Boolean(itemData.dhl_enabled) : true;
+        const itemExtraLkr = (itemData.shipping_extra_lkr !== undefined && !isNaN(Number(itemData.shipping_extra_lkr))) ? Math.max(0, Math.round(Number(itemData.shipping_extra_lkr))) : 0;
 
         if (existingIdx !== -1) {
             this.state.cart[existingIdx].quantity += quantity;
@@ -4074,6 +4398,12 @@ Direct Desk: +94 76 789 7817 (Voice) | +94 77 320 9950 (WhatsApp) | rockonewild@
             this.state.cart[existingIdx].shipping_fee_usd = itemShipUsd;
             this.state.cart[existingIdx].shipping_lkr = itemShipLkr;
             this.state.cart[existingIdx].shippingCharge_lkr = itemShipLkr;
+            this.state.cart[existingIdx].ems_extra_usd = itemEmsExtraUsd;
+            this.state.cart[existingIdx].dhl_shipping_usd = itemDhlUsd;
+            this.state.cart[existingIdx].dhlShippingCharge = itemDhlUsd;
+            this.state.cart[existingIdx].dhl_extra_usd = itemDhlExtraUsd;
+            this.state.cart[existingIdx].dhl_enabled = itemDhlEnabled;
+            this.state.cart[existingIdx].shipping_extra_lkr = itemExtraLkr;
         } else {
             const cartItem = {
                 cartKey: customKey,
@@ -4093,6 +4423,12 @@ Direct Desk: +94 76 789 7817 (Voice) | +94 77 320 9950 (WhatsApp) | rockonewild@
                 shipping_fee_usd: itemShipUsd,
                 shipping_lkr: itemShipLkr,
                 shippingCharge_lkr: itemShipLkr,
+                ems_extra_usd: itemEmsExtraUsd,
+                dhl_shipping_usd: itemDhlUsd,
+                dhlShippingCharge: itemDhlUsd,
+                dhl_extra_usd: itemDhlExtraUsd,
+                dhl_enabled: itemDhlEnabled,
+                shipping_extra_lkr: itemExtraLkr,
                 quantity: quantity,
                 giftOptions: hasCustomGifting ? {
                     giftPackaging: true,
@@ -4142,70 +4478,86 @@ Direct Desk: +94 76 789 7817 (Voice) | +94 77 320 9950 (WhatsApp) | rockonewild@
         return this.state.cart.reduce((sum, item) => sum + ((parseFloat(item.price) || 0) * (item.quantity || 1)), 0);
     }
 
-    getCartShippingInfo(country = null) {
+    getCartShippingInfo(country = null, shippingMethod = null) {
         if (!this.state.cart || !Array.isArray(this.state.cart) || this.state.cart.length === 0) {
-            return { isDomestic: true, lkr: 0, usd: 0 };
+            return { isDomestic: true, method: 'ems_express', courierLabel: 'SL Post EMS', lkr: 0, usd: 0, emsUsd: 0, emsLkr: 0, dhlUsd: 0, dhlLkr: 0, dhlAvailable: false };
         }
         const activeCountry = country || (typeof window !== 'undefined' ? (window.lastSelectedCheckoutCountry || 'Sri Lanka') : 'Sri Lanka');
         const isDomestic = !activeCountry || activeCountry === 'Sri Lanka' || activeCountry.toLowerCase().includes('sri lanka');
+        const requestedMethod = String(shippingMethod || (typeof window !== 'undefined' ? window.lastSelectedCartShippingMethod : '') || 'ems_express').toLowerCase();
         const liveProducts = this.getProducts() || [];
 
+        const calcConsolidated = (entries, baseKey, extraKey) => {
+            if (!entries || entries.length === 0) return 0;
+            const sorted = [...entries].sort((a, b) => (b[baseKey] - a[baseKey]));
+            const lead = sorted[0];
+            let total = lead[baseKey] + Math.max(0, lead.qty - 1) * (lead[extraKey] || 0);
+            for (let i = 1; i < sorted.length; i++) {
+                total += sorted[i].qty * (sorted[i][extraKey] || 0);
+            }
+            return total;
+        };
+
+        const enriched = this.state.cart.filter(Boolean).map(item => {
+            const matched = liveProducts.find(p => p && String(p.id) === String(item.id));
+            const qty = Math.max(1, parseInt(item.quantity, 10) || 1);
+            const rates = (typeof window !== 'undefined' && window.calculateProductShippingRates)
+                ? window.calculateProductShippingRates(matched || item, qty)
+                : {
+                    baseLkr: Number(matched?.shipping_lkr ?? item.shipping_lkr ?? 500) || 500,
+                    extraLkr: Number(matched?.shipping_extra_lkr ?? item.shipping_extra_lkr ?? 0) || 0,
+                    baseEms: Number(matched?.shipping_fee_usd ?? item.shipping_fee_usd ?? item.shippingCharge ?? 19.0) || 0,
+                    extraEms: Number(matched?.ems_extra_usd ?? item.ems_extra_usd ?? 0) || 0,
+                    baseDhl: Number(matched?.dhl_shipping_usd ?? item.dhl_shipping_usd ?? 45.0) || 45.0,
+                    extraDhl: Number(matched?.dhl_extra_usd ?? item.dhl_extra_usd ?? 0) || 0,
+                    dhlEnabled: (matched?.dhl_enabled ?? item.dhl_enabled) !== undefined ? Boolean(matched?.dhl_enabled ?? item.dhl_enabled) : true
+                };
+            return { qty, ...rates };
+        });
+
         if (isDomestic) {
-            let maxLkr = null;
-            this.state.cart.forEach(item => {
-                if (!item) return;
-                const matched = liveProducts.find(p => p && String(p.id) === String(item.id));
-                const rawLkr = matched && matched.shipping_lkr !== undefined
-                    ? matched.shipping_lkr
-                    : (item.shipping_lkr !== undefined ? item.shipping_lkr : item.shippingCharge_lkr);
-                const parsedLkr = Number(rawLkr);
-                const sLkr = (rawLkr !== undefined && rawLkr !== null && rawLkr !== '' && !isNaN(parsedLkr))
-                    ? Math.max(0, Math.round(parsedLkr))
-                    : 500;
-                if (maxLkr === null || sLkr > maxLkr) maxLkr = sLkr;
-            });
-            const finalLkr = maxLkr !== null ? maxLkr : 500;
+            const finalLkr = Math.round(calcConsolidated(enriched, 'baseLkr', 'extraLkr'));
+            const finalUsd = Number((finalLkr / 305).toFixed(4));
             return {
                 isDomestic: true,
+                method: requestedMethod === 'cod' ? 'cod' : 'ems_express',
+                courierLabel: 'SL Post EMS',
                 lkr: finalLkr,
-                usd: Number((finalLkr / 305).toFixed(4))
+                usd: finalUsd,
+                emsUsd: finalUsd,
+                emsLkr: finalLkr,
+                dhlUsd: 0,
+                dhlLkr: 0,
+                dhlAvailable: false
             };
         }
 
-        let maxUsd = null;
-        this.state.cart.forEach(item => {
-            if (!item) return;
-            const matched = liveProducts.find(p => p && String(p.id) === String(item.id));
-            const rawUsd = matched && (matched.shipping_fee_usd !== undefined || matched.shippingCharge !== undefined)
-                ? (matched.shipping_fee_usd !== undefined ? matched.shipping_fee_usd : matched.shippingCharge)
-                : (item.shipping_fee_usd !== undefined ? item.shipping_fee_usd : (item.shippingCharge !== undefined ? item.shippingCharge : item.shippingFee));
-            const parsedUsd = Number(rawUsd);
-            if (rawUsd !== undefined && rawUsd !== null && rawUsd !== '' && !isNaN(parsedUsd)) {
-                const sUsd = Math.max(0, parsedUsd);
-                if (maxUsd === null || sUsd > maxUsd) maxUsd = sUsd;
-            }
-        });
-        if (maxUsd !== null) {
-            return {
-                isDomestic: false,
-                lkr: Math.round(maxUsd * 305),
-                usd: maxUsd
-            };
-        }
+        const emsUsd = Number(calcConsolidated(enriched, 'baseEms', 'extraEms').toFixed(2));
+        const emsLkr = Math.round(emsUsd * 305);
+        const dhlAvailable = enriched.length > 0 && enriched.every(e => e.dhlEnabled);
+        const dhlUsd = dhlAvailable ? Number(calcConsolidated(enriched, 'baseDhl', 'extraDhl').toFixed(2)) : 0;
+        const dhlLkr = Math.round(dhlUsd * 305);
 
-        const subtotal = this.getCartSubtotal();
-        const fallbackUsd = (typeof window !== 'undefined' && window.calculateShippingFee)
-            ? window.calculateShippingFee(subtotal, activeCountry)
-            : (subtotal >= 150 ? 0 : 19.0);
+        const activeMethod = (requestedMethod === 'dhl_express' && dhlAvailable) ? 'dhl_express' : 'ems_express';
+        const activeUsd = activeMethod === 'dhl_express' ? dhlUsd : emsUsd;
+        const activeLkr = activeMethod === 'dhl_express' ? dhlLkr : emsLkr;
+
         return {
             isDomestic: false,
-            lkr: Math.round(fallbackUsd * 305),
-            usd: fallbackUsd
+            method: activeMethod,
+            courierLabel: activeMethod === 'dhl_express' ? 'DHL Express Worldwide' : 'SL Post EMS',
+            lkr: activeLkr,
+            usd: activeUsd,
+            emsUsd,
+            emsLkr,
+            dhlUsd,
+            dhlLkr,
+            dhlAvailable
         };
     }
 
-    getCartShippingTotal(country = null) {
-        return this.getCartShippingInfo(country).usd;
+    getCartShippingTotal(country = null, shippingMethod = null) {
+        return this.getCartShippingInfo(country, shippingMethod).usd;
     }
 
     getCartGrandTotal(country = null) {
@@ -4224,16 +4576,18 @@ Direct Desk: +94 76 789 7817 (Voice) | +94 77 320 9950 (WhatsApp) | rockonewild@
         const country = customerData.country || (typeof window !== 'undefined' ? (window.lastSelectedCheckoutCountry || 'Sri Lanka') : 'Sri Lanka');
         const isSriLankaDest = !country || country === 'Sri Lanka' || country.toLowerCase().includes('sri lanka');
         const subtotalUSD = this.getCartSubtotal();
-        const shipInfo = this.getCartShippingInfo ? this.getCartShippingInfo(country) : { isDomestic: isSriLankaDest, lkr: 0, usd: this.getCartShippingTotal(country) };
+        const requestedShipMethod = customerData.shippingMethod || (paymentMethod === 'cod' ? 'cod' : 'ems_express');
+        const shipInfo = this.getCartShippingInfo ? this.getCartShippingInfo(country, requestedShipMethod) : { isDomestic: isSriLankaDest, lkr: 0, usd: this.getCartShippingTotal(country, requestedShipMethod) };
         const shippingUSD = shipInfo.usd;
         const totalUSD = subtotalUSD + shippingUSD;
         const dateNow = new Date();
         const options = { year: 'numeric', month: 'long', day: 'numeric' };
-        
+        const isDhlDelivery = !isSriLankaDest && shipInfo.method === 'dhl_express';
+
         const deliveryStart = new Date();
-        deliveryStart.setDate(dateNow.getDate() + 3);
+        deliveryStart.setDate(dateNow.getDate() + (isDhlDelivery ? 2 : 3));
         const deliveryEnd = new Date();
-        deliveryEnd.setDate(dateNow.getDate() + 7);
+        deliveryEnd.setDate(dateNow.getDate() + (isDhlDelivery ? 4 : 7));
         const deliveryRange = `${deliveryStart.toLocaleDateString('en-US', options)} - ${deliveryEnd.toLocaleDateString('en-US', options)}`;
 
         const orderId = `ORD-CART-${Date.now().toString().slice(-6)}`;
@@ -4301,7 +4655,8 @@ Direct Desk: +94 76 789 7817 (Voice) | +94 77 320 9950 (WhatsApp) | rockonewild@
             postalCode: customerData.postalCode || '',
             region: customerData.region || '',
             country: country,
-            shippingMethod: customerData.shippingMethod || (isCOD ? 'cod' : 'ems_express'),
+            shippingMethod: isCOD ? 'cod' : (shipInfo.method || customerData.shippingMethod || 'ems_express'),
+            dispatchCourier: isDhlDelivery ? 'DHL Express Worldwide' : 'SL Post EMS',
             preferredDate: preferredDate || customerData.preferredDate || '',
             createdAt: dateNow.toLocaleDateString('en-US', { ...options, hour: '2-digit', minute: '2-digit' }),
             deliveryRange: deliveryRange,
@@ -4383,6 +4738,7 @@ ORDER SUMMARY:
 ${itemsList}
 
 Total Amount Due: ${order.formattedPrice || ('$' + order.price.toFixed(2))} USD
+Courier Service: ${order.dispatchCourier || (order.shippingMethod === 'dhl_express' ? 'DHL Express Worldwide' : 'SL Post EMS')}
 Shipping Destination: ${order.address ? `${order.address}, ${order.country}` : order.country}
 Estimated Dispatch Range: ${order.deliveryRange}
 
@@ -4606,6 +4962,16 @@ Rock One Wild Tea Sanctuary Concierge Team
             const shippingLkrNum = (rawShippingLkr !== undefined && rawShippingLkr !== null && rawShippingLkr !== '' && !isNaN(parsedShippingLkr))
                 ? Math.max(0, Math.round(parsedShippingLkr))
                 : 500;
+            const rawExtraShipLkr = p.shipping_extra_lkr !== undefined ? p.shipping_extra_lkr : (p.shippingExtraLkr !== undefined ? p.shippingExtraLkr : bg.shipping_extra_lkr);
+            const extraShipLkrNum = (rawExtraShipLkr !== undefined && rawExtraShipLkr !== null && rawExtraShipLkr !== '' && !isNaN(Number(rawExtraShipLkr))) ? Math.max(0, Math.round(Number(rawExtraShipLkr))) : 0;
+            const rawEmsExtraUsd = p.ems_extra_usd !== undefined ? p.ems_extra_usd : (p.emsShippingExtraUsd !== undefined ? p.emsShippingExtraUsd : bg.ems_extra_usd);
+            const emsExtraUsdNum = (rawEmsExtraUsd !== undefined && rawEmsExtraUsd !== null && rawEmsExtraUsd !== '' && !isNaN(Number(rawEmsExtraUsd))) ? Math.max(0, Number(rawEmsExtraUsd)) : 0;
+            const rawDhlUsd = p.dhl_shipping_usd !== undefined ? p.dhl_shipping_usd : (p.dhlShippingCharge !== undefined ? p.dhlShippingCharge : (p.dhlShippingFee !== undefined ? p.dhlShippingFee : bg.dhl_shipping_usd));
+            const dhlUsdNum = (rawDhlUsd !== undefined && rawDhlUsd !== null && rawDhlUsd !== '' && !isNaN(Number(rawDhlUsd))) ? Math.max(0, Number(rawDhlUsd)) : 45.0;
+            const rawDhlExtraUsd = p.dhl_extra_usd !== undefined ? p.dhl_extra_usd : (p.dhlShippingExtraUsd !== undefined ? p.dhlShippingExtraUsd : bg.dhl_extra_usd);
+            const dhlExtraUsdNum = (rawDhlExtraUsd !== undefined && rawDhlExtraUsd !== null && rawDhlExtraUsd !== '' && !isNaN(Number(rawDhlExtraUsd))) ? Math.max(0, Number(rawDhlExtraUsd)) : 0;
+            const rawDhlEn = p.dhl_enabled !== undefined ? p.dhl_enabled : (p.dhlEnabled !== undefined ? p.dhlEnabled : bg.dhl_enabled);
+            const dhlEnabledBool = rawDhlEn !== undefined && rawDhlEn !== null ? (rawDhlEn === true || rawDhlEn === 'true' || rawDhlEn === 1 || rawDhlEn === '1') : true;
 
             const rawDonPct = (p.donationPercent !== undefined && p.donationPercent !== null)
                 ? Number(p.donationPercent)
@@ -4614,7 +4980,13 @@ Rock One Wild Tea Sanctuary Concierge Team
             const donationCauseStr = (p.donationCause || bg.donationCause || 'Cancer Hospital, Sri Lanka').trim();
 
             // Refresh local config caches to match authoritative DB so old local overrides never replay
-            this.saveShippingConfig(p.id, shippingNum, shippingLkrNum);
+            this.saveShippingConfig(p.id, shippingNum, shippingLkrNum, {
+                emsExtraUsd: emsExtraUsdNum,
+                dhlUsd: dhlUsdNum,
+                dhlExtraUsd: dhlExtraUsdNum,
+                dhlEnabled: dhlEnabledBool,
+                shippingExtraLkr: extraShipLkrNum
+            });
             this.saveDonationConfig(p.id, donationPctNum, donationCauseStr);
 
             const rawImgs = Array.isArray(p.images) && p.images.length > 0
@@ -4631,8 +5003,19 @@ Rock One Wild Tea Sanctuary Concierge Team
                 shipping_fee_usd: shippingNum,
                 shippingCharge: shippingNum,
                 shippingFee: shippingNum,
+                ems_extra_usd: emsExtraUsdNum,
+                emsShippingExtraUsd: emsExtraUsdNum,
+                dhl_shipping_usd: dhlUsdNum,
+                dhlShippingCharge: dhlUsdNum,
+                dhlShippingFee: dhlUsdNum,
+                dhl_extra_usd: dhlExtraUsdNum,
+                dhlShippingExtraUsd: dhlExtraUsdNum,
+                dhl_enabled: dhlEnabledBool,
+                dhlEnabled: dhlEnabledBool,
                 shipping_lkr: shippingLkrNum,
                 shippingCharge_lkr: shippingLkrNum,
+                shipping_extra_lkr: extraShipLkrNum,
+                shippingExtraLkr: extraShipLkrNum,
                 weight: p.weight || bg.weight || '50g Pack',
                 stock: p.stock || (p.stock_quantity > 0 ? 'In Stock' : 'In Stock'),
                 stock_quantity: p.stock_quantity !== undefined ? p.stock_quantity : 50,
@@ -4696,10 +5079,6 @@ Rock One Wild Tea Sanctuary Concierge Team
 
         if (emitEvent && typeof window !== 'undefined') {
             window.dispatchEvent(new CustomEvent('tea_store_synced', { detail: this.state }));
-            if (typeof window.renderTabContent === 'function' && typeof window.getActiveTab === 'function') {
-                const currentTab = window.getActiveTab();
-                if (currentTab) window.renderTabContent(currentTab);
-            }
         }
         return true;
     }
@@ -4725,17 +5104,17 @@ Rock One Wild Tea Sanctuary Concierge Team
         return this._productsFastPromise;
     }
 
-    // Synchronize Store state with the Backend SQLite Database in Parallel (Ultra Fast)
+    // Synchronize Store state with the Backend SQLite Database in a Single Parallel Wave
     async syncWithBackend() {
         if (typeof TeaFactoryAPI === 'undefined') return;
         try {
-            const isOnline = await TeaFactoryAPI.isOnline();
-            if (!isOnline) return;
-
-            // Fetch all 9 resources concurrently in 1 parallel batch from Turso Cloud
             const prodSeqAtStart = this._productsMutationSeq;
-            const [prodRes, boxRes, tourRes, revRes, googRevRes, annRes, inqRes, ordRes, bookRes, userRes] = await Promise.allSettled([
-                TeaFactoryAPI.fetchProducts(),
+            const [
+                prodRes, boxRes, tourRes, revRes, googRevRes,
+                annRes, inqRes, ordRes, bookRes, userRes,
+                tourCfgRes, couponRes, traceRes
+            ] = await Promise.allSettled([
+                (this._productsFastPromise ? this._productsFastPromise.then(() => null) : TeaFactoryAPI.fetchProducts()),
                 TeaFactoryAPI.fetchBoxes(),
                 TeaFactoryAPI.fetchTourSlots(),
                 TeaFactoryAPI.fetchReviews(),
@@ -4744,7 +5123,10 @@ Rock One Wild Tea Sanctuary Concierge Team
                 TeaFactoryAPI.fetchInquiries(),
                 TeaFactoryAPI.fetchOrders(),
                 TeaFactoryAPI.fetchTourBookings(),
-                TeaFactoryAPI.fetchUsers()
+                TeaFactoryAPI.fetchUsers(),
+                fetch('/api/tours/settings').then(r => r.json()).catch(() => null),
+                TeaFactoryAPI.fetchCoupons ? TeaFactoryAPI.fetchCoupons() : Promise.resolve(null),
+                TeaFactoryAPI.fetchTraceabilityBatches ? TeaFactoryAPI.fetchTraceabilityBatches() : Promise.resolve(null)
             ]);
 
             // 1. Sync Products (only apply if no local product write happened mid-flight)
@@ -4981,8 +5363,7 @@ Rock One Wild Tea Sanctuary Concierge Team
 
             // 8b. Sync Tour Operations Configuration (preserving newer local Admin fields)
             try {
-                const tourCfgRes = await fetch('/api/tours/settings');
-                const tourCfgJson = await tourCfgRes.json();
+                const tourCfgJson = tourCfgRes && tourCfgRes.status === 'fulfilled' ? tourCfgRes.value : null;
                 if (tourCfgJson && tourCfgJson.success && tourCfgJson.data) {
                     let localSaved = {};
                     try {
@@ -5003,36 +5384,20 @@ Rock One Wild Tea Sanctuary Concierge Team
             }
 
             // 10. Sync Promotional Coupons & Vouchers
-            try {
-                const cpnData = await TeaFactoryAPI.fetchCoupons();
-                if (Array.isArray(cpnData) && cpnData.length > 0) {
-                    this.state.coupons = cpnData;
-                }
-            } catch (ce) {}
+            if (couponRes && couponRes.status === 'fulfilled' && Array.isArray(couponRes.value) && couponRes.value.length > 0) {
+                this.state.coupons = couponRes.value;
+            }
 
             // 11. Sync Product Traceability Batches
-            try {
-                const traceData = await TeaFactoryAPI.fetchTraceabilityBatches();
-                if (Array.isArray(traceData)) {
-                    this.state.traceabilityBatches = traceData;
-                }
-            } catch (te) {}
-
-            // 12. Sync Hero Slides & Gallery with Turso Cloud (guards against overwriting in-flight admin edits)
-            await Promise.allSettled([
-                this.syncHeroSlides(),
-                this.syncGallery()
-            ]);
+            if (traceRes && traceRes.status === 'fulfilled' && Array.isArray(traceRes.value)) {
+                this.state.traceabilityBatches = traceRes.value;
+            }
 
             this.saveState();
             console.log('🌿 [Store] Full Turso Cloud database sync complete.');
 
             if (typeof window !== 'undefined') {
                 window.dispatchEvent(new CustomEvent('tea_store_synced', { detail: this.state }));
-                if (typeof window.renderTabContent === 'function' && typeof window.getActiveTab === 'function') {
-                    const currentTab = window.getActiveTab();
-                    if (currentTab) window.renderTabContent(currentTab);
-                }
             }
         } catch (e) {
             console.warn('🌿 [Store] Sync notice:', e.message);

@@ -29,6 +29,20 @@ function formatProductRow(r) {
     const rawShipLkr = bg.shipping_lkr !== undefined ? bg.shipping_lkr : (bg.shippingCharge_lkr !== undefined ? bg.shippingCharge_lkr : r.shipping_lkr);
     const parsedShipLkr = Number(rawShipLkr);
     const shippingLkrVal = (rawShipLkr !== undefined && rawShipLkr !== null && rawShipLkr !== '' && !isNaN(parsedShipLkr) && parsedShipLkr >= 0) ? parsedShipLkr : 500;
+    const rawExtraShipLkr = bg.shipping_extra_lkr !== undefined ? bg.shipping_extra_lkr : (bg.shippingExtraLkr !== undefined ? bg.shippingExtraLkr : r.shipping_extra_lkr);
+    const parsedExtraShipLkr = Number(rawExtraShipLkr);
+    const shippingExtraLkrVal = (rawExtraShipLkr !== undefined && rawExtraShipLkr !== null && rawExtraShipLkr !== '' && !isNaN(parsedExtraShipLkr) && parsedExtraShipLkr >= 0) ? Math.round(parsedExtraShipLkr) : 0;
+    const rawEmsExtraUsd = bg.ems_extra_usd !== undefined ? bg.ems_extra_usd : (bg.emsShippingExtraUsd !== undefined ? bg.emsShippingExtraUsd : r.ems_extra_usd);
+    const parsedEmsExtraUsd = Number(rawEmsExtraUsd);
+    const emsExtraUsdVal = (rawEmsExtraUsd !== undefined && rawEmsExtraUsd !== null && rawEmsExtraUsd !== '' && !isNaN(parsedEmsExtraUsd) && parsedEmsExtraUsd >= 0) ? parsedEmsExtraUsd : 0;
+    const rawDhlUsd = bg.dhl_shipping_usd !== undefined ? bg.dhl_shipping_usd : (bg.dhlShippingCharge !== undefined ? bg.dhlShippingCharge : (bg.dhlShippingFee !== undefined ? bg.dhlShippingFee : (r.dhl_shipping_usd !== undefined ? r.dhl_shipping_usd : r.dhlShippingCharge)));
+    const parsedDhlUsd = Number(rawDhlUsd);
+    const dhlShippingVal = (rawDhlUsd !== undefined && rawDhlUsd !== null && rawDhlUsd !== '' && !isNaN(parsedDhlUsd) && parsedDhlUsd >= 0) ? parsedDhlUsd : 45.0;
+    const rawDhlExtraUsd = bg.dhl_extra_usd !== undefined ? bg.dhl_extra_usd : (bg.dhlShippingExtraUsd !== undefined ? bg.dhlShippingExtraUsd : r.dhl_extra_usd);
+    const parsedDhlExtraUsd = Number(rawDhlExtraUsd);
+    const dhlExtraUsdVal = (rawDhlExtraUsd !== undefined && rawDhlExtraUsd !== null && rawDhlExtraUsd !== '' && !isNaN(parsedDhlExtraUsd) && parsedDhlExtraUsd >= 0) ? parsedDhlExtraUsd : 0;
+    const rawDhlEnabled = bg.dhl_enabled !== undefined ? bg.dhl_enabled : (bg.dhlEnabled !== undefined ? bg.dhlEnabled : (r.dhl_enabled !== undefined ? r.dhl_enabled : r.dhlEnabled));
+    const dhlEnabledVal = rawDhlEnabled !== undefined && rawDhlEnabled !== null ? (rawDhlEnabled === true || rawDhlEnabled === 'true' || rawDhlEnabled === 1 || rawDhlEnabled === '1') : true;
     const fNotes = Array.isArray(r.flavor_notes) ? r.flavor_notes : (typeof r.flavor_notes === 'string' ? JSON.parse(r.flavor_notes) : (bg.tastingNotes || []));
     const radar = bg.sensoryRadar || { floral: 80, malty: 75, sweetness: 80, astringency: 40, body: 80, aroma: 90 };
     const fProfile = bg.flavorProfile || (fNotes.length > 0 ? fNotes.join(', ') : 'Single-Estate Reserve');
@@ -53,8 +67,19 @@ function formatProductRow(r) {
         shipping_fee_usd: shippingVal,
         shippingCharge: shippingVal,
         shippingFee: shippingVal,
+        ems_extra_usd: emsExtraUsdVal,
+        emsShippingExtraUsd: emsExtraUsdVal,
+        dhl_shipping_usd: dhlShippingVal,
+        dhlShippingCharge: dhlShippingVal,
+        dhlShippingFee: dhlShippingVal,
+        dhl_extra_usd: dhlExtraUsdVal,
+        dhlShippingExtraUsd: dhlExtraUsdVal,
+        dhl_enabled: dhlEnabledVal,
+        dhlEnabled: dhlEnabledVal,
         shipping_lkr: shippingLkrVal,
         shippingCharge_lkr: shippingLkrVal,
+        shipping_extra_lkr: shippingExtraLkrVal,
+        shippingExtraLkr: shippingExtraLkrVal,
         donationPercent: isNaN(donationPercentVal) ? 5 : Math.max(0, Math.min(100, donationPercentVal)),
         donationCause: donationCauseVal,
         leafGrade: r.grade || bg.leafGrade || 'Single-Estate Reserve',
@@ -190,6 +215,16 @@ router.post('/', async (req, res) => {
         const finalPrice = Number(price_usd || price || 0);
         const finalShipping = Number(shipping_fee_usd !== undefined ? shipping_fee_usd : (shippingCharge !== undefined ? shippingCharge : (shippingFee || 0))) || 0;
         const finalShippingLkr = Number(req.body.shipping_lkr !== undefined ? req.body.shipping_lkr : (req.body.shippingCharge_lkr !== undefined ? req.body.shippingCharge_lkr : 500)) || 500;
+        const rawExtraShipLkr = req.body.shipping_extra_lkr !== undefined ? req.body.shipping_extra_lkr : req.body.shippingExtraLkr;
+        const finalExtraShipLkr = (rawExtraShipLkr !== undefined && rawExtraShipLkr !== null && rawExtraShipLkr !== '' && !isNaN(Number(rawExtraShipLkr))) ? Math.max(0, Math.round(Number(rawExtraShipLkr))) : 0;
+        const rawEmsExtra = req.body.ems_extra_usd !== undefined ? req.body.ems_extra_usd : req.body.emsShippingExtraUsd;
+        const finalEmsExtraUsd = (rawEmsExtra !== undefined && rawEmsExtra !== null && rawEmsExtra !== '' && !isNaN(Number(rawEmsExtra))) ? Math.max(0, Number(rawEmsExtra)) : 0;
+        const rawDhlShip = req.body.dhl_shipping_usd !== undefined ? req.body.dhl_shipping_usd : (req.body.dhlShippingCharge !== undefined ? req.body.dhlShippingCharge : req.body.dhlShippingFee);
+        const finalDhlShipping = (rawDhlShip !== undefined && rawDhlShip !== null && rawDhlShip !== '' && !isNaN(Number(rawDhlShip))) ? Math.max(0, Number(rawDhlShip)) : 45.0;
+        const rawDhlExtra = req.body.dhl_extra_usd !== undefined ? req.body.dhl_extra_usd : req.body.dhlShippingExtraUsd;
+        const finalDhlExtraUsd = (rawDhlExtra !== undefined && rawDhlExtra !== null && rawDhlExtra !== '' && !isNaN(Number(rawDhlExtra))) ? Math.max(0, Number(rawDhlExtra)) : 0;
+        const rawDhlEnabled = req.body.dhl_enabled !== undefined ? req.body.dhl_enabled : req.body.dhlEnabled;
+        const finalDhlEnabled = rawDhlEnabled !== undefined && rawDhlEnabled !== null ? (rawDhlEnabled === true || rawDhlEnabled === 'true' || rawDhlEnabled === 1 || rawDhlEnabled === '1') : true;
         if (!name || !finalPrice) {
             return res.status(400).json({ success: false, error: 'Name and price are required.' });
         }
@@ -224,8 +259,19 @@ router.post('/', async (req, res) => {
             shippingCharge: finalShipping,
             shippingFee: finalShipping,
             shipping_fee_usd: finalShipping,
+            ems_extra_usd: finalEmsExtraUsd,
+            emsShippingExtraUsd: finalEmsExtraUsd,
+            dhl_shipping_usd: finalDhlShipping,
+            dhlShippingCharge: finalDhlShipping,
+            dhlShippingFee: finalDhlShipping,
+            dhl_extra_usd: finalDhlExtraUsd,
+            dhlShippingExtraUsd: finalDhlExtraUsd,
+            dhl_enabled: finalDhlEnabled,
+            dhlEnabled: finalDhlEnabled,
             shipping_lkr: finalShippingLkr,
             shippingCharge_lkr: finalShippingLkr,
+            shipping_extra_lkr: finalExtraShipLkr,
+            shippingExtraLkr: finalExtraShipLkr,
             donationPercent: finalDonationPercent,
             donationCause: finalDonationCause,
             subcategory: finalSubcategory,
@@ -351,6 +397,16 @@ router.put('/:id', async (req, res) => {
         const subcategory = req.body.subcategory || req.body.sub_category;
         const shippingLkrRaw = req.body.shipping_lkr !== undefined ? req.body.shipping_lkr : req.body.shippingCharge_lkr;
         const shippingLkrReq = (shippingLkrRaw !== undefined && shippingLkrRaw !== null && shippingLkrRaw !== '' && !isNaN(Number(shippingLkrRaw))) ? Math.max(0, Number(shippingLkrRaw)) : undefined;
+        const shippingExtraLkrRaw = req.body.shipping_extra_lkr !== undefined ? req.body.shipping_extra_lkr : req.body.shippingExtraLkr;
+        const shippingExtraLkrReq = (shippingExtraLkrRaw !== undefined && shippingExtraLkrRaw !== null && shippingExtraLkrRaw !== '' && !isNaN(Number(shippingExtraLkrRaw))) ? Math.max(0, Math.round(Number(shippingExtraLkrRaw))) : undefined;
+        const emsExtraRaw = req.body.ems_extra_usd !== undefined ? req.body.ems_extra_usd : req.body.emsShippingExtraUsd;
+        const emsExtraReq = (emsExtraRaw !== undefined && emsExtraRaw !== null && emsExtraRaw !== '' && !isNaN(Number(emsExtraRaw))) ? Math.max(0, Number(emsExtraRaw)) : undefined;
+        const dhlShipRaw = req.body.dhl_shipping_usd !== undefined ? req.body.dhl_shipping_usd : (req.body.dhlShippingCharge !== undefined ? req.body.dhlShippingCharge : req.body.dhlShippingFee);
+        const dhlShipReq = (dhlShipRaw !== undefined && dhlShipRaw !== null && dhlShipRaw !== '' && !isNaN(Number(dhlShipRaw))) ? Math.max(0, Number(dhlShipRaw)) : undefined;
+        const dhlExtraRaw = req.body.dhl_extra_usd !== undefined ? req.body.dhl_extra_usd : req.body.dhlShippingExtraUsd;
+        const dhlExtraReq = (dhlExtraRaw !== undefined && dhlExtraRaw !== null && dhlExtraRaw !== '' && !isNaN(Number(dhlExtraRaw))) ? Math.max(0, Number(dhlExtraRaw)) : undefined;
+        const dhlEnabledRaw = req.body.dhl_enabled !== undefined ? req.body.dhl_enabled : req.body.dhlEnabled;
+        const dhlEnabledReq = (dhlEnabledRaw !== undefined && dhlEnabledRaw !== null) ? (dhlEnabledRaw === true || dhlEnabledRaw === 'true' || dhlEnabledRaw === 1 || dhlEnabledRaw === '1') : undefined;
         const donationPercentReq = req.body.donationPercent;
         const donationCauseReq = req.body.donationCause;
         const imagesReq = Array.isArray(req.body.images) && req.body.images.length > 0 ? req.body.images : (Array.isArray(req.body.gallery) && req.body.gallery.length > 0 ? req.body.gallery : undefined);
@@ -373,7 +429,12 @@ router.put('/:id', async (req, res) => {
             ...(typeof stock === 'string' ? { stock_status: stock } : {}),
             ...(subcategory ? { subcategory } : {}),
             ...(updates.shipping_fee_usd !== undefined ? { shippingCharge: updates.shipping_fee_usd, shippingFee: updates.shipping_fee_usd, shipping_fee_usd: updates.shipping_fee_usd } : {}),
+            ...(emsExtraReq !== undefined ? { ems_extra_usd: emsExtraReq, emsShippingExtraUsd: emsExtraReq } : {}),
+            ...(dhlShipReq !== undefined ? { dhl_shipping_usd: dhlShipReq, dhlShippingCharge: dhlShipReq, dhlShippingFee: dhlShipReq } : {}),
+            ...(dhlExtraReq !== undefined ? { dhl_extra_usd: dhlExtraReq, dhlShippingExtraUsd: dhlExtraReq } : {}),
+            ...(dhlEnabledReq !== undefined ? { dhl_enabled: dhlEnabledReq, dhlEnabled: dhlEnabledReq } : {}),
             ...(shippingLkrReq !== undefined ? { shipping_lkr: Number(shippingLkrReq), shippingCharge_lkr: Number(shippingLkrReq) } : {}),
+            ...(shippingExtraLkrReq !== undefined ? { shipping_extra_lkr: shippingExtraLkrReq, shippingExtraLkr: shippingExtraLkrReq } : {}),
             ...(donationPercentReq !== undefined && donationPercentReq !== null ? { donationPercent: Math.max(0, Math.min(100, Number(donationPercentReq) || 0)) } : {}),
             ...(donationCauseReq !== undefined ? { donationCause: String(donationCauseReq).trim() || 'Cancer Hospital, Sri Lanka' } : {}),
             ...(imagesReq ? { images: imagesReq } : (updates.image && !existingBg.images ? { images: [updates.image] } : {})),

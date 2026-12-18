@@ -121,12 +121,14 @@ async function readCachedGoogleState(placeId) {
 
     if (isTursoAvailable()) {
         try {
-            const metaRows = await queryTurso('SELECT * FROM google_reviews_cache WHERE id = ? LIMIT 1', [placeId]);
+            const [metaRows, revRows] = await Promise.all([
+                queryTurso('SELECT * FROM google_reviews_cache WHERE id = ? LIMIT 1', [placeId]),
+                queryTurso('SELECT * FROM google_reviews WHERE place_id = ? ORDER BY publish_time DESC, updated_at DESC', [placeId])
+            ]);
             if (Array.isArray(metaRows) && metaRows.length > 0) {
                 meta = metaRows[0];
                 storageSource = 'turso-cache';
             }
-            const revRows = await queryTurso('SELECT * FROM google_reviews WHERE place_id = ? ORDER BY publish_time DESC, updated_at DESC', [placeId]);
             if (Array.isArray(revRows)) {
                 items = revRows.map(formatGoogleReviewRow);
                 if (!storageSource || storageSource === 'none') storageSource = 'turso-cache';

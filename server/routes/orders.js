@@ -17,7 +17,8 @@ router.post('/', async (req, res) => {
             shipping_address, items = [],
             subtotal_usd, shipping_usd = 0, discount_usd = 0, total_usd,
             currency_code = 'USD', currency_rate = 1.0, total_in_currency,
-            payment_method = 'bank', bespoke_notes = '', slip_image = ''
+            payment_method = 'bank', bespoke_notes = '', slip_image = '',
+            shipping_method = '', courier_name = '', dispatch_courier = ''
         } = req.body;
 
         if (!customer_name || !customer_email || !shipping_address || !items || items.length === 0) {
@@ -52,6 +53,14 @@ router.post('/', async (req, res) => {
             ['paid', 'paid & confirmed'].includes(rawPayStatus)
         );
 
+        const rawShipMethod = String(shipping_method || req.body.shippingMethod || '').trim().toLowerCase();
+        const explicitCourier = String(dispatch_courier || courier_name || '').trim();
+        const resolvedCourier = explicitCourier || (
+            rawShipMethod === 'dhl_express'
+                ? 'DHL Express Worldwide'
+                : (rawShipMethod === 'ems_express' || rawShipMethod === 'cod' || payment_method === 'cod' ? 'SL Post EMS' : '')
+        );
+
         const orderRecord = {
             id: orderId,
             customer_name,
@@ -68,6 +77,8 @@ router.post('/', async (req, res) => {
             payment_method,
             payment_status: isInstantPaid ? 'paid' : (payment_method === 'cod' ? 'pending_cod' : 'pending_deposit'),
             fulfillment_status: 'processing',
+            dispatch_courier: resolvedCourier,
+            shipping_method: rawShipMethod || (resolvedCourier === 'DHL Express Worldwide' ? 'dhl_express' : 'ems_express'),
             slip_image,
             bespoke_notes: bespoke_notes || '',
             terms_accepted: true,
@@ -110,6 +121,14 @@ router.post('/', async (req, res) => {
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 `, [it.id, orderId, it.product_id, it.product_name, it.quantity, it.unit_price_usd, it.total_price_usd, JSON.stringify(it.gift_options)]);
             }
+
+            if (resolvedCourier) {
+                let cRes = await executeTurso(`UPDATE orders SET dispatch_courier = ? WHERE id = ?`, [resolvedCourier, orderId]);
+                if (!cRes) {
+                    try { await executeTurso(`ALTER TABLE orders ADD COLUMN dispatch_courier TEXT`); } catch (_) {}
+                    await executeTurso(`UPDATE orders SET dispatch_courier = ? WHERE id = ?`, [resolvedCourier, orderId]).catch(() => {});
+                }
+            }
         }
 
         // 2. Local SQLite sync (Offline Fallback)
@@ -125,6 +144,16 @@ router.post('/', async (req, res) => {
                 orderRecord.payment_status, 'processing', bespoke_notes || '', slip_image || '',
                 consent.acceptedAt, consent.termsVersion, consent.customerIp, consent.userAgent
             );
+            if (resolvedCourier) {
+                try {
+                    db.prepare(`UPDATE orders SET dispatch_courier = ? WHERE id = ?`).run(resolvedCourier, orderId);
+                } catch (_) {
+                    try {
+                        db.prepare(`ALTER TABLE orders ADD COLUMN dispatch_courier TEXT`).run();
+                        db.prepare(`UPDATE orders SET dispatch_courier = ? WHERE id = ?`).run(resolvedCourier, orderId);
+                    } catch (__) {}
+                }
+            }
 
             const insertItem = db.prepare(`
                 INSERT OR REPLACE INTO order_items (id, order_id, product_id, product_name, quantity, unit_price_usd, total_price_usd, gift_options)
@@ -181,13 +210,29 @@ router.post('/', async (req, res) => {
  */
 router.get('/', async (req, res) => {
     try {
-        // 1. Turso Cloud (Primary)
+        // 1. Turso Cloud (Primary - parallel fetch + O(N+M) Map indexing)
         if (isTursoAvailable()) {
-            const tursoOrders = await queryTurso('SELECT * FROM orders ORDER BY created_at DESC');
+            const [tursoOrders, tursoItemsRaw, tursoConsentsRaw] = await Promise.all([
+                queryTurso('SELECT * FROM orders ORDER BY created_at DESC'),
+                queryTurso('SELECT * FROM order_items').catch(() => []),
+                queryTurso('SELECT * FROM order_consents').catch(() => [])
+            ]);
             if (Array.isArray(tursoOrders)) {
-                const tursoItems = (await queryTurso('SELECT * FROM order_items')) || [];
-                let tursoConsents = [];
-                try { tursoConsents = (await queryTurso('SELECT * FROM order_consents')) || []; } catch (_) {}
+                const tursoItems = Array.isArray(tursoItemsRaw) ? tursoItemsRaw : [];
+                const tursoConsents = Array.isArray(tursoConsentsRaw) ? tursoConsentsRaw : [];
+                const itemsByOrderId = new Map();
+                for (const it of tursoItems) {
+                    const parsedItem = {
+                        ...it,
+                        gift_options: it.gift_options ? (typeof it.gift_options === 'string' ? JSON.parse(it.gift_options) : it.gift_options) : null
+                    };
+                    let arr = itemsByOrderId.get(it.order_id);
+                    if (!arr) {
+                        arr = [];
+                        itemsByOrderId.set(it.order_id, arr);
+                    }
+                    arr.push(parsedItem);
+                }
                 const consentMap = new Map(tursoConsents.map(c => [c.order_number, c]));
                 const fullOrders = tursoOrders.map(ord => {
                     const c = consentMap.get(ord.id);
@@ -196,10 +241,7 @@ router.get('/', async (req, res) => {
                         terms_version: ord.terms_version || (c && c.terms_version) || '',
                         terms_accepted_at: ord.terms_accepted_at || (c && c.terms_accepted_at) || '',
                         terms_accepted_ip: ord.terms_accepted_ip || (c && c.customer_ip) || '',
-                        order_items: tursoItems.filter(it => it.order_id === ord.id).map(it => ({
-                            ...it,
-                            gift_options: it.gift_options ? (typeof it.gift_options === 'string' ? JSON.parse(it.gift_options) : it.gift_options) : null
-                        }))
+                        order_items: itemsByOrderId.get(ord.id) || []
                     };
                 });
                 return res.json({ success: true, count: fullOrders.length, data: fullOrders, source: 'turso' });

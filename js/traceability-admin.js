@@ -547,11 +547,11 @@
 
                                 <!-- Form Footer Buttons -->
                                 <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; padding-top: 0.75rem; border-top: 1.5px solid #eee9e0;">
-                                    <div style="display: flex; gap: 0.45rem;" id="trace-step-nav">
+                                    <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;" id="trace-step-nav">
                                         <button type="button" id="trace-prev-sec-btn" class="btn btn-outline" style="font-size: 0.78rem; padding: 0.5rem 0.9rem; border-color: #d1d5db; color: #374151;">&larr; Prev Section</button>
                                         <button type="button" id="trace-next-sec-btn" class="btn btn-outline" style="font-size: 0.78rem; padding: 0.5rem 0.9rem; border-color: #d1d5db; color: #374151;">Next Section &rarr;</button>
                                     </div>
-                                    <div style="display: flex; gap: 0.65rem;">
+                                    <div style="display: flex; gap: 0.65rem; flex-wrap: wrap;">
                                         <button type="button" id="trace-cancel-form-btn" class="btn btn-outline" style="border-color: #d1d5db; color: #4b5563; padding: 0.65rem 1.25rem;">Cancel</button>
                                         <button type="submit" id="trace-save-submit-btn" class="btn btn-primary" style="padding: 0.65rem 1.65rem; font-weight: 700;">
                                             ${editingBatch ? 'Update Batch & QR' : 'Publish Traceability Batch'}
@@ -598,7 +598,7 @@
                                     </div>
 
                                     <!-- Download Actions -->
-                                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 1rem;">
+                                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 0.5rem; margin-top: 1rem;">
                                         <button type="button" id="trace-dl-png-btn" class="btn btn-primary" style="font-size: 0.75rem; padding: 0.58rem 0.6rem; font-weight: 700;">
                                             ⬇ QR PNG (Print)
                                         </button>
@@ -719,7 +719,7 @@
                     <button type="button" id="trace-qrm-close" style="position:absolute; top:14px; right:14px; width:34px; height:34px; border-radius:50%; border:1px solid #e5e0d5; background:#faf8f5; font-size:1.2rem; cursor:pointer; color:#374151;">&times;</button>
                     <div style="font-size:0.7rem; font-weight:800; letter-spacing:1.4px; text-transform:uppercase; color:#96700a; margin-bottom:0.35rem;">Packaging QR &amp; Label Export</div>
                     <h4 style="margin:0 0 0.75rem 0; font-family:var(--font-serif); font-size:1.35rem; color:#111827;">Batch ${esc(slug)}</h4>
-                    <div style="display:flex; gap:0.4rem; margin-bottom:0.75rem;">
+                    <div style="display:flex; gap:0.4rem; flex-wrap:wrap; margin-bottom:0.75rem;">
                         <button type="button" class="qrm-dom-btn btn btn-outline" data-mode="current" style="font-size:0.72rem; padding:0.28rem 0.65rem;">Current Site URL</button>
                         <button type="button" class="qrm-dom-btn btn btn-outline" data-mode="prod" style="font-size:0.72rem; padding:0.28rem 0.65rem;">www.rockonewild.com</button>
                     </div>
@@ -733,7 +733,7 @@
                         <div style="font-family:var(--font-serif); font-size:0.9rem; font-weight:700; color:#111827;">Know Your Tea. Know Its Origin.</div>
                     </div>
                     <div id="trace-qrm-url" style="font-size:0.72rem; color:#4b5563; margin:0.75rem 0; word-break:break-all; text-align:center;">${esc(getBase())}/traceability/${esc(slug)}</div>
-                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:0.5rem;">
                         <a id="trace-qrm-dl-png" href="/api/traceability/${encodeURIComponent(slug)}/qr.png?download=1&baseUrl=${encodeURIComponent(getBase())}" download="QR-${esc(slug)}.png" class="btn btn-primary" style="text-align:center; text-decoration:none; font-size:0.76rem; padding:0.58rem;">⬇ QR PNG</a>
                         <a id="trace-qrm-dl-svg" href="/api/traceability/${encodeURIComponent(slug)}/qr.svg?download=1&baseUrl=${encodeURIComponent(getBase())}" download="QR-${esc(slug)}.svg" class="btn btn-outline" style="text-align:center; text-decoration:none; font-size:0.76rem; padding:0.58rem; border-color:#96700a; color:#855b05;">⬇ QR SVG</a>
                     </div>

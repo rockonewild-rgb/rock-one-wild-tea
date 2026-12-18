@@ -721,6 +721,14 @@ function renderSharedPageShell({ title, description, bodyHtml, extraScript = '' 
             .trace-lion-frame { height: 42px; width: 46px; }
             .trace-lion-title { font-size: 0.92rem; }
         }
+        @media (max-width: 480px) {
+            .trace-topbar-inner { flex-wrap: wrap; gap: 0.55rem; }
+            .trace-nav-actions { width: 100%; justify-content: flex-start; flex-wrap: wrap; }
+            .trace-hero { padding: 1.35rem 1rem; border-radius: 16px; }
+            .trace-card { padding: 1.15rem 0.95rem; border-radius: 14px; }
+            .trace-kv-grid, .trace-mfg-grid, .trace-ritual-grid { grid-template-columns: 1fr; }
+            .trace-lion-badge { padding: 0.55rem 0.85rem; gap: 0.65rem; }
+        }
     </style>
 </head>
 <body>
