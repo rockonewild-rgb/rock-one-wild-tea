@@ -159,7 +159,21 @@ function initSchema() {
             auth_code TEXT,
             result_json TEXT,
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-            completed_at TEXT
+            completed_at TEXT,
+            terms_accepted_at TEXT,
+            terms_version TEXT
+        );
+
+        -- 6b. Immutable Checkout Terms & Conditions Consent Audit Table
+        CREATE TABLE IF NOT EXISTS order_consents (
+            order_number TEXT PRIMARY KEY,
+            terms_accepted INTEGER NOT NULL DEFAULT 1,
+            terms_version TEXT NOT NULL,
+            terms_accepted_at TEXT NOT NULL,
+            customer_ip TEXT,
+            user_agent TEXT,
+            checkout_channel TEXT,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         );
 
         -- 7. Concierge Inquiries Table
@@ -380,6 +394,16 @@ function initSchema() {
         if (!orderCols.includes('delivered_at')) db.prepare("ALTER TABLE orders ADD COLUMN delivered_at TEXT").run();
         if (!orderCols.includes('dispatch_note')) db.prepare("ALTER TABLE orders ADD COLUMN dispatch_note TEXT").run();
         if (!orderCols.includes('packed_by')) db.prepare("ALTER TABLE orders ADD COLUMN packed_by TEXT").run();
+        if (!orderCols.includes('terms_accepted_at')) db.prepare("ALTER TABLE orders ADD COLUMN terms_accepted_at TEXT").run();
+        if (!orderCols.includes('terms_version')) db.prepare("ALTER TABLE orders ADD COLUMN terms_version TEXT").run();
+        if (!orderCols.includes('terms_accepted_ip')) db.prepare("ALTER TABLE orders ADD COLUMN terms_accepted_ip TEXT").run();
+        if (!orderCols.includes('terms_user_agent')) db.prepare("ALTER TABLE orders ADD COLUMN terms_user_agent TEXT").run();
+
+        try {
+            const paycorpCols = db.prepare("PRAGMA table_info(paycorp_sessions)").all().map(c => c.name);
+            if (!paycorpCols.includes('terms_accepted_at')) db.prepare("ALTER TABLE paycorp_sessions ADD COLUMN terms_accepted_at TEXT").run();
+            if (!paycorpCols.includes('terms_version')) db.prepare("ALTER TABLE paycorp_sessions ADD COLUMN terms_version TEXT").run();
+        } catch (_) {}
 
         const tourCols = db.prepare("PRAGMA table_info(tour_bookings)").all().map(c => c.name);
         if (!tourCols.includes('slip_image')) db.prepare("ALTER TABLE tour_bookings ADD COLUMN slip_image TEXT").run();

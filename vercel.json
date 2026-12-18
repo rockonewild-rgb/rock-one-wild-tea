@@ -12,6 +12,14 @@
     {
       "source": "/traceability/(.*)",
       "destination": "/api/index.js"
+    },
+    {
+      "source": "/terms-and-conditions",
+      "destination": "/api/index.js"
+    },
+    {
+      "source": "/privacy-policy",
+      "destination": "/api/index.js"
     }
   ],
   "headers": [
@@ -38,6 +46,24 @@
         {
           "key": "Cache-Control",
           "value": "no-store, no-cache, must-revalidate, proxy-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/terms-and-conditions",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/privacy-policy",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, must-revalidate"
         }
       ]
     },

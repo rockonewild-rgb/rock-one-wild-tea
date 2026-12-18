@@ -2747,6 +2747,9 @@ document.addEventListener('DOMContentLoaded', () => {
                                     </div>
                                 </div>
 
+                                <!-- Mandatory Terms & Conditions Consent Gate (Header above payment options & Continue to Payment) -->
+                                ${window.TeaFactoryLegalConsent ? window.TeaFactoryLegalConsent.renderConsentBlock({ prefix: 'box', dark: true }) : ''}
+
                                 <!-- COD Panel -->
                                 <div id="box-pay-panel-cod" style="display: none;">
                                     <div style="background: rgba(37,211,102,0.08); border: 1.5px solid rgba(37,211,102,0.4); border-radius: 10px; padding: 1.15rem; text-align: center; margin-bottom: 1rem;">
@@ -3007,9 +3010,11 @@ document.addEventListener('DOMContentLoaded', () => {
                             </div>
 
                             <div class="checkout-footer-links">
-                                <a href="#terms" onclick="event.preventDefault();">Terms and policies</a>
+                                <a href="/terms-and-conditions" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a>
                                 <span>&bull;</span>
-                                <a href="#privacy" onclick="event.preventDefault();">Your Privacy Choices <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg></a>
+                                <a href="/privacy-policy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>
+                                <span>&bull;</span>
+                                <a href="#privacy" onclick="event.preventDefault(); window.openCookiePolicyModal && window.openCookiePolicyModal();">Cookie Preferences <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg></a>
                             </div>
                         </div>
                     </div>
@@ -3428,6 +3433,9 @@ document.addEventListener('DOMContentLoaded', () => {
                                 if (form) form.reportValidity();
                                 return false;
                             }
+                            if (window.TeaFactoryLegalConsent && !window.TeaFactoryLegalConsent.validateOrAlert('box').valid) {
+                                return false;
+                            }
                             return true;
                         },
                         onSuccess: async ({ paypalOrderId, captureData }) => {
@@ -3492,6 +3500,11 @@ document.addEventListener('DOMContentLoaded', () => {
                     return;
                 }
 
+                const consentCheck = window.TeaFactoryLegalConsent
+                    ? window.TeaFactoryLegalConsent.validateOrAlert('box')
+                    : { valid: true, termsAccepted: true, termsVersion: '2026-12-17', termsAcceptedAt: new Date().toISOString() };
+                if (!consentCheck.valid) return;
+
                 const shippingMethod = document.querySelector('input[name="box-shipping-method"]:checked')?.value || 'ems_express';
                 const activeTabBtn = form.querySelector('.pay-tab.active');
                 const selectedMethod = activeTabBtn ? activeTabBtn.getAttribute('data-method') : 'bank';
@@ -3533,10 +3546,11 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
                     const cardBtn = document.getElementById('box-pay-card-btn');
                     const cardBtnText = document.getElementById('box-pay-card-btn-text');
-                    const defaultBtnLabel = `Pay Securely by Card • ${formattedGrandTotal}`;
+                    const defaultBtnLabel = `Continue to Payment • ${formattedGrandTotal}`;
                     const restoreBoxBtn = () => {
                         if (cardBtn) cardBtn.disabled = false;
                         if (cardBtnText) cardBtnText.textContent = defaultBtnLabel;
+                        if (window.TeaFactoryLegalConsent) window.TeaFactoryLegalConsent.syncGate('box');
                     };
                     if (cardBtn) cardBtn.disabled = true;
                     if (cardBtnText) cardBtnText.textContent = "Connecting to Commercial Bank...";
@@ -3587,6 +3601,9 @@ document.addEventListener('DOMContentLoaded', () => {
                         },
                         boxNumber: box.id,
                         contextType: 'box',
+                        termsAccepted: consentCheck.termsAccepted,
+                        termsVersion: consentCheck.termsVersion,
+                        termsAcceptedAt: consentCheck.termsAcceptedAt,
                         onApproved: (res) => {
                             const order = window.TeaFactoryStore.getOrderById(pendingBoxOrderId) || pendingBookingRes.booking;
                             order.boxName = box.name;
@@ -3660,6 +3677,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 boxSummaryBtn.onclick = () => {
                     handleBoxCheckoutSubmit();
                 };
+            }
+
+            if (window.TeaFactoryLegalConsent) {
+                window.TeaFactoryLegalConsent.bindConsentGate({
+                    prefix: 'box',
+                    getButtons: () => [
+                        document.getElementById('box-pay-card-btn'),
+                        document.getElementById('box-summary-submit-btn')
+                    ]
+                });
             }
 
             document.getElementById('box-guest-signin-btn')?.addEventListener('click', () => {
@@ -4500,6 +4527,9 @@ document.addEventListener('DOMContentLoaded', () => {
                         scrollContainer.scrollTo({ top: 0, behavior: 'smooth' });
                     }
                 }
+                if (window.TeaFactoryLegalConsent) {
+                    window.TeaFactoryLegalConsent.syncGate('quick');
+                }
                 return true;
             };
 
@@ -5291,6 +5321,9 @@ document.addEventListener('DOMContentLoaded', () => {
                                         <span style="font-size: 0.74rem; color: #15803d; font-weight: 600; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; padding: 0.15rem 0.55rem;">🔒 256-Bit SSL Encrypted</span>
                                     </div>
 
+                                    <!-- Mandatory Terms & Conditions Consent Gate (Header above payment options & Continue to Payment) -->
+                                    ${window.TeaFactoryLegalConsent ? window.TeaFactoryLegalConsent.renderConsentBlock({ prefix: 'quick', dark: false }) : ''}
+
                                     <!-- Payment Method Selector Grid (Cards with High Contrast) -->
                                     <div class="payment-method-selector-grid">
                                         <button type="button" class="pay-tab payment-method-card-btn active" data-method="bank">
@@ -5448,7 +5481,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                                 <!-- Final Order Button in Step 2 -->
                                 <div style="margin-top: 1rem;">
-                                    <button type="button" id="quick-submit-order-btn" class="btn btn-primary" style="width: 100%; padding: 1.05rem 1.5rem; font-size: 1rem; font-weight: 700; border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 0.6rem; cursor: pointer; box-shadow: 0 4px 16px rgba(184,134,11,0.22);">
+                                    <button type="button" id="quick-submit-order-btn" class="btn btn-primary" disabled aria-disabled="true" style="width: 100%; padding: 1.05rem 1.5rem; font-size: 1rem; font-weight: 700; border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 0.6rem; cursor: not-allowed; opacity: 0.52; box-shadow: 0 4px 16px rgba(184,134,11,0.22);">
                                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
                                         <span id="quick-submit-order-btn-text">Confirm &amp; Place Order &bull; ${formattedGrandTotal}</span>
                                     </button>
@@ -5557,9 +5590,11 @@ document.addEventListener('DOMContentLoaded', () => {
                             </div>
 
                             <div class="checkout-footer-links">
-                                <a href="#terms" onclick="event.preventDefault();">Terms and policies</a>
+                                <a href="/terms-and-conditions" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a>
                                 <span>&bull;</span>
-                                <a href="#privacy" onclick="event.preventDefault();">Your Privacy Choices <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg></a>
+                                <a href="/privacy-policy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>
+                                <span>&bull;</span>
+                                <a href="#privacy" onclick="event.preventDefault(); window.openCookiePolicyModal && window.openCookiePolicyModal();">Cookie Preferences <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg></a>
                             </div>
                         </div>
                     </div>
@@ -5768,6 +5803,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (scrollContainer && scrollContainer.scrollTo) {
                         scrollContainer.scrollTo({ top: 0, behavior: 'smooth' });
                     }
+                }
+                if (window.TeaFactoryLegalConsent) {
+                    window.TeaFactoryLegalConsent.syncGate('quick');
                 }
                 return true;
             };
@@ -6227,6 +6265,9 @@ document.addEventListener('DOMContentLoaded', () => {
                                 if (form) form.reportValidity();
                                 return false;
                             }
+                            if (window.TeaFactoryLegalConsent && !window.TeaFactoryLegalConsent.validateOrAlert('quick').valid) {
+                                return false;
+                            }
                             return true;
                         },
                         onSuccess: async ({ paypalOrderId, captureData }) => {
@@ -6281,7 +6322,8 @@ document.addEventListener('DOMContentLoaded', () => {
                                         payment_method: 'paypal',
                                         payment_status: 'paid',
                                         bespoke_notes: (activeProdPromo ? `Promo: ${activeProdPromo.code} (${activeProdPromo.percent}% off) | ` : '') + notes,
-                                        items: [{ id: product.id, name: product.name, quantity: currentQuickQty, price: unitPriceUSD, shippingCharge: shippingUSD }]
+                                        items: [{ id: product.id, name: product.name, quantity: currentQuickQty, price: unitPriceUSD, shippingCharge: shippingUSD }],
+                                        ...(window.TeaFactoryLegalConsent ? window.TeaFactoryLegalConsent.getConsentState('quick') : { termsAccepted: true, termsVersion: '2026-12-17' })
                                     }).then(() => fetch(`/api/orders/${encodeURIComponent(order.id)}/confirm`, {
                                         method: 'POST',
                                         headers: { 'Content-Type': 'application/json' },
@@ -6322,6 +6364,11 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (form) form.reportValidity();
                     return;
                 }
+
+                const consentCheck = window.TeaFactoryLegalConsent
+                    ? window.TeaFactoryLegalConsent.validateOrAlert('quick')
+                    : { valid: true, termsAccepted: true, termsVersion: '2026-12-17', termsAcceptedAt: new Date().toISOString() };
+                if (!consentCheck.valid) return;
 
                 const shippingMethod = document.querySelector('input[name="quick-shipping-method"]:checked')?.value || 'ems_express';
                 const activeTabBtn = form.querySelector('.pay-tab.active');
@@ -6365,10 +6412,11 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
                     const cardBtn = document.getElementById('quick-pay-card-btn');
                     const cardBtnText = document.getElementById('quick-pay-card-btn-text');
-                    const defaultBtnLabel = `Pay Securely by Card • ${formattedGrandTotal}`;
+                    const defaultBtnLabel = `Continue to Payment • ${formattedGrandTotal}`;
                     const restoreQuickBtn = () => {
                         if (cardBtn) cardBtn.disabled = false;
                         if (cardBtnText) cardBtnText.textContent = defaultBtnLabel;
+                        if (window.TeaFactoryLegalConsent) window.TeaFactoryLegalConsent.syncGate('quick');
                     };
                     if (cardBtn) cardBtn.disabled = true;
                     if (cardBtnText) cardBtnText.textContent = "Connecting to Commercial Bank...";
@@ -6418,6 +6466,9 @@ document.addEventListener('DOMContentLoaded', () => {
                             items: [{ id: product.id, name: product.name, quantity: currentQuickQty, price: unitPriceUSD, shippingCharge: shippingUSD }]
                         },
                         contextType: 'quick',
+                        termsAccepted: consentCheck.termsAccepted,
+                        termsVersion: consentCheck.termsVersion,
+                        termsAcceptedAt: consentCheck.termsAcceptedAt,
                         onApproved: (res) => {
                             const order = window.TeaFactoryStore.getOrderById(pendingQuickId) || pendingBookingRes.booking;
                             order.city = city;
@@ -6484,7 +6535,10 @@ document.addEventListener('DOMContentLoaded', () => {
                             total_in_currency: grandTotalUSD,
                             payment_method: paymentMethod,
                             bespoke_notes: (activeProdPromo ? `Promo: ${activeProdPromo.code} (${activeProdPromo.percent}% off) | ` : '') + notes,
-                            items: [{ id: product.id, name: product.name, quantity: currentQuickQty, price: unitPriceUSD, shippingCharge: shippingUSD }]
+                            items: [{ id: product.id, name: product.name, quantity: currentQuickQty, price: unitPriceUSD, shippingCharge: shippingUSD }],
+                            termsAccepted: consentCheck.termsAccepted,
+                            termsVersion: consentCheck.termsVersion,
+                            termsAcceptedAt: consentCheck.termsAcceptedAt
                         }).catch(e => console.warn('Order sync:', e.message));
                     }
 
@@ -6532,6 +6586,30 @@ document.addEventListener('DOMContentLoaded', () => {
             const quickPayCardBtn = document.getElementById('quick-pay-card-btn');
             if (quickPayCardBtn) {
                 quickPayCardBtn.onclick = handleQuickCheckoutFormSubmit;
+            }
+
+            if (window.TeaFactoryLegalConsent) {
+                window.TeaFactoryLegalConsent.bindConsentGate({
+                    prefix: 'quick',
+                    getButtons: () => {
+                        const btns = [
+                            document.getElementById('quick-pay-card-btn'),
+                            document.getElementById('quick-submit-order-btn')
+                        ];
+                        const sumBtn = document.getElementById('quick-summary-submit-btn');
+                        if (sumBtn) {
+                            if (currentCheckoutStage === 2) {
+                                btns.push(sumBtn);
+                            } else {
+                                sumBtn.disabled = false;
+                                sumBtn.setAttribute('aria-disabled', 'false');
+                                sumBtn.style.opacity = '1';
+                                sumBtn.style.cursor = 'pointer';
+                            }
+                        }
+                        return btns;
+                    }
+                });
             }
 
             const copyAccBtn = document.getElementById('quick-copy-acc-btn');
@@ -9890,7 +9968,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 const lkrAmt = window.TeaFactoryPaycorp.computeLkrSettlement(rawAmount, convAmt, curCode);
                 const dispAmt = currentOrder.formattedPrice || `$${rawAmount.toFixed(2)} USD`;
 
-                paycorpContainer.innerHTML = window.TeaFactoryPaycorp.renderCardPanelHtml({
+                const consentHtml = window.TeaFactoryLegalConsent
+                    ? window.TeaFactoryLegalConsent.renderConsentBlock({ prefix: 'order-detail', dark: true })
+                    : '';
+
+                paycorpContainer.innerHTML = consentHtml + window.TeaFactoryPaycorp.renderCardPanelHtml({
                     prefix: 'order-detail',
                     amountDisplay: dispAmt,
                     amountLkr: lkrAmt,
@@ -9901,13 +9983,26 @@ document.addEventListener('DOMContentLoaded', () => {
                     buttonId: 'order-detail-paycorp-btn'
                 });
 
+                if (window.TeaFactoryLegalConsent) {
+                    window.TeaFactoryLegalConsent.bindConsentGate({
+                        prefix: 'order-detail',
+                        getButtons: () => [document.getElementById('order-detail-paycorp-btn')]
+                    });
+                }
+
                 const detailPayBtn = document.getElementById('order-detail-paycorp-btn');
                 const detailPayBtnText = document.getElementById('order-detail-paycorp-btn-text');
                 if (detailPayBtn) {
                     detailPayBtn.addEventListener('click', () => {
+                        const consentCheck = window.TeaFactoryLegalConsent
+                            ? window.TeaFactoryLegalConsent.validateOrAlert('order-detail')
+                            : { valid: true, termsAccepted: true, termsVersion: '2026-12-17', termsAcceptedAt: new Date().toISOString() };
+                        if (!consentCheck.valid) return;
+
                         const restoreDetailBtn = () => {
                             detailPayBtn.disabled = false;
-                            if (detailPayBtnText) detailPayBtnText.textContent = `Pay Securely by Card • ${dispAmt}`;
+                            if (detailPayBtnText) detailPayBtnText.textContent = `Continue to Payment • ${dispAmt}`;
+                            if (window.TeaFactoryLegalConsent) window.TeaFactoryLegalConsent.syncGate('order-detail');
                         };
                         detailPayBtn.disabled = true;
                         if (detailPayBtnText) detailPayBtnText.textContent = 'Connecting to Commercial Bank...';
@@ -9930,6 +10025,10 @@ document.addEventListener('DOMContentLoaded', () => {
                             },
                             boxNumber: currentOrder.boxId || null,
                             contextType: 'order',
+                            consentPrefix: 'order-detail',
+                            termsAccepted: consentCheck.termsAccepted,
+                            termsVersion: consentCheck.termsVersion,
+                            termsAcceptedAt: consentCheck.termsAcceptedAt,
                             onApproved: (res) => {
                                 showToast('Card Payment Approved', `Order ${currentOrder.id} confirmed via Commercial Bank PLC!`, 'success');
                                 const updated = window.TeaFactoryStore.getOrderById(orderId);
@@ -17455,6 +17554,9 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                         if (firstInput) firstInput.focus();
                     }, 120);
                 }
+                if (window.TeaFactoryLegalConsent) {
+                    window.TeaFactoryLegalConsent.syncGate('cart');
+                }
             };
 
             // 1. Quantity Plus
@@ -17696,7 +17798,7 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                     }
                     const cardBtnText = document.getElementById('cart-pay-card-btn-text');
                     if (cardBtnText) {
-                        cardBtnText.textContent = `Pay Securely by Card \u2022 ${formattedGrandTotal}`;
+                        cardBtnText.textContent = `Continue to Payment \u2022 ${formattedGrandTotal}`;
                     }
                 }
 
@@ -17916,6 +18018,9 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                                 showToast("Details Required", "Please enter your first name, last name, email, phone, street address, city, and postal code before proceeding to PayPal.", "error");
                                 return false;
                             }
+                            if (window.TeaFactoryLegalConsent && !window.TeaFactoryLegalConsent.validateOrAlert('cart').valid) {
+                                return false;
+                            }
                             return true;
                         },
                         onSuccess: async ({ orderId, paypalOrderId, captureData }) => {
@@ -17963,7 +18068,8 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                                         payment_method: 'paypal',
                                         payment_status: 'paid',
                                         bespoke_notes: `PayPal Ref: ${paypalOrderId}${notes ? ' | ' + notes : ''}`,
-                                        items: order.items || []
+                                        items: order.items || [],
+                                        ...(window.TeaFactoryLegalConsent ? window.TeaFactoryLegalConsent.getConsentState('cart') : { termsAccepted: true, termsVersion: '2026-12-17' })
                                     }).then(() => fetch(`/api/orders/${encodeURIComponent(order.id)}/confirm`, {
                                         method: 'POST',
                                         headers: { 'Content-Type': 'application/json' },
@@ -18018,6 +18124,11 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                         return;
                     }
 
+                    const consentCheck = window.TeaFactoryLegalConsent
+                        ? window.TeaFactoryLegalConsent.validateOrAlert('cart')
+                        : { valid: true, termsAccepted: true, termsVersion: '2026-12-17', termsAcceptedAt: new Date().toISOString() };
+                    if (!consentCheck.valid) return;
+
                     const selectedShipping = document.querySelector('input[name="cart-shipping-method"]:checked')?.value || 'ems_express';
                     const isCOD = selectedShipping === 'cod';
 
@@ -18060,8 +18171,9 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                         const restoreCartBtn = () => {
                             if (payCardBtn) {
                                 payCardBtn.disabled = false;
-                                payCardBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg> <span id="cart-pay-card-btn-text">Pay Securely by Card &bull; ${formattedGrandTotal}</span>`;
+                                payCardBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg> <span id="cart-pay-card-btn-text">Continue to Payment &bull; ${formattedGrandTotal}</span>`;
                             }
+                            if (window.TeaFactoryLegalConsent) window.TeaFactoryLegalConsent.syncGate('cart');
                         };
                         if (payCardBtn) {
                             payCardBtn.disabled = true;
@@ -18088,7 +18200,9 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                             pendingCard: true,
                             currency: currInfo.code,
                             currencyRate: currInfo.rate,
-                            convertedTotal: convertedTotal
+                            convertedTotal: convertedTotal,
+                            termsVersion: consentCheck.termsVersion,
+                            termsAcceptedAt: consentCheck.termsAcceptedAt
                         };
 
                         const checkoutRes = window.TeaFactoryStore.checkoutCart(custData, 'card', '', prefDate);
@@ -18116,6 +18230,9 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                                 items: order.items || []
                             },
                             contextType: 'cart',
+                            termsAccepted: consentCheck.termsAccepted,
+                            termsVersion: consentCheck.termsVersion,
+                            termsAcceptedAt: consentCheck.termsAcceptedAt,
                             onApproved: (res) => {
                                 const updated = window.TeaFactoryStore.getOrderById(order.id) || order;
                                 updated.cardBrand = res.cardBrand || 'Card';
@@ -18176,7 +18293,9 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                         currency: currInfo.code,
                         currencyRate: currInfo.rate,
                         convertedTotal: convertedTotal,
-                        slipImage: slipImg
+                        slipImage: slipImg,
+                        termsVersion: consentCheck.termsVersion,
+                        termsAcceptedAt: consentCheck.termsAcceptedAt
                     };
 
                     const checkoutRes = window.TeaFactoryStore.checkoutCart(custData, paymentMethod, slipImg, prefDate);
@@ -18203,7 +18322,10 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                                 payment_status: isCOD ? 'pending_cod' : 'pending_deposit',
                                 slip_image: slipImg || '',
                                 bespoke_notes: `${isCOD ? '[COD Order - Pay Courier Upon Delivery] ' : ''}${order.ownerNote || ''}${prefDate ? ' | Preferred Dispatch: ' + prefDate : ''}`,
-                                items: order.items || []
+                                items: order.items || [],
+                                termsAccepted: consentCheck.termsAccepted,
+                                termsVersion: consentCheck.termsVersion,
+                                termsAcceptedAt: consentCheck.termsAcceptedAt
                             }).catch(err => console.warn('API order email dispatch notice:', err.message));
                         }
 
@@ -18243,6 +18365,27 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                         }
                     }
                 };
+            }
+
+            if (window.TeaFactoryLegalConsent) {
+                window.TeaFactoryLegalConsent.bindConsentGate({
+                    prefix: 'cart',
+                    getButtons: () => {
+                        const btns = [document.getElementById('cart-pay-card-btn')];
+                        const sumBtn = document.getElementById('cart-summary-submit-btn');
+                        if (sumBtn) {
+                            if (currentCartCheckoutStage === 2) {
+                                btns.push(sumBtn);
+                            } else {
+                                sumBtn.disabled = false;
+                                sumBtn.setAttribute('aria-disabled', 'false');
+                                sumBtn.style.opacity = '1';
+                                sumBtn.style.cursor = 'pointer';
+                            }
+                        }
+                        return btns;
+                    }
+                });
             }
 
             // Stage 1 Bottom Proceed Button

@@ -118,6 +118,9 @@ app.use('/api/gallery', require('./routes/gallery'));
 // Public Product Traceability Route (/traceability/:batch_number)
 app.use('/traceability', require('./routes/traceability_page'));
 
+// Public Legal & Compliance Pages (/terms-and-conditions, /privacy-policy)
+app.use('/', require('./routes/legal_pages'));
+
 // 404 Handler for undefined API routes
 app.use('/api', (req, res) => {
     res.status(404).json({ success: false, error: 'Endpoint not found' });

@@ -3530,6 +3530,9 @@ const UIComponents = {
                         waxSealColor: o.waxSealColor || (linkedBooking ? linkedBooking.waxSealColor : '') || '',
                         monogramInitials: o.monogramInitials || (linkedBooking ? linkedBooking.monogramInitials : '') || '',
                         giftPackaging: o.giftPackaging || (linkedBooking ? linkedBooking.giftPackaging : false),
+                        termsVersion: o.termsVersion || o.terms_version || '',
+                        termsAcceptedAt: o.termsAcceptedAt || o.terms_accepted_at || '',
+                        termsAcceptedIp: o.termsAcceptedIp || o.terms_accepted_ip || '',
                         items: o.items || []
                     };
                 }),
@@ -3646,6 +3649,13 @@ const UIComponents = {
                                                 <div style="font-size: 0.65rem; text-transform: uppercase; letter-spacing: 1px; color: var(--color-text-muted); margin-bottom: 0.3rem;">Transaction Amount</div>
                                                 <div style="font-weight: 700; font-size: 1.2rem; color: var(--color-gold);">$${Number(item.amount || 0).toFixed(2)} USD</div>
                                                 <div style="font-size: 0.7rem; color: var(--color-text-muted);">Method: ${item.paymentMethod === 'card' ? 'Commercial Bank Card' : item.paymentMethod === 'cod' ? 'Cash on Delivery' : item.paymentMethod === 'online' ? 'Gateway' : item.paymentMethod === 'slip' ? 'Cash Slip' : 'Bank Transfer'}</div>
+                                                ${(item.termsVersion || item.termsAcceptedAt) ? `
+                                                <div style="margin-top: 0.45rem; padding: 0.35rem 0.55rem; background: rgba(22,163,74,0.08); border: 1px solid rgba(22,163,74,0.28); border-radius: 5px; font-size: 0.68rem; color: #86efac; line-height: 1.4;">
+                                                    <div><strong>Terms Consent:</strong> Accepted (${String(item.termsVersion || '2026-12-17').replace(/</g, '&lt;')})</div>
+                                                    ${item.termsAcceptedAt ? `<div style="color:#cbd5e1; font-family:monospace;">${String(item.termsAcceptedAt).replace(/</g, '&lt;')}</div>` : ''}
+                                                    ${item.termsAcceptedIp ? `<div style="color:#94a3b8; font-family:monospace;">IP: ${String(item.termsAcceptedIp).replace(/</g, '&lt;')}</div>` : ''}
+                                                </div>
+                                                ` : ''}
                                             </div>
                                         </div>
 
@@ -10393,6 +10403,12 @@ const UIComponents = {
                         <div style="font-size: 0.65rem; text-transform: uppercase; letter-spacing: 1px; color: var(--color-text-muted); margin-bottom: 0.3rem;">Note from Concierge</div>
                         <div style="font-size: 0.8rem; font-style: italic; color: var(--color-text-primary);">${order.ownerNote}</div>
                     </div>` : ''}
+                    ${(order.termsVersion || order.termsAcceptedAt) ? `
+                    <div>
+                        <div style="font-size: 0.65rem; text-transform: uppercase; letter-spacing: 1px; color: var(--color-text-muted); margin-bottom: 0.3rem;">Terms &amp; Policy Consent</div>
+                        <div style="font-size: 0.78rem; color: #86efac; font-weight: 600;">Agreed &bull; Version ${String(order.termsVersion || '2026-12-17').replace(/</g, '&lt;')}</div>
+                        ${order.termsAcceptedAt ? `<div style="font-size: 0.7rem; color: var(--color-text-muted); font-family: monospace;">${String(order.termsAcceptedAt).replace(/</g, '&lt;')}</div>` : ''}
+                    </div>` : ''}
                 </div>
 
                 ${(isPaid || (order.fulfillmentStatus && order.fulfillmentStatus !== 'processing')) ? (() => {
@@ -11446,6 +11462,9 @@ const UIComponents = {
                                 </div>
                             </div>
 
+                            <!-- Mandatory Terms & Conditions Consent Gate (Header above payment options & Continue to Payment) -->
+                            ${window.TeaFactoryLegalConsent ? window.TeaFactoryLegalConsent.renderConsentBlock({ prefix: 'cart', dark: false }) : ''}
+
                             <!-- COD Panel -->
                             <div id="cart-pay-panel-cod" style="display: none;">
                                 <div style="background: rgba(37,211,102,0.08); border: 1.5px solid rgba(37,211,102,0.4); border-radius: 10px; padding: 1.15rem; text-align: center; margin-bottom: 1rem;">
@@ -11679,9 +11698,11 @@ const UIComponents = {
                         </div>
 
                         <div class="checkout-footer-links">
-                            <a href="#terms" onclick="event.preventDefault();">Terms and policies</a>
+                            <a href="/terms-and-conditions" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a>
                             <span>&bull;</span>
-                            <a href="#privacy" onclick="event.preventDefault();">Your Privacy Choices <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg></a>
+                            <a href="/privacy-policy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>
+                            <span>&bull;</span>
+                            <a href="#privacy" onclick="event.preventDefault(); window.openCookiePolicyModal && window.openCookiePolicyModal();">Cookie Preferences <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg></a>
                         </div>
 
                         <!-- Clear cart link -->

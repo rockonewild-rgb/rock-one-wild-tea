@@ -3,6 +3,7 @@ const router = express.Router();
 const { db } = require('../db/database');
 const { isTursoAvailable, queryTurso, executeTurso } = require('../db/turso');
 const { sendOrderPlacedEmails, sendOrderPaymentConfirmedEmail, sendOrderPackingEmail, sendOrderDispatchedEmail, sendOrderDeliveredEmail, sendTourGatePassEmail } = require('../services/email');
+const { validateCheckoutConsent, recordOrderConsent, ensureConsentSchema } = require('../services/consent');
 
 /**
  * POST /api/orders
@@ -25,6 +26,16 @@ router.post('/', async (req, res) => {
                 error: 'Customer name, email, shipping address, and at least one item are required.'
             });
         }
+
+        const consent = validateCheckoutConsent(req);
+        if (!consent.valid) {
+            return res.status(consent.status || 400).json({
+                success: false,
+                code: 'TERMS_CONSENT_REQUIRED',
+                error: consent.error
+            });
+        }
+        await ensureConsentSchema();
 
         const orderId = customOrderId || ('ORD-' + Date.now().toString(36).toUpperCase() + '-' + Math.floor(Math.random() * 900 + 100));
         const subtotal = Number(subtotal_usd || total_usd || 0);
@@ -58,7 +69,12 @@ router.post('/', async (req, res) => {
             payment_status: isInstantPaid ? 'paid' : (payment_method === 'cod' ? 'pending_cod' : 'pending_deposit'),
             fulfillment_status: 'processing',
             slip_image,
-            bespoke_notes: bespoke_notes || ''
+            bespoke_notes: bespoke_notes || '',
+            terms_accepted: true,
+            terms_version: consent.termsVersion,
+            terms_accepted_at: consent.acceptedAt,
+            terms_accepted_ip: consent.customerIp,
+            terms_user_agent: consent.userAgent
         };
 
         const itemRecords = items.map((it, idx) => ({
@@ -75,13 +91,14 @@ router.post('/', async (req, res) => {
         // 1. Insert into Turso Cloud (Primary)
         if (isTursoAvailable()) {
             const tursoRes = await executeTurso(`
-                INSERT OR REPLACE INTO orders (id, customer_name, customer_email, customer_phone, shipping_address, subtotal_usd, shipping_usd, discount_usd, total_usd, currency_code, currency_rate, total_in_currency, payment_method, payment_status, fulfillment_status, bespoke_notes, slip_image)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT OR REPLACE INTO orders (id, customer_name, customer_email, customer_phone, shipping_address, subtotal_usd, shipping_usd, discount_usd, total_usd, currency_code, currency_rate, total_in_currency, payment_method, payment_status, fulfillment_status, bespoke_notes, slip_image, terms_accepted_at, terms_version, terms_accepted_ip, terms_user_agent)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             `, [
                 orderId, customer_name, customer_email, customer_phone,
                 shipping_address, subtotal, shippingFee, discount, total, currency_code,
                 currRate, totalCurr, payment_method,
-                orderRecord.payment_status, 'processing', bespoke_notes || '', slip_image || ''
+                orderRecord.payment_status, 'processing', bespoke_notes || '', slip_image || '',
+                consent.acceptedAt, consent.termsVersion, consent.customerIp, consent.userAgent
             ]);
             if (!tursoRes) {
                 return res.status(503).json({ success: false, error: 'Could not save order to Turso cloud database.' });
@@ -98,14 +115,15 @@ router.post('/', async (req, res) => {
         // 2. Local SQLite sync (Offline Fallback)
         try {
             const insertOrder = db.prepare(`
-                INSERT OR REPLACE INTO orders (id, customer_name, customer_email, customer_phone, shipping_address, subtotal_usd, shipping_usd, discount_usd, total_usd, currency_code, currency_rate, total_in_currency, payment_method, payment_status, fulfillment_status, bespoke_notes, slip_image)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT OR REPLACE INTO orders (id, customer_name, customer_email, customer_phone, shipping_address, subtotal_usd, shipping_usd, discount_usd, total_usd, currency_code, currency_rate, total_in_currency, payment_method, payment_status, fulfillment_status, bespoke_notes, slip_image, terms_accepted_at, terms_version, terms_accepted_ip, terms_user_agent)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             `);
             insertOrder.run(
                 orderId, customer_name, customer_email, customer_phone,
                 shipping_address, subtotal, shippingFee, discount, total, currency_code,
                 currRate, totalCurr, payment_method,
-                orderRecord.payment_status, 'processing', bespoke_notes || '', slip_image || ''
+                orderRecord.payment_status, 'processing', bespoke_notes || '', slip_image || '',
+                consent.acceptedAt, consent.termsVersion, consent.customerIp, consent.userAgent
             );
 
             const insertItem = db.prepare(`
@@ -116,6 +134,15 @@ router.post('/', async (req, res) => {
                 insertItem.run(it.id, orderId, it.product_id, it.product_name, it.quantity, it.unit_price_usd, it.total_price_usd, JSON.stringify(it.gift_options));
             });
         } catch (e) {}
+
+        await recordOrderConsent({
+            orderNumber: orderId,
+            termsVersion: consent.termsVersion,
+            acceptedAt: consent.acceptedAt,
+            customerIp: consent.customerIp,
+            userAgent: consent.userAgent,
+            checkoutChannel: `order_${payment_method || 'bank'}`
+        });
 
         // Dispatch 2-Step Emails: Step 1 (Order Placed) + if instantly paid by Card, Step 2 (Payment Confirmed)
         let emailStatus = { step1: null, step2: null };
@@ -159,13 +186,22 @@ router.get('/', async (req, res) => {
             const tursoOrders = await queryTurso('SELECT * FROM orders ORDER BY created_at DESC');
             if (Array.isArray(tursoOrders)) {
                 const tursoItems = (await queryTurso('SELECT * FROM order_items')) || [];
-                const fullOrders = tursoOrders.map(ord => ({
-                    ...ord,
-                    order_items: tursoItems.filter(it => it.order_id === ord.id).map(it => ({
-                        ...it,
-                        gift_options: it.gift_options ? (typeof it.gift_options === 'string' ? JSON.parse(it.gift_options) : it.gift_options) : null
-                    }))
-                }));
+                let tursoConsents = [];
+                try { tursoConsents = (await queryTurso('SELECT * FROM order_consents')) || []; } catch (_) {}
+                const consentMap = new Map(tursoConsents.map(c => [c.order_number, c]));
+                const fullOrders = tursoOrders.map(ord => {
+                    const c = consentMap.get(ord.id);
+                    return {
+                        ...ord,
+                        terms_version: ord.terms_version || (c && c.terms_version) || '',
+                        terms_accepted_at: ord.terms_accepted_at || (c && c.terms_accepted_at) || '',
+                        terms_accepted_ip: ord.terms_accepted_ip || (c && c.customer_ip) || '',
+                        order_items: tursoItems.filter(it => it.order_id === ord.id).map(it => ({
+                            ...it,
+                            gift_options: it.gift_options ? (typeof it.gift_options === 'string' ? JSON.parse(it.gift_options) : it.gift_options) : null
+                        }))
+                    };
+                });
                 return res.json({ success: true, count: fullOrders.length, data: fullOrders, source: 'turso' });
             }
         }
@@ -173,14 +209,25 @@ router.get('/', async (req, res) => {
         // 2. Local SQLite (Offline Fallback)
         const orders = db.prepare('SELECT * FROM orders ORDER BY created_at DESC').all();
         const getItems = db.prepare('SELECT * FROM order_items WHERE order_id = ?');
+        let consentMap = new Map();
+        try {
+            const allConsents = db.prepare('SELECT * FROM order_consents').all();
+            consentMap = new Map(allConsents.map(c => [c.order_number, c]));
+        } catch (_) {}
 
-        const fullOrders = orders.map(ord => ({
-            ...ord,
-            order_items: getItems.all(ord.id).map(it => ({
-                ...it,
-                gift_options: it.gift_options ? JSON.parse(it.gift_options) : null
-            }))
-        }));
+        const fullOrders = orders.map(ord => {
+            const c = consentMap.get(ord.id);
+            return {
+                ...ord,
+                terms_version: ord.terms_version || (c && c.terms_version) || '',
+                terms_accepted_at: ord.terms_accepted_at || (c && c.terms_accepted_at) || '',
+                terms_accepted_ip: ord.terms_accepted_ip || (c && c.customer_ip) || '',
+                order_items: getItems.all(ord.id).map(it => ({
+                    ...it,
+                    gift_options: it.gift_options ? JSON.parse(it.gift_options) : null
+                }))
+            };
+        });
 
         res.json({ success: true, count: fullOrders.length, data: fullOrders, source: 'sqlite' });
     } catch (err) {

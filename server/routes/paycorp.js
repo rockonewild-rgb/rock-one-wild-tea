@@ -10,6 +10,7 @@ const router = express.Router();
 const { db } = require('../db/database');
 const { isTursoAvailable, queryTurso, executeTurso } = require('../db/turso');
 const { sendOrderPlacedEmails, sendOrderPaymentConfirmedEmail } = require('../services/email');
+const { validateCheckoutConsent, recordOrderConsent, ensureConsentSchema } = require('../services/consent');
 
 const LKR_EXCHANGE_RATE = 305;
 const DEFAULT_PAYCORP_ENDPOINT = 'https://paycorp-cbc.prod.aws.paycorp.lk/rest/service/proxy';
@@ -249,15 +250,23 @@ async function ensurePaycorpTable() {
         auth_code TEXT,
         result_json TEXT,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-        completed_at TEXT
+        completed_at TEXT,
+        terms_accepted_at TEXT,
+        terms_version TEXT
     )`;
+
+    await ensureConsentSchema();
 
     if (isTursoAvailable()) {
         try { await executeTurso(ddl); } catch (_) {}
         try { await executeTurso(`ALTER TABLE paycorp_sessions ADD COLUMN client_id TEXT`); } catch (_) {}
+        try { await executeTurso(`ALTER TABLE paycorp_sessions ADD COLUMN terms_accepted_at TEXT`); } catch (_) {}
+        try { await executeTurso(`ALTER TABLE paycorp_sessions ADD COLUMN terms_version TEXT`); } catch (_) {}
     }
     try { db.prepare(ddl).run(); } catch (_) {}
     try { db.prepare(`ALTER TABLE paycorp_sessions ADD COLUMN client_id TEXT`).run(); } catch (_) {}
+    try { db.prepare(`ALTER TABLE paycorp_sessions ADD COLUMN terms_accepted_at TEXT`).run(); } catch (_) {}
+    try { db.prepare(`ALTER TABLE paycorp_sessions ADD COLUMN terms_version TEXT`).run(); } catch (_) {}
 }
 
 async function getSessionRecord(reqid) {
@@ -574,6 +583,15 @@ router.post('/init', async (req, res) => {
         await ensurePaycorpTable();
 
         const body = req.body || {};
+        const consent = validateCheckoutConsent(req, body);
+        if (!consent.valid) {
+            return res.status(consent.status || 400).json({
+                success: false,
+                code: 'TERMS_CONSENT_REQUIRED',
+                error: consent.error
+            });
+        }
+
         const orderData = body.order || body;
         const orderId = String(orderData.id || body.orderId || ('ORD-CARD-' + Date.now().toString(36).toUpperCase())).trim();
 
@@ -685,6 +703,15 @@ router.post('/init', async (req, res) => {
             } catch (_) {}
         }
 
+        await recordOrderConsent({
+            orderNumber: orderId,
+            termsVersion: consent.termsVersion,
+            acceptedAt: consent.acceptedAt,
+            customerIp: consent.customerIp,
+            userAgent: consent.userAgent,
+            checkoutChannel: boxNumber ? 'paycorp_box' : 'paycorp_checkout'
+        });
+
         const origin = getRequestOrigin(req);
         const isPublicHttps = origin.startsWith('https://') && !origin.includes('localhost');
         const clientRef = orderId.replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 50);
@@ -766,16 +793,16 @@ router.post('/init', async (req, res) => {
         if (isTursoAvailable()) {
             await executeTurso(`
                 INSERT OR REPLACE INTO paycorp_sessions
-                (reqid, order_id, client_ref, client_id, amount_cents, currency, amount_usd, customer_email, return_origin, status)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'INITIATED')
-            `, [rd.reqid, orderId, clientRef, String(activeSettlement.clientId), activeSettlement.amountCents, activeSettlement.currency, sessionUsdVal, customerEmail || (dbOrder && dbOrder.customer_email) || '', origin]);
+                (reqid, order_id, client_ref, client_id, amount_cents, currency, amount_usd, customer_email, return_origin, status, terms_accepted_at, terms_version)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'INITIATED', ?, ?)
+            `, [rd.reqid, orderId, clientRef, String(activeSettlement.clientId), activeSettlement.amountCents, activeSettlement.currency, sessionUsdVal, customerEmail || (dbOrder && dbOrder.customer_email) || '', origin, consent.acceptedAt, consent.termsVersion]);
         }
         try {
             db.prepare(`
                 INSERT OR REPLACE INTO paycorp_sessions
-                (reqid, order_id, client_ref, client_id, amount_cents, currency, amount_usd, customer_email, return_origin, status)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'INITIATED')
-            `).run(rd.reqid, orderId, clientRef, String(activeSettlement.clientId), activeSettlement.amountCents, activeSettlement.currency, sessionUsdVal, customerEmail || (dbOrder && dbOrder.customer_email) || '', origin);
+                (reqid, order_id, client_ref, client_id, amount_cents, currency, amount_usd, customer_email, return_origin, status, terms_accepted_at, terms_version)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'INITIATED', ?, ?)
+            `).run(rd.reqid, orderId, clientRef, String(activeSettlement.clientId), activeSettlement.amountCents, activeSettlement.currency, sessionUsdVal, customerEmail || (dbOrder && dbOrder.customer_email) || '', origin, consent.acceptedAt, consent.termsVersion);
         } catch (_) {}
 
         res.json({

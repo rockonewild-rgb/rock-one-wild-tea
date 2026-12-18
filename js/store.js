@@ -3845,7 +3845,9 @@ Rock One Wild Tea Tour Coordinators
             paymentStatus: isPendingCard ? "pending_card" : (customerData.paymentStatus || ""),
             socialChannel: customerData.socialChannel || "WhatsApp",
             paymentMethod: customerData.paymentMethod || "bank",
-            slipImage: customerData.slipImage || ""
+            slipImage: customerData.slipImage || "",
+            termsVersion: customerData.termsVersion || "2026-12-17",
+            termsAcceptedAt: customerData.termsAcceptedAt || dateNow.toISOString()
         };
 
         // Add to global bookings list
@@ -4306,6 +4308,8 @@ Direct Desk: +94 76 789 7817 (Voice) | +94 77 320 9950 (WhatsApp) | rockonewild@
             paymentMethod: paymentMethod,
             paymentStatus: isCOD ? 'pending_cod' : (isPayPal ? 'Paid & Confirmed' : (isCard ? (customerData.pendingCard ? 'pending_card' : 'Paid & Confirmed') : 'pending_deposit')),
             slipImage: slipImage || customerData.slipImage || '',
+            termsVersion: customerData.termsVersion || '2026-12-17',
+            termsAcceptedAt: customerData.termsAcceptedAt || dateNow.toISOString(),
             cardBrand: customerData.cardBrand || '',
             cardLast4: customerData.cardLast4 || '',
             bankName: "Bank of Ceylon",
@@ -4935,6 +4939,9 @@ Rock One Wild Tea Sanctuary Concierge Team
                         bespokeNotes: o.bespoke_notes || '',
                         ownerNote: o.validation_note || o.bespoke_notes || '',
                         slipImage: o.slip_image || '',
+                        termsVersion: o.terms_version || '',
+                        termsAcceptedAt: o.terms_accepted_at || '',
+                        termsAcceptedIp: o.terms_accepted_ip || '',
                         date: o.created_at ? new Date(o.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : 'Recent',
                         createdAt: o.created_at,
                         items: mappedItems

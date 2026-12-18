@@ -142,7 +142,19 @@ async function initTursoSchema() {
                 auth_code TEXT,
                 result_json TEXT,
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-                completed_at TEXT
+                completed_at TEXT,
+                terms_accepted_at TEXT,
+                terms_version TEXT
+            )`,
+            `CREATE TABLE IF NOT EXISTS order_consents (
+                order_number TEXT PRIMARY KEY,
+                terms_accepted INTEGER NOT NULL DEFAULT 1,
+                terms_version TEXT NOT NULL,
+                terms_accepted_at TEXT NOT NULL,
+                customer_ip TEXT,
+                user_agent TEXT,
+                checkout_channel TEXT,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
             )`,
             `CREATE TABLE IF NOT EXISTS inquiries (
                 id TEXT PRIMARY KEY,
@@ -354,7 +366,11 @@ async function initTursoSchema() {
                 'dispatched_at',
                 'delivered_at',
                 'dispatch_note',
-                'packed_by'
+                'packed_by',
+                'terms_accepted_at',
+                'terms_version',
+                'terms_accepted_ip',
+                'terms_user_agent'
             ];
             for (const col of dispatchCols) {
                 if (!existingOrdCols.includes(col)) {
