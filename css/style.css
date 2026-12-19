@@ -10609,33 +10609,49 @@ mark.search-match-highlight {
 /* Cinematic Background Estate Photography with Ken Burns slow zoom */
 .preloader-bg-media {
     position: absolute;
-    inset: -30px;
+    inset: -16px;
+    width: calc(100% + 32px);
+    height: calc(100% + 32px);
+    z-index: 1;
     background-size: cover;
     background-position: center center;
-    filter: brightness(0.55) saturate(1.25) contrast(1.1);
-    transform: scale(1.02);
+    background-repeat: no-repeat;
+    overflow: hidden;
+    filter: brightness(0.84) saturate(1.12) contrast(1.04);
+    transform: scale(1.01);
     animation: preloaderKenBurns 20s ease-out infinite alternate;
     pointer-events: none;
 }
 
+.preloader-bg-img {
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none !important;
+    object-fit: cover !important;
+    object-position: center center !important;
+    display: block !important;
+}
+
 @keyframes preloaderKenBurns {
-    0% { transform: scale(1.02) translate(0, 0); }
-    100% { transform: scale(1.12) translate(-1.5%, -1.5%); }
+    0% { transform: scale(1.01) translate(0, 0); }
+    100% { transform: scale(1.09) translate(-1.2%, -1.2%); }
 }
 
 .preloader-bg-overlay {
     position: absolute;
     inset: 0;
-    background: radial-gradient(circle at 50% 45%, rgba(6, 17, 9, 0.45) 0%, rgba(3, 10, 5, 0.78) 65%, #020603 100%),
-                linear-gradient(180deg, rgba(2, 6, 3, 0.45) 0%, rgba(6, 17, 9, 0.65) 50%, rgba(2, 6, 3, 0.92) 100%);
+    z-index: 2;
+    background: radial-gradient(circle at 50% 48%, rgba(4, 14, 8, 0.28) 0%, rgba(4, 14, 8, 0.44) 55%, rgba(3, 10, 5, 0.68) 100%),
+                linear-gradient(180deg, rgba(2, 8, 4, 0.38) 0%, rgba(4, 14, 8, 0.20) 48%, rgba(2, 8, 4, 0.62) 100%);
     pointer-events: none;
 }
 
 .preloader-backdrop-glow {
     position: absolute;
+    z-index: 3;
     width: 650px;
     height: 650px;
-    background: radial-gradient(circle, rgba(212, 175, 55, 0.22) 0%, rgba(26, 77, 46, 0.14) 45%, transparent 70%);
+    background: radial-gradient(circle, rgba(212, 175, 55, 0.16) 0%, rgba(26, 77, 46, 0.10) 45%, transparent 70%);
     filter: blur(50px);
     pointer-events: none;
     animation: preloaderPulse 4s ease-in-out infinite alternate;
@@ -24869,6 +24885,207 @@ body,
     .composer-section-card,
     .dispatch-order-card {
         padding: 0.95rem 0.78rem !important;
+    }
+}
+
+/* ==========================================================================
+   REVENUE CHECKS & STREAM ANALYTICS (DESKTOP + MOBILE)
+   ========================================================================== */
+.rev-stream-card {
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.rev-stream-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(13, 35, 24, 0.08);
+}
+
+#kpi-card-open-revenue:hover,
+.admin-stat-card-link:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(212, 163, 74, 0.16);
+}
+
+/* ==========================================================================
+   ORDERED ADMIN DESK SECTIONS (01..04 CATEGORY GROUPS)
+   ========================================================================== */
+.admin-desk-sections-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+}
+
+.admin-desk-group-section {
+    background: #ffffff;
+    border: 1px solid #e8e4df;
+    border-radius: 12px;
+    padding: 0.85rem 1rem 0.95rem;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.025);
+}
+
+.admin-desk-group-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+    padding-bottom: 0.45rem;
+    border-bottom: 1px dashed #ebe6dc;
+}
+
+.admin-desk-group-title {
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    color: #855b05;
+}
+
+.admin-desk-group-count {
+    font-size: 0.66rem;
+    font-weight: 700;
+    color: #4b5563;
+    background: #f8f6f2;
+    border: 1px solid #e5dfd3;
+    padding: 0.12rem 0.5rem;
+    border-radius: 999px;
+}
+
+.admin-desk-group-section .admin-subtabs-grid {
+    margin-top: 0;
+}
+
+@media screen and (max-width: 768px) {
+    .admin-desk-sections-stack {
+        display: none;
+    }
+}
+
+@media screen and (max-width: 900px) {
+    .rev-insights-grid {
+        grid-template-columns: 1fr !important;
+    }
+}
+
+@media screen and (max-width: 640px) {
+    .rev-desk-shell {
+        padding: 1.05rem !important;
+    }
+
+    .rev-controls-bar {
+        flex-direction: column;
+        align-items: stretch !important;
+    }
+
+    .rev-controls-bar select,
+    #btn-export-revenue-csv {
+        width: 100%;
+    }
+
+    .rev-master-banner {
+        padding: 1.05rem !important;
+    }
+
+    .rev-streams-grid {
+        grid-template-columns: 1fr !important;
+    }
+
+    .rev-stream-card {
+        padding: 1.05rem !important;
+    }
+}
+
+@media screen and (max-width: 480px) {
+    .rev-desk-shell {
+        padding: 0.85rem !important;
+    }
+
+    .rev-master-banner {
+        padding: 0.9rem !important;
+    }
+}
+
+/* ==========================================================================
+   MOBILE RESPONSIVENESS PASS — ADMIN COMPOSER, SHOP COURIER, REVIEWS & MAPS
+   ========================================================================== */
+@media screen and (max-width: 960px) {
+    .trace-composer-grid {
+        grid-template-columns: 1fr !important;
+        gap: 1.2rem !important;
+    }
+}
+
+@media screen and (max-width: 768px) {
+    .admin-stat-card .stat-label {
+        flex-wrap: wrap !important;
+        gap: 0.28rem 0.45rem !important;
+    }
+
+    .catalog-toolbar {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 0.75rem !important;
+    }
+
+    .catalog-search-wrap,
+    .catalog-search-input {
+        width: 100% !important;
+        min-width: 0 !important;
+        box-sizing: border-box !important;
+    }
+}
+
+@media screen and (max-width: 640px) {
+    .google-reviews-cards-grid {
+        grid-template-columns: 1fr !important;
+    }
+
+    .estate-location-card div[style*="min-height: 455px"],
+    .estate-location-card div[style*="min-height: 375px"] {
+        min-height: 290px !important;
+    }
+
+    .estate-location-card div[style*="padding: 1.6rem 2rem"] {
+        flex-wrap: wrap !important;
+        padding: 1.15rem 1rem !important;
+        gap: 0.9rem !important;
+    }
+}
+
+@media screen and (max-width: 540px) {
+    #shop-shipping-summary-line div[style*="minmax(175px"] {
+        grid-template-columns: 1fr !important;
+    }
+
+    .admin-dashboard-wrapper div[style*="minmax(210px"],
+    .admin-dashboard-wrapper div[style*="minmax(200px"],
+    .admin-dashboard-wrapper div[style*="minmax(190px"],
+    .admin-dashboard-wrapper div[style*="minmax(185px"] {
+        grid-template-columns: 1fr !important;
+    }
+
+    .rev-master-banner > div:last-child > div {
+        flex: 1 1 120px !important;
+        min-width: 0 !important;
+    }
+
+    #home-testimonials-container .google-rating-summary-pill,
+    #home-testimonials-container .btn {
+        max-width: 100% !important;
+        white-space: normal !important;
+    }
+}
+
+@media screen and (max-width: 480px) {
+    #shop-compact-product-card .btn {
+        min-width: 0 !important;
+        flex: 1 1 130px !important;
+    }
+}
+
+@media screen and (max-width: 400px) {
+    .admin-stats-grid {
+        grid-template-columns: 1fr !important;
     }
 }
 

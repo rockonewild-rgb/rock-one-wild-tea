@@ -4779,28 +4779,328 @@ Rock One Wild Tea Sanctuary Concierge Team
         return true;
     }
 
-    // Summary statistics for Admin
-    getStats() {
-        const boxBookings = (this.state.bookings || []).filter(b => b.boxId && !b.type && this._isConfirmedRevenueRecord(b));
-        const productBookings = (this.state.bookings || []).filter(b => b.type === 'product' && this._isConfirmedRevenueRecord(b));
-        const tourBookings = (this.state.bookings || []).filter(b => b.type === 'tour' && this._isConfirmedRevenueRecord(b));
-        const orders = (this.state.orders || []).filter(o => this._isConfirmedRevenueRecord(o));
+    _parseRecordTimestamp(rawDate) {
+        if (!rawDate) return 0;
+        const t = new Date(rawDate).getTime();
+        return isNaN(t) ? 0 : t;
+    }
 
-        const boxSales = boxBookings.reduce((sum, b) => sum + (Number(b.price) || 0), 0);
-        const productSales = productBookings.reduce((sum, b) => sum + (Number(b.price) || 0), 0);
-        const ordersSales = orders.reduce((sum, o) => sum + (Number(o.total_usd) || Number(o.totalPrice) || Number(o.amount) || 0), 0);
-        const totalDeposits = tourBookings.reduce((sum, b) => sum + (Number(b.depositPaid) || 0), 0);
+    _classifyRevenueSettlement(rec) {
+        if (!rec) return 'cancelled';
+        const payStat = String(rec.paymentStatus || rec.payment_status || '').toLowerCase().trim();
+        const ordStat = String(rec.status || rec.fulfillmentStatus || rec.fulfillment_status || '').toLowerCase().trim();
+        const method = String(rec.paymentMethod || rec.payment_method || '').toLowerCase().trim();
+
+        const cancelledSet = ['declined', 'cancelled', 'failed', 'rejected', 'slip rejected', 'card declined', 'voided'];
+        if (cancelledSet.includes(payStat) || cancelledSet.includes(ordStat)) {
+            return 'cancelled';
+        }
+        if (payStat === 'pending_card' || ordStat === 'awaiting card payment' || ordStat === 'enquiry pending' || ordStat === 'awaiting quotation') {
+            return 'pending';
+        }
+        if (payStat === 'paid' || payStat === 'paid & confirmed' || ordStat === 'paid & confirmed' || ordStat === 'completed' || ordStat === 'booked' || ordStat === 'confirmed') {
+            return 'confirmed';
+        }
+        if (method === 'card') {
+            return 'pending';
+        }
+        if (payStat === 'pending_deposit' || payStat === 'pending_cod' || ordStat === 'slip submitted' || ordStat === 'pending verification' || ordStat === 'order created' || ordStat === 'awaiting payment' || ordStat === 'order confirmed (cod)') {
+            return 'pending';
+        }
+        return 'pending';
+    }
+
+    /**
+     * Unified, deduplicated Revenue Analytics across Tea Products, Estate Tours, and Collector Gift Boxes.
+     * Deduplicates records sharing the same order/booking ID so Cart + Product orders are never double-counted.
+     */
+    getRevenueAnalytics(options = {}) {
+        const period = String(options.period || 'all').toLowerCase();
+        const includePending = options.includePending === true;
+
+        const nowMs = Date.now();
+        const startOfToday = new Date();
+        startOfToday.setHours(0, 0, 0, 0);
+        const startOfMonth = new Date(startOfToday.getFullYear(), startOfToday.getMonth(), 1).getTime();
+
+        const inPeriod = (ts) => {
+            if (period === 'all') return true;
+            if (!ts) return false;
+            if (period === 'today') return ts >= startOfToday.getTime();
+            if (period === '7d') return ts >= (nowMs - 7 * 86400000);
+            if (period === '30d') return ts >= (nowMs - 30 * 86400000);
+            if (period === 'month') return ts >= startOfMonth;
+            return true;
+        };
+
+        const rawOrders = Array.isArray(this.state.orders) ? this.state.orders : [];
+        const rawBookings = Array.isArray(this.state.bookings) ? this.state.bookings : [];
+
+        const seenIds = new Set();
+        const ledger = [];
+
+        const pushUniqueRecord = (entry) => {
+            const idKey = String(entry.id || '').trim().toUpperCase();
+            if (!idKey || seenIds.has(idKey)) return;
+            seenIds.add(idKey);
+            if (entry.bookingId) {
+                seenIds.add(String(entry.bookingId).trim().toUpperCase());
+            }
+            ledger.push(entry);
+        };
+
+        // 1. Primary transactional records from state.orders (Cart Checkout, Card Orders, Bank Orders, Quoted Box Orders)
+        rawOrders.forEach(o => {
+            const norm = this._normalizeOrderRecord(o);
+            const idUpper = String(norm.id || '').toUpperCase();
+            const linkedBooking = norm.bookingId ? rawBookings.find(b => String(b.id) === String(norm.bookingId)) : null;
+
+            const isTour = idUpper.startsWith('TB-') || idUpper.startsWith('TR-') || String(norm.type || '').toLowerCase() === 'tour';
+            const hasGiftBoxSignals = Boolean(
+                norm.boxId ||
+                (linkedBooking && (linkedBooking.boxId || linkedBooking.type === 'box')) ||
+                /^(ENQ-|BOX-)/i.test(idUpper) ||
+                /gift\s*(box|chest)|cedar\s*chest/i.test(`${norm.boxName || ''} ${norm.seasonName || ''}`)
+            );
+            const stream = isTour ? 'tours' : (hasGiftBoxSignals ? 'giftboxes' : 'products');
+            const settlement = this._classifyRevenueSettlement(norm);
+
+            const totalUsd = Number(norm.total_usd ?? norm.price ?? 0) || 0;
+            const shippingUsd = Number(norm.shippingFee ?? norm.shipping_usd ?? 0) || 0;
+            const discountUsd = Number(norm.discount ?? norm.discount_usd ?? 0) || 0;
+            const subtotalUsd = Number(norm.subtotal ?? norm.subtotal_usd ?? 0) || Math.max(0, totalUsd - shippingUsd + discountUsd);
+
+            const items = Array.isArray(norm.items) ? norm.items : [];
+            const unitsCount = items.length > 0
+                ? items.reduce((s, it) => s + (Number(it.quantity) || 1), 0)
+                : (Number(norm.quantity) || 1);
+
+            const rawDate = norm.createdAt || norm.date || '';
+            const ts = this._parseRecordTimestamp(rawDate);
+
+            pushUniqueRecord({
+                id: norm.id,
+                bookingId: norm.bookingId || '',
+                stream,
+                streamLabel: stream === 'tours' ? 'Estate Tour' : (stream === 'giftboxes' ? 'Gift Box' : 'Tea Product'),
+                settlement,
+                isConfirmedRevenue: this._isConfirmedRevenueRecord(norm),
+                customerName: norm.customerName || 'Estate Patron',
+                email: norm.email || '',
+                country: norm.country || (norm.currencyCode === 'LKR' ? 'Sri Lanka' : 'International'),
+                itemSummary: items.length > 0
+                    ? items.map(it => `${it.productName || it.name || 'Tea Reserve'} × ${it.quantity || 1}`).join(', ')
+                    : (norm.boxName || 'Artisanal Reserve'),
+                items,
+                unitsCount,
+                subtotalUsd,
+                shippingUsd,
+                discountUsd,
+                totalUsd,
+                currencyCode: norm.currencyCode || 'USD',
+                totalInCurrency: Number(norm.totalInCurrency || norm.convertedTotal || totalUsd) || totalUsd,
+                formattedPrice: norm.formattedPrice || `$${totalUsd.toFixed(2)} USD`,
+                paymentMethod: String(norm.paymentMethod || 'bank').toLowerCase(),
+                statusLabel: norm.status || 'Order Created',
+                dispatchCourier: norm.dispatchCourier || (norm.shippingMethod === 'dhl_express' ? 'DHL Express Worldwide' : 'SL Post EMS'),
+                dateDisplay: norm.date || norm.createdAt || 'Recent',
+                timestamp: ts
+            });
+        });
+
+        // 2. Remaining records in state.bookings (Tours, Direct Bookings, Unlinked Gift Box Reservations)
+        rawBookings.forEach(b => {
+            if (!b || !b.id) return;
+            const idUpper = String(b.id).toUpperCase();
+            if (seenIds.has(idUpper)) return;
+
+            const isTour = b.type === 'tour' || idUpper.startsWith('TB-') || idUpper.startsWith('TR-');
+            const isGiftBox = !isTour && Boolean(b.boxId || b.type === 'box' || idUpper.startsWith('ENQ-') || idUpper.startsWith('BOX-'));
+            const stream = isTour ? 'tours' : (isGiftBox ? 'giftboxes' : 'products');
+            const settlement = this._classifyRevenueSettlement(b);
+
+            const currCode = String(b.currencyCode || b.currency || 'USD').toUpperCase();
+            const rawUsd = Number(isTour
+                ? (b.depositPaid ?? b.price ?? b.totalPrice ?? b.total_price ?? 0)
+                : (b.price ?? b.totalPrice ?? b.quotedPrice ?? 0)) || 0;
+            const totalInCurr = Number(b.totalInCurrency || b.convertedTotal || 0) || 0;
+            const totalUsd = rawUsd > 0 ? rawUsd : (currCode === 'LKR' && totalInCurr > 0 ? Number((totalInCurr / 305).toFixed(2)) : 0);
+            const shippingUsd = Number(b.shippingFee || 0) || 0;
+            const discountUsd = Number(b.discount || 0) || 0;
+            const subtotalUsd = Number(b.subtotal || 0) || Math.max(0, totalUsd - shippingUsd + discountUsd);
+
+            const unitsCount = isTour
+                ? (Number(b.guests || b.guestCount || 1) || 1)
+                : (Array.isArray(b.items) && b.items.length > 0
+                    ? b.items.reduce((s, it) => s + (Number(it.quantity) || 1), 0)
+                    : (Number(b.quantity || b.qty || 1) || 1));
+
+            const rawDate = b.bookingDate || b.date || b.createdAt || '';
+            const ts = this._parseRecordTimestamp(rawDate);
+
+            pushUniqueRecord({
+                id: b.id,
+                bookingId: b.bookingId || b.id,
+                stream,
+                streamLabel: stream === 'tours' ? 'Estate Tour' : (stream === 'giftboxes' ? 'Gift Box' : 'Tea Product'),
+                settlement,
+                isConfirmedRevenue: this._isConfirmedRevenueRecord(b),
+                customerName: b.customerName || b.name || 'Estate Patron',
+                email: b.email || '',
+                country: b.country || (currCode === 'LKR' ? 'Sri Lanka' : 'International'),
+                itemSummary: isTour
+                    ? `${b.packageName || 'Gongfu Tea Experience'} (${unitsCount} Guest${unitsCount > 1 ? 's' : ''})`
+                    : (b.productName || b.boxName || 'Single-Estate Reserve'),
+                items: Array.isArray(b.items) ? b.items : [{
+                    productId: b.productId || '',
+                    productName: b.productName || b.boxName || b.packageName || 'Estate Allocation',
+                    quantity: unitsCount,
+                    totalPrice: subtotalUsd
+                }],
+                unitsCount,
+                subtotalUsd,
+                shippingUsd,
+                discountUsd,
+                totalUsd,
+                currencyCode: currCode,
+                totalInCurrency: totalInCurr || (currCode === 'LKR' ? Math.round(totalUsd * 305) : totalUsd),
+                formattedPrice: b.formattedPrice || this._formatSyncedOrderAmount(totalUsd, currCode, currCode === 'LKR' ? 305 : 1, totalInCurr),
+                paymentMethod: String(b.paymentMethod || (isTour ? 'arrival' : 'bank')).toLowerCase(),
+                statusLabel: b.status || 'Pending Verification',
+                dispatchCourier: b.dispatchCourier || (b.shippingMethod === 'dhl_express' ? 'DHL Express Worldwide' : (isTour ? 'On-Site Gate Pass' : 'SL Post EMS')),
+                dateDisplay: b.date || b.bookingDate || 'Recent',
+                timestamp: ts
+            });
+        });
+
+        const periodRecords = ledger.filter(rec => inPeriod(rec.timestamp));
+        const activeRecords = periodRecords.filter(rec => rec.settlement !== 'cancelled');
+        const revenueIncluded = (rec) => rec.settlement === 'confirmed' || (includePending && rec.settlement === 'pending');
+
+        const buildStreamBucket = (streamKey) => {
+            const allStream = activeRecords.filter(r => r.stream === streamKey);
+            const confirmedList = allStream.filter(r => r.settlement === 'confirmed');
+            const pendingList = allStream.filter(r => r.settlement === 'pending');
+            const countedList = allStream.filter(revenueIncluded);
+
+            const totalUsd = countedList.reduce((s, r) => s + r.totalUsd, 0);
+            const confirmedUsd = confirmedList.reduce((s, r) => s + r.totalUsd, 0);
+            const pendingUsd = pendingList.reduce((s, r) => s + r.totalUsd, 0);
+            const netSalesUsd = countedList.reduce((s, r) => s + r.subtotalUsd, 0);
+            const shippingUsd = countedList.reduce((s, r) => s + r.shippingUsd, 0);
+            const discountUsd = countedList.reduce((s, r) => s + r.discountUsd, 0);
+            const units = countedList.reduce((s, r) => s + r.unitsCount, 0);
+
+            return {
+                stream: streamKey,
+                totalUsd: Number(totalUsd.toFixed(2)),
+                confirmedUsd: Number(confirmedUsd.toFixed(2)),
+                pendingUsd: Number(pendingUsd.toFixed(2)),
+                netSalesUsd: Number(netSalesUsd.toFixed(2)),
+                shippingUsd: Number(shippingUsd.toFixed(2)),
+                discountUsd: Number(discountUsd.toFixed(2)),
+                totalLkrApprox: Math.round(totalUsd * 305),
+                count: countedList.length,
+                confirmedCount: confirmedList.length,
+                pendingCount: pendingList.length,
+                units,
+                avgOrderUsd: countedList.length > 0 ? Number((totalUsd / countedList.length).toFixed(2)) : 0
+            };
+        };
+
+        const productsBucket = buildStreamBucket('products');
+        const toursBucket = buildStreamBucket('tours');
+        const giftboxesBucket = buildStreamBucket('giftboxes');
+
+        const countedAll = activeRecords.filter(revenueIncluded);
+        const totalRevenueUsd = Number((productsBucket.totalUsd + toursBucket.totalUsd + giftboxesBucket.totalUsd).toFixed(2));
+        const confirmedTotalUsd = Number((productsBucket.confirmedUsd + toursBucket.confirmedUsd + giftboxesBucket.confirmedUsd).toFixed(2));
+        const pendingTotalUsd = Number((productsBucket.pendingUsd + toursBucket.pendingUsd + giftboxesBucket.pendingUsd).toFixed(2));
+
+        // Payment Method Breakdown
+        const byMethod = { card: 0, bank: 0, slip: 0, cod: 0, paypal: 0, arrival: 0, other: 0 };
+        const countByMethod = { card: 0, bank: 0, slip: 0, cod: 0, paypal: 0, arrival: 0, other: 0 };
+        countedAll.forEach(r => {
+            const m = r.paymentMethod;
+            const key = (m === 'card' || m === 'paycorp') ? 'card'
+                : (m === 'bank' ? 'bank'
+                : (m === 'slip' ? 'slip'
+                : (m === 'cod' ? 'cod'
+                : (m === 'paypal' ? 'paypal'
+                : (m === 'arrival' ? 'arrival' : 'other')))));
+            byMethod[key] += r.totalUsd;
+            countByMethod[key] += 1;
+        });
+
+        // SKU / Item Breakdown
+        const skuMap = new Map();
+        countedAll.forEach(r => {
+            if (Array.isArray(r.items) && r.items.length > 0) {
+                r.items.forEach(it => {
+                    const label = it.productName || it.name || r.itemSummary || 'Estate Item';
+                    const key = `${r.stream}::${label}`;
+                    const prev = skuMap.get(key) || { name: label, stream: r.stream, units: 0, orders: 0, revenueUsd: 0 };
+                    const qty = Number(it.quantity) || 1;
+                    const lineRev = Number(it.totalPrice ?? ((Number(it.unitPrice || it.price || 0)) * qty)) || (r.items.length === 1 ? r.subtotalUsd : 0);
+                    prev.units += qty;
+                    prev.orders += 1;
+                    prev.revenueUsd += lineRev;
+                    skuMap.set(key, prev);
+                });
+            } else {
+                const label = r.itemSummary || 'Estate Item';
+                const key = `${r.stream}::${label}`;
+                const prev = skuMap.get(key) || { name: label, stream: r.stream, units: 0, orders: 0, revenueUsd: 0 };
+                prev.units += r.unitsCount;
+                prev.orders += 1;
+                prev.revenueUsd += r.subtotalUsd;
+                skuMap.set(key, prev);
+            }
+        });
+        const skuBreakdown = Array.from(skuMap.values()).sort((a, b) => b.revenueUsd - a.revenueUsd);
+
+        // Sort ledger newest first
+        periodRecords.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
 
         return {
-            totalBookingsCount: boxBookings.length + productBookings.length + tourBookings.length + orders.length,
-            boxBookingsCount: boxBookings.length,
+            period,
+            includePending,
+            totalRevenueUsd,
+            totalRevenueLkrApprox: Math.round(totalRevenueUsd * 305),
+            confirmedTotalUsd,
+            pendingTotalUsd,
+            totalCount: countedAll.length,
+            cancelledCount: periodRecords.length - activeRecords.length,
+            streams: {
+                products: productsBucket,
+                tours: toursBucket,
+                giftboxes: giftboxesBucket
+            },
+            byMethod,
+            countByMethod,
+            skuBreakdown,
+            ledger: periodRecords
+        };
+    }
+
+    // Summary statistics for Admin
+    getStats() {
+        const analytics = this.getRevenueAnalytics({ period: 'all', includePending: true });
+        const boxBookings = (this.state.bookings || []).filter(b => b.boxId && !b.type && this._isConfirmedRevenueRecord(b));
+
+        return {
+            totalBookingsCount: analytics.totalCount,
+            boxBookingsCount: Math.max(boxBookings.length, analytics.streams.giftboxes.count),
             totalBoxesCount: this.state.boxes ? this.state.boxes.length : 10,
-            productBookingsCount: productBookings.length + orders.length,
-            tourBookingsCount: tourBookings.length,
+            productBookingsCount: analytics.streams.products.count,
+            tourBookingsCount: analytics.streams.tours.count,
             inquiriesCount: (this.state.inquiries || []).length,
             availableBoxesCount: (this.state.boxes || []).filter(b => b.status === "Available").length,
-            revenue: (boxSales || 0) + (productSales || 0) + (ordersSales || 0),
-            tourRevenue: totalDeposits || 0
+            revenue: Number(((analytics.streams.products.totalUsd || 0) + (analytics.streams.giftboxes.totalUsd || 0)).toFixed(2)),
+            tourRevenue: Number((analytics.streams.tours.totalUsd || 0).toFixed(2)),
+            productRevenue: analytics.streams.products.totalUsd,
+            giftboxRevenue: analytics.streams.giftboxes.totalUsd,
+            confirmedTotalRevenue: analytics.confirmedTotalUsd
         };
     }
 

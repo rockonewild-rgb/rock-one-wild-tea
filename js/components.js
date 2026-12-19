@@ -3222,7 +3222,7 @@ const UIComponents = {
     },
 
     // 4. Render Admin Management Dashboard
-    renderAdminDashboard(containerId, activeSubTab = 'audits') {
+    renderAdminDashboard(containerId, activeSubTab = 'orders') {
         const container = document.getElementById(containerId);
         if (!container) return;
 
@@ -3273,9 +3273,9 @@ const UIComponents = {
         const tourBookings = (bookings || []).filter(b => b.type === 'tour' || (b.id && b.id.startsWith('TB-')));
 
         const deskToGroup = {
-            orders: 'commerce', dispatch: 'commerce', audits: 'commerce', giftquotes: 'commerce', tours: 'commerce',
+            orders: 'commerce', dispatch: 'commerce', revenue: 'commerce', audits: 'commerce', giftquotes: 'commerce', tours: 'commerce',
             products: 'catalog', traceability: 'catalog', boxes: 'catalog', coupons: 'catalog',
-            slides: 'content', gallery: 'content', reviews: 'content', inquiries: 'content', announcements: 'content',
+            slides: 'content', gallery: 'content', reviews: 'content', announcements: 'content', inquiries: 'content',
             themes: 'system', seasons: 'system', emails: 'system', users: 'system'
         };
         const _allOrdersForBadge = (window.TeaFactoryStore && typeof window.TeaFactoryStore.getOrders === 'function')
@@ -3292,7 +3292,7 @@ const UIComponents = {
         const traceabilityBatches = (window.TeaFactoryStore && typeof window.TeaFactoryStore.getTraceabilityBatches === 'function')
             ? window.TeaFactoryStore.getTraceabilityBatches()
             : [];
-        const activeGroup = window.currentAdminGroup || (activeSubTab ? deskToGroup[activeSubTab] : 'all') || 'all';
+        const activeGroup = window.currentAdminGroup || 'all';
 
         let html = `
             <div class="admin-dashboard-wrapper">
@@ -3322,25 +3322,37 @@ const UIComponents = {
                     </div>
                 </div>
 
-            <!-- KPI Metric Summary Grid (Always visible for CRM context) -->
-            <div class="admin-stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">
-                <div class="admin-stat-card">
-                    <span class="stat-label">Total Revenue</span>
+            <!-- KPI Metric Summary Grid (Ordered by Daily Operational Priority) -->
+            <div class="admin-stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));">
+                <div class="admin-stat-card admin-stat-card-link" id="kpi-card-open-revenue" data-kpi-subtab="revenue" style="cursor: pointer; border-left: 3px solid #15803d; transition: transform 0.15s ease, box-shadow 0.15s ease;" title="Click to open separated Revenue Checks Desk">
+                    <span class="stat-label" style="display:flex; justify-content:space-between; align-items:center; gap:0.4rem;">
+                        <span>Total Revenue</span>
+                        <span style="font-size:0.62rem; color:#15803d; background:#f0fdf4; border:1px solid #bbf7d0; padding:0.08rem 0.42rem; border-radius:999px; font-weight:700;">Check Breakdown &rarr;</span>
+                    </span>
                     <span class="stat-value">$${((Number(stats.revenue) || 0) + (Number(stats.tourRevenue) || 0)).toFixed(2)}</span>
-                    <span class="stat-desc">All orders + Tour Deposits</span>
+                    <span class="stat-desc">Products $${(Number(stats.productRevenue) || 0).toFixed(2)} &bull; Tours $${(Number(stats.tourRevenue) || 0).toFixed(2)} &bull; Boxes $${(Number(stats.giftboxRevenue) || 0).toFixed(2)}</span>
                 </div>
-                <div class="admin-stat-card">
-                    <span class="stat-label">Collector Box Reserves</span>
+                <div class="admin-stat-card admin-stat-card-link" id="kpi-card-open-orders" data-kpi-subtab="orders" style="cursor: pointer; border-left: 3px solid #b8860b; transition: transform 0.15s ease, box-shadow 0.15s ease;" title="Click to open Orders Desk">
+                    <span class="stat-label" style="display:flex; justify-content:space-between; align-items:center; gap:0.4rem;">
+                        <span>Product Orders</span>
+                        <span style="font-size:0.62rem; color:#855b05; background:#fef3c7; border:1px solid #fde68a; padding:0.08rem 0.42rem; border-radius:999px; font-weight:700;">${readyDispatchBadgeCount > 0 ? `${readyDispatchBadgeCount} Dispatch &rarr;` : 'Orders Desk &rarr;'}</span>
+                    </span>
+                    <span class="stat-value">${stats.productBookingsCount || 0}</span>
+                    <span class="stat-desc">Tea shop orders &amp; bank slip checks</span>
+                </div>
+                <div class="admin-stat-card admin-stat-card-link" id="kpi-card-open-boxes" data-kpi-subtab="boxes" style="cursor: pointer; border-left: 3px solid #7c3aed; transition: transform 0.15s ease, box-shadow 0.15s ease;" title="Click to open Gift Boxes Desk">
+                    <span class="stat-label" style="display:flex; justify-content:space-between; align-items:center; gap:0.4rem;">
+                        <span>Collector Box Reserves</span>
+                        <span style="font-size:0.62rem; color:#6d28d9; background:#f3e8ff; border:1px solid #ddd6fe; padding:0.08rem 0.42rem; border-radius:999px; font-weight:700;">Gift Boxes &rarr;</span>
+                    </span>
                     <span class="stat-value">${stats.boxBookingsCount} / ${stats.totalBoxesCount || 10}</span>
                     <span class="stat-desc">Active: ${activeSeason.name}</span>
                 </div>
-                <div class="admin-stat-card">
-                    <span class="stat-label">Product Orders</span>
-                    <span class="stat-value">${stats.productBookingsCount || 0}</span>
-                    <span class="stat-desc">Standard tea product orders</span>
-                </div>
-                <div class="admin-stat-card">
-                    <span class="stat-label">Tour Bookings</span>
+                <div class="admin-stat-card admin-stat-card-link" id="kpi-card-open-tours" data-kpi-subtab="tours" style="cursor: pointer; border-left: 3px solid #2563eb; transition: transform 0.15s ease, box-shadow 0.15s ease;" title="Click to open Tour Operations">
+                    <span class="stat-label" style="display:flex; justify-content:space-between; align-items:center; gap:0.4rem;">
+                        <span>Tour Bookings</span>
+                        <span style="font-size:0.62rem; color:#1d4ed8; background:#eff6ff; border:1px solid #bfdbfe; padding:0.08rem 0.42rem; border-radius:999px; font-weight:700;">Tour Ops &rarr;</span>
+                    </span>
                     <span class="stat-value">${stats.tourBookingsCount}</span>
                     <span class="stat-desc">Factory visit reservations</span>
                 </div>
@@ -3351,19 +3363,19 @@ const UIComponents = {
                 <!-- 1. Category Filter Chips (Desktop & Tablet) -->
                 <div class="admin-group-chips-bar" id="admin-group-chips">
                     <button type="button" class="admin-group-chip ${activeGroup === 'all' ? 'active' : ''}" data-group="all">
-                        <span>All Desks (18)</span>
+                        <span>All Desks (19)</span>
                     </button>
                     <button type="button" class="admin-group-chip ${activeGroup === 'commerce' ? 'active' : ''}" data-group="commerce">
-                        <span>🛒 Commerce &amp; Bookings (5)</span>
+                        <span>01. Commerce &amp; Orders (6)</span>
                     </button>
                     <button type="button" class="admin-group-chip ${activeGroup === 'catalog' ? 'active' : ''}" data-group="catalog">
-                        <span>📦 Catalog &amp; Inventory (4)</span>
+                        <span>02. Catalog &amp; Provenance (4)</span>
                     </button>
                     <button type="button" class="admin-group-chip ${activeGroup === 'content' ? 'active' : ''}" data-group="content">
-                        <span>✨ Content &amp; Marketing (5)</span>
+                        <span>03. Storefront &amp; Content (5)</span>
                     </button>
                     <button type="button" class="admin-group-chip ${activeGroup === 'system' ? 'active' : ''}" data-group="system">
-                        <span>⚙️ System &amp; Settings (4)</span>
+                        <span>04. Estate &amp; System (4)</span>
                     </button>
                 </div>
 
@@ -3373,126 +3385,164 @@ const UIComponents = {
                         Navigate Admin Operations
                     </label>
                     <select id="admin-desk-selector" class="form-input">
-                        <optgroup label="🛒 Commerce &amp; Bookings">
-                            <option value="orders" ${activeSubTab === 'orders' ? 'selected' : ''}>Orders Desk</option>
-                            <option value="dispatch" ${activeSubTab === 'dispatch' ? 'selected' : ''}>Package Dispatch (${readyDispatchBadgeCount} Ready)</option>
-                            <option value="audits" ${activeSubTab === 'audits' ? 'selected' : ''}>Active Reservations Log (${bookings.length})</option>
-                            <option value="giftquotes" ${activeSubTab === 'giftquotes' ? 'selected' : ''}>Gift Box Quotations &amp; Links</option>
-                            <option value="tours" ${activeSubTab === 'tours' ? 'selected' : ''}>Tour Operations &amp; Slots (${tourBookings.length})</option>
+                        <optgroup label="01. Commerce, Orders &amp; Revenue">
+                            <option value="orders" ${activeSubTab === 'orders' ? 'selected' : ''}>1. Orders Desk &amp; Slip Checks</option>
+                            <option value="dispatch" ${activeSubTab === 'dispatch' ? 'selected' : ''}>2. Package Dispatch (${readyDispatchBadgeCount} Ready)</option>
+                            <option value="revenue" ${activeSubTab === 'revenue' ? 'selected' : ''}>3. Revenue Checks &amp; Breakdown ($${((Number(stats.revenue) || 0) + (Number(stats.tourRevenue) || 0)).toFixed(2)})</option>
+                            <option value="audits" ${activeSubTab === 'audits' ? 'selected' : ''}>4. Reservations Log (${bookings.length})</option>
+                            <option value="giftquotes" ${activeSubTab === 'giftquotes' ? 'selected' : ''}>5. Gift Box Quotations &amp; Links${pendingGiftQuotesCount > 0 ? ` (${pendingGiftQuotesCount} New)` : ''}</option>
+                            <option value="tours" ${activeSubTab === 'tours' ? 'selected' : ''}>6. Tour Operations &amp; Slots (${tourBookings.length})</option>
                         </optgroup>
-                        <optgroup label="📦 Catalog &amp; Inventory">
-                            <option value="products" ${activeSubTab === 'products' ? 'selected' : ''}>Products Desk</option>
-                            <option value="traceability" ${activeSubTab === 'traceability' ? 'selected' : ''}>Product Traceability (${traceabilityBatches.length})</option>
-                            <option value="boxes" ${activeSubTab === 'boxes' ? 'selected' : ''}>Gift Boxes Desk</option>
-                            <option value="coupons" ${activeSubTab === 'coupons' ? 'selected' : ''}>Coupons &amp; Promo Codes (${activeCouponsCount})</option>
+                        <optgroup label="02. Products, Traceability &amp; Catalog">
+                            <option value="products" ${activeSubTab === 'products' ? 'selected' : ''}>7. Products Catalog</option>
+                            <option value="traceability" ${activeSubTab === 'traceability' ? 'selected' : ''}>8. Product Traceability (${traceabilityBatches.length})</option>
+                            <option value="boxes" ${activeSubTab === 'boxes' ? 'selected' : ''}>9. Gift Boxes Desk</option>
+                            <option value="coupons" ${activeSubTab === 'coupons' ? 'selected' : ''}>10. Coupons &amp; Promo Codes (${activeCouponsCount})</option>
                         </optgroup>
-                        <optgroup label="✨ Content &amp; Marketing">
-                            <option value="slides" ${activeSubTab === 'slides' ? 'selected' : ''}>Hero Slideshow Desk (${activeHeroSlidesCount})</option>
-                            <option value="gallery" ${activeSubTab === 'gallery' ? 'selected' : ''}>Gallery Desk</option>
-                            <option value="reviews" ${activeSubTab === 'reviews' ? 'selected' : ''}>Reviews &amp; Ratings Desk</option>
-                            <option value="inquiries" ${activeSubTab === 'inquiries' ? 'selected' : ''}>Private Reserve Inquiries</option>
-                            <option value="announcements" ${activeSubTab === 'announcements' ? 'selected' : ''}>Post Announcement</option>
+                        <optgroup label="03. Storefront, Reviews &amp; Content">
+                            <option value="slides" ${activeSubTab === 'slides' ? 'selected' : ''}>11. Hero Slideshow Desk (${activeHeroSlidesCount})</option>
+                            <option value="gallery" ${activeSubTab === 'gallery' ? 'selected' : ''}>12. Gallery Desk</option>
+                            <option value="reviews" ${activeSubTab === 'reviews' ? 'selected' : ''}>13. Reviews &amp; Ratings Desk</option>
+                            <option value="announcements" ${activeSubTab === 'announcements' ? 'selected' : ''}>14. Post Announcement</option>
+                            <option value="inquiries" ${activeSubTab === 'inquiries' ? 'selected' : ''}>15. Private Reserve Inquiries (${(window.TeaFactoryStore.getInquiries() || []).length})</option>
                         </optgroup>
-                        <optgroup label="⚙️ System &amp; Settings">
-                            <option value="themes" ${activeSubTab === 'themes' ? 'selected' : ''}>Seasonal Themes Desk (${activeTheme.name})</option>
-                            <option value="seasons" ${activeSubTab === 'seasons' ? 'selected' : ''}>Season Transitions</option>
-                            <option value="emails" ${activeSubTab === 'emails' ? 'selected' : ''}>Email Dispatch Monitor</option>
-                            <option value="users" ${activeSubTab === 'users' ? 'selected' : ''}>User Accounts Desk (${usersCount})</option>
+                        <optgroup label="04. Themes, Emails &amp; System">
+                            <option value="themes" ${activeSubTab === 'themes' ? 'selected' : ''}>16. Seasonal Themes Desk (${activeTheme.name})</option>
+                            <option value="seasons" ${activeSubTab === 'seasons' ? 'selected' : ''}>17. Season Transitions</option>
+                            <option value="emails" ${activeSubTab === 'emails' ? 'selected' : ''}>18. Email Dispatch Monitor</option>
+                            <option value="users" ${activeSubTab === 'users' ? 'selected' : ''}>19. User Accounts Desk (${usersCount})</option>
                         </optgroup>
                     </select>
                 </div>
 
-                <!-- 3. Sub-Tabs Grid (Desktop & Tablet) -->
-                <div class="admin-subtabs-grid" id="admin-subtabs-container">
-                    <!-- COMMERCE GROUP -->
-                    <button class="admin-tab-btn ${activeSubTab === 'orders' ? 'active' : ''}" data-subtab="orders" data-desk-group="commerce">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
-                        <span>Orders Desk</span>
-                    </button>
-                    <button class="admin-tab-btn ${activeSubTab === 'dispatch' ? 'active' : ''}" data-subtab="dispatch" data-desk-group="commerce">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
-                        <span>Package Dispatch</span>
-                        ${readyDispatchBadgeCount > 0 ? `<span class="box-badge status-pending" style="font-size: 0.6rem; padding: 0.1rem 0.4rem;">${readyDispatchBadgeCount}</span>` : ''}
-                    </button>
-                    <button class="admin-tab-btn ${activeSubTab === 'audits' ? 'active' : ''}" data-subtab="audits" data-desk-group="commerce">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
-                        <span>Reservations Log</span>
-                        <span class="box-badge status-available" style="font-size: 0.6rem; padding: 0.1rem 0.35rem;">${bookings.length}</span>
-                    </button>
-                    <button class="admin-tab-btn ${activeSubTab === 'giftquotes' ? 'active' : ''}" data-subtab="giftquotes" data-desk-group="commerce">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
-                        <span>Gift Box Quotations</span>
-                        ${pendingGiftQuotesCount > 0 ? `<span class="box-badge status-pending" style="font-size: 0.6rem; padding: 0.1rem 0.45rem;">${pendingGiftQuotesCount} New</span>` : ''}
-                    </button>
-                    <button class="admin-tab-btn ${activeSubTab === 'tours' ? 'active' : ''}" data-subtab="tours" data-desk-group="commerce">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8h1a4 4 0 0 1 0 8h-1"></path><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"></path><line x1="6" y1="1" x2="6" y2="4"></line><line x1="10" y1="1" x2="10" y2="4"></line><line x1="14" y1="1" x2="14" y2="4"></line></svg>
-                        <span>Tour Operations</span>
-                        ${tourBookings.length > 0 ? `<span class="box-badge status-available" style="font-size: 0.6rem; padding: 0.1rem 0.45rem;">${tourBookings.length}</span>` : ''}
-                    </button>
+                <!-- 3. Ordered & Grouped Desk Sections (Desktop & Tablet) -->
+                <div class="admin-desk-sections-stack" id="admin-subtabs-container">
+                    <!-- 01. COMMERCE GROUP -->
+                    <div class="admin-desk-group-section" data-desk-group="commerce" style="${activeGroup === 'all' || activeGroup === 'commerce' ? '' : 'display: none;'}">
+                        <div class="admin-desk-group-header">
+                            <span class="admin-desk-group-title">01 &bull; Commerce, Orders &amp; Revenue</span>
+                            <span class="admin-desk-group-count">6 Desks</span>
+                        </div>
+                        <div class="admin-subtabs-grid">
+                            <button class="admin-tab-btn ${activeSubTab === 'orders' ? 'active' : ''}" data-subtab="orders" data-desk-group="commerce">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
+                                <span>Orders Desk</span>
+                            </button>
+                            <button class="admin-tab-btn ${activeSubTab === 'dispatch' ? 'active' : ''}" data-subtab="dispatch" data-desk-group="commerce">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
+                                <span>Package Dispatch</span>
+                                ${readyDispatchBadgeCount > 0 ? `<span class="box-badge status-pending" style="font-size: 0.6rem; padding: 0.1rem 0.4rem;">${readyDispatchBadgeCount}</span>` : ''}
+                            </button>
+                            <button class="admin-tab-btn ${activeSubTab === 'revenue' ? 'active' : ''}" data-subtab="revenue" data-desk-group="commerce">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+                                <span>Revenue Checks</span>
+                                <span class="box-badge status-available" style="font-size: 0.6rem; padding: 0.1rem 0.4rem;">$${((Number(stats.revenue) || 0) + (Number(stats.tourRevenue) || 0)).toFixed(0)}</span>
+                            </button>
+                            <button class="admin-tab-btn ${activeSubTab === 'audits' ? 'active' : ''}" data-subtab="audits" data-desk-group="commerce">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                                <span>Reservations Log</span>
+                                <span class="box-badge status-available" style="font-size: 0.6rem; padding: 0.1rem 0.35rem;">${bookings.length}</span>
+                            </button>
+                            <button class="admin-tab-btn ${activeSubTab === 'giftquotes' ? 'active' : ''}" data-subtab="giftquotes" data-desk-group="commerce">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+                                <span>Gift Box Quotations</span>
+                                ${pendingGiftQuotesCount > 0 ? `<span class="box-badge status-pending" style="font-size: 0.6rem; padding: 0.1rem 0.45rem;">${pendingGiftQuotesCount} New</span>` : ''}
+                            </button>
+                            <button class="admin-tab-btn ${activeSubTab === 'tours' ? 'active' : ''}" data-subtab="tours" data-desk-group="commerce">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8h1a4 4 0 0 1 0 8h-1"></path><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"></path><line x1="6" y1="1" x2="6" y2="4"></line><line x1="10" y1="1" x2="10" y2="4"></line><line x1="14" y1="1" x2="14" y2="4"></line></svg>
+                                <span>Tour Operations</span>
+                                ${tourBookings.length > 0 ? `<span class="box-badge status-available" style="font-size: 0.6rem; padding: 0.1rem 0.45rem;">${tourBookings.length}</span>` : ''}
+                            </button>
+                        </div>
+                    </div>
 
-                    <!-- CATALOG GROUP -->
-                    <button class="admin-tab-btn ${activeSubTab === 'products' ? 'active' : ''}" data-subtab="products" data-desk-group="catalog">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
-                        <span>Products Catalog</span>
-                    </button>
-                    <button class="admin-tab-btn ${activeSubTab === 'traceability' ? 'active' : ''}" data-subtab="traceability" data-desk-group="catalog">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><path d="M3 14h4v4H3z"></path></svg>
-                        <span>Product Traceability</span>
-                        <span class="box-badge status-available" style="font-size: 0.6rem; padding: 0.1rem 0.45rem;">${traceabilityBatches.length}</span>
-                    </button>
-                    <button class="admin-tab-btn ${activeSubTab === 'boxes' ? 'active' : ''}" data-subtab="boxes" data-desk-group="catalog">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 12 20 22 4 22 4 12"></polyline><rect x="2" y="7" width="20" height="5"></rect><line x1="12" y1="22" x2="12" y2="7"></line></svg>
-                        <span>Gift Boxes</span>
-                    </button>
-                    <button class="admin-tab-btn ${activeSubTab === 'coupons' ? 'active' : ''}" data-subtab="coupons" data-desk-group="catalog">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
-                        <span>Coupons &amp; Vouchers</span>
-                        <span class="box-badge status-available" style="font-size: 0.6rem; padding: 0.1rem 0.45rem;">${activeCouponsCount} Active</span>
-                    </button>
+                    <!-- 02. CATALOG GROUP -->
+                    <div class="admin-desk-group-section" data-desk-group="catalog" style="${activeGroup === 'all' || activeGroup === 'catalog' ? '' : 'display: none;'}">
+                        <div class="admin-desk-group-header">
+                            <span class="admin-desk-group-title">02 &bull; Products, Traceability &amp; Catalog</span>
+                            <span class="admin-desk-group-count">4 Desks</span>
+                        </div>
+                        <div class="admin-subtabs-grid">
+                            <button class="admin-tab-btn ${activeSubTab === 'products' ? 'active' : ''}" data-subtab="products" data-desk-group="catalog">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+                                <span>Products Catalog</span>
+                            </button>
+                            <button class="admin-tab-btn ${activeSubTab === 'traceability' ? 'active' : ''}" data-subtab="traceability" data-desk-group="catalog">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><path d="M3 14h4v4H3z"></path></svg>
+                                <span>Product Traceability</span>
+                                <span class="box-badge status-available" style="font-size: 0.6rem; padding: 0.1rem 0.45rem;">${traceabilityBatches.length}</span>
+                            </button>
+                            <button class="admin-tab-btn ${activeSubTab === 'boxes' ? 'active' : ''}" data-subtab="boxes" data-desk-group="catalog">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 12 20 22 4 22 4 12"></polyline><rect x="2" y="7" width="20" height="5"></rect><line x1="12" y1="22" x2="12" y2="7"></line></svg>
+                                <span>Gift Boxes</span>
+                            </button>
+                            <button class="admin-tab-btn ${activeSubTab === 'coupons' ? 'active' : ''}" data-subtab="coupons" data-desk-group="catalog">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
+                                <span>Coupons &amp; Vouchers</span>
+                                <span class="box-badge status-available" style="font-size: 0.6rem; padding: 0.1rem 0.45rem;">${activeCouponsCount} Active</span>
+                            </button>
+                        </div>
+                    </div>
 
-                    <!-- CONTENT GROUP -->
-                    <button class="admin-tab-btn ${activeSubTab === 'slides' ? 'active' : ''}" data-subtab="slides" data-desk-group="content">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
-                        <span>Hero Slides</span>
-                        <span class="box-badge ${activeHeroSlidesCount > 0 ? 'status-available' : 'status-booked'}" style="font-size: 0.6rem; padding: 0.1rem 0.35rem;">${activeHeroSlidesCount} Live</span>
-                    </button>
-                    <button class="admin-tab-btn ${activeSubTab === 'gallery' ? 'active' : ''}" data-subtab="gallery" data-desk-group="content">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
-                        <span>Gallery Desk</span>
-                    </button>
-                    <button class="admin-tab-btn ${activeSubTab === 'reviews' ? 'active' : ''}" data-subtab="reviews" data-desk-group="content">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
-                        <span>Reviews Moderation</span>
-                    </button>
-                    <button class="admin-tab-btn ${activeSubTab === 'inquiries' ? 'active' : ''}" data-subtab="inquiries" data-desk-group="content">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg>
-                        <span>Reserve Inquiries</span>
-                        <span class="box-badge status-available" style="font-size: 0.6rem; padding: 0.1rem 0.35rem;">${(window.TeaFactoryStore.getInquiries() || []).length}</span>
-                    </button>
-                    <button class="admin-tab-btn ${activeSubTab === 'announcements' ? 'active' : ''}" data-subtab="announcements" data-desk-group="content">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
-                        <span>Announcements</span>
-                    </button>
+                    <!-- 03. CONTENT GROUP -->
+                    <div class="admin-desk-group-section" data-desk-group="content" style="${activeGroup === 'all' || activeGroup === 'content' ? '' : 'display: none;'}">
+                        <div class="admin-desk-group-header">
+                            <span class="admin-desk-group-title">03 &bull; Storefront, Reviews &amp; Content</span>
+                            <span class="admin-desk-group-count">5 Desks</span>
+                        </div>
+                        <div class="admin-subtabs-grid">
+                            <button class="admin-tab-btn ${activeSubTab === 'slides' ? 'active' : ''}" data-subtab="slides" data-desk-group="content">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
+                                <span>Hero Slides</span>
+                                <span class="box-badge ${activeHeroSlidesCount > 0 ? 'status-available' : 'status-booked'}" style="font-size: 0.6rem; padding: 0.1rem 0.35rem;">${activeHeroSlidesCount} Live</span>
+                            </button>
+                            <button class="admin-tab-btn ${activeSubTab === 'gallery' ? 'active' : ''}" data-subtab="gallery" data-desk-group="content">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+                                <span>Gallery Desk</span>
+                            </button>
+                            <button class="admin-tab-btn ${activeSubTab === 'reviews' ? 'active' : ''}" data-subtab="reviews" data-desk-group="content">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                                <span>Reviews Moderation</span>
+                            </button>
+                            <button class="admin-tab-btn ${activeSubTab === 'announcements' ? 'active' : ''}" data-subtab="announcements" data-desk-group="content">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                                <span>Announcements</span>
+                            </button>
+                            <button class="admin-tab-btn ${activeSubTab === 'inquiries' ? 'active' : ''}" data-subtab="inquiries" data-desk-group="content">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg>
+                                <span>Reserve Inquiries</span>
+                                <span class="box-badge status-available" style="font-size: 0.6rem; padding: 0.1rem 0.35rem;">${(window.TeaFactoryStore.getInquiries() || []).length}</span>
+                            </button>
+                        </div>
+                    </div>
 
-                    <!-- SYSTEM GROUP -->
-                    <button class="admin-tab-btn ${activeSubTab === 'themes' ? 'active' : ''}" data-subtab="themes" data-desk-group="system">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="m4.93 4.93 4.24 4.24"></path><path d="m14.83 9.17 4.24-4.24"></path><path d="m14.83 14.83 4.24 4.24"></path><path d="m9.17 14.83-4.24 4.24"></path><circle cx="12" cy="12" r="4"></circle></svg>
-                        <span>Seasonal Themes</span>
-                        <span class="box-badge status-available" style="font-size: 0.6rem; padding: 0.15rem 0.45rem;">${window.getSeasonalThemeIconSvg(activeTheme.id, 11)} ${activeTheme.name}</span>
-                    </button>
-                    <button class="admin-tab-btn ${activeSubTab === 'seasons' ? 'active' : ''}" data-subtab="seasons" data-desk-group="system">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"></path><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"></path></svg>
-                        <span>Season Transitions</span>
-                    </button>
-                    <button class="admin-tab-btn ${activeSubTab === 'emails' ? 'active' : ''}" data-subtab="emails" data-desk-group="system">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
-                        <span>Email Dispatch</span>
-                    </button>
-                    <button class="admin-tab-btn ${activeSubTab === 'users' ? 'active' : ''}" data-subtab="users" data-desk-group="system">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
-                        <span>User Accounts</span>
-                        <span class="box-badge status-available" style="font-size: 0.6rem; padding: 0.1rem 0.45rem;">${usersCount}</span>
-                    </button>
+                    <!-- 04. SYSTEM GROUP -->
+                    <div class="admin-desk-group-section" data-desk-group="system" style="${activeGroup === 'all' || activeGroup === 'system' ? '' : 'display: none;'}">
+                        <div class="admin-desk-group-header">
+                            <span class="admin-desk-group-title">04 &bull; Themes, Emails &amp; System</span>
+                            <span class="admin-desk-group-count">4 Desks</span>
+                        </div>
+                        <div class="admin-subtabs-grid">
+                            <button class="admin-tab-btn ${activeSubTab === 'themes' ? 'active' : ''}" data-subtab="themes" data-desk-group="system">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="m4.93 4.93 4.24 4.24"></path><path d="m14.83 9.17 4.24-4.24"></path><path d="m14.83 14.83 4.24 4.24"></path><path d="m9.17 14.83-4.24 4.24"></path><circle cx="12" cy="12" r="4"></circle></svg>
+                                <span>Seasonal Themes</span>
+                                <span class="box-badge status-available" style="font-size: 0.6rem; padding: 0.15rem 0.45rem;">${window.getSeasonalThemeIconSvg(activeTheme.id, 11)} ${activeTheme.name}</span>
+                            </button>
+                            <button class="admin-tab-btn ${activeSubTab === 'seasons' ? 'active' : ''}" data-subtab="seasons" data-desk-group="system">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"></path><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"></path></svg>
+                                <span>Season Transitions</span>
+                            </button>
+                            <button class="admin-tab-btn ${activeSubTab === 'emails' ? 'active' : ''}" data-subtab="emails" data-desk-group="system">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+                                <span>Email Dispatch</span>
+                            </button>
+                            <button class="admin-tab-btn ${activeSubTab === 'users' ? 'active' : ''}" data-subtab="users" data-desk-group="system">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                                <span>User Accounts</span>
+                                <span class="box-badge status-available" style="font-size: 0.6rem; padding: 0.1rem 0.45rem;">${usersCount}</span>
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -3868,6 +3918,336 @@ const UIComponents = {
                             }).join('')}
                         </div>
                     `}
+                </div>
+            `;
+        } else if (activeSubTab === 'revenue') {
+            const revState = window.adminRevenueState || { stream: 'all', period: 'all', includePending: true, search: '' };
+            window.adminRevenueState = revState;
+            const analytics = (window.TeaFactoryStore && typeof window.TeaFactoryStore.getRevenueAnalytics === 'function')
+                ? window.TeaFactoryStore.getRevenueAnalytics({ period: revState.period, includePending: revState.includePending })
+                : { totalRevenueUsd: 0, totalRevenueLkrApprox: 0, confirmedTotalUsd: 0, pendingTotalUsd: 0, totalCount: 0, cancelledCount: 0, streams: { products: { totalUsd: 0, totalLkrApprox: 0, count: 0, units: 0, netSalesUsd: 0, shippingUsd: 0, discountUsd: 0, pendingUsd: 0, confirmedUsd: 0, avgOrderUsd: 0 }, tours: { totalUsd: 0, totalLkrApprox: 0, count: 0, units: 0, pendingUsd: 0, confirmedUsd: 0, avgOrderUsd: 0 }, giftboxes: { totalUsd: 0, totalLkrApprox: 0, count: 0, units: 0, pendingUsd: 0, confirmedUsd: 0, avgOrderUsd: 0 } }, byMethod: {}, countByMethod: {}, skuBreakdown: [], ledger: [] };
+
+            const stProd = analytics.streams.products;
+            const stTour = analytics.streams.tours;
+            const stBox = analytics.streams.giftboxes;
+            const activeStream = revState.stream || 'all';
+            const searchQuery = String(revState.search || '').trim().toLowerCase();
+
+            const filteredLedger = analytics.ledger.filter(rec => {
+                if (activeStream !== 'all' && rec.stream !== activeStream) return false;
+                if (!revState.includePending && rec.settlement !== 'confirmed') return false;
+                if (rec.settlement === 'cancelled') return false;
+                if (searchQuery) {
+                    const hay = `${rec.id} ${rec.customerName} ${rec.email} ${rec.country} ${rec.itemSummary} ${rec.paymentMethod} ${rec.statusLabel} ${rec.dispatchCourier}`.toLowerCase();
+                    if (!hay.includes(searchQuery)) return false;
+                }
+                return true;
+            });
+
+            const filteredSkus = analytics.skuBreakdown.filter(row => activeStream === 'all' || row.stream === activeStream);
+            const activeBucketSummary = activeStream === 'products' ? stProd : (activeStream === 'tours' ? stTour : (activeStream === 'giftboxes' ? stBox : {
+                totalUsd: analytics.totalRevenueUsd,
+                totalLkrApprox: analytics.totalRevenueLkrApprox,
+                count: analytics.totalCount,
+                units: stProd.units + stTour.units + stBox.units,
+                netSalesUsd: Number((stProd.netSalesUsd + stTour.netSalesUsd + stBox.netSalesUsd).toFixed(2)),
+                shippingUsd: Number((stProd.shippingUsd + stTour.shippingUsd + stBox.shippingUsd).toFixed(2)),
+                discountUsd: Number((stProd.discountUsd + stTour.discountUsd + stBox.discountUsd).toFixed(2)),
+                pendingUsd: analytics.pendingTotalUsd,
+                confirmedUsd: analytics.confirmedTotalUsd
+            }));
+
+            const payChannels = [
+                { key: 'card', label: 'Commercial Bank PLC (Card)', color: '#15803d', bg: '#dcfce7' },
+                { key: 'bank', label: 'Bank of Ceylon Transfer', color: '#855b05', bg: '#fef3c7' },
+                { key: 'slip', label: 'Cash Deposit Slip', color: '#7c3aed', bg: '#f3e8ff' },
+                { key: 'cod', label: 'Cash on Delivery (COD)', color: '#0284c7', bg: '#e0f2fe' },
+                { key: 'arrival', label: 'Tour Pay on Arrival', color: '#d97706', bg: '#ffedd5' },
+                { key: 'paypal', label: 'PayPal Express', color: '#0369a1', bg: '#e0f2fe' }
+            ];
+            const channelDenom = Math.max(analytics.totalRevenueUsd, 0.01);
+
+            const streamTitle = activeStream === 'products' ? 'Tea Product Revenue'
+                : (activeStream === 'tours' ? 'Estate Tour Revenue'
+                : (activeStream === 'giftboxes' ? 'Collector Gift Box Revenue' : 'All Revenue Streams'));
+
+            const periodLabels = { all: 'All Time', month: 'This Month', '30d': 'Last 30 Days', '7d': 'Last 7 Days', today: 'Today' };
+
+            html += `
+                <div class="panel-card rev-desk-shell" style="margin-bottom: 2rem; background: #ffffff; border: 1px solid #e8e4df; border-top: 3px solid #15803d; border-radius: 14px; padding: 1.75rem; box-shadow: 0 4px 20px rgba(0,0,0,0.04);">
+                    <!-- Header & Controls -->
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.35rem; padding-bottom: 1.25rem; border-bottom: 1px solid #f0ece1;">
+                        <div>
+                            <div style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 1.4px; color: #15803d; margin-bottom: 0.3rem;">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+                                Financial Audit &amp; Stream Analytics
+                            </div>
+                            <h3 class="panel-title" style="margin: 0 0 0.25rem 0; color: #111827; font-size: 1.38rem;">
+                                Estate Revenue Checks &amp; Separated Streams
+                            </h3>
+                            <p class="panel-desc" style="margin: 0; color: #4b5563; font-size: 0.84rem;">
+                                Track Product Sales separately from Estate Tours and Collector Gift Boxes, audit confirmed cash vs pending slips, and export clean financial CSV ledgers.
+                            </p>
+                        </div>
+
+                        <div class="rev-controls-bar" style="display: flex; gap: 0.55rem; flex-wrap: wrap; align-items: center;">
+                            <select id="rev-period-select" class="form-input" style="font-size: 0.78rem; padding: 0.48rem 0.75rem; min-width: 135px;" aria-label="Filter revenue timeframe">
+                                <option value="all" ${revState.period === 'all' ? 'selected' : ''}>Period: All Time</option>
+                                <option value="month" ${revState.period === 'month' ? 'selected' : ''}>Period: This Month</option>
+                                <option value="30d" ${revState.period === '30d' ? 'selected' : ''}>Period: Last 30 Days</option>
+                                <option value="7d" ${revState.period === '7d' ? 'selected' : ''}>Period: Last 7 Days</option>
+                                <option value="today" ${revState.period === 'today' ? 'selected' : ''}>Period: Today</option>
+                            </select>
+                            <select id="rev-settlement-select" class="form-input" style="font-size: 0.78rem; padding: 0.48rem 0.75rem; min-width: 175px;" aria-label="Filter settlement status">
+                                <option value="included" ${revState.includePending ? 'selected' : ''}>Confirmed + Pending COD/Slip</option>
+                                <option value="confirmed" ${!revState.includePending ? 'selected' : ''}>Confirmed Paid Only</option>
+                            </select>
+                            <button type="button" id="btn-export-revenue-csv" class="btn btn-outline" style="font-size: 0.76rem; padding: 0.52rem 0.95rem; color: #15803d; background: #f0fdf4; border: 1px solid #86efac; font-weight: 700; border-radius: 8px; display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap;">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                                Export Revenue CSV
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Master Grand Total Banner -->
+                    <div class="rev-master-banner" style="background: linear-gradient(135deg, #0b2416 0%, #143924 100%); border: 1.5px solid #d4af37; border-radius: 12px; padding: 1.15rem 1.35rem; margin-bottom: 1.35rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; color: #ffffff;">
+                        <div>
+                            <div style="font-size: 0.68rem; text-transform: uppercase; letter-spacing: 1.4px; color: #f3d98b; font-weight: 800; margin-bottom: 0.25rem;">
+                                ${streamTitle} &bull; ${periodLabels[revState.period] || 'All Time'}
+                            </div>
+                            <div style="display: flex; align-items: baseline; gap: 0.75rem; flex-wrap: wrap;">
+                                <strong style="font-family: var(--font-serif); font-size: clamp(1.65rem, 3vw, 2.25rem); color: #ffffff; line-height: 1.1;">$${activeBucketSummary.totalUsd.toFixed(2)} USD</strong>
+                                <span style="font-size: 0.9rem; color: #86efac; font-weight: 700;">&approx; Rs ${activeBucketSummary.totalLkrApprox.toLocaleString()} LKR</span>
+                            </div>
+                        </div>
+                        <div style="display: flex; gap: 0.85rem; flex-wrap: wrap; align-items: center;">
+                            <div style="background: rgba(255,255,255,0.08); border: 1px solid rgba(134,239,172,0.3); border-radius: 9px; padding: 0.55rem 0.9rem; min-width: 125px;">
+                                <div style="font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.8px; color: #86efac; font-weight: 700;">Confirmed Cash</div>
+                                <div style="font-size: 1.05rem; font-weight: 800; color: #ffffff;">$${activeBucketSummary.confirmedUsd.toFixed(2)}</div>
+                            </div>
+                            <div style="background: rgba(255,255,255,0.08); border: 1px solid rgba(253,224,71,0.3); border-radius: 9px; padding: 0.55rem 0.9rem; min-width: 125px;">
+                                <div style="font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.8px; color: #fde047; font-weight: 700;">Pending Verification</div>
+                                <div style="font-size: 1.05rem; font-weight: 800; color: #ffffff;">$${activeBucketSummary.pendingUsd.toFixed(2)}</div>
+                            </div>
+                            <div style="background: rgba(255,255,255,0.08); border: 1px solid rgba(212,175,55,0.35); border-radius: 9px; padding: 0.55rem 0.9rem; min-width: 110px;">
+                                <div style="font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.8px; color: #f3d98b; font-weight: 700;">Counted Orders</div>
+                                <div style="font-size: 1.05rem; font-weight: 800; color: #ffffff;">${activeBucketSummary.count} (${activeBucketSummary.units} units)</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 3 Separated Revenue Stream Cards (Products | Estate Tours | Collector Gift Boxes) -->
+                    <div class="rev-streams-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+                        <!-- Stream 1: Product Revenue -->
+                        <div class="rev-stream-card ${activeStream === 'products' ? 'active' : ''}" data-rev-stream="products" style="cursor: pointer; background: ${activeStream === 'products' ? '#f0fdf4' : '#ffffff'}; border: ${activeStream === 'products' ? '2px solid #15803d' : '1px solid #e5e0d5'}; border-top: 4px solid #15803d; border-radius: 12px; padding: 1.15rem 1.2rem; box-shadow: 0 3px 12px rgba(0,0,0,0.04); transition: transform 0.15s ease, box-shadow 0.15s ease;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.55rem;">
+                                <span style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.9px; color: #15803d;">🍵 Product Revenue</span>
+                                <span style="font-size: 0.66rem; font-weight: 700; padding: 0.14rem 0.5rem; border-radius: 999px; background: #dcfce7; color: #166534;">${stProd.count} Order${stProd.count === 1 ? '' : 's'}</span>
+                            </div>
+                            <div style="font-family: var(--font-serif); font-size: 1.65rem; font-weight: 800; color: #111827; line-height: 1.15;">$${stProd.totalUsd.toFixed(2)}</div>
+                            <div style="font-size: 0.76rem; color: #15803d; font-weight: 700; margin-bottom: 0.65rem;">&approx; Rs ${stProd.totalLkrApprox.toLocaleString()} LKR</div>
+                            <div style="border-top: 1px dashed #e2e8f0; padding-top: 0.55rem; font-size: 0.74rem; color: #4b5563; display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem 0.6rem;">
+                                <span>Net Tea Sales:</span><strong style="text-align:right; color:#111827;">$${stProd.netSalesUsd.toFixed(2)}</strong>
+                                <span>Courier Shipping:</span><strong style="text-align:right; color:#855b05;">$${stProd.shippingUsd.toFixed(2)}</strong>
+                                <span>Units / Packs Sold:</span><strong style="text-align:right; color:#111827;">${stProd.units}</strong>
+                                <span>Avg Order Value:</span><strong style="text-align:right; color:#111827;">$${stProd.avgOrderUsd.toFixed(2)}</strong>
+                            </div>
+                        </div>
+
+                        <!-- Stream 2: Estate Tour Revenue (Live + Future Ready) -->
+                        <div class="rev-stream-card ${activeStream === 'tours' ? 'active' : ''}" data-rev-stream="tours" style="cursor: pointer; background: ${activeStream === 'tours' ? '#eff6ff' : '#ffffff'}; border: ${activeStream === 'tours' ? '2px solid #1d4ed8' : '1px solid #e5e0d5'}; border-top: 4px solid #2563eb; border-radius: 12px; padding: 1.15rem 1.2rem; box-shadow: 0 3px 12px rgba(0,0,0,0.04); transition: transform 0.15s ease, box-shadow 0.15s ease;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.55rem;">
+                                <span style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.9px; color: #1d4ed8;">🏔️ Estate Tour Revenue</span>
+                                <span style="font-size: 0.66rem; font-weight: 700; padding: 0.14rem 0.5rem; border-radius: 999px; background: ${stTour.count > 0 ? '#dbeafe' : '#f1f5f9'}; color: ${stTour.count > 0 ? '#1e40af' : '#475569'};">${stTour.count > 0 ? `${stTour.count} Booking${stTour.count === 1 ? '' : 's'}` : 'Future / Ready'}</span>
+                            </div>
+                            <div style="font-family: var(--font-serif); font-size: 1.65rem; font-weight: 800; color: #111827; line-height: 1.15;">$${stTour.totalUsd.toFixed(2)}</div>
+                            <div style="font-size: 0.76rem; color: #1d4ed8; font-weight: 700; margin-bottom: 0.65rem;">&approx; Rs ${stTour.totalLkrApprox.toLocaleString()} LKR</div>
+                            <div style="border-top: 1px dashed #e2e8f0; padding-top: 0.55rem; font-size: 0.74rem; color: #4b5563; display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem 0.6rem;">
+                                <span>Confirmed Tours:</span><strong style="text-align:right; color:#111827;">$${stTour.confirmedUsd.toFixed(2)}</strong>
+                                <span>Pending Arrival/Slip:</span><strong style="text-align:right; color:#b45309;">$${stTour.pendingUsd.toFixed(2)}</strong>
+                                <span>Total Guests:</span><strong style="text-align:right; color:#111827;">${stTour.units}</strong>
+                                <span>Avg Booking Value:</span><strong style="text-align:right; color:#111827;">$${stTour.avgOrderUsd.toFixed(2)}</strong>
+                            </div>
+                        </div>
+
+                        <!-- Stream 3: Collector Gift Box Revenue (Live + Future Ready) -->
+                        <div class="rev-stream-card ${activeStream === 'giftboxes' ? 'active' : ''}" data-rev-stream="giftboxes" style="cursor: pointer; background: ${activeStream === 'giftboxes' ? '#fffbeb' : '#ffffff'}; border: ${activeStream === 'giftboxes' ? '2px solid #b8860b' : '1px solid #e5e0d5'}; border-top: 4px solid #d4af37; border-radius: 12px; padding: 1.15rem 1.2rem; box-shadow: 0 3px 12px rgba(0,0,0,0.04); transition: transform 0.15s ease, box-shadow 0.15s ease;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.55rem;">
+                                <span style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.9px; color: #855b05;">🎁 Gift Box Revenue</span>
+                                <span style="font-size: 0.66rem; font-weight: 700; padding: 0.14rem 0.5rem; border-radius: 999px; background: ${stBox.count > 0 ? '#fef3c7' : '#f1f5f9'}; color: ${stBox.count > 0 ? '#92400e' : '#475569'};">${stBox.count > 0 ? `${stBox.count} Box${stBox.count === 1 ? '' : 'es'}` : `${pendingGiftQuotesCount > 0 ? `${pendingGiftQuotesCount} Quoted` : 'Future / Ready'}`}</span>
+                            </div>
+                            <div style="font-family: var(--font-serif); font-size: 1.65rem; font-weight: 800; color: #111827; line-height: 1.15;">$${stBox.totalUsd.toFixed(2)}</div>
+                            <div style="font-size: 0.76rem; color: #855b05; font-weight: 700; margin-bottom: 0.65rem;">&approx; Rs ${stBox.totalLkrApprox.toLocaleString()} LKR</div>
+                            <div style="border-top: 1px dashed #e2e8f0; padding-top: 0.55rem; font-size: 0.74rem; color: #4b5563; display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem 0.6rem;">
+                                <span>Confirmed Chests:</span><strong style="text-align:right; color:#111827;">$${stBox.confirmedUsd.toFixed(2)}</strong>
+                                <span>Pending Quotes:</span><strong style="text-align:right; color:#b45309;">${pendingGiftQuotesCount} Enquiry</strong>
+                                <span>Chests Sold:</span><strong style="text-align:right; color:#111827;">${stBox.units}</strong>
+                                <span>Avg Chest Value:</span><strong style="text-align:right; color:#111827;">$${stBox.avgOrderUsd.toFixed(2)}</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Insights Row: Payment Channels + Item Breakdown -->
+                    <div class="rev-insights-grid" style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 1.25rem; margin-bottom: 1.5rem;">
+                        <!-- Payment Channels -->
+                        <div style="background: #faf8f5; border: 1px solid #e8e4df; border-radius: 12px; padding: 1.15rem 1.25rem;">
+                            <h4 style="margin: 0 0 0.85rem 0; font-size: 0.88rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: #855b05;">
+                                Payment Channel Breakdown
+                            </h4>
+                            <div style="display: flex; flex-direction: column; gap: 0.65rem;">
+                                ${payChannels.map(ch => {
+                                    const amt = Number(analytics.byMethod[ch.key] || 0);
+                                    const cnt = Number(analytics.countByMethod[ch.key] || 0);
+                                    const pct = Math.min(100, Math.round((amt / channelDenom) * 100));
+                                    return `
+                                        <div>
+                                            <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.78rem; margin-bottom: 0.22rem;">
+                                                <span style="font-weight: 600; color: #1f2937;">${ch.label} <small style="color:#64748b;">(${cnt})</small></span>
+                                                <strong style="color: ${ch.color};">$${amt.toFixed(2)}</strong>
+                                            </div>
+                                            <div style="height: 7px; background: #e5e7eb; border-radius: 999px; overflow: hidden;">
+                                                <div style="width: ${pct}%; height: 100%; background: ${ch.color}; border-radius: 999px;"></div>
+                                            </div>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                            <div style="margin-top: 1rem; padding-top: 0.75rem; border-top: 1px dashed #d6cfc4; font-size: 0.76rem; color: #4b5563; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem;">
+                                <span>Net Sales: <strong style="color:#111827;">$${(stProd.netSalesUsd + stTour.netSalesUsd + stBox.netSalesUsd).toFixed(2)}</strong></span>
+                                <span>Shipping: <strong style="color:#855b05;">$${(stProd.shippingUsd + stTour.shippingUsd + stBox.shippingUsd).toFixed(2)}</strong></span>
+                                <span>Discounts: <strong style="color:#dc2626;">-$${(stProd.discountUsd + stTour.discountUsd + stBox.discountUsd).toFixed(2)}</strong></span>
+                            </div>
+                        </div>
+
+                        <!-- Stream SKU / Item Breakdown -->
+                        <div style="background: #ffffff; border: 1px solid #e8e4df; border-radius: 12px; padding: 1.15rem 1.25rem;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.85rem; flex-wrap: wrap;">
+                                <h4 style="margin: 0; font-size: 0.88rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: #111827;">
+                                    ${activeStream === 'tours' ? 'Tour Package Revenue Breakdown' : (activeStream === 'giftboxes' ? 'Gift Box Revenue Breakdown' : 'Top Revenue Items &amp; Packages')}
+                                </h4>
+                                <span style="font-size: 0.72rem; color: #64748b;">Sorted by USD Revenue</span>
+                            </div>
+                            ${filteredSkus.length === 0 ? `
+                                <div style="text-align: center; padding: 2rem 1rem; background: #faf8f5; border: 1px dashed #d4af37; border-radius: 10px; color: #4b5563;">
+                                    <div style="font-weight: 700; color: #111827; margin-bottom: 0.25rem;">
+                                        No ${activeStream === 'tours' ? 'Estate Tour' : (activeStream === 'giftboxes' ? 'Collector Gift Box' : 'Product')} Revenue Recorded Yet
+                                    </div>
+                                    <div style="font-size: 0.8rem; color: #64748b;">
+                                        ${activeStream === 'tours'
+                                            ? 'Estate tour bookings & Gongfu session revenue will appear here automatically once tours launch and patrons reserve.'
+                                            : (activeStream === 'giftboxes'
+                                                ? 'Collector Chest & Gift Box sales and approved quotations will track here separately from tea products.'
+                                                : 'Orders placed across the storefront will automatically populate this breakdown.')}
+                                    </div>
+                                </div>
+                            ` : `
+                                <div class="table-responsive" style="margin: 0 !important; border: 1px solid #f0ece1; border-radius: 8px;">
+                                    <table class="admin-table" style="min-width: 480px !important;">
+                                        <thead>
+                                            <tr>
+                                                <th>Item / Package</th>
+                                                <th>Stream</th>
+                                                <th style="text-align: center;">Units / Guests</th>
+                                                <th style="text-align: right;">Net Revenue</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            ${filteredSkus.slice(0, 8).map(sk => `
+                                                <tr>
+                                                    <td><strong style="color:#111827;">${sk.name}</strong></td>
+                                                    <td>
+                                                        <span class="box-badge" style="font-size: 0.64rem; background: ${sk.stream === 'tours' ? '#eff6ff' : (sk.stream === 'giftboxes' ? '#fef3c7' : '#f0fdf4')}; color: ${sk.stream === 'tours' ? '#1d4ed8' : (sk.stream === 'giftboxes' ? '#92400e' : '#15803d')}; border: 1px solid ${sk.stream === 'tours' ? '#bfdbfe' : (sk.stream === 'giftboxes' ? '#fde68a' : '#bbf7d0')};">
+                                                            ${sk.stream === 'tours' ? 'Tour' : (sk.stream === 'giftboxes' ? 'Gift Box' : 'Product')}
+                                                        </span>
+                                                    </td>
+                                                    <td style="text-align: center; font-weight: 700;">${sk.units} <small style="color:#64748b; font-weight:500;">(${sk.orders}x)</small></td>
+                                                    <td style="text-align: right;">
+                                                        <strong style="color:#15803d;">$${Number(sk.revenueUsd || 0).toFixed(2)}</strong>
+                                                        <div style="font-size: 0.68rem; color: #64748b;">Rs ${Math.round((Number(sk.revenueUsd) || 0) * 305).toLocaleString()}</div>
+                                                    </td>
+                                                </tr>
+                                            `).join('')}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            `}
+                        </div>
+                    </div>
+
+                    <!-- Filter Chips & Search Bar for Full Transaction Revenue Ledger -->
+                    <div class="catalog-toolbar" style="background: #faf8f5; border: 1px solid #e8e4df; border-radius: 10px; padding: 0.85rem 1rem; margin-bottom: 1.15rem;">
+                        <div class="catalog-filter-group" id="rev-stream-filters" style="flex-wrap: wrap;">
+                            <button type="button" class="catalog-filter-chip rev-stream-chip ${activeStream === 'all' ? 'active' : ''}" data-rev-stream="all">All Streams (${analytics.ledger.filter(r => r.settlement !== 'cancelled').length})</button>
+                            <button type="button" class="catalog-filter-chip rev-stream-chip ${activeStream === 'products' ? 'active' : ''}" data-rev-stream="products">🍵 Products (${stProd.count})</button>
+                            <button type="button" class="catalog-filter-chip rev-stream-chip ${activeStream === 'tours' ? 'active' : ''}" data-rev-stream="tours">🏔️ Tours (${stTour.count})</button>
+                            <button type="button" class="catalog-filter-chip rev-stream-chip ${activeStream === 'giftboxes' ? 'active' : ''}" data-rev-stream="giftboxes">🎁 Gift Boxes (${stBox.count})</button>
+                        </div>
+                        <div class="catalog-search-wrap">
+                            <span class="catalog-search-icon">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                            </span>
+                            <input type="text" id="rev-ledger-search" class="catalog-search-input" value="${String(revState.search || '').replace(/"/g, '&quot;')}" placeholder="Search Ref ID, customer, product, payment method...">
+                        </div>
+                    </div>
+
+                    <!-- Deduplicated Transaction Revenue Ledger -->
+                    <div class="table-responsive">
+                        <table class="admin-table" id="rev-ledger-table">
+                            <thead>
+                                <tr>
+                                    <th>Date &amp; Ref ID</th>
+                                    <th>Stream</th>
+                                    <th>Customer</th>
+                                    <th>Items / Package Details</th>
+                                    <th>Payment &amp; Status</th>
+                                    <th style="text-align: right;">Shipping</th>
+                                    <th style="text-align: right;">Total Revenue</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${filteredLedger.length === 0 ? `
+                                    <tr>
+                                        <td colspan="7" style="text-align: center; padding: 2.5rem 1rem; color: #64748b;">
+                                            No transactions found for the selected stream and timeframe.
+                                        </td>
+                                    </tr>
+                                ` : filteredLedger.map(rec => `
+                                    <tr>
+                                        <td>
+                                            <div style="font-family: monospace; font-weight: 800; color: #855b05; font-size: 0.84rem;">${rec.id}</div>
+                                            <div style="font-size: 0.72rem; color: #64748b;">${rec.dateDisplay}</div>
+                                        </td>
+                                        <td>
+                                            <span class="box-badge" style="font-size: 0.66rem; background: ${rec.stream === 'tours' ? '#eff6ff' : (rec.stream === 'giftboxes' ? '#fef3c7' : '#f0fdf4')}; color: ${rec.stream === 'tours' ? '#1d4ed8' : (rec.stream === 'giftboxes' ? '#92400e' : '#15803d')}; border: 1px solid ${rec.stream === 'tours' ? '#bfdbfe' : (rec.stream === 'giftboxes' ? '#fde68a' : '#bbf7d0')};">
+                                                ${rec.streamLabel}
+                                            </span>
+                                        </td>
+                                        <td>
+                                            <strong style="color:#111827;">${rec.customerName}</strong>
+                                            <div style="font-size: 0.72rem; color: #64748b;">${rec.country || ''}</div>
+                                        </td>
+                                        <td style="max-width: 240px;">
+                                            <div style="font-size: 0.8rem; color: #1f2937; font-weight: 600; line-height: 1.4;">${rec.itemSummary}</div>
+                                            <div style="font-size: 0.68rem; color: #64748b;">${rec.dispatchCourier}</div>
+                                        </td>
+                                        <td>
+                                            <div style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; color: #374151;">${rec.paymentMethod}</div>
+                                            <span class="box-badge ${rec.settlement === 'confirmed' ? 'status-available' : 'status-pending'}" style="font-size: 0.64rem; margin-top: 2px;">
+                                                ${rec.statusLabel}
+                                            </span>
+                                        </td>
+                                        <td style="text-align: right; font-size: 0.78rem; color: #64748b;">
+                                            $${rec.shippingUsd.toFixed(2)}
+                                        </td>
+                                        <td style="text-align: right;">
+                                            <strong style="color: #15803d; font-size: 0.92rem;">$${rec.totalUsd.toFixed(2)}</strong>
+                                            <div style="font-size: 0.7rem; color: #64748b;">${rec.formattedPrice}</div>
+                                        </td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             `;
         } else if (activeSubTab === 'dispatch') {

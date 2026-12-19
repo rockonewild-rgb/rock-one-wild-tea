@@ -216,10 +216,17 @@
     const progressBar = document.getElementById('preloader-progress-bar');
     const statusText = document.getElementById('preloader-status-text');
     const pctText = document.getElementById('preloader-pct');
+    const bgImg = document.getElementById('preloader-bg-img');
 
     let currentProgress = 10;
     let isDismissed = false;
     let windowLoaded = false;
+    let bgImageReady = !bgImg || (bgImg.complete && bgImg.naturalWidth > 0);
+    if (bgImg && !bgImageReady) {
+        bgImg.addEventListener('load', () => { bgImageReady = true; }, { once: true });
+        bgImg.addEventListener('error', () => { bgImageReady = true; }, { once: true });
+    }
+    setTimeout(() => { bgImageReady = true; }, 950);
 
     const statusMessages = [
         { threshold: 10, text: "Unveiling our wild forest tea garden in Uva Medium..." },
@@ -248,15 +255,15 @@
 
     renderProgress(currentProgress);
 
-    // Smooth progress increments ready for fast TTI (~550ms once DOM interactive/complete)
-    const intervalMs = 35;
+    // Smooth progress increments ensuring the hero background finishes painting before fade-out
+    const intervalMs = 45;
     const progressTimer = setInterval(() => {
         if (isDismissed) return;
         if (currentProgress < 88) {
-            renderProgress(currentProgress + 9);
+            renderProgress(currentProgress + 7);
         } else if (currentProgress < 100) {
-            if (windowLoaded || document.readyState !== 'loading') {
-                renderProgress(currentProgress + 8);
+            if (bgImageReady && (windowLoaded || document.readyState !== 'loading')) {
+                renderProgress(currentProgress + 6);
                 if (currentProgress >= 100) {
                     finishAndFadeOut();
                 }
@@ -347,7 +354,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let selectedTourSlipBase64 = '';
     let selectedProdSlipBase64 = '';
     let selectedBoxSlipBase64 = '';
-    let activeAdminSubTab = 'audits';
+    let activeAdminSubTab = 'orders';
 
     // 2. Select DOM Elements
     const navLinks = document.querySelectorAll('.nav-link');
@@ -495,7 +502,12 @@ document.addEventListener('DOMContentLoaded', () => {
     window.renderTabContent = renderTabContent;
     window.getActiveTab = () => activeTab;
     window.switchAdminSubTab = function(subTab) {
-        activeAdminSubTab = subTab || 'audits';
+        activeAdminSubTab = subTab || 'orders';
+        if (window.currentAdminGroup && window.currentAdminGroup !== 'all') {
+            const targetBtn = document.querySelector(`.admin-tab-btn[data-subtab="${activeAdminSubTab}"]`);
+            const grp = targetBtn ? targetBtn.getAttribute('data-desk-group') : null;
+            if (grp) window.currentAdminGroup = grp;
+        }
         if (activeTab !== 'admin') {
             switchTab('admin');
         } else {
@@ -11819,6 +11831,11 @@ document.addEventListener('DOMContentLoaded', () => {
         if (deskSelector) {
             deskSelector.addEventListener('change', (e) => {
                 activeAdminSubTab = e.target.value;
+                if (window.currentAdminGroup && window.currentAdminGroup !== 'all') {
+                    const matchedBtn = document.querySelector(`.admin-tab-btn[data-subtab="${activeAdminSubTab}"]`);
+                    const matchedGroup = matchedBtn ? matchedBtn.getAttribute('data-desk-group') : null;
+                    if (matchedGroup) window.currentAdminGroup = matchedGroup;
+                }
                 renderTabContent('admin');
             });
         }
@@ -11826,15 +11843,20 @@ document.addEventListener('DOMContentLoaded', () => {
         // 2. Category Filter Chips for Desktop/Tablet
         const groupChips = document.querySelectorAll('.admin-group-chip');
         const applyGroupFilter = (group) => {
-            window.currentAdminGroup = group;
+            window.currentAdminGroup = group || 'all';
             groupChips.forEach(c => {
-                if (c.getAttribute('data-group') === group) c.classList.add('active');
+                if (c.getAttribute('data-group') === window.currentAdminGroup) c.classList.add('active');
                 else c.classList.remove('active');
+            });
+            const groupSections = document.querySelectorAll('.admin-desk-group-section');
+            groupSections.forEach(sec => {
+                const secGroup = sec.getAttribute('data-desk-group');
+                sec.style.display = (window.currentAdminGroup === 'all' || secGroup === window.currentAdminGroup) ? '' : 'none';
             });
             const buttons = document.querySelectorAll('.admin-tab-btn');
             buttons.forEach(btn => {
                 const btnGroup = btn.getAttribute('data-desk-group');
-                if (group === 'all' || btnGroup === group) {
+                if (window.currentAdminGroup === 'all' || btnGroup === window.currentAdminGroup) {
                     btn.style.display = 'inline-flex';
                 } else {
                     btn.style.display = 'none';
@@ -11849,9 +11871,7 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
 
-        if (window.currentAdminGroup && window.currentAdminGroup !== 'all') {
-            applyGroupFilter(window.currentAdminGroup);
-        }
+        applyGroupFilter(window.currentAdminGroup || 'all');
 
         // 3. Sub Navigation Tabs for Concierge Desk
         const subTabButtons = document.querySelectorAll('.admin-tab-btn');
@@ -11859,11 +11879,163 @@ document.addEventListener('DOMContentLoaded', () => {
             btn.addEventListener('click', () => {
                 const targetSubTab = btn.getAttribute('data-subtab');
                 const deskGroup = btn.getAttribute('data-desk-group');
-                if (deskGroup) window.currentAdminGroup = deskGroup;
+                if (window.currentAdminGroup && window.currentAdminGroup !== 'all' && deskGroup) {
+                    window.currentAdminGroup = deskGroup;
+                }
                 activeAdminSubTab = targetSubTab;
                 renderTabContent('admin');
             });
         });
+
+        // 3b. Top KPI Summary Cards -> open matching operational desk
+        document.querySelectorAll('.admin-stat-card-link[data-kpi-subtab]').forEach(card => {
+            card.addEventListener('click', () => {
+                const targetSubTab = card.getAttribute('data-kpi-subtab');
+                if (!targetSubTab) return;
+                if (window.currentAdminGroup && window.currentAdminGroup !== 'all') {
+                    const matchedBtn = document.querySelector(`.admin-tab-btn[data-subtab="${targetSubTab}"]`);
+                    const matchedGroup = matchedBtn ? matchedBtn.getAttribute('data-desk-group') : null;
+                    if (matchedGroup) window.currentAdminGroup = matchedGroup;
+                }
+                activeAdminSubTab = targetSubTab;
+                renderTabContent('admin');
+            });
+        });
+
+        // 3c. Revenue Checks & Stream Analytics Controls
+        const getRevState = () => {
+            if (!window.adminRevenueState) {
+                window.adminRevenueState = { period: 'all', stream: 'all', includePending: true, search: '' };
+            }
+            return window.adminRevenueState;
+        };
+
+        const revPeriodSelect = document.getElementById('rev-period-select');
+        if (revPeriodSelect) {
+            revPeriodSelect.addEventListener('change', (e) => {
+                getRevState().period = e.target.value || 'all';
+                renderTabContent('admin');
+            });
+        }
+
+        const revSettlementSelect = document.getElementById('rev-settlement-select');
+        if (revSettlementSelect) {
+            revSettlementSelect.addEventListener('change', (e) => {
+                getRevState().includePending = e.target.value === 'included';
+                renderTabContent('admin');
+            });
+        }
+
+        document.querySelectorAll('.rev-stream-card[data-rev-stream]').forEach(card => {
+            card.addEventListener('click', () => {
+                const clicked = card.getAttribute('data-rev-stream');
+                const revState = getRevState();
+                revState.stream = (revState.stream === clicked) ? 'all' : clicked;
+                renderTabContent('admin');
+            });
+        });
+
+        document.querySelectorAll('.rev-stream-chip[data-rev-stream]').forEach(chip => {
+            chip.addEventListener('click', () => {
+                const targetStream = chip.getAttribute('data-rev-stream') || 'all';
+                getRevState().stream = targetStream;
+                renderTabContent('admin');
+            });
+        });
+
+        const revLedgerSearch = document.getElementById('rev-ledger-search');
+        if (revLedgerSearch) {
+            const applyLedgerSearchFilter = (rawQuery) => {
+                const q = String(rawQuery || '').trim().toLowerCase();
+                const tbody = document.querySelector('#rev-ledger-table tbody');
+                if (!tbody) return;
+                const rows = Array.from(tbody.querySelectorAll('tr')).filter(r => !r.classList.contains('rev-empty-search-row'));
+                let visibleCount = 0;
+                rows.forEach(row => {
+                    const isPlaceholder = row.querySelectorAll('td').length <= 1;
+                    if (isPlaceholder) {
+                        row.style.display = q ? 'none' : '';
+                        return;
+                    }
+                    const matches = !q || (row.textContent || '').toLowerCase().includes(q);
+                    row.style.display = matches ? '' : 'none';
+                    if (matches) visibleCount++;
+                });
+                let emptyRow = tbody.querySelector('tr.rev-empty-search-row');
+                if (q && visibleCount === 0 && rows.length > 0) {
+                    if (!emptyRow) {
+                        emptyRow = document.createElement('tr');
+                        emptyRow.className = 'rev-empty-search-row';
+                        emptyRow.innerHTML = '<td colspan="7" style="text-align:center; padding:1.5rem; color:var(--text-secondary);">No matching revenue transactions for your search query.</td>';
+                        tbody.appendChild(emptyRow);
+                    }
+                    emptyRow.style.display = '';
+                } else if (emptyRow) {
+                    emptyRow.style.display = 'none';
+                }
+            };
+            revLedgerSearch.addEventListener('input', (e) => {
+                getRevState().search = e.target.value;
+                applyLedgerSearchFilter(e.target.value);
+            });
+            if (revLedgerSearch.value) {
+                applyLedgerSearchFilter(revLedgerSearch.value);
+            }
+        }
+
+        const btnExportRevCsv = document.getElementById('btn-export-revenue-csv');
+        if (btnExportRevCsv) {
+            btnExportRevCsv.addEventListener('click', () => {
+                const revState = getRevState();
+                const analytics = window.TeaFactoryStore && typeof window.TeaFactoryStore.getRevenueAnalytics === 'function'
+                    ? window.TeaFactoryStore.getRevenueAnalytics({ period: revState.period, includePending: revState.includePending })
+                    : null;
+                if (!analytics) return;
+
+                const q = String(revState.search || '').trim().toLowerCase();
+                const rows = (analytics.ledger || []).filter(entry => {
+                    if (revState.stream !== 'all' && entry.stream !== revState.stream) return false;
+                    if (!revState.includePending && entry.settlement !== 'confirmed') return false;
+                    if (entry.settlement === 'cancelled') return false;
+                    if (!q) return true;
+                    const haystack = `${entry.id || ''} ${entry.customerName || ''} ${entry.email || ''} ${entry.country || ''} ${entry.itemSummary || ''} ${entry.paymentMethod || ''} ${entry.statusLabel || ''} ${entry.dispatchCourier || ''}`.toLowerCase();
+                    return haystack.includes(q);
+                });
+
+                const escCsv = (val) => `"${String(val === undefined || val === null ? '' : val).replace(/"/g, '""')}"`;
+                const header = ['Order/Booking ID', 'Date', 'Stream', 'Customer', 'Email', 'Items Summary', 'Payment Method', 'Settlement Status', 'Subtotal USD', 'Shipping USD', 'Total USD', 'Approx LKR'];
+                const csvLines = [header.map(escCsv).join(',')];
+                rows.forEach(r => {
+                    const approxLkr = (String(r.currencyCode || '').toUpperCase() === 'LKR' && Number(r.totalInCurrency) > 0)
+                        ? Math.round(Number(r.totalInCurrency))
+                        : Math.round(Number(r.totalUsd || 0) * 305);
+                    csvLines.push([
+                        r.id,
+                        r.dateDisplay || '',
+                        r.streamLabel || r.stream || '',
+                        r.customerName || '',
+                        r.email || '',
+                        r.itemSummary || '',
+                        String(r.paymentMethod || '').toUpperCase(),
+                        r.statusLabel || r.settlement || '',
+                        Number(r.subtotalUsd || 0).toFixed(2),
+                        Number(r.shippingUsd || 0).toFixed(2),
+                        Number(r.totalUsd || 0).toFixed(2),
+                        approxLkr
+                    ].map(escCsv).join(','));
+                });
+
+                const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `rock-one-wild-revenue-${revState.period}-${revState.stream}.csv`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            });
+        }
 
         // Season Reset Form
         const resetForm = document.getElementById('season-reset-form');
