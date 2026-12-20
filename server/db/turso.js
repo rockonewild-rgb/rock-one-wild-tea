@@ -332,6 +332,11 @@ async function initTursoSchema() {
                 publish_time TEXT,
                 google_review_name TEXT,
                 updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )`,
+            `CREATE TABLE IF NOT EXISTS site_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT,
+                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
             )`
         ], 'write');
 

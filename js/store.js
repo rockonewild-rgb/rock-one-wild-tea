@@ -824,12 +824,15 @@ class TeaFactoryStore {
         this._productsMutationSeq = 0;
         this._productsSyncPromise = Promise.resolve({ success: true });
         this._productsFastPromise = null;
+        this._themeMutationSeq = 0;
+        this._themeFastPromise = null;
         this._activeSyncPromise = null;
         this._revenueSyncMeta = { ordersSource: 'pending', toursSource: 'pending', lastSyncedAt: null };
         this._shippingOverridesCache = null;
         this._donationOverridesCache = null;
         this.loadState();
         if (typeof window !== 'undefined') {
+            setTimeout(() => this.syncSeasonalThemeFast(), 0);
             setTimeout(() => this.syncProductsFast(), 0);
             setTimeout(() => this.syncHeroSlides(), 15);
             setTimeout(() => this.syncGallery(), 25);
@@ -1861,6 +1864,7 @@ class TeaFactoryStore {
             }
         }
         this.saveState();
+        this._persistThemeConfigRemote();
         return true;
     }
 
@@ -1887,6 +1891,7 @@ class TeaFactoryStore {
             }
         }
         this.saveState();
+        this._persistThemeConfigRemote();
         return defaultText;
     }
 
@@ -1931,6 +1936,7 @@ class TeaFactoryStore {
 
         localStorage.setItem('tea_factory_active_theme', themeId);
         this.saveState();
+        this._persistThemeConfigRemote();
 
         if (typeof window !== 'undefined' && window.appApplyTheme) {
             window.appApplyTheme(themeId);
@@ -1958,11 +1964,96 @@ class TeaFactoryStore {
             }
         }
         this.saveState();
+        this._persistThemeConfigRemote();
 
         if (typeof window !== 'undefined' && window.appApplyTheme) {
             window.appApplyTheme(this.state.activeTheme || 'classic');
         }
         return this.state.themeSettings;
+    }
+
+    _buildThemeSyncPayload() {
+        const activeThemeId = this.getActiveThemeId();
+        const themeSettings = this.getThemeSettings();
+        const themeGreetings = this.getThemeGreetings();
+        return {
+            activeThemeId,
+            themeSettings: {
+                activeThemeId,
+                bannerEnabled: themeSettings.bannerEnabled !== false,
+                customBannerText: themeSettings.customBannerText || '',
+                effectsEnabled: themeSettings.effectsEnabled !== false
+            },
+            themeGreetings,
+            updatedAt: new Date().toISOString()
+        };
+    }
+
+    _persistThemeConfigRemote() {
+        this._themeMutationSeq = (this._themeMutationSeq || 0) + 1;
+        if (typeof TeaFactoryAPI === 'undefined' || typeof TeaFactoryAPI.saveThemeConfig !== 'function') return;
+        const payload = this._buildThemeSyncPayload();
+        TeaFactoryAPI.saveThemeConfig(payload).catch(e => {
+            console.warn('Seasonal theme Turso sync notice:', e);
+        });
+    }
+
+    _applyServerThemeConfig(serverRes) {
+        if (!serverRes || !serverRes.success || !serverRes.configured || !serverRes.data) return false;
+        const cfg = serverRes.data;
+        const remoteId = String(cfg.activeThemeId || (cfg.themeSettings && cfg.themeSettings.activeThemeId) || 'classic').trim();
+        const validTheme = DEFAULT_SEASONAL_THEMES.find(t => t.id === remoteId);
+        const finalId = validTheme ? validTheme.id : 'classic';
+        const finalThemeObj = validTheme || DEFAULT_SEASONAL_THEMES[0];
+
+        if (cfg.themeGreetings && typeof cfg.themeGreetings === 'object') {
+            this.state.themeGreetings = { ...cfg.themeGreetings };
+            try {
+                localStorage.setItem('tea_factory_theme_greetings', JSON.stringify(this.state.themeGreetings));
+            } catch (_) {}
+        }
+
+        const remoteSettings = (cfg.themeSettings && typeof cfg.themeSettings === 'object') ? cfg.themeSettings : {};
+        const customGreetingForActive = (this.state.themeGreetings && this.state.themeGreetings[finalId]) || '';
+        this.state.activeTheme = finalId;
+        this.state.themeSettings = {
+            activeThemeId: finalId,
+            bannerEnabled: remoteSettings.bannerEnabled !== false,
+            customBannerText: remoteSettings.customBannerText || customGreetingForActive || finalThemeObj.bannerText,
+            effectsEnabled: remoteSettings.effectsEnabled !== false
+        };
+        try {
+            localStorage.setItem('tea_factory_active_theme', finalId);
+        } catch (_) {}
+        this.saveState();
+
+        if (typeof window !== 'undefined') {
+            if (typeof window.appApplyTheme === 'function') {
+                window.appApplyTheme(finalId);
+            }
+            window.dispatchEvent(new CustomEvent('tea_theme_synced', { detail: { themeId: finalId, themeSettings: this.state.themeSettings } }));
+        }
+        return true;
+    }
+
+    async syncSeasonalThemeFast() {
+        if (typeof TeaFactoryAPI === 'undefined' || typeof TeaFactoryAPI.fetchThemeConfig !== 'function') return false;
+        if (this._themeFastPromise) return this._themeFastPromise;
+        const seqAtStart = this._themeMutationSeq || 0;
+        this._themeFastPromise = (async () => {
+            try {
+                const res = await TeaFactoryAPI.fetchThemeConfig();
+                if (res && res.configured && seqAtStart === (this._themeMutationSeq || 0)) {
+                    return this._applyServerThemeConfig(res);
+                }
+                return false;
+            } catch (_) {
+                return false;
+            } finally {
+                this._themeFastPromise = null;
+            }
+        })();
+        return this._themeFastPromise;
     }
 
     _normalizeTourSettings(rawObj) {
@@ -6077,10 +6168,11 @@ Rock One Wild Tea Sanctuary Concierge Team
         this._activeSyncPromise = (async () => {
         try {
             const prodSeqAtStart = this._productsMutationSeq;
+            const themeSeqAtStart = this._themeMutationSeq || 0;
             const [
                 prodRes, boxRes, tourRes, revRes, googRevRes,
                 annRes, inqRes, ordRes, bookRes, userRes,
-                tourCfgRes, couponRes, traceRes, availRes
+                tourCfgRes, couponRes, traceRes, availRes, themeRes
             ] = await Promise.allSettled([
                 (this._productsFastPromise ? this._productsFastPromise.then(() => null) : TeaFactoryAPI.fetchProducts()),
                 TeaFactoryAPI.fetchBoxes(),
@@ -6095,8 +6187,13 @@ Rock One Wild Tea Sanctuary Concierge Team
                 fetch('/api/tours/settings').then(r => r.json()).catch(() => null),
                 TeaFactoryAPI.fetchCoupons ? TeaFactoryAPI.fetchCoupons() : Promise.resolve(null),
                 TeaFactoryAPI.fetchTraceabilityBatches ? TeaFactoryAPI.fetchTraceabilityBatches() : Promise.resolve(null),
-                TeaFactoryAPI.fetchTourAvailability ? TeaFactoryAPI.fetchTourAvailability() : Promise.resolve(null)
+                TeaFactoryAPI.fetchTourAvailability ? TeaFactoryAPI.fetchTourAvailability() : Promise.resolve(null),
+                (this._themeFastPromise ? this._themeFastPromise.then(() => null) : (TeaFactoryAPI.fetchThemeConfig ? TeaFactoryAPI.fetchThemeConfig() : Promise.resolve(null)))
             ]);
+
+            if (themeRes && themeRes.status === 'fulfilled' && themeRes.value && themeRes.value.configured && themeSeqAtStart === (this._themeMutationSeq || 0)) {
+                this._applyServerThemeConfig(themeRes.value);
+            }
 
             // 1. Sync Products (only apply if no local product write happened mid-flight)
             if (prodRes.status === 'fulfilled' && Array.isArray(prodRes.value) && prodSeqAtStart === this._productsMutationSeq) {
@@ -7496,6 +7593,28 @@ const TeaFactoryAPI = {
             });
             const text = await res.text();
             return this._parseTourGalleryHttpResponse(res, text);
+        } catch (e) {
+            return { success: false, error: e.message };
+        }
+    },
+
+    async fetchThemeConfig() {
+        try {
+            return await this._fetchJsonNoCache('/themes');
+        } catch (e) {
+            return null;
+        }
+    },
+
+    async saveThemeConfig(themePayload) {
+        try {
+            const res = await fetch(`${this.baseUrl}/themes`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                cache: 'no-store',
+                body: JSON.stringify(themePayload)
+            });
+            return await res.json();
         } catch (e) {
             return { success: false, error: e.message };
         }

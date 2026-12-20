@@ -782,6 +782,15 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
+    window.addEventListener('tea_theme_synced', () => {
+        if (typeof window.appApplyTheme === 'function') {
+            window.appApplyTheme();
+        }
+        if (activeTab === 'admin' && activeAdminSubTab === 'themes') {
+            scheduleSyncRender(false);
+        }
+    });
+
     window.addEventListener('tea_google_reviews_synced', () => {
         if (activeTab === 'home' && !syncRenderTimer && window.UIComponents && typeof window.UIComponents.renderTestimonials === 'function') {
             window.UIComponents.renderTestimonials('home-testimonials-container');

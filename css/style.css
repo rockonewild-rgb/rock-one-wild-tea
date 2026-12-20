@@ -13361,13 +13361,18 @@ input, select, textarea, button {
 }
 
 @media (max-width: 768px) {
+    .seasonal-banner-text {
+        font-size: 0.75rem;
+        padding: 0 1.4rem;
+        line-height: 1.35;
+    }
     .seasonal-sky-rig,
     .christmas-santa-rig {
         width: 220px;
     }
     .seasonal-sky-flyer,
     .christmas-santa-flyer {
-        top: 7%;
+        top: 74px;
         height: 120px;
     }
     .sky-luxury-wish,
@@ -13390,7 +13395,7 @@ input, select, textarea, button {
     }
     .seasonal-sky-flyer,
     .christmas-santa-flyer {
-        top: 6%;
+        top: 68px;
     }
 }
 
