@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rock One Wild Tea — Website Screens &amp; Customer Experience Guide</title>
+    <style>
+        :root {
+            --forest: #0d2616;
+            --forest-mid: #163d25;
+            --gold: #96700a;
+            --gold-bright: #d4af37;
+            --cream: #faf8f4;
+            --border: #e5dfd3;
+            --ink: #18201b;
+            --muted: #4b5563;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 2rem 1rem;
+            background: #f3efe7;
+            color: var(--ink);
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+            line-height: 1.65;
+        }
+        .doc-sheet {
+            max-width: 1020px;
+            margin: 0 auto;
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            box-shadow: 0 12px 35px rgba(13, 38, 22, 0.08);
+            overflow: hidden;
+        }
+        .doc-banner {
+            background: linear-gradient(135deg, #0b2214 0%, #163d25 100%);
+            color: #ffffff;
+            padding: 2.25rem 2.4rem;
+            border-bottom: 4px solid var(--gold-bright);
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 1.25rem;
+            flex-wrap: wrap;
+        }
+        .doc-eyebrow {
+            font-size: 0.74rem;
+            font-weight: 700;
+            letter-spacing: 1.8px;
+            text-transform: uppercase;
+            color: #f3d98b;
+            margin-bottom: 0.4rem;
+        }
+        .doc-banner h1 {
+            margin: 0 0 0.45rem 0;
+            font-family: Georgia, 'Times New Roman', serif;
+            font-size: 2rem;
+            line-height: 1.2;
+            color: #ffffff;
+        }
+        .doc-banner p {
+            margin: 0;
+            color: #d1fae5;
+            font-size: 0.94rem;
+        }
+        .print-btn {
+            background: linear-gradient(135deg, #e5c158 0%, #c59b27 100%);
+            color: #0b2214;
+            border: none;
+            border-radius: 8px;
+            padding: 0.7rem 1.2rem;
+            font-size: 0.84rem;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .print-btn:hover { opacity: 0.92; }
+        .doc-body {
+            padding: 2rem 2.4rem 2.6rem;
+        }
+        .meta-strip {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+            gap: 0.85rem;
+            margin-bottom: 2rem;
+        }
+        .meta-box {
+            background: var(--cream);
+            border: 1px solid var(--border);
+            border-left: 3.5px solid var(--gold-bright);
+            border-radius: 8px;
+            padding: 0.75rem 0.95rem;
+        }
+        .meta-label {
+            font-size: 0.68rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--gold);
+            margin-bottom: 0.2rem;
+        }
+        .meta-val {
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: var(--ink);
+            word-break: break-word;
+        }
+        h2 {
+            font-family: Georgia, 'Times New Roman', serif;
+            color: var(--forest);
+            font-size: 1.38rem;
+            margin: 2.2rem 0 0.75rem 0;
+            padding-bottom: 0.4rem;
+            border-bottom: 2px solid #efe9dc;
+        }
+        p, li {
+            color: #374151;
+            font-size: 0.92rem;
+        }
+        code {
+            background: #f5f1e8;
+            color: #7a5a06;
+            padding: 0.1rem 0.38rem;
+            border-radius: 4px;
+            font-size: 0.84em;
+            font-family: Consolas, 'Courier New', monospace;
+        }
+        .screen-map {
+            background: linear-gradient(180deg, #faf8f4 0%, #f5f1e8 100%);
+            border: 1.5px solid #decfa8;
+            border-radius: 12px;
+            padding: 1.35rem;
+            margin: 1.1rem 0 1.65rem;
+        }
+        .map-tag {
+            font-size: 0.68rem;
+            font-weight: 800;
+            letter-spacing: 1.2px;
+            text-transform: uppercase;
+            color: var(--gold);
+            margin-bottom: 0.45rem;
+        }
+        .map-bar {
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-left: 4px solid var(--forest);
+            border-radius: 8px;
+            padding: 0.75rem 1rem;
+            margin-bottom: 0.75rem;
+            font-size: 0.84rem;
+        }
+        .map-grid-3 {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(245px, 1fr));
+            gap: 0.85rem;
+        }
+        .map-col {
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-top: 3.5px solid var(--gold-bright);
+            border-radius: 9px;
+            padding: 0.85rem 1rem;
+        }
+        .map-col.emerald { border-top-color: #15803d; }
+        .map-col.blue { border-top-color: #1d4ed8; }
+        .map-col-title {
+            font-weight: 800;
+            font-size: 0.85rem;
+            color: var(--forest);
+            margin-bottom: 0.4rem;
+        }
+        .map-col ul {
+            margin: 0;
+            padding-left: 1.1rem;
+        }
+        .map-col li {
+            font-size: 0.79rem;
+            margin-bottom: 0.22rem;
+            color: var(--muted);
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 0.85rem 0 1.45rem;
+            font-size: 0.86rem;
+        }
+        th, td {
+            border: 1px solid var(--border);
+            padding: 0.7rem 0.85rem;
+            text-align: left;
+            vertical-align: top;
+        }
+        th {
+            background: #f7f3ea;
+            color: #6b4f04;
+            font-weight: 700;
+            font-size: 0.76rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .screen-badge {
+            display: inline-block;
+            background: #f0fdf4;
+            border: 1px solid #86efac;
+            color: #15803d;
+            font-size: 0.71rem;
+            font-weight: 800;
+            padding: 0.1rem 0.45rem;
+            border-radius: 5px;
+            white-space: nowrap;
+            margin-bottom: 0.25rem;
+        }
+        .screen-badge.gold {
+            background: #fef3c7;
+            border-color: #f59e0b;
+            color: #92400e;
+        }
+        .screen-badge.blue {
+            background: #eff6ff;
+            border-color: #93c5fd;
+            color: #1d4ed8;
+        }
+        .doc-footer {
+            background: var(--cream);
+            border-top: 1px solid var(--border);
+            padding: 1.1rem 2.4rem;
+            font-size: 0.82rem;
+            color: var(--muted);
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+        @media (max-width: 640px) {
+            body { padding: 0.75rem 0.5rem; }
+            .doc-banner, .doc-body, .doc-footer { padding: 1.25rem 1.1rem; }
+            .doc-banner h1 { font-size: 1.5rem; }
+        }
+        @media print {
+            body { background: #ffffff; padding: 0; }
+            .doc-sheet { box-shadow: none; border: none; }
+            .print-btn { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <div class="doc-sheet">
+        <header class="doc-banner">
+            <div>
+                <div class="doc-eyebrow">Client Handover &amp; Customer Journey Documentation</div>
+                <h1>Rock One Wild Tea — Website Screens Guide</h1>
+                <p>Complete explanation of all customer-facing pages, checkout &amp; order tracking flows, interactive modals, QR traceability certificates, and legal screens.</p>
+            </div>
+            <button type="button" class="print-btn" onclick="window.print()">Print / Save as PDF</button>
+        </header>
+
+        <main class="doc-body">
+            <div class="meta-strip">
+                <div class="meta-box">
+                    <div class="meta-label">Live Storefront</div>
+                    <div class="meta-val">https://www.rockonewild.com</div>
+                </div>
+                <div class="meta-box">
+                    <div class="meta-label">Coverage</div>
+                    <div class="meta-val">16 Storefront &amp; Public Screens</div>
+                </div>
+                <div class="meta-box">
+                    <div class="meta-label">Guest &amp; Patron Access</div>
+                    <div class="meta-val">Guest Checkout + Google / Email Sign-In</div>
+                </div>
+                <div class="meta-box">
+                    <div class="meta-label">Compliance &amp; QR</div>
+                    <div class="meta-val">Paycorp Terms Audit + QR Batch Pages</div>
+                </div>
+            </div>
+
+            <h2>1. Complete Customer Screen Ecosystem</h2>
+            <p>Outside the Estate Admin Panel, visitors interact with a fast single-page luxury storefront paired with dedicated server-rendered QR Traceability and Legal Compliance pages. Every screen is mobile-responsive and reflects real-time updates made in the Admin Panel.</p>
+
+            <div class="screen-map">
+                <div class="map-tag">Entry &amp; Persistent Navigation Frame</div>
+                <div class="map-bar">
+                    <strong>Preloader &amp; Header Bar:</strong>
+                    <code>Estate Preloader</code> &rarr; <strong>Desktop / Mobile Nav</strong> (Home, Shop Now, Tea Experience, Science &amp; Lab, Announcements, Gallery, About Us, Shopping Cart, My Order, Sign In)
+                </div>
+
+                <div class="map-tag">16 Customer &amp; Public Screens Organized by Experience</div>
+                <div class="map-grid-3">
+                    <div class="map-col emerald">
+                        <div class="map-col-title">Storefront Pages (Screens 1–8)</div>
+                        <ul>
+                            <li>01. Brand Loading Preloader</li>
+                            <li>02. Home Landing Screen</li>
+                            <li>03. Shop Now (Products &amp; Ritual)</li>
+                            <li>04. Tea Experience &amp; Factory Tours</li>
+                            <li>05. Science &amp; Biochemical Lab</li>
+                            <li>06. Announcements Showcase</li>
+                            <li>07. Estate Gallery &amp; HD Lightbox</li>
+                            <li>08. About Us &amp; Heritage Story</li>
+                        </ul>
+                    </div>
+                    <div class="map-col">
+                        <div class="map-col-title">Checkout, Orders &amp; Modals (9–12)</div>
+                        <ul>
+                            <li>09. Cart &amp; 2-Stage Checkout Drawer</li>
+                            <li>10. My Order &amp; Dispatch Tracker</li>
+                            <li>11. Patron Sign-In / Profile Menu</li>
+                            <li>12A. Seven Teahouse Detail Modal</li>
+                            <li>12B. 2026 Estate Lookbook Viewer</li>
+                            <li>12C. Dedicated Google Reviews Modal</li>
+                        </ul>
+                    </div>
+                    <div class="map-col blue">
+                        <div class="map-col-title">QR Pages, Legal &amp; Utilities (13–16)</div>
+                        <ul>
+                            <li>13. Public QR Batch Traceability Page</li>
+                            <li>14. Terms &amp; Privacy Policy Pages</li>
+                            <li>15. Cookie Banner &amp; Privacy Modal</li>
+                            <li>16A. Floating Currency &amp; Language</li>
+                            <li>16B. Left-Hand Social Media Dock</li>
+                            <li>16C. Tea Concierge Chatbot &amp; Footer</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <h2>2. Brand Loading &amp; Main Storefront Screens (Screens 1–8)</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 195px;">Screen Name</th>
+                        <th>Purpose</th>
+                        <th>Key Features &amp; Customer Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><span class="screen-badge">Screen 01</span><br><strong>Estate Preloader Screen</strong></td>
+                        <td>Cinematic brand welcome while assets initialize.</td>
+                        <td>Full-bleed forest estate background (<code>hero_slide_1.jpg</code>) with Ken Burns slow pan, Uva elevation badge (<code>3,000–5,000 ft</code>), gold crest emblem, progress bar, and click-anywhere skip.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="screen-badge">Screen 02</span><br><strong>Home Screen</strong></td>
+                        <td>Primary showcase for brand story, reviews &amp; estate location.</td>
+                        <td>
+                            &bull; <strong>Rotating Hero Slideshow</strong> with 4 floating stat cards (<em>1,240m Elevation</em>, <em>100% Natural Homemade Tea</em>, <em>Artisanal Craft</em>, and <strong>Sri Lanka Tea Board Lion Logo</strong>) + CTAs to Tours and Tea Shop.<br>
+                            &bull; <strong>Latest Announcements</strong>, <strong>Our Story Heritage Card</strong> (with Ceylon Tea Lion badge &amp; Lookbook button), <strong>Endorsements &amp; Live Google Reviews</strong>, <strong>Gallery Highlights</strong>, <strong>Interactive Leaflet Estate Maps</strong> (Factory &amp; Wild Garden), and <strong>Newsletter Sign-up</strong>.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><span class="screen-badge">Screen 03</span><br><strong>Shop Now Screen</strong></td>
+                        <td>Core tea shopping &amp; product discovery storefront.</td>
+                        <td>
+                            &bull; Product showcase with multi-photo gallery, HD zoom modal, live USD/LKR pricing, <strong>Sri Lanka Tea Board Lion Logo</strong> (<em>100% Pure Ceylon Tea &bull; Packed in Sri Lanka</em>), <strong>Tasting Profile</strong>, and <strong>Charitable Donation Callout</strong> (e.g. Cancer Hospital, Sri Lanka).<br>
+                            &bull; Interactive <strong>Worldwide Courier Estimator</strong> (Sri Lanka Local LKR, SL Post EMS Intl, DHL Express Worldwide) + direct <strong>Batch Traceability</strong> link.<br>
+                            &bull; <strong>5 Product Tabs:</strong> <em>Brewing Ritual</em> (7 timed steps + timer + Traceability), <em>Sensory Profile</em> (6-axis Radar), <em>From Garden to Cup</em>, <em>Origin &amp; Heritage</em>, and <em>Customer Reviews</em>, plus a grid for <strong>More Single-Estate Teas</strong>.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><span class="screen-badge">Screen 04</span><br><strong>Tea Experience &amp; Tours</strong></td>
+                        <td>Showcase &amp; booking portal for Gongfu factory tours.</td>
+                        <td>Presents the <em>Gongfu-Style Black Tea Brewing Experience</em> timeline, estate driving guidance (29 km / ~45 min from Ella), embedded Leaflet estate map, Tour Booking Drawer (Pay on Arrival Gate Pass / Bank Transfer / Cash Slip + Chauffeur transfer option), and WhatsApp concierge link.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="screen-badge">Screen 05</span><br><strong>Science &amp; Lab Reports</strong></td>
+                        <td>Independent scientific validation of wild accession WT26.</td>
+                        <td>Displays TRI Talawakelle &amp; University of Colombo NSF Grant metrics (<code>216.79 mg/g</code> Polyphenols, <code>194.02 mg/g</code> Catechins, <code>37 min</code> rapid fermentation, <strong>Cluster II Elite</strong>), 5 biochemical cards, 35-accession comparative table, and full 11-page PDF download (<code>files/NSF_Biochem_tea.pdf</code>).</td>
+                    </tr>
+                    <tr>
+                        <td><span class="screen-badge">Screen 06</span><br><strong>Announcements Screen</strong></td>
+                        <td>Estate harvest bulletins &amp; collector invitations.</td>
+                        <td>Filterable cards for New Releases, Events, Announcements, and Harvest Updates. Clicking any bulletin opens the full-view <strong>Announcement Detail Modal</strong>.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="screen-badge">Screen 07</span><br><strong>Gallery Screen &amp; Lightbox</strong></td>
+                        <td>Curated visual archive of garden, craft &amp; waterfalls.</td>
+                        <td>Category filter pills (<em>Estate &amp; Harvest, Packaging &amp; Reserves, Factory &amp; Production, Tours &amp; Hospitality</em>) paired with a fullscreen HD Lightbox zoom viewer.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="screen-badge">Screen 08</span><br><strong>About Us Screen &amp; Modal</strong></td>
+                        <td>Full family heritage &amp; quality philosophy.</td>
+                        <td>Features <em>Born at the Foot of the Great Rock</em> story (Owner &amp; Founder <strong>A.M. Prasanga Ajith Kumara</strong>), <strong>Sri Lanka Tea Board Lion Logo</strong> (<em>A Symbol of Authentic Ceylon Tea Quality</em>), <strong>13 Why Rock One Is Different Pillars</strong>, 7 Business Activities, and official Tea Board recognition.</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h2>3. Cart, Checkout, Order Tracking &amp; Key Modals (Screens 9–12)</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 195px;">Screen / Modal</th>
+                        <th>Purpose</th>
+                        <th>Key Features &amp; Customer Flow</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><span class="screen-badge gold">Screen 09</span><br><strong>Shopping Cart &amp; 2-Stage Checkout</strong></td>
+                        <td>Complete purchase drawer supporting Guests &amp; Patrons.</td>
+                        <td>
+                            &bull; <strong>Stage 1 (Overview &amp; Dossier):</strong> Clean single-frame cart items with <code>+ / -</code> steppers, gift seal labels, Seven Teahouse 5-Accordion Tea Dossier (<em>About, Origin, Caffeine, Preparation, Benefits</em>), and promo coupon field.<br>
+                            &bull; <strong>Stage 2 (Delivery &amp; Payment):</strong> Address entry + live courier selector (<em>Sri Lanka Local, SL Post EMS, DHL Express Worldwide, Sri Lanka COD</em>), mandatory unchecked-by-default <strong>Terms &amp; Privacy Consent Box</strong> (with inline reader + full-page links), and 4 payment options: <strong>Commercial Bank Card (LKR &amp; USD Live)</strong>, <strong>Bank of Ceylon Transfer Slip</strong>, <strong>Cash Deposit Slip</strong>, and <strong>PayPal [Coming Soon]</strong>.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><span class="screen-badge gold">Screen 10</span><br><strong>My Order &amp; Dispatch Tracker</strong></td>
+                        <td>Real-time order tracking, slip upload &amp; tour Gate Passes.</td>
+                        <td>
+                            &bull; Search by Order ID or automatically list all orders under a signed-in Patron account.<br>
+                            &bull; Displays 4-step fulfillment bar (<em>Confirmed &rarr; Packing &rarr; Dispatched &rarr; Delivered</em>), Courier Name, Waybill #, slip preview/upload, card payment completion, and verified Tour Gate Passes featuring CEO digital signature &amp; PDF download.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><span class="screen-badge gold">Screen 11</span><br><strong>Patron Sign-In &amp; Account Menu</strong></td>
+                        <td>Optional customer account login &amp; registration.</td>
+                        <td>One-click <strong>Continue with Google</strong> OAuth or Email ID &amp; Password Sign-In / Registration. Signed-in users receive a header profile dropdown with shortcuts to My Orders, Shopping Cart, and Staff Portal (for admins).</td>
+                    </tr>
+                    <tr>
+                        <td><span class="screen-badge gold">Screen 12</span><br><strong>Detail, Lookbook &amp; Google Reviews Modals</strong></td>
+                        <td>Rich overlay screens launched from storefront CTAs.</td>
+                        <td>
+                            &bull; <strong>Product Detail Modal:</strong> Size variants + complimentary bespoke gift wax seals (Gold, Emerald, Crimson, Obsidian) &amp; monogram engraving.<br>
+                            &bull; <strong>2026 Estate Lookbook:</strong> Multi-chapter export specification brochure with <strong>Download PDF</strong>, <strong>Print</strong>, and WhatsApp CTA.<br>
+                            &bull; <strong>Google Reviews Screen:</strong> Live Google rating score, 5★–1★ bar chart, star filter buttons, and <em>Write a Review on Google</em> CTA.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h2>4. QR Traceability, Legal Compliance &amp; Global Utilities (Screens 13–16)</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 195px;">Route / Component</th>
+                        <th>Purpose</th>
+                        <th>Key Features</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><span class="screen-badge blue">Screen 13</span><br><strong>QR Traceability Certificate</strong><br><code>/traceability/:batch</code></td>
+                        <td>Mobile-friendly farm-to-cup page opened by scanning pack QR codes.</td>
+                        <td>Renders 7 authentic provenance sections from Turso Cloud: <strong>01. Garden &amp; Estate</strong> (with GPS &amp; Satellite Map), <strong>02. Tea Cultivation</strong>, <strong>03. Tea Plucking</strong>, <strong>04. Harvest Day Weather &amp; Environment</strong>, <strong>05. Manufacturing Steps</strong>, <strong>06. Product Info &amp; Tasting Profile</strong> (with Sri Lanka Tea Board Lion Logo), and <strong>07. Our Family</strong>.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="screen-badge blue">Screen 14</span><br><strong>Terms &amp; Privacy Pages</strong><br><code>/terms-and-conditions</code><br><code>/privacy-policy</code></td>
+                        <td>Commercial Bank compliant standalone legal pages.</td>
+                        <td>Server-rendered pages accessible anytime from Checkout consent links and the Footer without losing shopping cart contents.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="screen-badge blue">Screen 15</span><br><strong>Cookie Banner &amp; Privacy Modal</strong></td>
+                        <td>GDPR/CCPA privacy consent controls.</td>
+                        <td>Lets customers accept all cookies, save Essential Only (Cart &amp; Currency), or manage Sommelier Personalization &amp; Analytics toggles.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="screen-badge blue">Screen 16</span><br><strong>Floating Preferences, Social Dock &amp; Chatbot</strong></td>
+                        <td>Persistent storefront helpers across every screen.</td>
+                        <td>Includes the bottom-right <strong>Currency &amp; Language Switcher</strong> (USD, LKR, EUR, GBP, etc.), <strong>Tea Concierge Q&amp;A Chatbot</strong>, left-hand <strong>Social Media Dock</strong> (Instagram, YouTube, Facebook, TripAdvisor, Google Maps), and multi-column brand Footer with contact details and Staff Portal access.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </main>
+
+        <footer class="doc-footer">
+            <span>Rock One Wild Tea (Pvt) Limited &bull; Ettampitiya, Uva Medium Region, Sri Lanka</span>
+            <span>Website Screens &amp; Customer Experience Guide (Non-Admin Screens)</span>
+        </footer>
+    </div>
+</body>
+</html>

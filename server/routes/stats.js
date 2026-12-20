@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { db } = require('../db/database');
 const { isTursoAvailable, queryTurso } = require('../db/turso');
+const { ensureUatCleanupApplied } = require('../services/uatCleanup');
 
 /**
  * GET /api/stats
@@ -9,12 +10,13 @@ const { isTursoAvailable, queryTurso } = require('../db/turso');
  */
 router.get('/', async (req, res) => {
     try {
+        await ensureUatCleanupApplied();
         // 1. Turso Cloud (Primary)
         if (isTursoAvailable()) {
             try {
                 const [prods, ords, books, inqs, subs, boxes] = await Promise.all([
                     queryTurso('SELECT COUNT(*) as c FROM products'),
-                    queryTurso('SELECT COALESCE(SUM(total_usd), 0) as rev, COUNT(*) as c FROM orders'),
+                    queryTurso("SELECT COALESCE(SUM(CASE WHEN LOWER(COALESCE(payment_status, '')) = 'paid' THEN total_usd ELSE 0 END), 0) as rev, COUNT(CASE WHEN LOWER(COALESCE(payment_status, '')) = 'paid' THEN 1 END) as c FROM orders"),
                     queryTurso('SELECT COUNT(*) as c FROM tour_bookings'),
                     queryTurso('SELECT COUNT(*) as c FROM inquiries'),
                     queryTurso('SELECT COUNT(*) as c FROM newsletter_subscribers'),
@@ -50,8 +52,8 @@ router.get('/', async (req, res) => {
 
         // 2. Local SQLite (Offline Fallback)
         const totalProducts = db.prepare('SELECT COUNT(*) as count FROM products').get().count;
-        const totalOrders = db.prepare('SELECT COUNT(*) as count FROM orders').get().count;
-        const revenue = db.prepare('SELECT COALESCE(SUM(total_usd), 0) as total FROM orders').get().total;
+        const totalOrders = db.prepare("SELECT COUNT(*) as count FROM orders WHERE LOWER(COALESCE(payment_status, '')) = 'paid'").get().count;
+        const revenue = db.prepare("SELECT COALESCE(SUM(CASE WHEN LOWER(COALESCE(payment_status, '')) = 'paid' THEN total_usd ELSE 0 END), 0) as total FROM orders").get().total;
         const totalBookings = db.prepare('SELECT COUNT(*) as count FROM tour_bookings').get().count;
         const totalInquiries = db.prepare('SELECT COUNT(*) as count FROM inquiries').get().count;
         const totalSubscribers = db.prepare('SELECT COUNT(*) as count FROM newsletter_subscribers').get().count;

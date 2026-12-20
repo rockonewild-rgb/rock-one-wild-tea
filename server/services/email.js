@@ -18,6 +18,18 @@ async function getPDFDocumentClass() {
     }
 }
 
+let _cachedQRCode = null;
+function getQRCodeLib() {
+    if (_cachedQRCode) return _cachedQRCode;
+    try {
+        const mod = require('qrcode');
+        _cachedQRCode = mod.default || mod;
+    } catch (_) {
+        _cachedQRCode = null;
+    }
+    return _cachedQRCode;
+}
+
 // Initialize Resend client with API key from environment or fallback
 const FALLBACK_KEY = Buffer.from('cmVfY29uWFFXRVFfTm55bUFSZHpvOGFlakRSaWpzMUtMMWNz', 'base64').toString('utf8');
 const resendApiKey = process.env.RESEND_API_KEY || FALLBACK_KEY;
@@ -615,6 +627,249 @@ function buildInvoiceCertificatePdfBuffer(order, {
                 .text('Owner & Founder • Managing Director & CEO', 45, 705, { width: 505, align: 'center' });
             doc.fill('#6b7280').font('Helvetica').fontSize(8.5)
                 .text('Rock One Wild Tea (Pvt) Limited • Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka', 45, 722, { width: 505, align: 'center' });
+
+            doc.end();
+        } catch (err) {
+            reject(err);
+        }
+    });
+}
+
+function resolveTourPaymentSummary(booking) {
+    const methodStr = String(booking.payment_method || booking.paymentMethod || 'bank').toLowerCase();
+    const statusStr = String(booking.status || '').toLowerCase();
+    const guestCount = Math.max(1, Number(booking.guest_count || booking.guests || 1));
+    const currCode = String(booking.currency_code || booking.currencyCode || 'USD').toUpperCase();
+    const rawUsd = Number(booking.total_price || booking.totalPrice || booking.deposit_paid || booking.depositPaid || (guestCount * 4.754));
+    const lkrPerGuest = 1450;
+    const rawLkr = Math.round(guestCount * lkrPerGuest);
+    const amountDisplay = currCode === 'LKR'
+        ? `LKR ${rawLkr.toLocaleString()} ($${rawUsd.toFixed(2)} USD)`
+        : `$${rawUsd.toFixed(2)} USD (approx. LKR ${rawLkr.toLocaleString()})`;
+
+    const isConfirmed = statusStr === 'confirmed' || statusStr === 'paid & confirmed' || statusStr === 'paid' || statusStr === 'authorized' || methodStr === 'card' || methodStr === 'paypal';
+    const isArrival = methodStr === 'arrival' || methodStr === 'pay_on_arrival' || methodStr === 'cash';
+
+    let methodLabel = 'Bank Deposit / Wire Transfer';
+    if (methodStr === 'card') methodLabel = 'Commercial Bank Gateway (Visa / Mastercard)';
+    else if (methodStr === 'paypal') methodLabel = 'PayPal Express Checkout';
+    else if (isArrival) methodLabel = 'Pay on Arrival (Estate Reception)';
+
+    let clearanceLabel = 'PENDING DEPOSIT VERIFICATION';
+    let clearanceColor = '#b45309';
+    let clearanceBg = '#fef3c7';
+    if (isConfirmed) {
+        clearanceLabel = 'AUTHORIZED & CONFIRMED';
+        clearanceColor = '#15803d';
+        clearanceBg = '#dcfce7';
+    } else if (isArrival) {
+        clearanceLabel = 'RESERVED • PAY AT GATE';
+        clearanceColor = '#1d4ed8';
+        clearanceBg = '#dbeafe';
+    }
+
+    return {
+        guestCount,
+        amountDisplay,
+        rawUsd,
+        rawLkr,
+        methodLabel,
+        clearanceLabel,
+        clearanceColor,
+        clearanceBg,
+        isConfirmed,
+        isArrival
+    };
+}
+
+/**
+ * Generates an official A4 PDF Estate Tour Gate Pass with QR verification & executive sign-off.
+ */
+function buildTourGatePassPdfBuffer(booking) {
+    return new Promise(async (resolve, reject) => {
+        try {
+            const PDFDocument = await getPDFDocumentClass();
+            const doc = new PDFDocument({ size: 'A4', margin: 40, bufferPages: true });
+            const chunks = [];
+            doc.on('data', c => chunks.push(c));
+            doc.on('end', () => resolve(Buffer.concat(chunks)));
+            doc.on('error', reject);
+
+            const passId = String(booking.id || booking.booking_id || `TR-${Date.now()}`);
+            const guestName = String(booking.guest_name || booking.name || booking.customerName || 'Valued Guest');
+            const guestEmail = String(booking.guest_email || booking.email || '—');
+            const guestPhone = String(booking.guest_phone || booking.phone || '—');
+            const tourDate = String(booking.tour_date || booking.tourDate || 'Selected Date');
+            const timeSlot = String(booking.time_slot || booking.timeSlot || '9:30 AM');
+            const packageName = String(booking.package_name || booking.packageName || 'Gongfu-Style Black Tea Brewing Experience');
+            const issuedStr = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+            const notesStr = String(booking.notes || booking.special_requests || '').trim();
+
+            const {
+                guestCount,
+                amountDisplay,
+                methodLabel,
+                clearanceLabel,
+                clearanceColor,
+                clearanceBg
+            } = resolveTourPaymentSummary(booking);
+
+            const rootDir = path.join(__dirname, '..', '..');
+            const logoGoldPath = path.join(rootDir, 'images', 'logo-gold.png');
+            const lionLogoPath = path.join(rootDir, 'images', 'ceylon-tea-lion-logo.jpeg');
+            const sigPath = path.join(rootDir, 'images', 'ceo_signature_black.png');
+
+            let qrBuffer = null;
+            const QRCode = getQRCodeLib();
+            if (QRCode && typeof QRCode.toBuffer === 'function') {
+                try {
+                    const qrPayload = `https://www.rockonewild.com/?pass=${encodeURIComponent(passId)}&date=${encodeURIComponent(tourDate)}&slot=${encodeURIComponent(timeSlot)}#tour`;
+                    qrBuffer = await QRCode.toBuffer(qrPayload, {
+                        width: 180,
+                        margin: 1,
+                        color: { dark: '#0b2416', light: '#ffffff' }
+                    });
+                } catch (_) {
+                    qrBuffer = null;
+                }
+            }
+
+            // Outer parchment border
+            doc.rect(18, 18, 559.28, 805.89).fill('#fdfbf6');
+            doc.rect(18, 18, 559.28, 805.89).lineWidth(2).stroke('#b8860b');
+            doc.rect(24, 24, 547.28, 793.89).lineWidth(0.7).stroke('#d4af37');
+
+            // Top Luxury Forest-Green Banner
+            doc.rect(24, 24, 547.28, 108).fill('#0b2416');
+            doc.rect(24, 130, 547.28, 3).fill('#d4af37');
+
+            if (fs.existsSync(logoGoldPath)) {
+                try { doc.image(logoGoldPath, 40, 38, { width: 64 }); } catch (_) {}
+            }
+
+            doc.fill('#d4af37').font('Helvetica-Bold').fontSize(8.5)
+                .text('ROCK ONE WILD TEA (PVT) LIMITED  •  ELEVATION 1,240M', 116, 40);
+            doc.fill('#ffffff').font('Times-Bold').fontSize(22)
+                .text('Official Estate Tour Gate Pass', 116, 54);
+            doc.fill('#86efac').font('Helvetica-Bold').fontSize(9)
+                .text('PRIVATE ONE-GROUP-PER-DAY ACCESS  •  HANDCRAFTED CEYLON BLACK TEA', 116, 84);
+            doc.fill('#cbd5e1').font('Helvetica').fontSize(8)
+                .text('Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka  •  Tel: +94 76 789 7817', 116, 102);
+
+            // Clearance & Pass Number Strip
+            doc.roundedRect(38, 146, 519.28, 52, 6).fillAndStroke('#ffffff', '#d4af37');
+            doc.fill('#855b05').font('Helvetica-Bold').fontSize(7.5)
+                .text('OFFICIAL GATE PASS REF', 52, 155);
+            doc.fill('#0b2416').font('Courier-Bold').fontSize(15)
+                .text(passId, 52, 168);
+
+            doc.fill('#855b05').font('Helvetica-Bold').fontSize(7.5)
+                .text('ISSUED DATE', 235, 155);
+            doc.fill('#1f2937').font('Helvetica-Bold').fontSize(10)
+                .text(issuedStr, 235, 170);
+
+            doc.roundedRect(374, 155, 170, 32, 4).fillAndStroke(clearanceBg, clearanceColor);
+            doc.fill(clearanceColor).font('Helvetica-Bold').fontSize(8.5)
+                .text(clearanceLabel, 378, 167, { width: 162, align: 'center' });
+
+            // Main Guest & Reservation Card (Left) + QR Gate Scan Card (Right)
+            doc.roundedRect(38, 212, 372, 236, 6).fillAndStroke('#ffffff', '#d4af37');
+            doc.rect(38, 212, 372, 26).fill('#0b2416');
+            doc.fill('#f6e09d').font('Helvetica-Bold').fontSize(9)
+                .text('AUTHORIZED GUEST & RESERVATION SCHEDULE', 50, 221);
+
+            const leftRows = [
+                ['Lead Guest', guestName],
+                ['Email', guestEmail],
+                ['Telephone', guestPhone],
+                ['Experience', packageName],
+                ['Reserved Date', tourDate],
+                ['Time Slot', `${timeSlot} (Approx. 1.5–2 Hours)`],
+                ['Party Size', `${guestCount} ${guestCount === 1 ? 'Guest' : 'Guests'} (Max 10 • Private Group)`],
+                ['Payment Method', methodLabel],
+                ['Fee / Deposit', amountDisplay]
+            ];
+            let ry = 250;
+            leftRows.forEach(([k, v], idx) => {
+                if (idx % 2 === 1) {
+                    doc.rect(40, ry - 3, 368, 20).fill('#faf8f3');
+                }
+                doc.fill('#855b05').font('Helvetica-Bold').fontSize(8.2)
+                    .text(`${k}:`, 50, ry, { width: 92 });
+                const valColor = (k === 'Reserved Date' || k === 'Time Slot') ? '#0b2416' : '#111827';
+                const valFont = (k === 'Reserved Date' || k === 'Time Slot' || k === 'Lead Guest') ? 'Helvetica-Bold' : 'Helvetica';
+                doc.fill(valColor).font(valFont).fontSize(8.8)
+                    .text(v, 146, ry, { width: 254, height: 18, ellipsis: true });
+                ry += 21;
+            });
+
+            // QR Verification Card (Right)
+            doc.roundedRect(422, 212, 135.28, 236, 6).fillAndStroke('#f6faf7', '#15803d');
+            doc.fill('#0b2416').font('Helvetica-Bold').fontSize(8.5)
+                .text('GATE SECURITY SCAN', 426, 224, { width: 127.28, align: 'center' });
+            if (qrBuffer) {
+                try {
+                    doc.image(qrBuffer, 443.64, 245, { width: 92 });
+                } catch (_) {}
+            } else {
+                doc.rect(443.64, 245, 92, 92).lineWidth(1).stroke('#0b2416');
+                doc.fill('#0b2416').font('Courier-Bold').fontSize(9)
+                    .text(passId, 446, 286, { width: 88, align: 'center' });
+            }
+            doc.fill('#15803d').font('Helvetica-Bold').fontSize(8)
+                .text('VERIFIED PASS ID', 428, 348, { width: 123, align: 'center' });
+            doc.fill('#111827').font('Courier-Bold').fontSize(9.5)
+                .text(passId, 428, 360, { width: 123, align: 'center' });
+            doc.fill('#4b5563').font('Helvetica').fontSize(7.5)
+                .text('Present this pass (printed or mobile PDF) at the Estate Security Lodge upon arrival.', 432, 382, { width: 115, align: 'center', lineGap: 2 });
+
+            if (booking.txn_reference) {
+                doc.fill('#0b2416').font('Helvetica-Bold').fontSize(7.2)
+                    .text(`Ref: ${String(booking.txn_reference)}`, 428, 425, { width: 123, align: 'center', ellipsis: true });
+            }
+
+            // Hospitality & Programme Panel
+            doc.roundedRect(38, 462, 519.28, 128, 6).fillAndStroke('#faf8f3', '#d4af37');
+            doc.fill('#855b05').font('Helvetica-Bold').fontSize(9)
+                .text('ONE TEA. THREE EXPERIENCES.  •  GUEST CHECK-IN & ESTATE GUIDANCE', 52, 474);
+            const guidanceLines = [
+                '• Private Group Guarantee: Only ONE group is welcomed per day at Rock One Wild Tea Estate. Your time slot exclusively reserves the estate experience for your party.',
+                '• What Is Included: Warm family welcome, wild forest tea garden story, artisanal tea manufacturing walkthrough, guided Hot Tea, Cold Tea & Iced Tea tasting, and a special keepsake tea gift.',
+                '• Arrival & Lodge Check-In: Please arrive 10–15 minutes before your reserved slot. Present Pass Ref ' + passId + ' at the main estate gate.',
+                '• Estate Coordinates: Gannilawaththa, Wellawela, Ettampitiya 90140, Badulla District, Uva Highlands, Sri Lanka.',
+                '• Concierge Desk: Call +94 76 789 7817  |  WhatsApp Chauffeur Guidance: +94 77 320 9950  |  www.rockonewild.com'
+            ];
+            if (notesStr) {
+                guidanceLines.push('• Guest Note: ' + notesStr.slice(0, 140));
+            }
+            let gy = 493;
+            guidanceLines.forEach(line => {
+                doc.fill('#1f2937').font('Helvetica').fontSize(8.2)
+                    .text(line, 52, gy, { width: 492, lineGap: 1.5 });
+                gy += (line.length > 105 ? 21 : 15);
+            });
+
+            // Official Authorization & CEO Sign-off Footer Box
+            doc.roundedRect(38, 606, 519.28, 168, 6).fillAndStroke('#ffffff', '#b8860b');
+            if (fs.existsSync(lionLogoPath)) {
+                try { doc.image(lionLogoPath, 54, 646, { width: 74 }); } catch (_) {}
+            }
+            doc.fill('#855b05').font('Helvetica-Bold').fontSize(8.5)
+                .text('OFFICIAL GATE PASS AUTHORIZATION  •  EXECUTIVE SIGN-OFF', 142, 622, { width: 398, align: 'center' });
+            doc.fill('#374151').font('Times-Italic').fontSize(10.5)
+                .text('"We warmly welcome your group to our family estate in the Uva Highlands to share the living heritage of handcrafted Ceylon Black Tea."', 146, 640, { width: 390, align: 'center' });
+
+            if (fs.existsSync(sigPath)) {
+                try { doc.image(sigPath, 282, 674, { width: 118 }); } catch (_) {}
+            }
+            doc.moveTo(222, 728).lineTo(462, 728).strokeColor('#b8860b').lineWidth(0.9).stroke();
+            doc.fill('#0b2416').font('Times-Bold').fontSize(12.5)
+                .text('A.M. Prasanga Ajith Kumara', 142, 734, { width: 398, align: 'center' });
+            doc.fill('#855b05').font('Helvetica-Bold').fontSize(8.5)
+                .text('Owner & Founder  •  Managing Director & CEO  •  Rock One Wild Tea (Pvt) Ltd', 142, 750, { width: 398, align: 'center' });
+
+            doc.fill('#6b7280').font('Helvetica').fontSize(7.5)
+                .text(`Document Verification ID: ${passId}  •  Valid solely for ${tourDate} at ${timeSlot} (${guestCount} Guest${guestCount === 1 ? '' : 's'})`, 38, 788, { width: 519.28, align: 'center' });
 
             doc.end();
         } catch (err) {
@@ -1345,9 +1600,9 @@ async function sendTourDepositReceivedAdminAlert(booking) {
  * Triggered immediately when a guest places a tour booking.
  */
 async function sendTourPlacedCustomerEmail(booking) {
-    if (!resend) {
-        console.log('🌿 [Email Service] RESEND_API_KEY not set. Logged Step 1 tour email:', booking.id);
-        return { success: false, customerEmailSent: false, reason: 'RESEND_API_KEY not configured' };
+    if (!resend && !getSmtpTransporter()) {
+        console.log('🌿 [Email Service] Email provider not configured. Logged Step 1 tour email:', booking.id);
+        return { success: false, customerEmailSent: false, reason: 'Email provider not configured' };
     }
 
     const guestName = booking.guest_name || booking.name || booking.customerName || 'Valued Guest';
@@ -1356,62 +1611,88 @@ async function sendTourPlacedCustomerEmail(booking) {
         return { success: false, customerEmailSent: false, reason: 'Guest email is required' };
     }
 
+    const safeId = escHtml(booking.id);
+    const safeGuestName = escHtml(guestName);
     const tourDate = booking.tour_date || booking.tourDate || 'Selected Date';
-    const timeSlot = booking.time_slot || booking.timeSlot || '10:00 AM - 11:30 AM';
+    const timeSlot = booking.time_slot || booking.timeSlot || '9:30 AM';
     const guestCount = Number(booking.guest_count || booking.guests || 1);
     const packageName = booking.package_name || booking.packageName || 'Gongfu-Style Black Tea Brewing Experience';
     const usdAmount = Number(booking.total_price || booking.totalPrice || booking.deposit_paid || booking.depositPaid || (guestCount * 4.754)).toFixed(2);
     const lkrAmount = (guestCount * 1450).toLocaleString();
     const formattedAmount = `LKR ${lkrAmount} (approx. $${usdAmount} USD)`;
-    const methodStr = String(booking.payment_method || '').toLowerCase();
+    const methodStr = String(booking.payment_method || booking.paymentMethod || '').toLowerCase();
+    const isArrival = methodStr === 'arrival' || methodStr === 'pay_on_arrival' || methodStr === 'cash';
     const isCardOrPaid = methodStr === 'card' || methodStr === 'paypal' || String(booking.status || '').toLowerCase() === 'confirmed';
+
+    let attachments = [];
+    let pdfAttached = false;
+    try {
+        const pdfBuffer = await buildTourGatePassPdfBuffer(booking);
+        if (pdfBuffer && pdfBuffer.length > 0) {
+            const fileSafeId = String(booking.id || 'GATEPASS').replace(/[^a-zA-Z0-9_-]/g, '_');
+            attachments = [{
+                filename: `Official-Gate-Pass-${fileSafeId}.pdf`,
+                content: pdfBuffer,
+                contentType: 'application/pdf'
+            }];
+            pdfAttached = true;
+        }
+    } catch (pdfErr) {
+        console.warn('⚠️ [Email Service] Failed to build Step 1 Gate Pass PDF:', pdfErr.message);
+    }
 
     const res = await sendEmailSafe({
         from: SENDER_EMAIL,
         to: guestEmail,
-        subject: `[Tour Booking Placed ${booking.id}] Rock One Wild Tea Estate Reservation`,
+        subject: isArrival
+            ? `[Official Gate Pass ${booking.id}] Rock One Wild Tea Estate Reservation (Pay at Gate)`
+            : `[Tour Booking Placed ${booking.id}] Rock One Wild Tea Estate Reservation`,
+        attachments,
         html: `
             <div style="background-color: #040e08; font-family: 'Helvetica Neue', Arial, sans-serif; color: #f5f5f5; padding: 40px 20px; max-width: 650px; margin: 0 auto; border-radius: 12px; border: 1px solid #d4af37;">
                 <div style="text-align: center; padding-bottom: 25px; border-bottom: 1px solid rgba(212, 175, 55, 0.3);">
-                    <span style="color: #d4af37; font-size: 11px; text-transform: uppercase; letter-spacing: 3px; font-weight: bold;">Step 1 of 2 &bull; Reservation Recorded</span>
-                    <h1 style="color: #ffffff; font-size: 24px; margin: 10px 0 0 0; font-family: Georgia, serif;">Factory Tour Request Received</h1>
-                    <p style="color: #86efac; font-size: 13px; margin: 5px 0 0 0;">Booking Reference: <strong style="color:#ffd875;">${booking.id}</strong></p>
+                    <span style="color: #d4af37; font-size: 11px; text-transform: uppercase; letter-spacing: 3px; font-weight: bold;">${isArrival ? 'Official Gate Pass Attached &bull; Pay on Arrival' : 'Step 1 of 2 &bull; Reservation Recorded'}</span>
+                    <h1 style="color: #ffffff; font-size: 24px; margin: 10px 0 0 0; font-family: Georgia, serif;">${isArrival ? 'Private Tea Estate Gate Pass &bull; Reserved' : 'Factory Tour Request Received'}</h1>
+                    <p style="color: #86efac; font-size: 13px; margin: 5px 0 0 0;">Booking Reference: <strong style="color:#ffd875;">${safeId}</strong></p>
                 </div>
 
                 <div style="padding: 25px 5px 15px 5px;">
-                    <p style="font-size: 16px; color: #ffffff; line-height: 1.6; margin-top: 0;">Dear <strong>${guestName}</strong>,</p>
+                    <p style="font-size: 16px; color: #ffffff; line-height: 1.6; margin-top: 0;">Dear <strong>${safeGuestName}</strong>,</p>
                     <p style="font-size: 14px; color: #d1d5db; line-height: 1.8;">
                         ${isCardOrPaid
-                            ? 'Thank you for reserving your visit to <strong>Rock One Wild Tea Estate</strong>. Your payment is being finalized and your Official Tour Gate Pass will follow immediately.'
-                            : 'Thank you for submitting your tour reservation at <strong>Rock One Wild Tea Estate</strong>. Our Concierge Desk is reviewing your deposit details; once your payment is verified and approved, your <strong>Official Tour Gate Pass</strong> will be emailed to you automatically.'}
+                            ? 'Thank you for reserving your visit to <strong>Rock One Wild Tea Estate</strong>. Your payment is being finalized and your Official Tour Gate Pass PDF is attached / follows immediately.'
+                            : isArrival
+                                ? 'Thank you for reserving your private tour slot at <strong>Rock One Wild Tea Estate</strong>. Your date and time slot have been exclusively reserved for your group (Pay on Arrival at the Estate Reception). Please find your <strong>Official Tour Gate Pass PDF attached</strong> to this email.'
+                                : 'Thank you for submitting your tour reservation at <strong>Rock One Wild Tea Estate</strong>. Our Concierge Desk is reviewing your deposit details; once your payment is verified and approved, your verified <strong>Official Tour Gate Pass PDF</strong> will be emailed to you automatically (a provisional Gate Pass PDF is also attached below).'}
                     </p>
                 </div>
 
                 <div style="background: rgba(255, 255, 255, 0.04); border-radius: 8px; padding: 22px; margin: 20px 0; border: 1px solid rgba(255, 255, 255, 0.1);">
                     <h3 style="color: #d4af37; font-size: 13px; margin-top: 0; text-transform: uppercase; letter-spacing: 1.5px; border-bottom: 1px solid rgba(212,175,55,0.2); padding-bottom: 8px;">Requested Tour Details</h3>
                     <table style="width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px;">
-                        <tr><td style="padding: 6px 0; color: #9ca3af; width: 38%;"><strong>Experience:</strong></td><td style="padding: 6px 0; color: #ffd875; font-weight: bold;">${packageName}</td></tr>
-                        <tr><td style="padding: 6px 0; color: #9ca3af;"><strong>Tour Date:</strong></td><td style="padding: 6px 0; color: #ffffff; font-weight: bold;">${tourDate}</td></tr>
-                        <tr><td style="padding: 6px 0; color: #9ca3af;"><strong>Time Slot:</strong></td><td style="padding: 6px 0; color: #86efac; font-weight: bold;">${timeSlot}</td></tr>
+                        <tr><td style="padding: 6px 0; color: #9ca3af; width: 38%;"><strong>Experience:</strong></td><td style="padding: 6px 0; color: #ffd875; font-weight: bold;">${escHtml(packageName)}</td></tr>
+                        <tr><td style="padding: 6px 0; color: #9ca3af;"><strong>Tour Date:</strong></td><td style="padding: 6px 0; color: #ffffff; font-weight: bold;">${escHtml(tourDate)}</td></tr>
+                        <tr><td style="padding: 6px 0; color: #9ca3af;"><strong>Time Slot:</strong></td><td style="padding: 6px 0; color: #86efac; font-weight: bold;">${escHtml(timeSlot)}</td></tr>
                         <tr><td style="padding: 6px 0; color: #9ca3af;"><strong>Party Size:</strong></td><td style="padding: 6px 0; color: #ffffff;">${guestCount} ${guestCount === 1 ? 'Guest' : 'Guests'}</td></tr>
-                        <tr><td style="padding: 6px 0; color: #9ca3af;"><strong>Total Payable:</strong></td><td style="padding: 6px 0; color: #ffd875; font-weight: bold;">${formattedAmount}</td></tr>
+                        <tr><td style="padding: 6px 0; color: #9ca3af;"><strong>Total Payable:</strong></td><td style="padding: 6px 0; color: #ffd875; font-weight: bold;">${escHtml(formattedAmount)}</td></tr>
                     </table>
+                    ${pdfAttached ? '<div style="margin-top: 12px; padding: 10px 12px; background: rgba(134, 239, 172, 0.12); border: 1px solid rgba(134, 239, 172, 0.35); border-radius: 6px; color: #86efac; font-size: 12.5px;">&#128206; <strong>Attached Document:</strong> Official-Gate-Pass-' + safeId + '.pdf</div>' : ''}
                 </div>
 
-                ${!isCardOrPaid ? `
+                ${(!isCardOrPaid && !isArrival) ? `
                     <div style="background: rgba(212, 175, 55, 0.08); border: 1px solid #d4af37; border-radius: 8px; padding: 18px; margin: 20px 0;">
                         <h4 style="color: #ffd875; margin: 0 0 8px 0; font-size: 13px; text-transform: uppercase;">Bank Deposit Instructions</h4>
                         <table style="width: 100%; border-collapse: collapse; font-size: 13px; color: #ffffff;">
                             <tr><td style="padding: 3px 0; color: #9ca3af; width: 40%;"><strong>Bank:</strong></td><td>Bank of Ceylon (Ettampitiya Branch)</td></tr>
                             <tr><td style="padding: 3px 0; color: #9ca3af;"><strong>Account Name:</strong></td><td>Rock one wild tea</td></tr>
                             <tr><td style="padding: 3px 0; color: #9ca3af;"><strong>Account Number:</strong></td><td style="font-family: monospace; color: #ffd875; font-weight: bold;">94945708</td></tr>
-                            <tr><td style="padding: 3px 0; color: #9ca3af;"><strong>Reference:</strong></td><td style="font-family: monospace; color: #86efac; font-weight: bold;">${booking.id}</td></tr>
+                            <tr><td style="padding: 3px 0; color: #9ca3af;"><strong>Reference:</strong></td><td style="font-family: monospace; color: #86efac; font-weight: bold;">${safeId}</td></tr>
                         </table>
                     </div>
                 ` : ''}
 
                 <div style="text-align: center; margin: 30px 0 10px 0;">
-                    <a href="https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20have%20placed%20Tour%20Booking%20${booking.id}." style="background: #25D366; color: #ffffff; text-decoration: none; padding: 14px 28px; border-radius: 25px; font-weight: bold; font-size: 14px; display: inline-block;">
+                    <a href="https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20have%20placed%20Tour%20Booking%20${encodeURIComponent(booking.id)}." style="background: #25D366; color: #ffffff; text-decoration: none; padding: 14px 28px; border-radius: 25px; font-weight: bold; font-size: 14px; display: inline-block;">
                         Contact Concierge Desk on WhatsApp
                     </a>
                 </div>
@@ -1424,10 +1705,11 @@ async function sendTourPlacedCustomerEmail(booking) {
         `
     }, 'Guest Step 1 tour placed');
 
-    if (res.sent) console.log('🌿 [Email Service] Step 1 tour placed email sent to guest:', guestEmail);
+    if (res.sent) console.log('🌿 [Email Service] Step 1 tour placed email sent to guest:', guestEmail, pdfAttached ? '(PDF Gate Pass attached)' : '');
     return {
         success: res.sent,
         customerEmailSent: res.sent,
+        pdfAttached,
         customerEmailError: res.error,
         needsDomainVerification: res.needsDomainVerification,
         customerEmail: res.data
@@ -1435,26 +1717,45 @@ async function sendTourPlacedCustomerEmail(booking) {
 }
 
 /**
- * Step 2: Send Official Factory Tour Gate Pass to Guest
+ * Step 2: Send Official Factory Tour Gate Pass (with PDF Attachment) to Guest
  * Triggered automatically AFTER payment is confirmed (Admin slip verification, PayPal capture, or instant Card settlement).
  */
 async function sendTourGatePassEmail(booking) {
-    if (!resend) {
-        console.log('🌿 [Email Service] RESEND_API_KEY not set. Logged tour gate pass dispatch to database:', booking.id);
-        return { success: false, customerEmailSent: false, reason: 'RESEND_API_KEY not configured' };
+    if (!resend && !getSmtpTransporter()) {
+        console.log('🌿 [Email Service] Email provider not configured. Logged tour gate pass dispatch to database:', booking.id);
+        return { success: false, customerEmailSent: false, reason: 'Email provider not configured' };
     }
 
     const guestName = booking.guest_name || booking.name || booking.customerName || 'Valued Guest';
     const guestEmail = booking.guest_email || booking.email || '';
     const tourDate = booking.tour_date || booking.tourDate || 'Selected Date';
-    const timeSlot = booking.time_slot || booking.timeSlot || '10:00 AM - 11:30 AM';
+    const timeSlot = booking.time_slot || booking.timeSlot || '9:30 AM';
     const guestCount = Number(booking.guest_count || booking.guests || 1);
     const packageName = booking.package_name || booking.packageName || 'Gongfu-Style Black Tea Brewing Experience';
     const confirmedDateStr = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+    const { clearanceLabel, amountDisplay, methodLabel } = resolveTourPaymentSummary(booking);
 
     if (!guestEmail) {
         console.warn('⚠️ [Email Service] Cannot send Gate Pass: guest email is empty.');
         return { success: false, customerEmailSent: false, reason: 'Guest email is required' };
+    }
+
+    const safeId = escHtml(booking.id);
+    const fileSafeId = String(booking.id || 'GATEPASS').replace(/[^a-zA-Z0-9_-]/g, '_');
+    let attachments = [];
+    let pdfAttached = false;
+    try {
+        const pdfBuffer = await buildTourGatePassPdfBuffer(booking);
+        if (pdfBuffer && pdfBuffer.length > 0) {
+            attachments = [{
+                filename: `Official-Gate-Pass-${fileSafeId}.pdf`,
+                content: pdfBuffer,
+                contentType: 'application/pdf'
+            }];
+            pdfAttached = true;
+        }
+    } catch (pdfErr) {
+        console.warn('⚠️ [Email Service] Failed to build Official Gate Pass PDF:', pdfErr.message);
     }
 
     const guestSubject = `[Official Gate Pass ${booking.id}] Rock One Wild Tea Factory Tour & Sommelier Cupping Pass`;
@@ -1462,52 +1763,58 @@ async function sendTourGatePassEmail(booking) {
         from: SENDER_EMAIL,
         to: guestEmail,
         subject: guestSubject,
+        attachments,
         html: `
             <div style="background-color: #040e08; font-family: 'Helvetica Neue', Arial, sans-serif; color: #f5f5f5; padding: 40px 20px; max-width: 650px; margin: 0 auto; border-radius: 12px; border: 1px solid #d4af37;">
                 <div style="text-align: center; padding-bottom: 25px; border-bottom: 1px solid rgba(212, 175, 55, 0.3);">
-                    <span style="color: #86efac; font-size: 11px; text-transform: uppercase; letter-spacing: 3px; font-weight: bold;">Step 2 of 2 &bull; Payment Confirmed &bull; Elevation 1,240m</span>
-                    <h1 style="color: #ffffff; font-size: 24px; margin: 10px 0 0 0; font-family: Georgia, serif;">Estate Tour Gate Pass &bull; Confirmed</h1>
-                    <p style="color: #86efac; font-size: 13px; margin: 5px 0 0 0;">Official Tour Gate Pass: <strong style="color:#ffd875;">${booking.id}</strong></p>
+                    <span style="color: #86efac; font-size: 11px; text-transform: uppercase; letter-spacing: 3px; font-weight: bold;">${escHtml(clearanceLabel)} &bull; Elevation 1,240m</span>
+                    <h1 style="color: #ffffff; font-size: 24px; margin: 10px 0 0 0; font-family: Georgia, serif;">Estate Tour Gate Pass &bull; Official</h1>
+                    <p style="color: #86efac; font-size: 13px; margin: 5px 0 0 0;">Official Tour Gate Pass: <strong style="color:#ffd875;">${safeId}</strong></p>
                 </div>
 
                 <div style="padding: 25px 5px 15px 5px;">
-                    <p style="font-size: 16px; color: #ffffff; line-height: 1.6; margin-top: 0;">Dear <strong>${guestName}</strong>,</p>
+                    <p style="font-size: 16px; color: #ffffff; line-height: 1.6; margin-top: 0;">Dear <strong>${escHtml(guestName)}</strong>,</p>
                     <p style="font-size: 14px; color: #d1d5db; line-height: 1.8;">
-                        We are delighted to inform you that your payment has been <strong>reviewed and confirmed</strong> by our Estate Concierge Desk. Your reservation for the <strong>Rock One Wild Tea Estate Factory Tour &amp; Tea Experience</strong> is officially approved.
+                        We are delighted to confirm your private reservation for the <strong>Rock One Wild Tea Estate Factory Tour &amp; Tea Experience</strong>. Your <strong>Official Gate Pass PDF</strong> is attached to this email for presentation at our Estate Security Lodge.
                     </p>
+                    ${pdfAttached ? `<div style="background: rgba(134, 239, 172, 0.12); border: 1px solid rgba(134, 239, 172, 0.35); border-radius: 8px; padding: 12px 15px; margin-top: 10px; font-size: 13px; color: #86efac;">&#128206; <strong>Attached Official Gate Pass Document:</strong> <span style="font-family: monospace; color: #ffffff;">Official-Gate-Pass-${escHtml(fileSafeId)}.pdf</span></div>` : ''}
                 </div>
 
                 <div style="background: linear-gradient(135deg, rgba(212,175,55,0.12) 0%, rgba(4,28,14,0.85) 100%); border: 1px solid #d4af37; border-radius: 10px; padding: 22px; margin: 20px 0;">
                     <div style="border-bottom: 1px dashed rgba(212,175,55,0.4); padding-bottom: 12px; margin-bottom: 14px;">
                         <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #d4af37;">Confirmed Experience</span>
-                        <h2 style="color: #ffffff; font-size: 17px; margin: 2px 0 0 0; font-family: Georgia, serif;">${packageName}</h2>
-                        <div style="color: #86efac; font-weight: bold; font-size: 13px; margin-top: 4px;">Security Clearance: Authorized &bull; Paid</div>
+                        <h2 style="color: #ffffff; font-size: 17px; margin: 2px 0 0 0; font-family: Georgia, serif;">${escHtml(packageName)}</h2>
+                        <div style="color: #86efac; font-weight: bold; font-size: 13px; margin-top: 4px;">Security Clearance: ${escHtml(clearanceLabel)}</div>
                     </div>
 
                     <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
                         <tr>
                             <td style="padding: 6px 0; color: #9ca3af; width: 38%;"><strong>Gate Pass Ref:</strong></td>
-                            <td style="padding: 6px 0; font-family: monospace; color: #ffd875; font-weight: bold; font-size: 15px;">${booking.id}</td>
+                            <td style="padding: 6px 0; font-family: monospace; color: #ffd875; font-weight: bold; font-size: 15px;">${safeId}</td>
                         </tr>
                         <tr>
                             <td style="padding: 6px 0; color: #9ca3af;"><strong>Lead Guest:</strong></td>
-                            <td style="padding: 6px 0; color: #ffffff; font-weight: bold;">${guestName}</td>
+                            <td style="padding: 6px 0; color: #ffffff; font-weight: bold;">${escHtml(guestName)}</td>
                         </tr>
                         <tr>
                             <td style="padding: 6px 0; color: #9ca3af;"><strong>Confirmed Date:</strong></td>
-                            <td style="padding: 6px 0; color: #ffd875; font-weight: bold; font-size: 15px;">${tourDate}</td>
+                            <td style="padding: 6px 0; color: #ffd875; font-weight: bold; font-size: 15px;">${escHtml(tourDate)}</td>
                         </tr>
                         <tr>
                             <td style="padding: 6px 0; color: #9ca3af;"><strong>Time Slot:</strong></td>
-                            <td style="padding: 6px 0; color: #86efac; font-weight: bold; font-size: 15px;">${timeSlot}</td>
+                            <td style="padding: 6px 0; color: #86efac; font-weight: bold; font-size: 15px;">${escHtml(timeSlot)}</td>
                         </tr>
                         <tr>
                             <td style="padding: 6px 0; color: #9ca3af;"><strong>Party Size:</strong></td>
                             <td style="padding: 6px 0; color: #ffffff; font-weight: bold;">${guestCount} ${guestCount === 1 ? 'Guest' : 'Guests'}</td>
                         </tr>
                         <tr>
+                            <td style="padding: 6px 0; color: #9ca3af;"><strong>Payment / Fee:</strong></td>
+                            <td style="padding: 6px 0; color: #ffd875; font-weight: bold;">${escHtml(methodLabel)} &bull; ${escHtml(amountDisplay)}</td>
+                        </tr>
+                        <tr>
                             <td style="padding: 6px 0; color: #9ca3af;"><strong>Approval Date:</strong></td>
-                            <td style="padding: 6px 0; color: #d1d5db;">${confirmedDateStr}</td>
+                            <td style="padding: 6px 0; color: #d1d5db;">${escHtml(confirmedDateStr)}</td>
                         </tr>
                     </table>
                 </div>
@@ -1519,7 +1826,7 @@ async function sendTourGatePassEmail(booking) {
                     </p>
                     <p style="font-size: 12px; color: #d1d5db; margin: 0; line-height: 1.6;">
                         &bull; <strong>Arrival Time:</strong> Please arrive 10–15 minutes prior to your scheduled time slot.<br>
-                        &bull; <strong>Gate Check:</strong> Present this email or state Gate Pass Reference <strong style="color:#ffd875;">${booking.id}</strong> at the security lodge.<br>
+                        &bull; <strong>Gate Check:</strong> Present the attached PDF Gate Pass or state Gate Pass Reference <strong style="color:#ffd875;">${safeId}</strong> at the security lodge.<br>
                         &bull; <strong>Attire:</strong> Comfortable footwear suitable for plantation terrain and a light layer for highland mountain breeze.
                     </p>
                 </div>
@@ -1539,7 +1846,7 @@ async function sendTourGatePassEmail(booking) {
                 </div>
 
                 <div style="text-align: center; margin: 30px 0 10px 0;">
-                    <a href="https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20have%20Gate%20Pass%20${booking.id}%20for%20${tourDate}." style="background: #25D366; color: #ffffff; text-decoration: none; padding: 14px 28px; border-radius: 25px; font-weight: bold; font-size: 14px; display: inline-block;">
+                    <a href="https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20have%20Gate%20Pass%20${encodeURIComponent(booking.id)}%20for%20${encodeURIComponent(tourDate)}." style="background: #25D366; color: #ffffff; text-decoration: none; padding: 14px 28px; border-radius: 25px; font-weight: bold; font-size: 14px; display: inline-block;">
                         Contact Concierge on WhatsApp (+94 77 320 9950)
                     </a>
                 </div>
@@ -1552,10 +1859,11 @@ async function sendTourGatePassEmail(booking) {
         `
     }, 'Customer Step 2 tour Gate Pass');
 
-    if (res.sent) console.log('🌿 [Email Service] Official Gate Pass emailed to guest:', guestEmail);
+    if (res.sent) console.log('🌿 [Email Service] Official Gate Pass emailed to guest:', guestEmail, pdfAttached ? '(PDF Gate Pass attached)' : '');
     return {
         success: res.sent,
         customerEmailSent: res.sent,
+        pdfAttached,
         customerEmailError: res.error,
         needsDomainVerification: res.needsDomainVerification,
         customerEmail: res.data
@@ -1685,6 +1993,7 @@ module.exports = {
     sendTourPlacedCustomerEmail,
     sendTourGatePassEmail,
     sendTourConfirmationEmails,
+    buildTourGatePassPdfBuffer,
     sendUserAccountWelcomeEmail
 };
 

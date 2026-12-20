@@ -718,8 +718,19 @@
                                 });
                             }
                         }
+                        const isTourReturn = String(targetOrderId || '').startsWith('TB-') || String(result.bookingType || '').toLowerCase() === 'tour' || ctx.contextType === 'tour';
+                        if (isTourReturn && window.UIComponents && typeof window.UIComponents.renderTourTimeline === 'function') {
+                            window.UIComponents.renderTourTimeline('tours-timeline-container');
+                        }
                         if (window.showToast) {
-                            window.showToast('Payment Approved!', `Order ${targetOrderId} confirmed via Commercial Bank PLC.`, 'success', 6500);
+                            window.showToast(
+                                'Payment Approved!',
+                                isTourReturn
+                                    ? `Tour Gate Pass ${targetOrderId} confirmed via Commercial Bank PLC.`
+                                    : `Order ${targetOrderId} confirmed via Commercial Bank PLC.`,
+                                'success',
+                                6500
+                            );
                         }
                         if (typeof window.appSwitchTab === 'function') {
                             window.appSwitchTab('order');

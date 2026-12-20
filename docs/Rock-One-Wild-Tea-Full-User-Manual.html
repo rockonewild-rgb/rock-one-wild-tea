@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rock One Wild Tea — Official Full Website User Manual</title>
+    <style>
+        :root {
+            --forest: #0d2616;
+            --forest-mid: #163d25;
+            --gold: #96700a;
+            --gold-bright: #d4af37;
+            --cream: #faf8f4;
+            --border: #e5dfd3;
+            --ink: #18201b;
+            --muted: #4b5563;
+        }
+        * { box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+        body {
+            margin: 0;
+            padding: 2rem 1rem;
+            background: #f3efe7;
+            color: var(--ink);
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+            line-height: 1.65;
+        }
+        .doc-sheet {
+            max-width: 1040px;
+            margin: 0 auto;
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            box-shadow: 0 12px 35px rgba(13, 38, 22, 0.08);
+            overflow: hidden;
+        }
+        .doc-banner {
+            background: linear-gradient(135deg, #0b2214 0%, #163d25 100%);
+            color: #ffffff;
+            padding: 2.3rem 2.4rem;
+            border-bottom: 4px solid var(--gold-bright);
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 1.25rem;
+            flex-wrap: wrap;
+        }
+        .doc-eyebrow {
+            font-size: 0.74rem;
+            font-weight: 700;
+            letter-spacing: 1.8px;
+            text-transform: uppercase;
+            color: #f3d98b;
+            margin-bottom: 0.4rem;
+        }
+        .doc-banner h1 {
+            margin: 0 0 0.45rem 0;
+            font-family: Georgia, 'Times New Roman', serif;
+            font-size: 2.05rem;
+            line-height: 1.2;
+            color: #ffffff;
+        }
+        .doc-banner p {
+            margin: 0;
+            color: #d1fae5;
+            font-size: 0.94rem;
+            max-width: 720px;
+        }
+        .print-btn {
+            background: linear-gradient(135deg, #e5c158 0%, #c59b27 100%);
+            color: #0b2214;
+            border: none;
+            border-radius: 8px;
+            padding: 0.75rem 1.25rem;
+            font-size: 0.84rem;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .print-btn:hover { opacity: 0.92; }
+        .doc-body {
+            padding: 2rem 2.4rem 2.75rem;
+        }
+        .meta-strip {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 0.85rem;
+            margin-bottom: 1.75rem;
+        }
+        .meta-box {
+            background: var(--cream);
+            border: 1px solid var(--border);
+            border-left: 3.5px solid var(--gold-bright);
+            border-radius: 8px;
+            padding: 0.75rem 0.95rem;
+        }
+        .meta-label {
+            font-size: 0.68rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--gold);
+            margin-bottom: 0.2rem;
+        }
+        .meta-val {
+            font-size: 0.87rem;
+            font-weight: 700;
+            color: var(--ink);
+            word-break: break-word;
+        }
+        .toc-box {
+            background: linear-gradient(180deg, #faf8f4 0%, #f5f1e8 100%);
+            border: 1.5px solid #decfa8;
+            border-radius: 12px;
+            padding: 1.25rem 1.4rem;
+            margin-bottom: 2rem;
+        }
+        .toc-title {
+            font-family: Georgia, 'Times New Roman', serif;
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--forest);
+            margin: 0 0 0.75rem 0;
+        }
+        .toc-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 1rem;
+        }
+        .toc-col h4 {
+            margin: 0 0 0.35rem 0;
+            font-size: 0.76rem;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: var(--gold);
+        }
+        .toc-col ul {
+            margin: 0;
+            padding-left: 1.1rem;
+        }
+        .toc-col li {
+            font-size: 0.83rem;
+            margin-bottom: 0.22rem;
+        }
+        .toc-col a {
+            color: var(--forest);
+            text-decoration: none;
+            font-weight: 600;
+        }
+        .toc-col a:hover {
+            color: var(--gold);
+            text-decoration: underline;
+        }
+        .part-banner {
+            background: linear-gradient(135deg, #0d2616 0%, #19472c 100%);
+            color: #ffffff;
+            border-left: 5px solid var(--gold-bright);
+            border-radius: 10px;
+            padding: 1rem 1.35rem;
+            margin: 2.3rem 0 1.25rem 0;
+        }
+        .part-banner.gold-theme {
+            background: linear-gradient(135deg, #4b3806 0%, #7a5a06 100%);
+            border-left-color: #fde68a;
+        }
+        .part-banner span {
+            font-size: 0.7rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: #f3d98b;
+            display: block;
+        }
+        .part-banner h2 {
+            margin: 0.2rem 0 0.2rem 0;
+            border: none;
+            padding: 0;
+            color: #ffffff;
+            font-size: 1.45rem;
+        }
+        .part-banner p {
+            margin: 0;
+            font-size: 0.85rem;
+            color: #e5e7eb;
+        }
+        h2 {
+            font-family: Georgia, 'Times New Roman', serif;
+            color: var(--forest);
+            font-size: 1.35rem;
+            margin: 2rem 0 0.7rem 0;
+            padding-bottom: 0.35rem;
+            border-bottom: 2px solid #efe9dc;
+        }
+        .manual-card {
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-top: 3.5px solid var(--forest-mid);
+            border-radius: 11px;
+            padding: 1.15rem 1.3rem;
+            margin-bottom: 1.15rem;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.025);
+            page-break-inside: avoid;
+        }
+        .manual-card.admin-card {
+            border-top-color: var(--gold-bright);
+        }
+        .card-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-bottom: 0.55rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px dashed #ebe5d8;
+        }
+        .card-title {
+            font-family: Georgia, 'Times New Roman', serif;
+            font-size: 1.12rem;
+            font-weight: 700;
+            color: var(--forest);
+            margin: 0;
+        }
+        .card-tag {
+            font-size: 0.7rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.7px;
+            padding: 0.16rem 0.55rem;
+            border-radius: 6px;
+            background: #f0fdf4;
+            color: #15803d;
+            border: 1px solid #bbf7d0;
+        }
+        .card-tag.gold {
+            background: #fef3c7;
+            color: #92400e;
+            border-color: #fcd34d;
+        }
+        .what-row {
+            background: var(--cream);
+            border-radius: 8px;
+            padding: 0.65rem 0.9rem;
+            font-size: 0.88rem;
+            color: #374151;
+            margin-bottom: 0.75rem;
+        }
+        .what-row strong { color: var(--forest); }
+        .how-title {
+            font-size: 0.76rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: var(--gold);
+            margin: 0.4rem 0 0.35rem 0;
+        }
+        ol, ul {
+            margin: 0.25rem 0 0.4rem 0;
+            padding-left: 1.35rem;
+        }
+        li {
+            font-size: 0.88rem;
+            color: #374151;
+            margin-bottom: 0.32rem;
+        }
+        code {
+            background: #f5f1e8;
+            color: #7a5a06;
+            padding: 0.08rem 0.35rem;
+            border-radius: 4px;
+            font-size: 0.83em;
+            font-family: Consolas, 'Courier New', monospace;
+        }
+        .tip-box {
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            border-left: 4px solid #15803d;
+            border-radius: 9px;
+            padding: 1rem 1.2rem;
+            margin: 1rem 0;
+            page-break-inside: avoid;
+        }
+        .tip-box h3 {
+            margin: 0 0 0.45rem 0;
+            color: #15803d;
+            font-size: 1rem;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 0.85rem 0 1.4rem;
+            font-size: 0.86rem;
+        }
+        th, td {
+            border: 1px solid var(--border);
+            padding: 0.65rem 0.85rem;
+            text-align: left;
+            vertical-align: top;
+        }
+        th {
+            background: #f7f3ea;
+            color: #6b4f04;
+            font-weight: 700;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .doc-footer {
+            background: var(--cream);
+            border-top: 1px solid var(--border);
+            padding: 1.1rem 2.4rem;
+            font-size: 0.82rem;
+            color: var(--muted);
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+        @media (max-width: 640px) {
+            body { padding: 0.75rem 0.45rem; }
+            .doc-banner, .doc-body, .doc-footer { padding: 1.25rem 1rem; }
+            .doc-banner h1 { font-size: 1.5rem; }
+        }
+        @media print {
+            body { background: #ffffff; padding: 0; }
+            .doc-sheet { box-shadow: none; border: none; }
+            .print-btn { display: none; }
+            .toc-col a { color: #000000; }
+        }
+    </style>
+</head>
+<body>
+    <div class="doc-sheet">
+        <header class="doc-banner">
+            <div>
+                <div class="doc-eyebrow">Official Complete End-User &amp; Operations Handbook</div>
+                <h1>Rock One Wild Tea — Full Website User Manual</h1>
+                <p>Complete step-by-step guide explaining what every screen on www.rockonewild.com does and exactly how customers and estate staff operate it.</p>
+            </div>
+            <button type="button" class="print-btn" onclick="window.print()">Print / Save as PDF</button>
+        </header>
+
+        <main class="doc-body">
+            <div class="meta-strip">
+                <div class="meta-box">
+                    <div class="meta-label">Website Address</div>
+                    <div class="meta-val">https://www.rockonewild.com</div>
+                </div>
+                <div class="meta-box">
+                    <div class="meta-label">Estate Address</div>
+                    <div class="meta-val">Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka</div>
+                </div>
+                <div class="meta-box">
+                    <div class="meta-label">Customer Support</div>
+                    <div class="meta-val">Tel: +94 76 789 7817 | WhatsApp: +94 77 320 9950</div>
+                </div>
+                <div class="meta-box">
+                    <div class="meta-label">Official Email</div>
+                    <div class="meta-val">rockonewild@gmail.com</div>
+                </div>
+            </div>
+
+            <!-- Table of Contents -->
+            <div class="toc-box">
+                <div class="toc-title">Quick Navigation — Complete Manual Contents</div>
+                <div class="toc-grid">
+                    <div class="toc-col">
+                        <h4>Part 1: Customer Website Screens</h4>
+                        <ul>
+                            <li><a href="#sec-c1">C1. Loading Screen &amp; Top Menu</a></li>
+                            <li><a href="#sec-c2">C2. Home Landing Screen</a></li>
+                            <li><a href="#sec-c3">C3. Shop Now, Courier &amp; 5 Tea Tabs</a></li>
+                            <li><a href="#sec-c4">C4. Shopping Cart &amp; Checkout</a></li>
+                            <li><a href="#sec-c5">C5. My Order &amp; Package Tracking</a></li>
+                            <li><a href="#sec-c6">C6. Sign In &amp; Patron Profile</a></li>
+                            <li><a href="#sec-c7">C7. Tea Experience &amp; Factory Tours</a></li>
+                            <li><a href="#sec-c8">C8. Science &amp; Lab Reports</a></li>
+                            <li><a href="#sec-c9">C9. Announcements &amp; Gallery</a></li>
+                            <li><a href="#sec-c10">C10. About Us, Lookbook &amp; Google Reviews</a></li>
+                            <li><a href="#sec-c11">C11. QR Batch Traceability Certificate</a></li>
+                            <li><a href="#sec-c12">C12. Language, Currency, Chat &amp; Legal</a></li>
+                        </ul>
+                    </div>
+                    <div class="toc-col">
+                        <h4>Part 2: Estate Admin Panel Desks</h4>
+                        <ul>
+                            <li><a href="#sec-admin-access">Opening, Securing &amp; Backing Up Admin</a></li>
+                            <li><a href="#sec-a-group1">Group 01: Orders, Dispatch, Revenue &amp; Tours (Desks 1–6)</a></li>
+                            <li><a href="#sec-a-group2">Group 02: Products, QR Batches, Boxes &amp; Coupons (Desks 7–10)</a></li>
+                            <li><a href="#sec-a-group3">Group 03: Hero Slides, Gallery, Reviews &amp; Bulletins (Desks 11–15)</a></li>
+                            <li><a href="#sec-a-group4">Group 04: Themes, Seasons, Emails &amp; Users (Desks 16–19)</a></li>
+                        </ul>
+                    </div>
+                    <div class="toc-col">
+                        <h4>Part 3: Daily Operations &amp; Help</h4>
+                        <ul>
+                            <li><a href="#sec-daily-sop">5-Minute Morning Admin Checklist</a></li>
+                            <li><a href="#sec-troubleshoot">Quick Troubleshooting Guide</a></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ============================================================ -->
+            <!-- PART 1: CUSTOMER WEBSITE SCREENS -->
+            <!-- ============================================================ -->
+            <div class="part-banner">
+                <span>Part 1 &bull; Customer Storefront &amp; Public Experience</span>
+                <h2>How Visitors &amp; Customers Use the Website</h2>
+                <p>Clear step-by-step guides for every public screen, shopping flow, tour reservation, order lookup, and QR scan page.</p>
+            </div>
+
+            <div class="manual-card" id="sec-c1">
+                <div class="card-head">
+                    <h3 class="card-title">Screen C1: Loading Screen &amp; Top Navigation Bar</h3>
+                    <span class="card-tag">Entry &amp; Navigation</span>
+                </div>
+                <div class="what-row"><strong>What This Screen Does:</strong> Greets visitors with full-bleed forest estate photography, Uva Medium elevation badge (<code>3,000–5,000 ft</code>), gold crest, and loading progress bar, followed by the main top bar across all screens.</div>
+                <div class="how-title">How To Use It:</div>
+                <ol>
+                    <li>Wait 1–2 seconds for the loading bar to reach <code>100%</code>, <strong>or click/tap anywhere</strong> on the loading screen to enter right away.</li>
+                    <li><strong>On Computer / Laptop:</strong> Click any tab along the top bar — <em>Home</em>, <em>Shop Now</em>, <em>Tea Experience</em>, <em>Science &amp; Lab</em>, <em>Announcements</em>, <em>Gallery</em>, <em>About Us</em>, <em>Cart Icon</em>, <em>My Order</em>, or the <em>Profile/Sign-In Icon</em>.</li>
+                    <li><strong>On Mobile Phone:</strong> Tap the <strong>3-line Menu button</strong> at the top-right corner to open the Mobile Navigation Drawer with all pages, Cart, My Order, Sign In, and Language/Currency settings.</li>
+                </ol>
+            </div>
+
+            <div class="manual-card" id="sec-c2">
+                <div class="card-head">
+                    <h3 class="card-title">Screen C2: Home Landing Screen</h3>
+                    <span class="card-tag">Main Showcase</span>
+                </div>
+                <div class="what-row"><strong>What This Screen Does:</strong> Introduces the Rock One Wild Tea family story, rotating estate highlights, latest announcements, Google &amp; website reviews, photo highlights, interactive factory/garden maps, and the newsletter club.</div>
+                <div class="how-title">How To Use It:</div>
+                <ol>
+                    <li><strong>Browse Hero Slides:</strong> Click the <code>&lsaquo;</code> / <code>&rsaquo;</code> arrows on the big top banner, or click <strong>Book Experience &rarr;</strong> or <strong>Explore Tea Shop</strong>. Notice the 4 hero badges including <strong>1,240m Elevation</strong> and the <strong>Sri Lanka Tea Board Lion Logo</strong>.</li>
+                    <li><strong>Read News:</strong> Scroll to <em>Latest Announcements</em> and click any card to read the full harvest notice in a popup window.</li>
+                    <li><strong>Explore Story &amp; Lookbook:</strong> In <em>Our Story</em>, click <strong>Read Full Company Story</strong>, <strong>Book Estate Tour</strong>, or <strong>Estate Lookbook</strong>.</li>
+                    <li><strong>Read &amp; Check Reviews:</strong> Under <em>Endorsements from Global Connoisseurs</em>, filter reviews or click <strong>Open Google Reviews Screen</strong> to see 5-star breakdowns and write a Google review.</li>
+                    <li><strong>Locate the Estate:</strong> Scroll to the <em>Interactive Estate Map</em> to switch between <strong>Family Tea Factory</strong> and <strong>Wild Forest Tea Garden</strong>, and toggle Satellite, Topographic, or Street map views.</li>
+                </ol>
+            </div>
+
+            <div class="manual-card" id="sec-c3">
+                <div class="card-head">
+                    <h3 class="card-title">Screen C3: Shop Now Screen (Tea Storefront &amp; 5 Product Tabs)</h3>
+                    <span class="card-tag">E-Commerce Store</span>
+                </div>
+                <div class="what-row"><strong>What This Screen Does:</strong> Displays single-estate tea packs with live USD/LKR pricing, Sri Lanka Tea Board Lion Logo (<em>100% Pure Ceylon Tea &bull; Packed in Sri Lanka</em>), Charitable Donation calculation, courier rate estimator, active Batch Traceability link, and 5 interactive product tabs.</div>
+                <div class="how-title">How To Shop &amp; Inspect Tea Details:</div>
+                <ol>
+                    <li><strong>Inspect Photos &amp; Zoom:</strong> Click any thumbnail beneath the main image to change views, or click the main product image to open the <strong>HD Fullscreen Zoom Lightbox</strong> (zoom in/out, switch images, press <code>Esc</code> to close).</li>
+                    <li><strong>Set Quantity:</strong> Click <code>-</code> or <code>+</code> beside <strong>ADD TO CART</strong>. As you change pack quantity, both your <strong>Charitable Donation amount</strong> (e.g. to <em>Cancer Hospital, Sri Lanka</em> at zero extra cost) and your <strong>Courier Shipping total</strong> recalculate live.</li>
+                    <li><strong>Compare Shipping Speeds:</strong> Click <strong>SL Post EMS Intl</strong> (5–10 Business Days) or <strong>DHL Express Worldwide</strong> (2–4 Business Days) inside the Delivery Estimator box (Sri Lanka local LKR rate is shown above them).</li>
+                    <li><strong>Add to Bag:</strong> Click <strong>ADD TO CART</strong> or <strong>BUY NOW</strong> to open the Checkout Drawer.</li>
+                    <li><strong>Use the 5 Information Tabs Below:</strong>
+                        <ul>
+                            <li><strong>Brewing Ritual:</strong> Follow the 7 timed steps (5g tea, 5s rinse, 250ml at 95&deg;C for 3 minutes, repeat 2–3 times), use the built-in <strong>Brewing Timer</strong>, or click <strong>Open Batch Traceability &rarr;</strong>.</li>
+                            <li><strong>Sensory Profile:</strong> View the 6-axis Sommelier Radar Chart plus Aroma, Strength, and Finish cards.</li>
+                            <li><strong>From Garden to Cup</strong> &amp; <strong>Origin &amp; Heritage:</strong> Read artisanal processing and family pillars.</li>
+                            <li><strong>Customer Reviews:</strong> Read buyer reviews or click <strong>Write a Review</strong> to post yours.</li>
+                        </ul>
+                    </li>
+                </ol>
+            </div>
+
+            <div class="manual-card" id="sec-c4">
+                <div class="card-head">
+                    <h3 class="card-title">Screen C4: Shopping Cart &amp; Two-Stage Checkout Drawer</h3>
+                    <span class="card-tag">Checkout &amp; Payment</span>
+                </div>
+                <div class="what-row"><strong>What This Screen Does:</strong> Slide-over checkout panel where Guests (no sign-in required) or signed-in Patrons adjust pack counts, review tea info, select worldwide courier or Cash on Delivery, accept Terms, and pay securely.</div>
+                <div class="how-title">How To Complete a Purchase (2 Simple Stages):</div>
+                <ol>
+                    <li><strong>Stage 1 — Review Cart &amp; Discount:</strong> Adjust item quantities with <code>-</code> / <code>+</code>, optionally expand the 5 Tea Dossier accordions (<em>About This Tea, Origin, Caffeine, Preparation, Benefits</em>), enter a promo code and click <strong>Apply</strong>, then click <strong>Proceed to Delivery &amp; Payment</strong>.</li>
+                    <li><strong>Stage 2 — Shipping Address:</strong> Fill in your Name, Email (to receive order confirmation &amp; PDF invoice), Phone/WhatsApp, Full Address, and Country.</li>
+                    <li><strong>Select Courier:</strong>
+                        <ul>
+                            <li><em>International Customers:</em> Choose <strong>SL Post EMS International</strong> or <strong>DHL Express Worldwide</strong>.</li>
+                            <li><em>Sri Lanka Customers:</em> Choose <strong>Sri Lanka Local Courier</strong> or <strong>Cash on Delivery (COD)</strong>.</li>
+                        </ul>
+                    </li>
+                    <li><strong>Accept Terms &amp; Privacy (Required):</strong> Review terms inline or via <code>/terms-and-conditions</code>, then tick <em>"I have read and agree to the Terms &amp; Conditions and Privacy Policy."</em> (Payment buttons remain locked until ticked.)</li>
+                    <li><strong>Pay &amp; Confirm:</strong>
+                        <ul>
+                            <li><strong>Credit / Debit Card (Live):</strong> Select <em>Credit / Card</em> and click <strong>Continue to Payment</strong> to pay safely on the Commercial Bank PLC Paycorp page. You will automatically return with confirmation + PDF invoice emailed.</li>
+                            <li><strong>Bank Transfer / Cash Deposit Slip (Live):</strong> Transfer the displayed amount to <strong>Bank of Ceylon | Rock one wild tea | Acc: 94945708 | Ettampitiya branch</strong>, upload your receipt photo/PDF (max 5 MB), and submit.</li>
+                        </ul>
+                    </li>
+                </ol>
+            </div>
+
+            <div class="manual-card" id="sec-c5">
+                <div class="card-head">
+                    <h3 class="card-title">Screen C5: My Order &amp; Package Tracking Screen</h3>
+                    <span class="card-tag">Tracking &amp; Gate Pass</span>
+                </div>
+                <div class="what-row"><strong>What This Screen Does:</strong> Shows real-time payment clearance, 4-stage factory packing/dispatch status, courier tracking numbers, delayed bank slip uploads, and verified Estate Tour Gate Passes.</div>
+                <div class="how-title">How To Track Orders or Upload a Bank Slip:</div>
+                <ol>
+                    <li>Click <strong>My Order</strong> in the top menu.</li>
+                    <li>Either click a quick card under <strong>Recently Viewed on This Device</strong>, or type your Order / Booking ID (e.g., <code>ORD-12345678</code> or <code>TB-XXXXX</code>) and click <strong>Look Up Status &rarr;</strong>.</li>
+                    <li>For <strong>Tea Orders:</strong> View the 4-step progress bar (<em>Confirmed &rarr; Packing &rarr; Dispatched &rarr; Delivered</em>), Courier Name, Tracking/Waybill #, Dispatched Date, and upload a Bank Slip if still unpaid.</li>
+                    <li>For <strong>Tour Bookings:</strong> Approved bookings show an <strong>Active Gate Pass</strong> signed by Owner &amp; Founder <strong>A.M. Prasanga Ajith Kumara</strong> with a <strong>Download Gate Pass (PDF)</strong> button and WhatsApp concierge link.</li>
+                </ol>
+            </div>
+
+            <div class="manual-card" id="sec-c6">
+                <div class="card-head">
+                    <h3 class="card-title">Screen C6: Patron Sign-In, Registration &amp; Profile Menu</h3>
+                    <span class="card-tag">Accounts</span>
+                </div>
+                <div class="what-row"><strong>What This Screen Does:</strong> Optional customer accounts via 1-click Google Sign-In or Email &amp; Password for fast order tracking and repeat checkout.</div>
+                <div class="how-title">How To Sign In or Register:</div>
+                <ol>
+                    <li>Click the <strong>Profile Icon</strong> at the top-right header (or inside Cart).</li>
+                    <li>Click <strong>Continue with Google</strong>, OR choose the <em>Sign In</em> / <em>Create Account</em> tab and enter your Email &amp; Password (min. 6 characters).</li>
+                    <li>Once logged in, click your circular <strong>Avatar Badge</strong> anytime to open shortcuts to <em>My Orders &amp; Track</em>, <em>Shopping Cart</em>, or <em>Sign Out</em>.</li>
+                </ol>
+            </div>
+
+            <div class="manual-card" id="sec-c7">
+                <div class="card-head">
+                    <h3 class="card-title">Screen C7: Tea Experience &amp; Factory Tours Screen</h3>
+                    <span class="card-tag">Estate Visits</span>
+                </div>
+                <div class="what-row"><strong>What This Screen Does:</strong> Introduces the <em>Gongfu-Style Black Tea Brewing Experience</em> at Ettampitiya (1,240m elevation, 29 km / ~45 min from Ella), driving map, and reservation options.</div>
+                <div class="how-title">How To Explore &amp; Reserve a Visit:</div>
+                <ol>
+                    <li>Open <strong>Tea Experience</strong> from the top navigation menu.</li>
+                    <li>Read the itinerary, guest reviews, and check the interactive Estate Map for directions from Ella/Badulla.</li>
+                    <li>When bookings are open, select your preferred date, time slot, guest count, optional Chauffeur transfer, and payment choice (Pay on Arrival / BOC Transfer / Cash Slip), or click <strong>Inquire on WhatsApp</strong> (<code>+94 77 320 9950</code>).</li>
+                </ol>
+            </div>
+
+            <div class="manual-card" id="sec-c8">
+                <div class="card-head">
+                    <h3 class="card-title">Screen C8: Science &amp; Biochemical Lab Reports Screen</h3>
+                    <span class="card-tag">Research &amp; Proof</span>
+                </div>
+                <div class="what-row"><strong>What This Screen Does:</strong> Presents independent biochemical laboratory analysis of wild accession <code>WT26</code> by the Tea Research Institute (TRI Talawakelle) and University of Colombo (NSF Grant <code>RG/2007/AG/04</code>).</div>
+                <div class="how-title">How To Use It:</div>
+                <ol>
+                    <li>Click <strong>Science &amp; Lab</strong> in the top menu to inspect Polyphenol (<code>216.79 mg/g</code>), Catechin (<code>194.02 mg/g</code>), and fermentation benchmarks against 35 Sri Lankan cultivars.</li>
+                    <li>Click <strong>Download Full PDF (11 Pages)</strong> to read the scientific publication or <strong>View on NSF Portal</strong> to open the DOI archive.</li>
+                </ol>
+            </div>
+
+            <div class="manual-card" id="sec-c9">
+                <div class="card-head">
+                    <h3 class="card-title">Screen C9: Announcements &amp; Estate Gallery Screens</h3>
+                    <span class="card-tag">News &amp; Photos</span>
+                </div>
+                <div class="what-row"><strong>What This Screen Does:</strong> <em>Announcements</em> lists estate harvest notices and special offers; <em>Gallery</em> displays high-resolution photography organized by estate category.</div>
+                <div class="how-title">How To Use Them:</div>
+                <ol>
+                    <li><strong>Announcements:</strong> Open <em>Announcements</em> and click any card to view its full story and image in the popup modal.</li>
+                    <li><strong>Gallery:</strong> Open <em>Gallery</em>, click category buttons (<em>Estate &amp; Harvest, Packaging &amp; Reserves, etc.</em>) to filter, and click any image to zoom fullscreen with <code>&lsaquo;</code> / <code>&rsaquo;</code> controls.</li>
+                </ol>
+            </div>
+
+            <div class="manual-card" id="sec-c10">
+                <div class="card-head">
+                    <h3 class="card-title">Screen C10: About Us, 2026 Estate Lookbook &amp; Google Reviews Modal</h3>
+                    <span class="card-tag">Heritage &amp; Proof</span>
+                </div>
+                <div class="what-row"><strong>What This Screen Does:</strong> <em>About Us</em> presents Founder A.M. Prasanga Ajith Kumara's family story and the 13 Estate Distinctions; the <em>2026 Lookbook</em> provides a printable export brochure; the <em>Google Reviews Modal</em> shows live verified Google Maps reviews.</div>
+                <div class="how-title">How To Use Them:</div>
+                <ol>
+                    <li>Click <strong>About Us</strong> to read the estate heritage and Sri Lanka Tea Board certification details.</li>
+                    <li>Click <strong>Estate Lookbook</strong> (on Home or Footer) to jump between chapters and click <strong>Download PDF</strong> or <strong>Print</strong>.</li>
+                    <li>Click <strong>Open Google Reviews Screen</strong> (on Home) to filter Google reviews by star rating or click <strong>Write a Review on Google</strong>.</li>
+                </ol>
+            </div>
+
+            <div class="manual-card" id="sec-c11">
+                <div class="card-head">
+                    <h3 class="card-title">Screen C11: Public Batch QR Traceability Page (<code>/traceability/:batch_number</code>)</h3>
+                    <span class="card-tag">Farm-to-Cup QR</span>
+                </div>
+                <div class="what-row"><strong>What This Screen Does:</strong> Opens automatically when anyone scans the QR code on a Rock One Wild Tea package, revealing all 7 verified origin, harvest-weather, manufacturing, and family records.</div>
+                <div class="how-title">How To Use It:</div>
+                <ol>
+                    <li>Point a smartphone camera at the QR code printed on the tea box/pouch and tap the link (or click <strong>Open Batch Traceability &rarr;</strong> from Shop Now).</li>
+                    <li>Scroll through Sections <strong>01. Garden &amp; Estate</strong> (with GPS map), <strong>02. Tea Cultivation</strong>, <strong>03. Tea Plucking</strong>, <strong>04. Harvest Day Environmental Record</strong> (temperature, humidity, rainfall), <strong>05. Manufacturing</strong>, <strong>06. Product Info &amp; Tasting Profile</strong> (with Tea Board Lion Logo), and <strong>07. Our Family</strong>.</li>
+                </ol>
+            </div>
+
+            <div class="manual-card" id="sec-c12">
+                <div class="card-head">
+                    <h3 class="card-title">Screen C12: Language/Currency, Social Dock, Chatbot &amp; Legal Pages</h3>
+                    <span class="card-tag">Always Available</span>
+                </div>
+                <div class="what-row"><strong>What This Screen Does:</strong> Persistent helpers visible across all pages so customers can translate the site, convert prices, chat, visit social profiles, or inspect legal/privacy terms anytime.</div>
+                <div class="how-title">How To Use Them:</div>
+                <ol>
+                    <li><strong>Change Language or Currency:</strong> Click the floating <strong>Globe button</strong> (bottom-right) to choose among 6 languages (English, Sinhala, Tamil, Japanese, Chinese, Arabic) and 5 currencies (USD, EUR, GBP, LKR, AED).</li>
+                    <li><strong>Ask Questions:</strong> Click the green <strong>WhatsApp button</strong> for direct family concierge chat or open the <strong>Tea Assistant Chatbot</strong> for instant Q&amp;A.</li>
+                    <li><strong>Social &amp; Privacy:</strong> Expand the left-side <strong>Social Media Dock</strong> for Instagram, YouTube, Facebook, TripAdvisor, and Google Maps; click Footer links for <code>/terms-and-conditions</code>, <code>/privacy-policy</code>, and <strong>Cookie Preferences</strong>.</li>
+                </ol>
+            </div>
+
+            <!-- ============================================================ -->
+            <!-- PART 2: ESTATE ADMIN PANEL USER MANUAL -->
+            <!-- ============================================================ -->
+            <div class="part-banner gold-theme" id="sec-admin-access">
+                <span>Part 2 &bull; Estate Admin Panel Operations (19 Desks)</span>
+                <h2>How Owner &amp; Staff Operate the Estate Admin Panel</h2>
+                <p>Step-by-step operating procedures for verifying bank slips, packing &amp; dispatching orders, checking revenue, editing products, creating QR batches, and managing tours.</p>
+            </div>
+
+            <div class="manual-card admin-card">
+                <div class="card-head">
+                    <h3 class="card-title">Opening, Securing &amp; Backing Up the Admin Console</h3>
+                    <span class="card-tag gold">Console Access</span>
+                </div>
+                <div class="what-row"><strong>What Header Tools Do:</strong> Protect administrative operations with a passcode, jump immediately via the 4 top KPI cards, and download/restore full JSON backups.</div>
+                <div class="how-title">How To Access &amp; Control the Panel:</div>
+                <ol>
+                    <li><strong>Open Admin Panel:</strong> Sign in with your Administrator account and click <strong>Admin</strong> in the header, <em>OR</em> scroll to the website Footer and click <strong>Staff Portal</strong>, then enter your Admin Passcode.</li>
+                    <li><strong>Quick-Jump KPI Cards:</strong> Click <em>Total Revenue</em>, <em>Product Orders</em>, <em>Collector Box Reserves</em>, or <em>Tour Bookings</em> at the top of the screen to open that desk in 1 click.</li>
+                    <li><strong>Security &amp; Backups:</strong> Use <strong>Passcode</strong> to update your PIN, click <strong>Backup</strong> weekly to save a full JSON database file, use <strong>Restore</strong> to upload a backup, and always click <strong>Lock Panel</strong> before leaving a terminal.</li>
+                    <li><strong>On Mobile Phones:</strong> Use the top dropdown <strong>Navigate Admin Operations</strong> to select any of the 19 desks.</li>
+                </ol>
+            </div>
+
+            <h2 id="sec-a-group1">Group 01 — Commerce, Orders, Dispatch, Revenue &amp; Tours (Desks 1–6)</h2>
+
+            <div class="manual-card admin-card">
+                <div class="card-head">
+                    <h3 class="card-title">Desk 01: Orders Desk &amp; Bank Slip Verification</h3>
+                    <span class="card-tag gold">Commerce</span>
+                </div>
+                <div class="what-row"><strong>What It Does:</strong> Displays incoming orders, card transactions, and customer-uploaded Bank Deposit Slips awaiting review.</div>
+                <div class="how-title">How To Verify &amp; Approve Orders:</div>
+                <ol>
+                    <li>Find any transaction marked <em>Awaiting Concierge Verification</em> and click <strong>Open Full Image</strong> (or click the slip thumbnail / PDF box).</li>
+                    <li>Verify the deposit amount, date, and Bank of Ceylon account <code>94945708</code> against your bank statement. (You can also view the customer's Terms consent version &amp; timestamp.)</li>
+                    <li>Click <strong>Approve &amp; Confirm Payment</strong> &mdash; the system confirms the order and automatically emails the customer their PDF Invoice (or Tour Gate Pass). Click <strong>Reject Slip</strong> if invalid, or use <strong>WhatsApp Guest</strong> to message them.</li>
+                    <li>Click <strong>Print Packing Slip</strong> for the workshop, then click <strong>Package Dispatch &rarr;</strong> to move to shipping.</li>
+                </ol>
+            </div>
+
+            <div class="manual-card admin-card">
+                <div class="card-head">
+                    <h3 class="card-title">Desk 02: Package Dispatch (Factory Fulfillment &amp; Tracking Emails)</h3>
+                    <span class="card-tag gold">Shipping</span>
+                </div>
+                <div class="what-row"><strong>What It Does:</strong> Manages parcel packing at Ettampitiya across 5 stages (<em>Ready to Pack, Packing, Dispatched, Delivered, Payment Pending</em>) and sends tracking emails.</div>
+                <div class="how-title">How To Dispatch a Parcel:</div>
+                <ol>
+                    <li>Click the <strong>Ready to Pack</strong> card to filter confirmed paid / COD orders.</li>
+                    <li><em>Optional:</em> Click <strong>Mark Packing</strong> while sealing the tea box.</li>
+                    <li>Select the <strong>Courier Service</strong> (<em>DHL Express Worldwide, Sri Lanka Post EMS, Domex, Pronto Lanka, FedEx, Aramex</em>, etc.), type the <strong>Tracking / Waybill No.</strong>, <strong>Packed By</strong> name, and optional dispatch note.</li>
+                    <li>Keep <strong>"Send delivery status email"</strong> ticked, then click <strong>Mark Dispatched from Factory</strong>. The tracking details save to Turso Cloud and an email is sent immediately to the customer.</li>
+                    <li>Click <strong>WhatsApp Tracking</strong> to share the tracking number on WhatsApp, <strong>Export Dispatch Manifest (CSV)</strong> for logistics records, and <strong>Mark Delivered</strong> once delivered.</li>
+                </ol>
+            </div>
+
+            <div class="manual-card admin-card">
+                <div class="card-head">
+                    <h3 class="card-title">Desk 03: Revenue Checks &amp; Separated Stream Analytics</h3>
+                    <span class="card-tag gold">Finance</span>
+                </div>
+                <div class="what-row"><strong>What It Does:</strong> Calculates exact deduplicated revenue separately across <strong>Tea Products</strong>, <strong>Estate Tours</strong>, and <strong>Collector Gift Boxes</strong>.</div>
+                <div class="how-title">How To Check Revenue &amp; Export Reports:</div>
+                <ol>
+                    <li>Choose your Period filter and Settlement filter (<em>Confirmed + Pending COD/Slip</em> vs <em>Confirmed Paid Only</em>).</li>
+                    <li>Inspect the Grand Total banner (USD &amp; approx LKR, Confirmed Cash, Pending Verification, Order &amp; Unit counts).</li>
+                    <li>Click any of the 3 stream cards or stream filter chips to inspect Products, Tours, or Gift Boxes individually, review the SKU Leaderboard, and click <strong>Export Revenue CSV</strong> for your accountant.</li>
+                </ol>
+            </div>
+
+            <div class="manual-card admin-card">
+                <div class="card-head">
+                    <h3 class="card-title">Desk 04–06: Reservations Log, Gift Box Quotations &amp; Tour Operations</h3>
+                    <span class="card-tag gold">Tours &amp; Bespoke</span>
+                </div>
+                <div class="what-row"><strong>What They Do:</strong> Desk 04 audits all reservations in one searchable table; Desk 05 creates bespoke Collector Chest quotes; Desk 06 configures tour pricing, time slots, and guest Gate Passes.</div>
+                <div class="how-title">How To Operate Desks 04–06:</div>
+                <ol>
+                    <li><strong>Desk 04 (Reservations Log):</strong> Filter by Type (<em>Collector Chests, Products, Tours</em>) or Status, search by Ref ID/client, or click <strong>Export CSV</strong>.</li>
+                    <li><strong>Desk 05 (Gift Box Quotations):</strong> Review custom Wax Seal &amp; Monogram specifications on <em>Awaiting Quotation</em> chests, click the gold quote button to set Chest Price + Courier Fee, and send the generated Payment Link &amp; QR code.</li>
+                    <li><strong>Desk 06 (Tour Operations):</strong> Edit Local LKR / Global USD ticket rates, Chauffeur transfer fees, operating hours, max guests, BOC bank info, and payment toggles, then click <strong>Save Tour Operations &amp; Pricing Configuration</strong>. Below, filter tour reservations and click <strong>Confirm Pass</strong> to send PDF Gate Passes, or manage the daily slots (<code>9:30 AM</code>, <code>11:00 AM</code>, <code>1:30 PM</code>, <code>3:30 PM</code>).</li>
+                </ol>
+            </div>
+
+            <h2 id="sec-a-group2">Group 02 — Products, QR Traceability, Gift Boxes &amp; Coupons (Desks 7–10)</h2>
+
+            <div class="manual-card admin-card">
+                <div class="card-head">
+                    <h3 class="card-title">Desk 07: Products Catalog &amp; Shipping Studio</h3>
+                    <span class="card-tag gold">Catalog</span>
+                </div>
+                <div class="what-row"><strong>What It Does:</strong> Adds/updates all teas, Cover Photos, dual-currency prices, product-level shipping rates, Charitable Donation %, and Sensory/Tasting profiles.</div>
+                <div class="how-title">How To Add or Update a Product:</div>
+                <ol>
+                    <li><strong>Quick Row Update:</strong> Change Sri Lanka Local (LKR), EMS ($), DHL Express ($) checkbox/rate, or Charity % directly in the top catalog table and click <strong>Save</strong>.</li>
+                    <li><strong>Full Product Edit / New Tea:</strong> Click <strong>Edit</strong> (or fill the 5-section Composer below):
+                        <ul>
+                            <li>Upload multiple images and select which one is the <strong>Main Cover Photo</strong> shown on Shop Now &amp; Checkout.</li>
+                            <li>Pick Input Currency (USD or LKR) and enter price.</li>
+                            <li>Configure the <strong>3 Shipping Tiers</strong> (<em>Sri Lanka Local LKR</em>, <em>SL Post EMS Intl USD</em>, and toggleable <em>DHL Express Worldwide USD</em>) by setting each tier's <strong>Base Rate</strong> + <strong>Additional Pack Fee</strong>. Check the live 1-pack / 2-pack preview.</li>
+                            <li>Set <strong>Donation %</strong> (e.g. <code>1</code> or <code>5</code>, or <code>0</code> to hide) and Beneficiary Cause (e.g. <em>Cancer Hospital, Sri Lanka</em>).</li>
+                            <li>Update <strong>Tasting Profile</strong> (Aroma, Strength, Finish), adjust the 6 Sensory Radar sliders, and edit Connoisseur Dossier stories, then Save.</li>
+                        </ul>
+                    </li>
+                </ol>
+            </div>
+
+            <div class="manual-card admin-card">
+                <div class="card-head">
+                    <h3 class="card-title">Desk 08: Product Traceability &amp; Batch QR Packaging Studio</h3>
+                    <span class="card-tag gold">QR Provenance</span>
+                </div>
+                <div class="what-row"><strong>What It Does:</strong> Creates verified 7-section Farm-to-Cup harvest records and generates high-DPI QR packaging labels for boxes and pouches.</div>
+                <div class="how-title">How To Publish a Batch &amp; Print Packaging QR Labels:</div>
+                <ol>
+                    <li>Click <strong>+ Create New Batch</strong> (or <strong>Edit</strong> on an existing batch), set the Batch Number (e.g. <code>ROW-2026-001</code>), pick the linked Shop Product, and tick <strong>Active on Shop Now</strong> if it is your live harvest.</li>
+                    <li>Complete all <strong>7 Composer Sections</strong>: <em>01 Garden &amp; Estate</em> (GPS + garden photos), <em>02 Tea Cultivation</em>, <em>03 Tea Plucking</em>, <em>04 Harvest Day Environmental Record</em> (temp/humidity/rainfall), <em>05 Manufacturing</em>, <em>06 Product Info &amp; Tasting Profile</em>, and <em>07 Our Family</em>.</li>
+                    <li>In the right-hand <strong>Instant QR Packaging Label Studio</strong>, select <code>www.rockonewild.com</code>, verify the <em>"SCAN TO DISCOVER YOUR TEA JOURNEY"</em> label card, and download the <strong>SVG or PNG QR code</strong> for printing.</li>
+                    <li>Click <strong>Publish Traceability Batch</strong> (or <strong>Update Batch &amp; QR</strong>).</li>
+                </ol>
+            </div>
+
+            <div class="manual-card admin-card">
+                <div class="card-head">
+                    <h3 class="card-title">Desk 09–10: Collector Gift Boxes &amp; Promo Coupons</h3>
+                    <span class="card-tag gold">Chests &amp; Vouchers</span>
+                </div>
+                <div class="what-row"><strong>What They Do:</strong> Desk 09 edits serialized Collector Teakwood Chests (#01–#10); Desk 10 creates and distributes promo discount codes.</div>
+                <div class="how-title">How To Operate Desks 09–10:</div>
+                <ol>
+                    <li><strong>Gift Boxes:</strong> Click <strong>Edit</strong> on chest #01–#10 to update its title, status (<em>Available / Booked / Pending</em>), description, or photo.</li>
+                    <li><strong>Coupons &amp; Vouchers:</strong> Enter a Code, Discount %, Label, Start/Expiry dates, optional Min Spend, and Public or Private VIP visibility. Click <strong>WhatsApp</strong> or <strong>VIP Letter</strong> beside any active coupon to send a formatted VIP invitation straight to a customer.</li>
+                </ol>
+            </div>
+
+            <h2 id="sec-a-group3">Group 03 — Storefront Content, Gallery, Google Reviews &amp; Leads (Desks 11–15)</h2>
+
+            <div class="manual-card admin-card">
+                <div class="card-head">
+                    <h3 class="card-title">Desks 11–15: Hero Slides, Gallery, Reviews, Announcements &amp; Inquiries</h3>
+                    <span class="card-tag gold">Content &amp; Marketing</span>
+                </div>
+                <div class="what-row"><strong>What They Do:</strong> Control everything visitors see on the Home showcase, Gallery, Customer Feedback, News, and VIP Reserve leads.</div>
+                <div class="how-title">How To Operate Desks 11–15:</div>
+                <ol>
+                    <li><strong>Desk 11 (Hero Slides):</strong> Use <code>&#9650;</code> / <code>&#9660;</code> to reorder homepage banners, toggle Active/Hidden, select an image from Gallery or upload a photo, edit headline copy, or click <strong>Reset Curated</strong>.</li>
+                    <li><strong>Desk 12 (Gallery Desk):</strong> Upload JPG/PNG estate photos (&lt; 5 MB), add a Caption, select a Category Tag, and click <strong>Publish to Gallery</strong> (or <strong>Remove</strong> old photos).</li>
+                    <li><strong>Desk 13 (Reviews Moderation):</strong> Click <strong>Sync Google Reviews Now</strong> to fetch fresh Google Business Profile reviews for Place ID <code>ChIJu8y8EwBj5DoRv6N-RywIPUU</code>, click <strong>Copy Customer Review Link</strong> to invite buyers to review you, and moderate Website Guestbook entries below.</li>
+                    <li><strong>Desk 14 (Announcements):</strong> Enter Title, Tag (<em>New Release, Event, Announcement, Harvest Update</em>), message details, optional feature photo, and click <strong>Publish Announcement</strong>.</li>
+                    <li><strong>Desk 15 (Reserve Inquiries):</strong> Update status on VIP cellar leads (<em>Pending Review &rarr; Contacted &rarr; Allocated &rarr; Archived</em>) as the team replies.</li>
+                </ol>
+            </div>
+
+            <h2 id="sec-a-group4">Group 04 — Seasonal Themes, Transitions, Email Logs &amp; User Accounts (Desks 16–19)</h2>
+
+            <div class="manual-card admin-card">
+                <div class="card-head">
+                    <h3 class="card-title">Desks 16–19: Themes, Season Resets, Email Monitor &amp; User Accounts</h3>
+                    <span class="card-tag gold">System &amp; Users</span>
+                </div>
+                <div class="what-row"><strong>What They Do:</strong> Apply holiday aesthetics in 1 click, archive/launch seasons, verify automated outgoing emails, and manage registered customer &amp; staff accounts.</div>
+                <div class="how-title">How To Operate Desks 16–19:</div>
+                <ol>
+                    <li><strong>Desk 16 (Seasonal Themes):</strong> Select any seasonal/holiday palette, type a festive top banner greeting (or pick a Quick Preset), toggle ambient effects, and save.</li>
+                    <li><strong>Desk 17 (Season Transitions):</strong> Launch new collector chest series and access the full <strong>Database Backup &amp; Disaster Recovery</strong> JSON download/restore card.</li>
+                    <li><strong>Desk 18 (Email Dispatch):</strong> View real-time timestamps, recipients, and subjects of system emails sent, or click <strong>Export Logs (CSV)</strong>.</li>
+                    <li><strong>Desk 19 (User Accounts):</strong> Filter accounts by login provider (Web Email vs Google Sign-In) or role (<em>Primary Admin, Administrator, Manager, Sommelier, Concierge, Patron</em>), copy email / message via WhatsApp, or click <strong>+ Add User Account</strong> to create new staff or patron accounts.</li>
+                </ol>
+            </div>
+
+            <!-- ============================================================ -->
+            <!-- PART 3: DAILY SOP & TROUBLESHOOTING -->
+            <!-- ============================================================ -->
+            <div class="part-banner" id="sec-daily-sop">
+                <span>Part 3 &bull; Daily Staff Checklist &amp; Quick Support</span>
+                <h2>Daily Estate Routine &amp; Common Questions</h2>
+                <p>Keep operations smooth in under 5 minutes a day and solve common visitor questions immediately.</p>
+            </div>
+
+            <div class="tip-box">
+                <h3>5-Minute Morning Admin Routine</h3>
+                <ol>
+                    <li><strong>Desk 01 (Orders Desk):</strong> Check overnight Bank Deposit Slips with <em>Open Full Image</em> and click <strong>Approve &amp; Confirm Payment</strong> so customers get their PDF Invoices.</li>
+                    <li><strong>Desk 02 (Package Dispatch):</strong> Open <em>Ready to Pack</em>, pack tea tins, pick Courier, enter Tracking #, keep email checked, and click <strong>Mark Dispatched from Factory</strong>.</li>
+                    <li><strong>Desk 06 (Tour Operations):</strong> Check today's 9:30 AM – 3:30 PM visitor manifest and Gate Passes.</li>
+                    <li><strong>Desks 05 &amp; 15:</strong> Reply to any new Collector Chest quotation or VIP Private Reserve inquiries.</li>
+                    <li><strong>Weekly Habit:</strong> Open Desk 03 to check separated Products/Tours/Boxes revenue (<strong>Export Revenue CSV</strong>), sync Google Reviews in Desk 13, and click <strong>Backup</strong> in the Admin header bar.</li>
+                </ol>
+            </div>
+
+            <h2 id="sec-troubleshoot">Quick Troubleshooting Guide</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 280px;">Situation / Question</th>
+                        <th>Exact Step To Resolve It</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>"A price change I saved doesn't appear on a customer's old tab."</strong></td>
+                        <td>Ask them to refresh the page once. All API and HTML routes use <code>no-store</code> cache rules so fresh Admin changes load cleanly upon reload.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>"A customer posted a Google review, why isn't it showing yet?"</strong></td>
+                        <td>Open <strong>Desk 13 (Reviews Moderation)</strong> and click <strong>Sync Google Reviews Now</strong>. Note that Google Places API takes a few minutes to index brand-new reviews, and star-only ratings without written text count in the summary score.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>"The Continue to Payment button won't click during Checkout."</strong></td>
+                        <td>Remind the customer to scroll just above the payment tabs and tick the mandatory checkbox: <em>"I have read and agree to the Terms &amp; Conditions and Privacy Policy."</em></td>
+                    </tr>
+                    <tr>
+                        <td><strong>"How do we update courier shipping costs for DHL or EMS?"</strong></td>
+                        <td>Open <strong>Desk 07 (Products Catalog)</strong>, update the Base Rate and Extra Pack Fee under <em>Sri Lanka Local</em>, <em>SL Post EMS</em>, or <em>DHL Express Worldwide</em>, and click <strong>Save</strong>.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </main>
+
+        <footer class="doc-footer">
+            <span>Rock One Wild Tea (Pvt) Limited &bull; Ettampitiya, Uva Medium Region, Sri Lanka</span>
+            <span>Official Full Website User Manual &bull; www.rockonewild.com</span>
+        </footer>
+    </div>
+</body>
+</html>

@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rock One Wild Tea — System Architecture &amp; Technical Overview</title>
+    <style>
+        :root {
+            --forest: #0d2616;
+            --forest-mid: #163d25;
+            --gold: #96700a;
+            --gold-bright: #d4af37;
+            --cream: #faf8f4;
+            --border: #e5dfd3;
+            --ink: #18201b;
+            --muted: #4b5563;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 2rem 1rem;
+            background: #f3efe7;
+            color: var(--ink);
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+            line-height: 1.65;
+        }
+        .doc-sheet {
+            max-width: 980px;
+            margin: 0 auto;
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            box-shadow: 0 12px 35px rgba(13, 38, 22, 0.08);
+            overflow: hidden;
+        }
+        .doc-banner {
+            background: linear-gradient(135deg, #0b2214 0%, #163d25 100%);
+            color: #ffffff;
+            padding: 2.25rem 2.4rem;
+            border-bottom: 4px solid var(--gold-bright);
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 1.25rem;
+            flex-wrap: wrap;
+        }
+        .doc-eyebrow {
+            font-size: 0.74rem;
+            font-weight: 700;
+            letter-spacing: 1.8px;
+            text-transform: uppercase;
+            color: #f3d98b;
+            margin-bottom: 0.4rem;
+        }
+        .doc-banner h1 {
+            margin: 0 0 0.45rem 0;
+            font-family: Georgia, 'Times New Roman', serif;
+            font-size: 2rem;
+            line-height: 1.2;
+            color: #ffffff;
+        }
+        .doc-banner p {
+            margin: 0;
+            color: #d1fae5;
+            font-size: 0.94rem;
+        }
+        .print-btn {
+            background: linear-gradient(135deg, #e5c158 0%, #c59b27 100%);
+            color: #0b2214;
+            border: none;
+            border-radius: 8px;
+            padding: 0.7rem 1.2rem;
+            font-size: 0.84rem;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .print-btn:hover { opacity: 0.92; }
+        .doc-body {
+            padding: 2rem 2.4rem 2.6rem;
+        }
+        .meta-strip {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+            gap: 0.85rem;
+            margin-bottom: 2rem;
+        }
+        .meta-box {
+            background: var(--cream);
+            border: 1px solid var(--border);
+            border-left: 3.5px solid var(--gold-bright);
+            border-radius: 8px;
+            padding: 0.75rem 0.95rem;
+        }
+        .meta-label {
+            font-size: 0.68rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--gold);
+            margin-bottom: 0.2rem;
+        }
+        .meta-val {
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: var(--ink);
+            word-break: break-word;
+        }
+        h2 {
+            font-family: Georgia, 'Times New Roman', serif;
+            color: var(--forest);
+            font-size: 1.38rem;
+            margin: 2.1rem 0 0.75rem 0;
+            padding-bottom: 0.4rem;
+            border-bottom: 2px solid #efe9dc;
+        }
+        h3 {
+            color: var(--gold);
+            font-size: 1.02rem;
+            margin: 1.25rem 0 0.45rem 0;
+        }
+        p, li {
+            color: #374151;
+            font-size: 0.93rem;
+        }
+        ul {
+            padding-left: 1.25rem;
+            margin: 0.4rem 0 1rem 0;
+        }
+        li { margin-bottom: 0.42rem; }
+        code {
+            background: #f5f1e8;
+            color: #7a5a06;
+            padding: 0.1rem 0.38rem;
+            border-radius: 4px;
+            font-size: 0.84em;
+            font-family: Consolas, 'Courier New', monospace;
+        }
+        .arch-diagram {
+            background: linear-gradient(180deg, #faf8f4 0%, #f5f1e8 100%);
+            border: 1.5px solid #decfa8;
+            border-radius: 12px;
+            padding: 1.4rem;
+            margin: 1.1rem 0 1.65rem;
+        }
+        .arch-tier-tag {
+            font-size: 0.68rem;
+            font-weight: 800;
+            letter-spacing: 1.2px;
+            text-transform: uppercase;
+            color: var(--gold);
+            margin-bottom: 0.45rem;
+        }
+        .arch-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 0.85rem;
+        }
+        .arch-node {
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-top: 3.5px solid var(--forest-mid);
+            border-radius: 10px;
+            padding: 0.9rem 1rem;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+        }
+        .arch-node.gold { border-top-color: var(--gold-bright); }
+        .arch-node.emerald { border-top-color: #15803d; }
+        .arch-node-title {
+            font-weight: 800;
+            font-size: 0.88rem;
+            color: var(--forest);
+            margin-bottom: 0.28rem;
+        }
+        .arch-node-desc {
+            font-size: 0.81rem;
+            color: var(--muted);
+            line-height: 1.48;
+        }
+        .arch-connector {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.75rem;
+            margin: 0.7rem 0;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--gold);
+            text-align: center;
+        }
+        .arch-connector::before,
+        .arch-connector::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: #dccaa0;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 0.85rem 0 1.45rem;
+            font-size: 0.87rem;
+        }
+        th, td {
+            border: 1px solid var(--border);
+            padding: 0.68rem 0.85rem;
+            text-align: left;
+            vertical-align: top;
+        }
+        th {
+            background: #f7f3ea;
+            color: #6b4f04;
+            font-weight: 700;
+            font-size: 0.78rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(265px, 1fr));
+            gap: 0.95rem;
+            margin: 0.85rem 0 1.25rem;
+        }
+        .info-card {
+            background: var(--cream);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 1rem 1.15rem;
+        }
+        .info-card h4 {
+            margin: 0 0 0.4rem 0;
+            color: var(--forest);
+            font-size: 0.95rem;
+        }
+        .info-card p {
+            margin: 0;
+            font-size: 0.85rem;
+            color: var(--muted);
+        }
+        .env-badge-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+            margin-top: 0.35rem;
+        }
+        .env-pill {
+            background: #f5f1e8;
+            border: 1px solid #dfd3b8;
+            color: #6b4f04;
+            border-radius: 6px;
+            padding: 0.16rem 0.5rem;
+            font-size: 0.76rem;
+            font-family: Consolas, 'Courier New', monospace;
+            font-weight: 700;
+        }
+        .doc-footer {
+            background: var(--cream);
+            border-top: 1px solid var(--border);
+            padding: 1.1rem 2.4rem;
+            font-size: 0.82rem;
+            color: var(--muted);
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+        @media (max-width: 640px) {
+            body { padding: 0.75rem 0.5rem; }
+            .doc-banner, .doc-body, .doc-footer { padding: 1.25rem 1.1rem; }
+            .doc-banner h1 { font-size: 1.5rem; }
+        }
+        @media print {
+            body { background: #ffffff; padding: 0; }
+            .doc-sheet { box-shadow: none; border: none; }
+            .print-btn { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <div class="doc-sheet">
+        <header class="doc-banner">
+            <div>
+                <div class="doc-eyebrow">Client Delivery &amp; Technical Handover</div>
+                <h1>Rock One Wild Tea — System Architecture &amp; Technical Overview</h1>
+                <p>Complete overview of cloud architecture, Vercel hosting &amp; caching, Turso database schema, payment gateway compliance, logistics, and admin operations.</p>
+            </div>
+            <button type="button" class="print-btn" onclick="window.print()">Print / Save as PDF</button>
+        </header>
+
+        <main class="doc-body">
+            <div class="meta-strip">
+                <div class="meta-box">
+                    <div class="meta-label">Client Company</div>
+                    <div class="meta-val">Rock One Wild Tea (Pvt) Limited</div>
+                </div>
+                <div class="meta-box">
+                    <div class="meta-label">Platform Domain</div>
+                    <div class="meta-val">https://www.rockonewild.com</div>
+                </div>
+                <div class="meta-box">
+                    <div class="meta-label">GitHub Repository</div>
+                    <div class="meta-val">rockonewild-rgb/rock-one-wild-tea (main)</div>
+                </div>
+                <div class="meta-box">
+                    <div class="meta-label">Runtime Stack</div>
+                    <div class="meta-val">HTML5/CSS3/ES6 + Express 5 + Turso libSQL</div>
+                </div>
+            </div>
+
+            <h2>1. High-Level System Architecture</h2>
+            <p>Rock One Wild Tea operates on a <strong>serverless full-stack cloud architecture</strong>. Static storefront assets are distributed globally via the <strong>Vercel Edge Network</strong>, while dynamic commerce, payment signing, batch QR traceability certificates, legal compliance pages, and PDF email workflows run on <strong>Vercel Serverless Functions</strong> backed by <strong>Turso Cloud (libSQL)</strong> as the primary distributed database.</p>
+
+            <div class="arch-diagram">
+                <div class="arch-tier-tag">Tier 1 &bull; Client Layer (Desktop &amp; Mobile Web Browsers)</div>
+                <div class="arch-row">
+                    <div class="arch-node gold">
+                        <div class="arch-node-title">Customer Storefront &amp; Estate Admin SPA</div>
+                        <div class="arch-node-desc">Single-Page Application delivering the Home showcase, Shop Now catalog, Two-Stage Checkout, Order Lookup, QR Certificate scans, and the 19-Desk Admin Panel.</div>
+                    </div>
+                </div>
+
+                <div class="arch-connector">&#8595; Encrypted HTTPS / TLS Traffic &#8595;</div>
+
+                <div class="arch-tier-tag">Tier 2 &bull; Vercel Hosting &amp; Serverless Backend Layer</div>
+                <div class="arch-row">
+                    <div class="arch-node emerald">
+                        <div class="arch-node-title">Vercel Global Edge Network (CDN)</div>
+                        <div class="arch-node-desc">Serves static HTML, CSS, JS, and tea imagery worldwide with multi-tier Cache-Control rules, custom domain SSL, and 308 apex-to-www redirection.</div>
+                    </div>
+                    <div class="arch-node">
+                        <div class="arch-node-title">Vercel Serverless Function (Express 5)</div>
+                        <div class="arch-node-desc">Entrypoint <code>api/index.js</code> routing to <code>server/server.js</code> for REST APIs (<code>/api/*</code>), SSR QR pages (<code>/traceability/*</code>), and compliance pages.</div>
+                    </div>
+                </div>
+
+                <div class="arch-connector">&#8595; Database Persistence &amp; External Service Calls &#8595;</div>
+
+                <div class="arch-tier-tag">Tier 3 &bull; Cloud Database &amp; Connected Integrations</div>
+                <div class="arch-row">
+                    <div class="arch-node gold">
+                        <div class="arch-node-title">Turso Cloud (libSQL Primary DB)</div>
+                        <div class="arch-node-desc">Authoritative cloud database with 20 structured tables plus automatic cold-start schema checks, paired with local SQLite fallback cache.</div>
+                    </div>
+                    <div class="arch-node">
+                        <div class="arch-node-title">Commercial Bank PLC (Paycorp Web 4.0)</div>
+                        <div class="arch-node-desc">Handles LKR &amp; USD card payments using server-side HMAC-SHA256 request signing and immutable Terms &amp; Privacy consent verification.</div>
+                    </div>
+                    <div class="arch-node emerald">
+                        <div class="arch-node-title">Email, PDFs &amp; Google Ecosystem</div>
+                        <div class="arch-node-desc">Gmail SMTP + Resend backup with PDFKit invoices &amp; QR certificates, Google One-Tap Sign-In, Google Places Reviews sync, and Leaflet Estate Maps.</div>
+                    </div>
+                </div>
+            </div>
+
+            <h2>2. Hosting, Routing &amp; Edge Caching Architecture (Vercel)</h2>
+            <p>Deployment routing and caching headers are controlled declaratively in <code>vercel.json</code> and served through <code>api/index.js</code>.</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Layer / Feature</th>
+                        <th>Configuration &amp; Behavior</th>
+                        <th>Purpose</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Domain &amp; SSL</strong></td>
+                        <td><code>www.rockonewild.com</code> (Primary Production) with automatic <code>308</code> redirect from <code>rockonewild.com</code> and managed HTTPS certificates + <code>X-Content-Type-Options: nosniff</code>.</td>
+                        <td>Trusted HTTPS encryption across all pages and APIs.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Serverless Rewrites</strong></td>
+                        <td>Routes <code>/api/(.*)</code>, <code>/traceability</code>, <code>/traceability/(.*)</code>, <code>/terms-and-conditions</code>, and <code>/privacy-policy</code> directly to Express 5.</td>
+                        <td>Unified REST API + server-rendered QR &amp; legal compliance routes.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>No-Store Live Routes</strong></td>
+                        <td><code>/api/*</code>, <code>/traceability*</code>, <code>/</code>, and <code>/index.html</code> enforce <code>no-store, no-cache, must-revalidate</code> (<code>max-age=0</code>).</td>
+                        <td>Prevents stale prices, stock levels, or batch details after Admin edits.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Asset &amp; Media Caching</strong></td>
+                        <td>CSS/JS files use <code>no-cache, must-revalidate</code> with explicit <code>?v=</code> query versions; images &amp; audio use 7-day CDN caching (<code>max-age=604800</code>); Gzip/Brotli compression above 1 KB.</td>
+                        <td>Instant code updates on deployment with fast global photo loading.</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h2>3. Database Architecture (Turso Cloud libSQL + Local SQLite)</h2>
+            <p>Because serverless functions are stateless, all permanent business records are stored in <strong>Turso Cloud (libSQL)</strong> via <code>@libsql/client</code> (<code>server/db/turso.js</code>), initialized idempotently on cold starts with non-destructive column migrations.</p>
+            <ul>
+                <li><strong>Primary Authoritative Database (Turso Cloud):</strong> Connected via <code>TURSO_DATABASE_URL</code> and <code>TURSO_AUTH_TOKEN</code>. Stores live orders, payments, consents, products, batches, reviews, tours, and accounts.</li>
+                <li><strong>Local / Ephemeral SQLite Cache (<code>node:sqlite</code>):</strong> Uses <code>data/teafactory.db</code> in local development (WAL mode + foreign keys) and <code>/tmp/teafactory.db</code> on serverless instances as an operational fallback cache.</li>
+            </ul>
+
+            <h3>Complete Cloud Database Schema (20 Tables)</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Domain</th>
+                        <th>Table Names</th>
+                        <th>Stored Records</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Storefront &amp; Promotions</strong></td>
+                        <td><code>products</code>, <code>boxes</code>, <code>coupons</code></td>
+                        <td>Tea catalog, dual USD/LKR pricing, courier shipping tiers, limited collector chests, promo codes &amp; date rules.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Orders &amp; Dispatch</strong></td>
+                        <td><code>orders</code>, <code>order_items</code></td>
+                        <td>Customer details, totals, bank deposit slips, ordered items, gift seals, courier selection, tracking numbers, packer &amp; delivery dates.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Payments &amp; Consent</strong></td>
+                        <td><code>paycorp_sessions</code>, <code>order_consents</code></td>
+                        <td>Commercial Bank Paycorp session tracking (LKR/USD, card brand/masked digits, response codes) &amp; immutable Terms/Privacy consent records.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Estate Tours</strong></td>
+                        <td><code>tour_slots</code>, <code>tour_bookings</code>, <code>tour_settings</code></td>
+                        <td>Tour experience name, pricing, operating hours, available slots, and visitor reservations.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>QR Traceability</strong></td>
+                        <td><code>traceability_batches</code></td>
+                        <td>Batch slugs, 7-section garden/cultivation/plucking/weather/manufacturing/tasting/family provenance data &amp; photos.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Content &amp; Reviews</strong></td>
+                        <td><code>hero_slides</code>, <code>gallery_images</code>, <code>announcements</code>, <code>reviews</code>, <code>google_reviews_cache</code>, <code>google_reviews</code></td>
+                        <td>Homepage hero slides, estate gallery photos, harvest announcements, website reviews, and synced Google Business Profile reviews.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Users &amp; Leads</strong></td>
+                        <td><code>customer_users</code>, <code>inquiries</code>, <code>newsletter_subscribers</code></td>
+                        <td>Salted-scrypt &amp; Google OAuth user accounts, private reserve enquiries, and newsletter subscriptions.</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h2>4. Application &amp; Backend API Layers</h2>
+            <div class="card-grid">
+                <div class="info-card">
+                    <h4>Frontend Single-Page App (Client Tier)</h4>
+                    <p>Built with modular vanilla JS (<code>store.js</code>, <code>components.js</code>, <code>traceability-admin.js</code>, <code>paycorp.js</code>, <code>paypal.js</code>, <code>app.js</code>, <code>i18n.js</code>, <code>contrast-guard.js</code>) for instant loading without bundler bloat, paired with <code>css/style.css</code> responsive rules (320px phones to 4K monitors).</p>
+                </div>
+                <div class="info-card">
+                    <h4>Express 5 REST &amp; SSR Backend</h4>
+                    <p>Modular routes under <code>/api</code> (<code>auth</code>, <code>users</code>, <code>products</code>, <code>boxes</code>, <code>tours</code>, <code>orders</code> + <code>/dispatch</code>, <code>inquiries</code>, <code>reviews</code>, <code>announcements</code>, <code>newsletter</code>, <code>stats</code>, <code>paypal</code>, <code>paycorp</code>, <code>coupons</code>, <code>traceability</code>, <code>hero-slides</code>, <code>gallery</code>, <code>health</code>) plus SSR routes for <code>/traceability/:batch_number</code>, <code>/terms-and-conditions</code>, and <code>/privacy-policy</code>.</p>
+                </div>
+            </div>
+
+            <h2>5. Payment Gateway, Shipping &amp; Email Services</h2>
+            <ul>
+                <li><strong>Commercial Bank PLC Card Gateway (Paycorp Web 4.0):</strong> Supports both <strong>LKR</strong> and <strong>USD</strong> merchant Client IDs. Requests use <code>Asia/Colombo</code> timestamps and server-side <strong>HMAC-SHA256</strong> signatures. Checkout strictly enforces Terms &amp; Conditions + Privacy Policy consent (unchecked by default + backend validation) before starting any gateway session.</li>
+                <li><strong>Direct Bank Transfers &amp; Bank Slips:</strong> Supports Bank of Ceylon transfers and receipt uploads with full-size image inspection and Admin validation.</li>
+                <li><strong>Worldwide Courier Shipping Engine:</strong> Calculates shipping per product (Base Rate + Additional Pack Fee) for <strong>Sri Lanka Local Courier (LKR)</strong>, <strong>SL Post EMS International (USD)</strong>, and <strong>DHL Express Worldwide (USD)</strong>.</li>
+                <li><strong>Automated Emails &amp; PDF Documents:</strong> Sends emails via <strong>Gmail SMTP (Nodemailer)</strong> with <strong>Resend API</strong> fallback, attaching dynamically generated <strong>PDF Invoices &amp; Authenticity Certificates</strong> (<code>PDFKit</code> + <code>qrcode</code>) at Order Placement, Payment Confirmation, and Package Dispatch / Delivery.</li>
+            </ul>
+
+            <h2>6. Estate Admin Panel Architecture (19 Organized Desks)</h2>
+            <ul>
+                <li><strong>01. Commerce, Orders &amp; Revenue (6 Desks):</strong> Orders Desk, Package Dispatch, Revenue Checks &amp; Separated Stream Analytics (Tea Products, Estate Tours, Collector Gift Boxes + CSV export), Reservations Log, Gift Box Quotations, and Tour Operations.</li>
+                <li><strong>02. Products, Traceability &amp; Catalog (4 Desks):</strong> Products Catalog &amp; Shipping Studio, Product Traceability &amp; QR Code Studio, Gift Boxes, and Coupons &amp; Vouchers.</li>
+                <li><strong>03. Storefront, Reviews &amp; Content (5 Desks):</strong> Hero Slides, Gallery Desk, Reviews Moderation, Announcements, and Reserve Inquiries.</li>
+                <li><strong>04. Themes, Emails &amp; System (4 Desks):</strong> Seasonal Themes, Season Transitions, Email Dispatch Monitor, User Accounts, plus Passcode &amp; JSON Database Backup/Restore tools.</li>
+            </ul>
+
+            <h2>7. External Integrations, Security &amp; Vercel Environment Variables</h2>
+            <ul>
+                <li><strong>Google Sign-In &amp; Places Reviews:</strong> Server verifies Google OAuth JWT tokens for authorized domains (<code>www.rockonewild.com</code>, <code>rockonewild.com</code>) and caches Google Places business rating &amp; reviews in Turso with a 2-minute TTL refresh. Interactive Leaflet maps display both the Factory and Tea Garden pins.</li>
+                <li><strong>Password &amp; Card Safety:</strong> Account passwords use 16-byte random salts with <code>scrypt</code> hashing and constant-time checks. Credit/debit card numbers are entered exclusively on Commercial Bank's secure page and are never stored on site servers.</li>
+            </ul>
+
+            <h3>Production Environment Variables Reference (Configured Encrypted on Vercel)</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Service</th>
+                        <th>Environment Variable Names (Secret Values Kept Strictly Private on Vercel)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Turso Database</strong></td>
+                        <td><div class="env-badge-list"><span class="env-pill">TURSO_DATABASE_URL</span><span class="env-pill">TURSO_AUTH_TOKEN</span></div></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Commercial Bank Paycorp</strong></td>
+                        <td><div class="env-badge-list"><span class="env-pill">PAYCORP_ENDPOINT</span><span class="env-pill">PAYCORP_CLIENT_ID</span><span class="env-pill">PAYCORP_CLIENT_ID_USD</span><span class="env-pill">PAYCORP_AUTH_TOKEN</span><span class="env-pill">PAYCORP_HMAC_SECRET</span><span class="env-pill">PAYCORP_KEY_ID</span></div></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Email &amp; PDF Delivery</strong></td>
+                        <td><div class="env-badge-list"><span class="env-pill">GMAIL_USER</span><span class="env-pill">GMAIL_APP_PASSWORD</span><span class="env-pill">RESEND_API_KEY</span><span class="env-pill">RESEND_FROM_EMAIL</span><span class="env-pill">CONCIERGE_EMAIL</span></div></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Google Services</strong></td>
+                        <td><div class="env-badge-list"><span class="env-pill">GOOGLE_CLIENT_ID</span><span class="env-pill">GOOGLE_PLACES_API_KEY</span><span class="env-pill">GOOGLE_PLACE_ID</span><span class="env-pill">GOOGLE_REVIEW_LINK</span></div></td>
+                    </tr>
+                </tbody>
+            </table>
+        </main>
+
+        <footer class="doc-footer">
+            <span>Rock One Wild Tea (Pvt) Limited &bull; Ettampitiya, Uva Medium Region, Sri Lanka</span>
+            <span>Complete System Architecture &amp; Technical Handover</span>
+        </footer>
+    </div>
+</body>
+</html>

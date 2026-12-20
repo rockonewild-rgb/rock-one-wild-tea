@@ -293,6 +293,18 @@ async function initTursoSchema() {
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
             )`,
+            `CREATE TABLE IF NOT EXISTS tour_gallery_images (
+                id TEXT PRIMARY KEY,
+                sort_order INTEGER DEFAULT 0,
+                src TEXT NOT NULL,
+                category TEXT DEFAULT 'mountain',
+                tag TEXT DEFAULT 'Mountain Landscape',
+                title TEXT NOT NULL,
+                description TEXT DEFAULT '',
+                enabled INTEGER DEFAULT 1,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )`,
             `CREATE TABLE IF NOT EXISTS google_reviews_cache (
                 id TEXT PRIMARY KEY,
                 place_id TEXT NOT NULL,

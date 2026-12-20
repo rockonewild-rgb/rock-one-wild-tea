@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rock One Wild Tea — Estate Admin Panel Operational Guide</title>
+    <style>
+        :root {
+            --forest: #0d2616;
+            --forest-mid: #163d25;
+            --gold: #96700a;
+            --gold-bright: #d4af37;
+            --cream: #faf8f4;
+            --border: #e5dfd3;
+            --ink: #18201b;
+            --muted: #4b5563;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 2rem 1rem;
+            background: #f3efe7;
+            color: var(--ink);
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+            line-height: 1.65;
+        }
+        .doc-sheet {
+            max-width: 1020px;
+            margin: 0 auto;
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            box-shadow: 0 12px 35px rgba(13, 38, 22, 0.08);
+            overflow: hidden;
+        }
+        .doc-banner {
+            background: linear-gradient(135deg, #0b2214 0%, #163d25 100%);
+            color: #ffffff;
+            padding: 2.25rem 2.4rem;
+            border-bottom: 4px solid var(--gold-bright);
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 1.25rem;
+            flex-wrap: wrap;
+        }
+        .doc-eyebrow {
+            font-size: 0.74rem;
+            font-weight: 700;
+            letter-spacing: 1.8px;
+            text-transform: uppercase;
+            color: #f3d98b;
+            margin-bottom: 0.4rem;
+        }
+        .doc-banner h1 {
+            margin: 0 0 0.45rem 0;
+            font-family: Georgia, 'Times New Roman', serif;
+            font-size: 2rem;
+            line-height: 1.2;
+            color: #ffffff;
+        }
+        .doc-banner p {
+            margin: 0;
+            color: #d1fae5;
+            font-size: 0.94rem;
+        }
+        .print-btn {
+            background: linear-gradient(135deg, #e5c158 0%, #c59b27 100%);
+            color: #0b2214;
+            border: none;
+            border-radius: 8px;
+            padding: 0.7rem 1.2rem;
+            font-size: 0.84rem;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .print-btn:hover { opacity: 0.92; }
+        .doc-body {
+            padding: 2rem 2.4rem 2.6rem;
+        }
+        .meta-strip {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+            gap: 0.85rem;
+            margin-bottom: 2rem;
+        }
+        .meta-box {
+            background: var(--cream);
+            border: 1px solid var(--border);
+            border-left: 3.5px solid var(--gold-bright);
+            border-radius: 8px;
+            padding: 0.75rem 0.95rem;
+        }
+        .meta-label {
+            font-size: 0.68rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--gold);
+            margin-bottom: 0.2rem;
+        }
+        .meta-val {
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: var(--ink);
+            word-break: break-word;
+        }
+        h2 {
+            font-family: Georgia, 'Times New Roman', serif;
+            color: var(--forest);
+            font-size: 1.38rem;
+            margin: 2.2rem 0 0.75rem 0;
+            padding-bottom: 0.4rem;
+            border-bottom: 2px solid #efe9dc;
+        }
+        h3 {
+            color: var(--gold);
+            font-size: 1.02rem;
+            margin: 1.25rem 0 0.45rem 0;
+        }
+        p, li {
+            color: #374151;
+            font-size: 0.92rem;
+        }
+        ul, ol {
+            padding-left: 1.25rem;
+            margin: 0.4rem 0 1rem 0;
+        }
+        li { margin-bottom: 0.42rem; }
+        code {
+            background: #f5f1e8;
+            color: #7a5a06;
+            padding: 0.1rem 0.38rem;
+            border-radius: 4px;
+            font-size: 0.84em;
+            font-family: Consolas, 'Courier New', monospace;
+        }
+        .console-map {
+            background: linear-gradient(180deg, #faf8f4 0%, #f5f1e8 100%);
+            border: 1.5px solid #decfa8;
+            border-radius: 12px;
+            padding: 1.35rem;
+            margin: 1.1rem 0 1.65rem;
+        }
+        .map-tag {
+            font-size: 0.68rem;
+            font-weight: 800;
+            letter-spacing: 1.2px;
+            text-transform: uppercase;
+            color: var(--gold);
+            margin-bottom: 0.45rem;
+        }
+        .map-bar {
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-left: 4px solid var(--forest);
+            border-radius: 8px;
+            padding: 0.75rem 1rem;
+            margin-bottom: 0.75rem;
+            font-size: 0.84rem;
+        }
+        .map-grid-4 {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 0.8rem;
+        }
+        .map-col {
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-top: 3.5px solid var(--gold-bright);
+            border-radius: 9px;
+            padding: 0.85rem 0.95rem;
+        }
+        .map-col.emerald { border-top-color: #15803d; }
+        .map-col.blue { border-top-color: #1d4ed8; }
+        .map-col.slate { border-top-color: #475569; }
+        .map-col-title {
+            font-weight: 800;
+            font-size: 0.84rem;
+            color: var(--forest);
+            margin-bottom: 0.4rem;
+        }
+        .map-col ul {
+            margin: 0;
+            padding-left: 1.05rem;
+        }
+        .map-col li {
+            font-size: 0.78rem;
+            margin-bottom: 0.2rem;
+            color: var(--muted);
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 0.85rem 0 1.45rem;
+            font-size: 0.86rem;
+        }
+        th, td {
+            border: 1px solid var(--border);
+            padding: 0.68rem 0.85rem;
+            text-align: left;
+            vertical-align: top;
+        }
+        th {
+            background: #f7f3ea;
+            color: #6b4f04;
+            font-weight: 700;
+            font-size: 0.76rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .desk-badge {
+            display: inline-block;
+            background: #fef3c7;
+            border: 1px solid #f59e0b;
+            color: #92400e;
+            font-size: 0.72rem;
+            font-weight: 800;
+            padding: 0.1rem 0.45rem;
+            border-radius: 5px;
+            white-space: nowrap;
+        }
+        .sop-box {
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            border-left: 4px solid #15803d;
+            border-radius: 10px;
+            padding: 1.1rem 1.25rem;
+            margin: 1rem 0;
+        }
+        .sop-box h3 {
+            color: #15803d;
+            margin-top: 0;
+        }
+        .doc-footer {
+            background: var(--cream);
+            border-top: 1px solid var(--border);
+            padding: 1.1rem 2.4rem;
+            font-size: 0.82rem;
+            color: var(--muted);
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+        @media (max-width: 640px) {
+            body { padding: 0.75rem 0.5rem; }
+            .doc-banner, .doc-body, .doc-footer { padding: 1.25rem 1.1rem; }
+            .doc-banner h1 { font-size: 1.5rem; }
+        }
+        @media print {
+            body { background: #ffffff; padding: 0; }
+            .doc-sheet { box-shadow: none; border: none; }
+            .print-btn { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <div class="doc-sheet">
+        <header class="doc-banner">
+            <div>
+                <div class="doc-eyebrow">Estate Operations &amp; Staff Training Manual</div>
+                <h1>Rock One Wild Tea — Estate Admin Panel Guide</h1>
+                <p>Complete walkthrough of all 4 workflow groups, 19 management desks, KPI shortcuts, shipping &amp; payment verification controls, and daily procedures.</p>
+            </div>
+            <button type="button" class="print-btn" onclick="window.print()">Print / Save as PDF</button>
+        </header>
+
+        <main class="doc-body">
+            <div class="meta-strip">
+                <div class="meta-box">
+                    <div class="meta-label">Management Portal</div>
+                    <div class="meta-val">Estate Concierge &amp; Operational HQ</div>
+                </div>
+                <div class="meta-box">
+                    <div class="meta-label">Console Scope</div>
+                    <div class="meta-val">4 Workflow Groups &bull; 19 Desks</div>
+                </div>
+                <div class="meta-box">
+                    <div class="meta-label">Live Persistence</div>
+                    <div class="meta-val">Turso Cloud Real-Time Sync</div>
+                </div>
+                <div class="meta-box">
+                    <div class="meta-label">Device Support</div>
+                    <div class="meta-val">Desktop Grid &amp; Mobile Dropdown</div>
+                </div>
+            </div>
+
+            <h2>1. Admin Console Structure &amp; Navigation Map</h2>
+            <p>The Estate Admin Panel organizes every business operation into a clean 3-tier workspace: <strong>Global Security &amp; Backup Tools</strong> at the top, <strong>4 Clickable KPI Summary Cards</strong> directly below, and <strong>19 Operational Desks</strong> grouped into 4 intuitive categories. On mobile screens (&lt; 768px), the desk buttons automatically switch into a compact <strong>Navigate Admin Operations</strong> dropdown selector.</p>
+
+            <div class="console-map">
+                <div class="map-tag">Console Header &bull; Security &amp; Disaster Recovery</div>
+                <div class="map-bar">
+                    <strong>Estate Admin Panel Bar:</strong>
+                    <code>Passcode</code> (Change Admin PIN) &nbsp;|&nbsp;
+                    <code>Backup</code> (Export Full JSON Snapshot) &nbsp;|&nbsp;
+                    <code>Restore</code> (Import JSON Snapshot) &nbsp;|&nbsp;
+                    <code>Lock Panel</code> (Secure Sign-Out)
+                </div>
+
+                <div class="map-tag">Quick-Jump KPI Ribbon (Click any card to open its desk)</div>
+                <div class="map-bar">
+                    <strong>Total Revenue</strong> (&rarr; Revenue Checks) &nbsp;&bull;&nbsp;
+                    <strong>Product Orders</strong> (&rarr; Orders Desk &amp; Dispatch Count) &nbsp;&bull;&nbsp;
+                    <strong>Collector Box Reserves</strong> (&rarr; Gift Boxes) &nbsp;&bull;&nbsp;
+                    <strong>Tour Bookings</strong> (&rarr; Tour Operations)
+                </div>
+
+                <div class="map-tag">4 Operational Groups (19 Desks Total)</div>
+                <div class="map-grid-4">
+                    <div class="map-col emerald">
+                        <div class="map-col-title">01. Commerce &amp; Revenue (6)</div>
+                        <ul>
+                            <li>1. Orders Desk</li>
+                            <li>2. Package Dispatch</li>
+                            <li>3. Revenue Checks</li>
+                            <li>4. Reservations Log</li>
+                            <li>5. Gift Box Quotations</li>
+                            <li>6. Tour Operations</li>
+                        </ul>
+                    </div>
+                    <div class="map-col">
+                        <div class="map-col-title">02. Catalog &amp; Provenance (4)</div>
+                        <ul>
+                            <li>7. Products Catalog</li>
+                            <li>8. Product Traceability</li>
+                            <li>9. Gift Boxes</li>
+                            <li>10. Coupons &amp; Vouchers</li>
+                        </ul>
+                    </div>
+                    <div class="map-col blue">
+                        <div class="map-col-title">03. Storefront &amp; Content (5)</div>
+                        <ul>
+                            <li>11. Hero Slides</li>
+                            <li>12. Gallery Desk</li>
+                            <li>13. Reviews Moderation</li>
+                            <li>14. Announcements</li>
+                            <li>15. Reserve Inquiries</li>
+                        </ul>
+                    </div>
+                    <div class="map-col slate">
+                        <div class="map-col-title">04. Estate &amp; System (4)</div>
+                        <ul>
+                            <li>16. Seasonal Themes</li>
+                            <li>17. Season Transitions</li>
+                            <li>18. Email Dispatch</li>
+                            <li>19. User Accounts</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <h2>2. Group 01 — Commerce, Orders &amp; Revenue (Desks 1–6)</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 190px;">Desk</th>
+                        <th>Primary Purpose</th>
+                        <th>Key Tools &amp; Operational Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><span class="desk-badge">Desk 01</span><br><strong>Orders Desk</strong></td>
+                        <td>Review product orders and verify bank deposit slips before packing.</td>
+                        <td>
+                            &bull; Click <strong>Open Full Image</strong> (or PDF slip card) to inspect Bank of Ceylon deposit receipts (Account <code>94945708</code>).<br>
+                            &bull; Click <strong>Approve &amp; Confirm Payment</strong> to send confirmation + PDF Invoice (or Tour Gate Pass), or <strong>Reject Slip</strong>.<br>
+                            &bull; Inspect recorded Terms &amp; Conditions consent version/timestamp, <strong>Print Packing Slip</strong>, message guest on WhatsApp, or jump to <strong>Package Dispatch &rarr;</strong>.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><span class="desk-badge">Desk 02</span><br><strong>Package Dispatch</strong></td>
+                        <td>Ettampitiya Factory Fulfillment &amp; Shipment Marking Center.</td>
+                        <td>
+                            &bull; Filter across 5 stages: <em>Ready to Pack</em>, <em>Packing at Factory</em>, <em>Dispatched</em>, <em>Delivered</em>, and <em>Payment Pending</em>.<br>
+                            &bull; Select Courier (<em>Sri Lanka Post EMS, DHL Express Worldwide, Domex, Pronto Lanka, FedEx, Aramex</em>, etc.), enter Waybill/Tracking #, Packed By staff name &amp; Dispatch Note.<br>
+                            &bull; Click <strong>Mark Packing</strong>, <strong>Mark Dispatched from Factory</strong>, or <strong>Mark Delivered</strong> (with automatic customer status email &amp; WhatsApp tracking + CSV Manifest export).
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><span class="desk-badge">Desk 03</span><br><strong>Revenue Checks</strong></td>
+                        <td>Deduplicated revenue analytics across all business lines.</td>
+                        <td>
+                            &bull; Filter by Timeframe Period and Settlement status (<em>Confirmed + Pending COD/Slip</em> vs <em>Confirmed Paid Only</em>).<br>
+                            &bull; Displays separated stream cards for <strong>Tea Products</strong>, <strong>Estate Tours</strong>, and <strong>Collector Gift Boxes</strong> with USD &amp; LKR figures.<br>
+                            &bull; Includes an item-level SKU Revenue Leaderboard, searchable Transaction Revenue Ledger, and <strong>Export Revenue CSV</strong>.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><span class="desk-badge">Desk 04</span><br><strong>Reservations Log</strong></td>
+                        <td>Unified searchable reservation audit table.</td>
+                        <td>
+                            &bull; Search by Client Name, Ref ID, Email, Phone, or Item.<br>
+                            &bull; Filter by Type (<em>Collector Chests, Products, Tours</em>) and Status (<em>Enquiry Pending, Order Created, Paid &amp; Confirmed, Completed, Cancelled</em>) and export CSV.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><span class="desk-badge">Desk 05</span><br><strong>Gift Box Quotations</strong></td>
+                        <td>Formulate bespoke quotes and payment links for collector chests.</td>
+                        <td>
+                            &bull; Inspect requested Wax Seal color, Monogram Engraving initials, Gift Note, preferred currency, and delivery channel.<br>
+                            &bull; Enter Chest Price + Courier Fee, set validity, generate Payment Link &amp; QR code, and track slip approval.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><span class="desk-badge">Desk 06</span><br><strong>Tour Operations</strong></td>
+                        <td>Manage Tea Experience pricing, manifests &amp; daily time slots.</td>
+                        <td>
+                            &bull; Configure Local (LKR) &amp; Global (USD) tour ticket prices, Chauffeur Transfer fees, Operating Days/Hours, Max Guests, BOC bank details, and accepted payment methods.<br>
+                            &bull; Filter bookings (<em>All, Confirmed, Pay on Arrival, Bank Slip Pending</em>), issue Gate Passes, and manage daily slots (<code>9:30 AM</code>, <code>11:00 AM</code>, <code>1:30 PM</code>, <code>3:30 PM</code>).
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h2>3. Group 02 — Products, Traceability &amp; Catalog (Desks 7–10)</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 190px;">Desk</th>
+                        <th>Primary Purpose</th>
+                        <th>Key Tools &amp; Operational Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><span class="desk-badge">Desk 07</span><br><strong>Products Catalog</strong></td>
+                        <td>Manage tea inventory, pricing, couriers, donations &amp; tasting dossiers.</td>
+                        <td>
+                            &bull; 5-Section Composer + inline quick-edit catalog table.<br>
+                            &bull; Set dual-currency price (USD/LKR), multi-photo gallery with Main Cover photo, and 3 Courier Tiers per product (<em>Sri Lanka Local LKR</em>, <em>SL Post EMS Intl USD</em>, and toggleable <em>DHL Express Worldwide USD</em>) using <code>Base + (Qty - 1) &times; Extra Pack Fee</code>.<br>
+                            &bull; Configure <strong>Charitable Sales Donation Allocation</strong> (% and Beneficiary Cause — deducted from estate proceeds) + <strong>Tasting Profile</strong> (Aroma, Strength, Finish) &amp; 6 Sensory Radar sliders.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><span class="desk-badge">Desk 08</span><br><strong>Product Traceability</strong></td>
+                        <td>Create 7-section Farm-to-Cup batch histories &amp; printable QR labels.</td>
+                        <td>
+                            &bull; Fill 7 structured sections: <strong>01. Garden &amp; Estate</strong> (GPS + photos), <strong>02. Tea Cultivation</strong>, <strong>03. Tea Plucking</strong>, <strong>04. Harvest Day Environment</strong> (Temperature, Humidity, Rainfall, Forest Observations), <strong>05. Manufacturing</strong> (Withering, Hand Rolling, Fermentation, Drying), <strong>06. Product Info &amp; Tasting Profile</strong>, and <strong>07. Our Family</strong>.<br>
+                            &bull; Live right-hand <strong>Instant QR Packaging Label Studio</strong> previews <em>"SCAN TO DISCOVER YOUR TEA JOURNEY"</em> labels and downloads SVG/PNG artwork. Toggle <em>Active on Shop Now</em> to link to the product.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><span class="desk-badge">Desk 09</span><br><strong>Gift Boxes</strong></td>
+                        <td>Maintain serialized Solid Teakwood Collector Chests (#01–#10).</td>
+                        <td>Edit box titles, availability status (<em>Available, Booked, Pending</em>), descriptions, and chest photography, or remove editions.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="desk-badge">Desk 10</span><br><strong>Coupons &amp; Vouchers</strong></td>
+                        <td>Create public promotions or Private VIP discount codes.</td>
+                        <td>Set discount %, date windows, minimum spend, Active/Paused status, and send invitations directly using 1-click <strong>WhatsApp</strong> or <strong>Copy VIP Letter</strong> buttons.</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h2>4. Group 03 — Storefront, Reviews &amp; Content (Desks 11–15)</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 190px;">Desk</th>
+                        <th>Primary Purpose</th>
+                        <th>Key Tools &amp; Operational Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><span class="desk-badge">Desk 11</span><br><strong>Hero Slides</strong></td>
+                        <td>Control the Home landing page rotating banner slideshow.</td>
+                        <td>Reorder slides Up/Down, toggle Active/Hidden, choose images from the Gallery or upload custom photos, update story copy, or click <strong>Reset Curated</strong>.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="desk-badge">Desk 12</span><br><strong>Gallery Desk</strong></td>
+                        <td>Curate the estate photo showcase.</td>
+                        <td>Upload JPG/PNG photos (up to 5 MB), assign categories (<em>Estate &amp; Harvest, Factory &amp; Production, Packaging &amp; Reserves, Tours &amp; Hospitality</em>), and delete old photos.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="desk-badge">Desk 13</span><br><strong>Reviews Moderation</strong></td>
+                        <td>Sync Google Business reviews &amp; moderate website testimonials.</td>
+                        <td>Click <strong>Sync Google Reviews Now</strong> for Place ID <code>ChIJu8y8EwBj5DoRv6N-RywIPUU</code>, <strong>Copy Customer Review Link</strong> to collect 5-star Google reviews, and moderate Website Guestbook submissions below.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="desk-badge">Desk 14</span><br><strong>Announcements</strong></td>
+                        <td>Post harvest news &amp; private tasting invitations.</td>
+                        <td>Create bulletins tagged as <em>New Release, Event, Announcement</em>, or <em>Harvest Update</em> with optional cover photo and <em>Premium Collector Exclusive</em> flag.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="desk-badge">Desk 15</span><br><strong>Reserve Inquiries</strong></td>
+                        <td>Track VIP private cellar allocation leads.</td>
+                        <td>Monitor KPI counters (<em>Total, Pending Review, Contacted, Allocated, Archived</em>) and progress concierge responses synced with Turso Cloud.</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h2>5. Group 04 — Themes, Emails &amp; System (Desks 16–19)</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 190px;">Desk</th>
+                        <th>Primary Purpose</th>
+                        <th>Key Tools &amp; Operational Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><span class="desk-badge">Desk 16</span><br><strong>Seasonal Themes</strong></td>
+                        <td>Apply holiday palettes, top banners &amp; ambient effects in 1 click.</td>
+                        <td>Switch between global seasonal palettes, edit live celebratory announcement bar text using Quick Presets (Heritage Terroir, Christmas &amp; Holidays, etc.), and toggle atmosphere effects.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="desk-badge">Desk 17</span><br><strong>Season Transitions</strong></td>
+                        <td>Launch new collector chest editions &amp; manage recovery tools.</td>
+                        <td>Trigger new season releases, reset tour slots if required, and access the dedicated <strong>Database Backup &amp; Disaster Recovery</strong> JSON snapshot card.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="desk-badge">Desk 18</span><br><strong>Email Dispatch</strong></td>
+                        <td>Verify outgoing automated emails in real time.</td>
+                        <td>Inspect timestamps, recipient email addresses, and subjects for automated order, invoice, and dispatch notifications; export history via <strong>Export Logs (CSV)</strong>.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="desk-badge">Desk 19</span><br><strong>User Accounts</strong></td>
+                        <td>Manage customer patron &amp; staff accounts in Turso Cloud.</td>
+                        <td>View breakdown of <em>Web Email Registered</em> vs <em>Google Sign-In Patrons</em> and <em>Admins &amp; Staff</em>, filter accounts, and create new staff/patron accounts via <strong>+ Add User Account</strong>.</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h2>6. Recommended Daily &amp; Weekly Estate Operations Checklist</h2>
+            <div class="sop-box">
+                <h3>Daily Morning Routine (Factory &amp; Concierge)</h3>
+                <ol>
+                    <li><strong>Verify Pending Payments (Desk 01 — Orders Desk):</strong> Inspect any newly uploaded Bank of Ceylon deposit slips via <em>Open Full Image</em>, confirm credit, and click <strong>Approve &amp; Confirm Payment</strong> so the customer automatically receives their confirmation &amp; PDF invoice.</li>
+                    <li><strong>Pack &amp; Dispatch Tea Parcels (Desk 02 — Package Dispatch):</strong> Filter <em>Ready to Pack</em> orders, select <em>DHL Express Worldwide</em>, <em>SL Post EMS</em>, or local courier, enter Tracking #, and click <strong>Mark Dispatched from Factory</strong> (keep status email checked).</li>
+                    <li><strong>Check Today's Estate Visitors (Desk 06 — Tour Operations):</strong> Review confirmed and Pay-on-Arrival bookings for the 9:30 AM, 11:00 AM, 1:30 PM, and 3:30 PM sessions.</li>
+                    <li><strong>Respond to Bespoke Leads (Desks 05 &amp; 15):</strong> Formulate quotes for any new Collector Chest requests and follow up on VIP Private Reserve inquiries.</li>
+                </ol>
+            </div>
+
+            <div class="sop-box" style="background: #fdfbf5; border-color: #e6d5b2; border-left-color: #b8860b;">
+                <h3 style="color: #855b05;">Weekly &amp; Harvest Batch Routine</h3>
+                <ol>
+                    <li><strong>Publish New Harvest Batches (Desk 08 — Product Traceability):</strong> Record plucking quantity, harvest weather observations, manufacturing steps, and tasting profile under a fresh <code>ROW-YYYY-NNN</code> batch ID, link it to the product, and print the QR packaging labels.</li>
+                    <li><strong>Audit Separated Revenue Streams (Desk 03 — Revenue Checks):</strong> Review Products, Tours, and Gift Boxes earnings and click <strong>Export Revenue CSV</strong> for bookkeeping.</li>
+                    <li><strong>Sync Google Reviews &amp; Save Backup (Desk 13 &amp; Header):</strong> Click <em>Sync Google Reviews Now</em> if new customer reviews arrived, and click <strong>Backup</strong> in the Admin header to archive a local JSON copy.</li>
+                </ol>
+            </div>
+        </main>
+
+        <footer class="doc-footer">
+            <span>Rock One Wild Tea (Pvt) Limited &bull; Ettampitiya, Uva Medium Region, Sri Lanka</span>
+            <span>Estate Admin Panel Operational Manual (19 Desks)</span>
+        </footer>
+    </div>
+</body>
+</html>

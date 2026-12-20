@@ -748,6 +748,12 @@ document.addEventListener('DOMContentLoaded', () => {
             const hiddenSlideImg = document.getElementById('slide-image-src-hidden');
             const hasUploadedSlide = !!(hiddenSlideImg && typeof hiddenSlideImg.value === 'string' && hiddenSlideImg.value.startsWith('data:'));
             const hasUploadedGallery = !!(typeof selectedGalleryImageBase64 === 'string' && selectedGalleryImageBase64.startsWith('data:'));
+            const hiddenTourPhotoSrc = document.getElementById('tour-photo-src-hidden');
+            const tourPhotoEditInput = document.getElementById('tour-photo-edit-id');
+            const isEditingTourPhoto = !!(
+                (tourPhotoEditInput && tourPhotoEditInput.value) ||
+                (hiddenTourPhotoSrc && typeof hiddenTourPhotoSrc.value === 'string' && hiddenTourPhotoSrc.value.startsWith('data:'))
+            );
             const prodEditInput = document.getElementById('prod-edit-id');
             const composerPanel = document.getElementById('prod-desk-composer-panel');
             const isEditingProduct = !!(
@@ -757,7 +763,7 @@ document.addEventListener('DOMContentLoaded', () => {
             );
             const adminContainer = document.getElementById('admin-dashboard-container');
             const isEditingField = !!(adminContainer && document.activeElement && adminContainer.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/i.test(document.activeElement.tagName));
-            if (editModalOpen || hasUploadedSlide || hasUploadedGallery || isEditingProduct || isEditingField) {
+            if (editModalOpen || hasUploadedSlide || hasUploadedGallery || isEditingTourPhoto || isEditingProduct || isEditingField) {
                 return;
             }
         }
@@ -766,6 +772,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     window.addEventListener('tea_gallery_synced', () => {
         if (activeTab === 'home' || activeTab === 'gallery') {
+            scheduleSyncRender(false);
+        }
+    });
+
+    window.addEventListener('tea_tour_gallery_synced', () => {
+        if (activeTab === 'tours') {
             scheduleSyncRender(false);
         }
     });
@@ -3900,11 +3912,17 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         
         } else if (type === 'tour') {
-            const timeSlot = (data && data.timeSlot) || '09:30 AM';
+            const rawSlot = (data && data.timeSlot) || '9:30 AM';
+            const timeSlot = (window.TeaFactoryStore && typeof window.TeaFactoryStore._normalizeTourSlotTime === 'function')
+                ? window.TeaFactoryStore._normalizeTourSlotTime(rawSlot)
+                : rawSlot;
             selectedTourSlipBase64 = '';
 
             const tourMinDate = new Date(Date.now() + 86400000).toISOString().split('T')[0];
-            const initialDate = (data && (data.date || data.tourDate)) || tourMinDate;
+            const requestedDate = (data && (data.date || data.tourDate)) || '';
+            const initialDate = requestedDate || (window.TeaFactoryStore && typeof window.TeaFactoryStore.findFirstAvailableTourDate === 'function'
+                ? window.TeaFactoryStore.findFirstAvailableTourDate(tourMinDate)
+                : tourMinDate);
 
             // Get selected package details
             const tourCfg = (window.TeaFactoryStore && typeof window.TeaFactoryStore.getTourSettings === 'function')
@@ -4115,19 +4133,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
                                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
                                         <div class="form-group" style="margin-bottom: 0;">
-                                            <label class="form-label" for="tour-date-input" style="font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: #b8860b;">Tour Date (Mon &ndash; Sat) *</label>
+                                            <label class="form-label" for="tour-date-input" style="font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: #b8860b;">Visit Date (1 Group/Day) *</label>
                                             <input class="form-input" type="date" id="tour-date-input" min="${tourMinDate}" value="${initialDate}" required style="font-size: 0.85rem; padding: 0.65rem 0.85rem;">
                                         </div>
                                         <div class="form-group" style="margin-bottom: 0;">
-                                            <label class="form-label" for="tour-time-slot" style="font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: #b8860b;">Arrival Time Slot *</label>
+                                            <label class="form-label" for="tour-time-slot" style="font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: #b8860b;">Time Slot (9:30 AM / 11:30 AM / 2:00 PM) *</label>
                                             <select class="form-input" id="tour-time-slot" style="font-size: 0.85rem; padding: 0.65rem 0.85rem;">
-                                                <option value="09:30 AM" ${timeSlot === '09:30 AM' ? 'selected' : ''}>09:30 AM &bull; Morning Mist Pluck</option>
-                                                <option value="11:00 AM" ${timeSlot === '11:00 AM' ? 'selected' : ''}>11:00 AM &bull; Midday Factory Craft</option>
-                                                <option value="01:30 PM" ${timeSlot === '01:30 PM' ? 'selected' : ''}>01:30 PM &bull; Afternoon Sommelier</option>
-                                                <option value="03:30 PM" ${timeSlot === '03:30 PM' ? 'selected' : ''}>03:30 PM &bull; Highland Golden Hour</option>
+                                                <option value="9:30 AM" ${timeSlot === '9:30 AM' ? 'selected' : ''}>9:30 AM &bull; Morning Session</option>
+                                                <option value="11:30 AM" ${timeSlot === '11:30 AM' ? 'selected' : ''}>11:30 AM &bull; Midday Session</option>
+                                                <option value="2:00 PM" ${timeSlot === '2:00 PM' ? 'selected' : ''}>2:00 PM &bull; Afternoon Session</option>
                                             </select>
                                         </div>
                                     </div>
+                                    <div id="tour-drawer-date-lock-notice" style="display: none; margin-bottom: 0.75rem; background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b; border-radius: 8px; padding: 0.6rem 0.85rem; font-size: 0.78rem; font-weight: 600;"></div>
 
                                     <div class="form-group" style="margin-bottom: 0;">
                                         <label class="form-label" for="tour-dietary" style="font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: #b8860b;">Special Requests &amp; Dietary Notes</label>
@@ -4192,35 +4210,35 @@ document.addEventListener('DOMContentLoaded', () => {
                                 <div id="tour-dossier-container" style="display: none; margin-top: 1rem;">
                                     <div class="checkout-step-card checkout-dossier-card">
                                         <div class="checkout-dossier-inner">
-                                            <h3 class="checkout-dossier-headline">Gongfu-Style Tea Experience &bull; Ettampitiya Sanctuary</h3>
+                                            <h3 class="checkout-dossier-headline">THE ART OF CEYLON BLACK TEA &bull; One Estate. One Black Tea. Three Unique Experiences.</h3>
                                             <hr class="checkout-dossier-divider">
                                             <div class="checkout-accordions">
                                                 <div class="checkout-accordion-item" data-accordion="about">
                                                     <button type="button" class="checkout-accordion-header" aria-expanded="false">
-                                                        <span class="checkout-accordion-title">About the Experience</span>
+                                                        <span class="checkout-accordion-title">One Family. One Estate. Three Unique Serving Styles.</span>
                                                         <span class="checkout-accordion-icon">+</span>
                                                     </button>
                                                     <div class="checkout-accordion-body" style="display: none;">
                                                         <p style="font-weight: 700; font-size: 0.95rem; color: #1e293b; margin-bottom: 0.45rem;">${pkgName}</p>
-                                                        <p>Experience an intimate walk across misty mountain terraces beneath the iconic "Rock One" cliff summit, witness small-batch orthodox leaf rolling in our family factory, and enjoy an authentic Gongfu-style brewing ritual with our head tea maker.</p>
+                                                        <p>Welcome to an intimate tea experience hosted by our family in the Uva region of Sri Lanka. Discover our tea garden and small-scale manufacturing process, followed by guided tasting of <strong>1. Hot Tea</strong>, <strong>2. Cold Tea</strong>, and <strong>3. Iced Tea</strong>.</p>
                                                     </div>
                                                 </div>
                                                 <div class="checkout-accordion-item" data-accordion="inclusions">
                                                     <button type="button" class="checkout-accordion-header" aria-expanded="false">
-                                                        <span class="checkout-accordion-title">What’s Included</span>
+                                                        <span class="checkout-accordion-title">What You Will Experience</span>
                                                         <span class="checkout-accordion-icon">+</span>
                                                     </button>
                                                     <div class="checkout-accordion-body" style="display: none;">
-                                                        <p>&bull; Dedicated Personal Tea Host &amp; Guide<br>&bull; Hands-On Plucking Gear &amp; Garden Walk<br>&bull; Small-Batch Family Factory Walkthrough<br>&bull; Gongfu Brewing Masterclass with Gaiwans<br>&bull; Multi-Infusion Tasting Flight (5+ steepings)<br>&bull; Fresh Estate Accompaniments &amp; Refreshments<br>&bull; Complimentary Freshly Sealed Tea Keepsake<br>&bull; Reserved Free Parking &amp; WhatsApp Road Navigation</p>
+                                                        <p>&bull; A warm welcome from our family.<br>&bull; The story behind Rock One Wild Tea and our family tea estate.<br>&bull; An introduction to our tea garden and natural surroundings.<br>&bull; A closer look at our small-scale tea manufacturing process.<br>&bull; An introduction to the aroma and character of our black tea.<br>&bull; Guided tasting of Hot Tea, Cold Tea and Iced Tea.<br>&bull; Tea brewing demonstrations and an opportunity to ask questions.<br>&bull; A special tea gift to remember your visit.</p>
                                                     </div>
                                                 </div>
                                                 <div class="checkout-accordion-item" data-accordion="guidelines">
                                                     <button type="button" class="checkout-accordion-header" aria-expanded="false">
-                                                        <span class="checkout-accordion-title">Visitor Guidelines (Know Before You Go)</span>
+                                                        <span class="checkout-accordion-title">Experience Details &amp; One Slot Per Day Policy</span>
                                                         <span class="checkout-accordion-icon">+</span>
                                                     </button>
                                                     <div class="checkout-accordion-body" style="display: none;">
-                                                        <p>&bull; <strong>Footwear:</strong> Flat walking shoes or trainers suitable for garden paths.<br>&bull; <strong>Weather:</strong> Misty mornings and warm afternoons at 1,320m elevation. A light windbreaker is recommended.<br>&bull; <strong>Photography:</strong> Full camera and smartphone photography welcome throughout the garden and cupping pavilion.</p>
+                                                        <p>&bull; <strong>Maximum Group Size:</strong> 10 Guests<br>&bull; <strong>Groups:</strong> One group per day (Approximately 1.5–2 hours)<br>&bull; <strong>Time Slots:</strong> 9:30 AM / 11:30 AM / 2:00 PM<br>&bull; <strong>Policy:</strong> Only one time slot can be reserved per day. Once a group confirms its booking, the remaining time slots will no longer be available.</p>
                                                     </div>
                                                 </div>
                                             </div>
@@ -4265,6 +4283,9 @@ document.addEventListener('DOMContentLoaded', () => {
                                         </div>
                                         <span style="font-size: 0.74rem; color: #15803d; font-weight: 600; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; padding: 0.15rem 0.55rem;">🔒 256-Bit SSL Encrypted</span>
                                     </div>
+
+                                    <!-- Mandatory Terms & Conditions Consent Gate (Header above payment options & Continue to Payment) -->
+                                    ${window.TeaFactoryLegalConsent ? window.TeaFactoryLegalConsent.renderConsentBlock({ prefix: 'tour', dark: false }) : ''}
 
                                     <!-- Payment Method Selector Grid -->
                                     <div class="payment-method-selector-grid">
@@ -4403,41 +4424,24 @@ document.addEventListener('DOMContentLoaded', () => {
                                         </div>
                                     </div>
 
-                                    <!-- Panel 5: Credit / Debit Card -->
+                                    <!-- Panel 5: Credit / Debit Card (Commercial Bank PLC / Paycorp) -->
                                     <div id="tour-pay-panel-card" class="pay-panel" style="display: none;">
-                                        <div style="background: #faf8f5; border: 1.5px solid #d4af37; border-radius: 10px; padding: 1.15rem;">
-                                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; border-bottom: 1px solid #e5e0d8; padding-bottom: 0.6rem;">
-                                                <div style="display: flex; align-items: center; gap: 0.5rem;">
-                                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
-                                                    <strong style="color: #111827; font-size: 0.92rem;">Credit / Debit Card</strong>
-                                                </div>
-                                                <div class="card-brand-chips">
-                                                    <span class="card-chip-badge visa-badge">VISA</span>
-                                                    <span class="card-chip-badge mc-badge">MC</span>
-                                                    <span class="card-chip-badge amex-badge">AMEX</span>
-                                                </div>
-                                            </div>
-                                            <div class="coming-soon-notice-card" style="background: #fffbeb; border: 1.5px solid #f59e0b; border-radius: 8px; padding: 0.85rem 1rem; margin-bottom: 0.85rem; display: flex; gap: 0.75rem; align-items: flex-start;">
-                                                <div style="flex-shrink: 0; margin-top: 2px;">
-                                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                                                </div>
-                                                <div style="font-size: 0.8rem; line-height: 1.45; color: #78350f;">
-                                                    <div style="font-weight: 700; color: #92400e; font-size: 0.85rem; margin-bottom: 0.2rem; display: flex; align-items: center; gap: 0.4rem;">
-                                                        <span>Card Gateway Coming Soon</span>
-                                                        <span style="font-size: 0.65rem; background: #fef3c7; color: #b45309; padding: 0.1rem 0.4rem; border-radius: 3px; font-weight: 700; border: 1px solid #fde68a;">UNDER INTEGRATION</span>
-                                                    </div>
-                                                    <div>
-                                                        Direct Credit &amp; Debit Card booking is in final compliance verification. Please choose <strong>Pay on Arrival</strong> or <strong>Direct Bank Transfer</strong> for instant reservation confirmation.
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
+                                        ${window.TeaFactoryPaycorp ? window.TeaFactoryPaycorp.renderCardPanelHtml({
+                                            prefix: 'tour',
+                                            amountDisplay: currInfo.code === 'USD' ? `$${tourGrandTotalUSD.toFixed(2)} USD` : `${formattedTourTotal} ($${tourGrandTotalUSD.toFixed(2)} USD)`,
+                                            amountLkr: tourGrandTotalLKR,
+                                            amountUsd: tourGrandTotalUSD,
+                                            currencyCode: currInfo.code,
+                                            dark: false,
+                                            buttonType: 'button',
+                                            buttonId: 'tour-pay-card-btn'
+                                        }) : '<p style="font-size:0.85rem;color:#6b7280;">Loading Commercial Bank card gateway...</p>'}
                                     </div>
                                 </div>
 
                                 <!-- Step 2 Submit Order Button -->
-                                <div style="margin-top: 1rem;">
-                                    <button type="button" id="tour-submit-order-btn" class="btn btn-primary" style="width: 100%; padding: 1.05rem 1.5rem; font-size: 1rem; font-weight: 700; border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 0.6rem; cursor: pointer; box-shadow: 0 4px 16px rgba(184,134,11,0.22);">
+                                <div id="tour-submit-btn-wrap" style="margin-top: 1rem;">
+                                    <button type="button" id="tour-submit-order-btn" class="btn btn-primary" disabled aria-disabled="true" style="width: 100%; padding: 1.05rem 1.5rem; font-size: 1rem; font-weight: 700; border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 0.6rem; cursor: not-allowed; opacity: 0.52; box-shadow: 0 4px 16px rgba(184,134,11,0.22);">
                                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
                                         <span id="tour-submit-order-btn-text">Confirm &amp; Reserve Tour &bull; ${formattedTourTotal}</span>
                                     </button>
@@ -4626,6 +4630,23 @@ document.addEventListener('DOMContentLoaded', () => {
                         </div>
 
                         <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+                            <button type="button" class="btn btn-outline btn-tour-gatepass-pdf" data-order-id="${booking.id}" data-tour-meta="${encodeURIComponent(JSON.stringify({
+                                id: booking.id,
+                                guest_name: booking.customerName || '',
+                                guest_email: booking.email || '',
+                                guest_phone: booking.phone || '',
+                                tour_date: booking.date || booking.tourDate || '',
+                                time_slot: booking.timeSlot || '9:30 AM',
+                                guest_count: Number(booking.guests || 1),
+                                package_name: booking.packageName || 'Gongfu-Style Black Tea Brewing Experience',
+                                total_price: Number(booking.totalPrice || 0),
+                                currency_code: booking.currencyCode || 'USD',
+                                payment_method: paymentMethod || booking.paymentMethod || 'bank',
+                                status: booking.status || (isCard ? 'confirmed' : 'pending')
+                            }))}" style="padding: 0.88rem 1.5rem; font-size: 0.9rem; display: flex; align-items: center; justify-content: center; gap: 0.55rem; background: linear-gradient(135deg, rgba(212,175,55,0.22), rgba(212,175,55,0.1)); border: 1px solid var(--color-gold); color: #ffd875; font-weight: 700; cursor: pointer;">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                                <span>Download Official Gate Pass (PDF)</span>
+                            </button>
                             <a href="https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%20Concierge%2C%20I%20have%20reserved%20Tour%20${booking.id}%20for%20${booking.guests || 1}%20guest(s)%20on%20${encodeURIComponent(booking.date || booking.tourDate)}%20at%20${encodeURIComponent(booking.timeSlot)}%20(${encodeURIComponent(booking.formattedPrice)}).%20Please%20confirm%20my%20slot." target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="padding: 0.85rem 1.5rem; font-size: 0.9rem; display: flex; align-items: center; justify-content: center; gap: 0.5rem; background: #25d366; border-color: #25d366; color: #040e08; font-weight: 700;">
                                 <span>Notify Concierge on WhatsApp</span>
                             </a>
@@ -4659,6 +4680,15 @@ document.addEventListener('DOMContentLoaded', () => {
                         if (firstInvalid.reportValidity) firstInvalid.reportValidity();
                         firstInvalid.focus();
                         if (window.showToast) window.showToast('Booking Details Required', 'Please complete your contact and schedule details before proceeding to payment.', 'warning');
+                        return false;
+                    }
+
+                    if (!validateDrawerTourDateLock()) {
+                        const dateElCheck = document.getElementById('tour-date-input');
+                        if (dateElCheck) dateElCheck.focus();
+                        if (window.showToast) {
+                            window.showToast('Date Already Reserved', 'Only one time slot can be booked per day. Please choose an available date before proceeding.', 'warning', 6000);
+                        }
                         return false;
                     }
 
@@ -4728,7 +4758,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
                 }
                 if (window.TeaFactoryLegalConsent) {
-                    window.TeaFactoryLegalConsent.syncGate('quick');
+                    window.TeaFactoryLegalConsent.syncGate('tour');
                 }
                 return true;
             };
@@ -4821,6 +4851,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 const submitOrderBtn = document.getElementById('tour-submit-order-btn-text');
                 if (submitOrderBtn) submitOrderBtn.innerHTML = `Confirm &amp; Reserve Tour &bull; ${formattedTourTotal}`;
 
+                if (window.TeaFactoryPaycorp && typeof window.TeaFactoryPaycorp.updateCardPanelDisplay === 'function') {
+                    window.TeaFactoryPaycorp.updateCardPanelDisplay('tour', {
+                        totalUsd: tourGrandTotalUSD,
+                        totalInCurrency: isLK ? tourGrandTotalLKR : tourGrandTotalUSD,
+                        currencyCode: cur.code,
+                        formattedDisplay: cur.code === 'USD' ? `$${tourGrandTotalUSD.toFixed(2)} USD` : formattedTourTotal
+                    });
+                }
+
                 const actionBtnText = document.getElementById('tour-action-btn-text');
                 if (actionBtnText) {
                     actionBtnText.innerHTML = currentCheckoutStage === 1 
@@ -4841,7 +4880,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (currentCheckoutStage === 1) {
                     setTourCheckoutStage(2);
                 } else {
-                    document.getElementById('tour-submit-order-btn')?.click();
+                    const cardBtn = document.getElementById('tour-pay-card-btn');
+                    const mainSubmitBtn = document.getElementById('tour-submit-order-btn');
+                    const isCardActive = document.querySelector('#tour-payment-step-card .pay-tab.active')?.getAttribute('data-method') === 'card';
+                    if (isCardActive && cardBtn) {
+                        cardBtn.click();
+                    } else if (mainSubmitBtn) {
+                        mainSubmitBtn.click();
+                    }
                 }
             });
 
@@ -4915,7 +4961,91 @@ document.addEventListener('DOMContentLoaded', () => {
                 });
             });
 
-            // Time Slot sync to right sidebar
+            // Time Slot & Date lock sync (1 Group Per Day Policy — blocks all 3 slots once a day is reserved)
+            const tourTodayLk = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().split('T')[0];
+            const validateDrawerTourDateLock = () => {
+                const dateEl = document.getElementById('tour-date-input');
+                const slotEl = document.getElementById('tour-time-slot');
+                const noticeEl = document.getElementById('tour-drawer-date-lock-notice');
+                const gotoPayBtn = document.getElementById('tour-goto-payment-btn');
+                const masterSummaryBtn = document.getElementById('tour-summary-submit-btn');
+                const paymentTabBtn = document.getElementById('tour-tab-payment');
+                const chosenDate = String((dateEl ? dateEl.value : initialDate) || '').trim();
+                const isPast = Boolean(chosenDate && chosenDate < tourTodayLk);
+                const lockInfo = (!isPast && chosenDate && window.TeaFactoryStore && typeof window.TeaFactoryStore.getTourDateLockInfo === 'function')
+                    ? window.TeaFactoryStore.getTourDateLockInfo(chosenDate)
+                    : { isReserved: false };
+                const isLocked = !chosenDate || isPast || Boolean(lockInfo && lockInfo.isReserved);
+                if (noticeEl) {
+                    if (!chosenDate) {
+                        noticeEl.style.display = 'block';
+                        noticeEl.innerHTML = '⚠ Please select a preferred visit date.';
+                    } else if (isPast) {
+                        noticeEl.style.display = 'block';
+                        noticeEl.innerHTML = `⛔ <strong>${chosenDate} has passed.</strong> Advance booking is required — please select a future date.`;
+                    } else if (lockInfo && lockInfo.isReserved) {
+                        noticeEl.style.display = 'block';
+                        noticeEl.innerHTML = `⛔ <strong>${chosenDate} is already reserved</strong> (${lockInfo.reservedSlot || 'Reserved'}). Only one time slot can be booked per day — all 3 slots are closed. Please choose another date.`;
+                    } else {
+                        noticeEl.style.display = 'none';
+                        noticeEl.innerHTML = '';
+                    }
+                }
+                if (slotEl) {
+                    slotEl.disabled = isLocked;
+                    const baseLabels = {
+                        '9:30 AM': '9:30 AM • Morning Session',
+                        '11:30 AM': '11:30 AM • Midday Session',
+                        '2:00 PM': '2:00 PM • Afternoon Session'
+                    };
+                    Array.from(slotEl.options || []).forEach(opt => {
+                        const val = opt.value;
+                        const defText = baseLabels[val] || val;
+                        if (lockInfo && lockInfo.isReserved) {
+                            const isBookedSlot = lockInfo.reservedSlot && lockInfo.reservedSlot.toUpperCase() === val.toUpperCase();
+                            opt.textContent = isBookedSlot ? `${val} • Reserved` : `${val} • Unavailable (1 Slot/Day Taken)`;
+                        } else {
+                            opt.textContent = defText;
+                        }
+                    });
+                }
+                if (gotoPayBtn) {
+                    gotoPayBtn.disabled = isLocked;
+                    gotoPayBtn.style.opacity = isLocked ? '0.5' : '1';
+                    gotoPayBtn.style.cursor = isLocked ? 'not-allowed' : 'pointer';
+                }
+                if (paymentTabBtn) {
+                    paymentTabBtn.style.opacity = isLocked ? '0.55' : '1';
+                    paymentTabBtn.title = isLocked ? 'Choose an available date first' : 'Proceed to payment options';
+                }
+                if (masterSummaryBtn && currentCheckoutStage === 1) {
+                    masterSummaryBtn.disabled = isLocked;
+                    masterSummaryBtn.style.opacity = isLocked ? '0.5' : '1';
+                    masterSummaryBtn.style.cursor = isLocked ? 'not-allowed' : 'pointer';
+                }
+                return !isLocked;
+            };
+
+            document.getElementById('tour-date-input')?.addEventListener('change', async (e) => {
+                validateDrawerTourDateLock();
+                if (window.TeaFactoryAPI && typeof window.TeaFactoryAPI.fetchTourAvailability === 'function') {
+                    const avail = await window.TeaFactoryAPI.fetchTourAvailability(e.target.value);
+                    if (avail && avail.reservedDates && window.TeaFactoryStore && window.TeaFactoryStore.state) {
+                        window.TeaFactoryStore.state.tourReservedDates = avail.reservedDates;
+                        validateDrawerTourDateLock();
+                    }
+                }
+            });
+            validateDrawerTourDateLock();
+            if (window.TeaFactoryAPI && typeof window.TeaFactoryAPI.fetchTourAvailability === 'function') {
+                window.TeaFactoryAPI.fetchTourAvailability(initialDate).then((avail) => {
+                    if (avail && avail.reservedDates && window.TeaFactoryStore && window.TeaFactoryStore.state) {
+                        window.TeaFactoryStore.state.tourReservedDates = avail.reservedDates;
+                        validateDrawerTourDateLock();
+                    }
+                }).catch(() => {});
+            }
+
             document.getElementById('tour-time-slot')?.addEventListener('change', (e) => {
                 const chip = document.getElementById('tour-sidebar-slot-chip');
                 if (chip) chip.textContent = `🕒 ${e.target.value}`;
@@ -4943,6 +5073,13 @@ document.addEventListener('DOMContentLoaded', () => {
                             panels[k].style.display = k === method ? 'block' : 'none';
                         }
                     });
+                    const tourSubmitWrap = document.getElementById('tour-submit-btn-wrap');
+                    if (tourSubmitWrap) {
+                        tourSubmitWrap.style.display = method === 'card' ? 'none' : 'block';
+                    }
+                    if (window.TeaFactoryLegalConsent) {
+                        window.TeaFactoryLegalConsent.syncGate('tour');
+                    }
                 });
             });
 
@@ -5051,8 +5188,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 window.bindCheckoutCouponPills(drawerFormContainer, 'tour-promo-code', (code) => applyTourPromo(code));
             }
 
-            // Final Tour Reservation Submission
-            document.getElementById('tour-submit-order-btn')?.addEventListener('click', async () => {
+            // Final Tour Reservation Submission (Pay on Arrival, Bank, Deposit Slip & Commercial Bank Card)
+            const handleTourCheckoutSubmit = async () => {
                 const fName = document.getElementById('tour-cust-firstname')?.value?.trim();
                 const lName = document.getElementById('tour-cust-lastname')?.value?.trim();
                 const email = document.getElementById('tour-cust-email')?.value?.trim();
@@ -5064,6 +5201,149 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 if (!fName || !lName || !email || !phone || !dateVal) {
                     setTourCheckoutStage(1);
+                    if (window.showToast) window.showToast('Visitor Details Required', 'Please complete all required visitor fields before proceeding.', 'warning');
+                    return;
+                }
+
+                if (window.TeaFactoryAPI && typeof window.TeaFactoryAPI.fetchTourAvailability === 'function') {
+                    try {
+                        const liveAvail = await window.TeaFactoryAPI.fetchTourAvailability(dateVal);
+                        if (liveAvail && liveAvail.reservedDates && window.TeaFactoryStore && window.TeaFactoryStore.state) {
+                            window.TeaFactoryStore.state.tourReservedDates = liveAvail.reservedDates;
+                        }
+                    } catch (_) {}
+                }
+
+                if (!validateDrawerTourDateLock()) {
+                    setTourCheckoutStage(1);
+                    if (window.showToast) window.showToast('Date Already Reserved', 'Only one time slot can be reserved per day. Please choose another date.', 'warning', 6000);
+                    return;
+                }
+
+                const consentCheck = window.TeaFactoryLegalConsent
+                    ? window.TeaFactoryLegalConsent.validateOrAlert('tour')
+                    : { valid: true, termsAccepted: true, termsVersion: '2026-12-17', termsAcceptedAt: new Date().toISOString() };
+                if (!consentCheck.valid) return;
+
+                if (currentTourPayMethod === 'paypal') {
+                    if (window.showToast) window.showToast('Coming Soon', 'PayPal online payments are coming soon. Please choose Credit / Card, Bank Transfer, Cash Deposit, or Pay on Arrival.', 'info');
+                    return;
+                }
+
+                const customerName = `${fName} ${lName}`.trim();
+                const tourCombinedNotes = `Country: ${country} | Transport: ${transportFeeUSD > 0 ? 'Concierge Chauffeur Transfer' : 'Independent Arrival'}${activeTourPromo ? ` | Promo: ${activeTourPromo.code} (${activeTourPromo.percent}% off)` : ''}${notes ? ` | Notes: ${notes}` : ''}`;
+
+                // Live Commercial Bank PLC / Paycorp Credit & Debit Card Settlement
+                if (currentTourPayMethod === 'card') {
+                    if (!window.TeaFactoryPaycorp) {
+                        if (window.showToast) window.showToast('Gateway Loading', 'Commercial Bank gateway is still loading. Please retry in a moment.', 'warning');
+                        return;
+                    }
+
+                    const cardBtn = document.getElementById('tour-pay-card-btn');
+                    const cardBtnText = document.getElementById('tour-pay-card-btn-text');
+                    const cur = window.getCountryCurrency ? window.getCountryCurrency(country) : (country === 'Sri Lanka' ? { code: 'LKR', symbol: 'Rs ', rate: 305, decimals: 0 } : { code: 'USD', symbol: '$', rate: 1.0, decimals: 2 });
+                    const convertedTotal = Math.round(tourGrandTotalUSD * (cur.rate || 1) * 100) / 100;
+                    const defaultCardLabel = `Continue to Payment • ${cur.code === 'USD' ? `$${tourGrandTotalUSD.toFixed(2)} USD` : formattedTourTotal}`;
+
+                    const restoreTourCardBtn = () => {
+                        if (cardBtn) cardBtn.disabled = false;
+                        if (cardBtnText) cardBtnText.textContent = defaultCardLabel;
+                        if (window.TeaFactoryLegalConsent) window.TeaFactoryLegalConsent.syncGate('tour');
+                    };
+                    if (cardBtn) cardBtn.disabled = true;
+                    if (cardBtnText) cardBtnText.textContent = 'Connecting to Commercial Bank...';
+
+                    const bookingRef = 'TB-' + Date.now().toString(36).toUpperCase();
+
+                    window.TeaFactoryPaycorp.startCheckout({
+                        orderPayload: {
+                            id: bookingRef,
+                            bookingType: 'tour',
+                            type: 'tour',
+                            tour_date: dateVal,
+                            time_slot: slotVal,
+                            guest_name: customerName,
+                            guest_email: email,
+                            guest_phone: phone,
+                            guest_count: tourGuests,
+                            customer_name: customerName,
+                            customer_email: email,
+                            customer_phone: phone,
+                            package_name: pkgName,
+                            subtotal_usd: tourSubtotalUSD,
+                            discount_usd: discountUSD,
+                            total_usd: tourGrandTotalUSD,
+                            total_price: tourGrandTotalUSD,
+                            currency_code: cur.code,
+                            currency_rate: cur.rate || 1,
+                            total_in_currency: convertedTotal,
+                            notes: tourCombinedNotes
+                        },
+                        contextType: 'tour',
+                        consentPrefix: 'tour',
+                        termsAccepted: consentCheck.termsAccepted,
+                        termsVersion: consentCheck.termsVersion,
+                        termsAcceptedAt: consentCheck.termsAcceptedAt,
+                        onApproved: async (res) => {
+                            if (window.TeaFactoryStore && window.TeaFactoryStore.saveTourBooking) {
+                                window.TeaFactoryStore.saveTourBooking({
+                                    id: bookingRef,
+                                    customerName,
+                                    email,
+                                    phone,
+                                    country,
+                                    tourDate: dateVal,
+                                    timeSlot: slotVal,
+                                    guests: tourGuests,
+                                    packageName: pkgName,
+                                    formattedPrice: formattedTourTotal,
+                                    price: tourGrandTotalUSD,
+                                    priceLkr: tourGrandTotalLKR,
+                                    paymentMethod: 'card',
+                                    status: 'Paid & Confirmed',
+                                    cardBrand: res.cardBrand || 'Card',
+                                    cardLast4: res.cardLast4 || '',
+                                    slipImage: '',
+                                    bookingDate: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
+                                });
+                            }
+                            if (activeTab === 'tours' && window.UIComponents && typeof window.UIComponents.renderTourTimeline === 'function') {
+                                window.UIComponents.renderTourTimeline('tours-timeline-container');
+                            }
+                            const finalBooking = {
+                                id: bookingRef,
+                                customerName,
+                                email,
+                                phone,
+                                country,
+                                date: dateVal,
+                                timeSlot: slotVal,
+                                guests: tourGuests,
+                                packageName: pkgName,
+                                formattedPrice: formattedTourTotal,
+                                cardBrand: res.cardBrand || 'Card',
+                                cardLast4: res.cardLast4 || ''
+                            };
+                            if (window.showToast) {
+                                window.showToast('Card Payment Approved', `Gate Pass ${bookingRef} confirmed via Commercial Bank PLC.`, 'success');
+                            }
+                            renderTourConfirmationSuccess(finalBooking, 'card');
+                        },
+                        onDeclined: () => restoreTourCardBtn(),
+                        onError: async (err) => {
+                            restoreTourCardBtn();
+                            const errMsg = String((err && err.message) || '');
+                            if (/already has a reserved session|one group per day/i.test(errMsg) && window.TeaFactoryAPI && typeof window.TeaFactoryAPI.fetchTourAvailability === 'function') {
+                                const avail = await window.TeaFactoryAPI.fetchTourAvailability(dateVal).catch(() => null);
+                                if (avail && avail.reservedDates && window.TeaFactoryStore && window.TeaFactoryStore.state) {
+                                    window.TeaFactoryStore.state.tourReservedDates = avail.reservedDates;
+                                }
+                                setTourCheckoutStage(1);
+                                validateDrawerTourDateLock();
+                            }
+                        }
+                    });
                     return;
                 }
 
@@ -5073,6 +5353,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
 
                 const submitBtn = document.getElementById('tour-submit-order-btn');
+                const origSubmitHtml = submitBtn ? submitBtn.innerHTML : '';
                 if (submitBtn) {
                     submitBtn.disabled = true;
                     submitBtn.style.opacity = '0.7';
@@ -5082,17 +5363,20 @@ document.addEventListener('DOMContentLoaded', () => {
                 const bookingPayload = {
                     tour_date: dateVal,
                     time_slot: slotVal,
-                    guest_name: `${fName} ${lName}`.trim(),
+                    guest_name: customerName,
                     guest_email: email,
                     guest_phone: phone,
                     guest_count: tourGuests,
-                    notes: `Country: ${country} | Transport: ${transportFeeUSD > 0 ? 'Concierge Chauffeur Transfer' : 'Independent Arrival'} | Notes: ${notes}`,
+                    notes: tourCombinedNotes,
                     package_name: pkgName,
                     currency_code: currInfo.code,
                     total_price: tourGrandTotalUSD,
                     total_in_currency: tourGrandTotalUSD,
                     payment_method: currentTourPayMethod,
-                    slip_image: selectedTourSlipBase64 || null
+                    slip_image: selectedTourSlipBase64 || null,
+                    termsAccepted: consentCheck.termsAccepted,
+                    termsVersion: consentCheck.termsVersion,
+                    termsAcceptedAt: consentCheck.termsAcceptedAt
                 };
 
                 let bookingRef = 'TB-' + Date.now().toString(36).toUpperCase();
@@ -5104,22 +5388,48 @@ document.addEventListener('DOMContentLoaded', () => {
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify(bookingPayload)
                     });
-                    if (res.ok) {
-                        const json = await res.json();
-                        bookingRef = json.booking_id || (json.booking && json.booking.id) || json.bookingId || bookingRef;
+                    const json = await res.json().catch(() => ({}));
+                    if (res.status === 409 || json.code === 'DATE_ALREADY_BOOKED') {
+                        if (window.TeaFactoryStore && window.TeaFactoryStore.state) {
+                            if (!window.TeaFactoryStore.state.tourReservedDates) window.TeaFactoryStore.state.tourReservedDates = {};
+                            window.TeaFactoryStore.state.tourReservedDates[dateVal] = {
+                                date: dateVal,
+                                timeSlot: json.reservedSlot || slotVal,
+                                status: 'reserved'
+                            };
+                        }
+                        if (submitBtn) {
+                            submitBtn.disabled = false;
+                            submitBtn.style.opacity = '1';
+                            submitBtn.innerHTML = origSubmitHtml;
+                        }
+                        setTourCheckoutStage(1);
+                        validateDrawerTourDateLock();
+                        if (window.showToast) window.showToast('Date Already Reserved', json.error || 'Only one time slot can be booked per day. Please choose another date.', 'error', 7000);
+                        return;
                     }
+                    if (!res.ok) {
+                        if (submitBtn) {
+                            submitBtn.disabled = false;
+                            submitBtn.style.opacity = '1';
+                            submitBtn.innerHTML = origSubmitHtml;
+                        }
+                        if (window.showToast) window.showToast('Booking Error', json.error || `Server error (${res.status})`, 'error', 6000);
+                        return;
+                    }
+                    bookingRef = json.booking_id || (json.booking && json.booking.id) || json.bookingId || bookingRef;
                 } catch (err) {
                     console.warn('Tour API post fallback:', err);
                 }
 
-                // Save into TeaFactoryStore
+                // Save into TeaFactoryStore (also updates tourReservedDates lock map immediately)
                 if (window.TeaFactoryStore && window.TeaFactoryStore.saveTourBooking) {
                     window.TeaFactoryStore.saveTourBooking({
                         id: bookingRef,
-                        customerName: `${fName} ${lName}`.trim(),
-                        email: email,
-                        phone: phone,
-                        country: country,
+                        customerName,
+                        email,
+                        phone,
+                        country,
                         tourDate: dateVal,
                         timeSlot: slotVal,
                         guests: tourGuests,
@@ -5134,9 +5444,13 @@ document.addEventListener('DOMContentLoaded', () => {
                     });
                 }
 
+                if (activeTab === 'tours' && window.UIComponents && typeof window.UIComponents.renderTourTimeline === 'function') {
+                    window.UIComponents.renderTourTimeline('tours-timeline-container');
+                }
+
                 const finalBooking = {
                     id: bookingRef,
-                    customerName: `${fName} ${lName}`.trim(),
+                    customerName,
                     email,
                     phone,
                     country,
@@ -5144,14 +5458,39 @@ document.addEventListener('DOMContentLoaded', () => {
                     timeSlot: slotVal,
                     guests: tourGuests,
                     packageName: pkgName,
-                    formattedPrice: formattedTourTotal,
-                    cardBrand: 'Visa',
-                    cardLast4: '4242'
+                    formattedPrice: formattedTourTotal
                 };
 
                 renderTourConfirmationSuccess(finalBooking, currentTourPayMethod);
                 if (window.showToast) window.showToast('Tour Reserved!', `Gate Pass ${bookingRef} has been issued.`, 'success');
-            });
+            };
+
+            document.getElementById('tour-submit-order-btn')?.addEventListener('click', handleTourCheckoutSubmit);
+            document.getElementById('tour-pay-card-btn')?.addEventListener('click', handleTourCheckoutSubmit);
+
+            if (window.TeaFactoryLegalConsent) {
+                window.TeaFactoryLegalConsent.bindConsentGate({
+                    prefix: 'tour',
+                    getButtons: () => {
+                        const btns = [
+                            document.getElementById('tour-pay-card-btn'),
+                            document.getElementById('tour-submit-order-btn')
+                        ];
+                        const sumBtn = document.getElementById('tour-summary-submit-btn');
+                        if (sumBtn) {
+                            if (currentCheckoutStage === 2) {
+                                btns.push(sumBtn);
+                            } else {
+                                sumBtn.disabled = false;
+                                sumBtn.setAttribute('aria-disabled', 'false');
+                                sumBtn.style.opacity = '1';
+                                sumBtn.style.cursor = 'pointer';
+                            }
+                        }
+                        return btns;
+                    }
+                });
+            }
 
             document.getElementById('tour-guest-signin-btn')?.addEventListener('click', () => {
                 if (typeof window.requireCustomerAuth === 'function') {
@@ -6043,7 +6382,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
                 }
                 if (window.TeaFactoryLegalConsent) {
-                    window.TeaFactoryLegalConsent.syncGate('quick');
+                    window.TeaFactoryLegalConsent.syncGate('tour');
                 }
                 return true;
             };
@@ -11065,9 +11404,98 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     window.generateAllocationCertificate = generateAllocationCertificate;
 
+    async function downloadTourGatePassPdf(bookingId, fallbackMeta = null, triggerBtn = null) {
+        if (!bookingId) return;
+        const origHtml = triggerBtn ? triggerBtn.innerHTML : null;
+        if (triggerBtn) {
+            triggerBtn.disabled = true;
+            triggerBtn.style.opacity = '0.7';
+        }
+        try {
+            const params = new URLSearchParams();
+            const src = fallbackMeta || (window.TeaFactoryStore ? window.TeaFactoryStore.getOrderById(bookingId) : null);
+            if (src) {
+                const gName = src.guest_name || src.customerName || src.name || '';
+                const gEmail = src.guest_email || src.email || '';
+                const gPhone = src.guest_phone || src.phone || '';
+                const tDate = src.tour_date || src.date || src.tourDate || '';
+                const tSlot = src.time_slot || src.timeSlot || '';
+                const gCount = src.guest_count || src.guests || 1;
+                const pkg = src.package_name || src.packageName || src.boxName || '';
+                const totalP = src.total_price || src.totalPrice || src.totalUsd || 0;
+                const curr = src.currency_code || src.currencyCode || 'USD';
+                const pMethod = src.payment_method || src.paymentMethod || '';
+                const st = src.status || '';
+                if (gName) params.set('guest_name', gName);
+                if (gEmail) params.set('guest_email', gEmail);
+                if (gPhone) params.set('guest_phone', gPhone);
+                if (tDate) params.set('tour_date', tDate);
+                if (tSlot) params.set('time_slot', tSlot);
+                if (gCount) params.set('guest_count', String(gCount));
+                if (pkg) params.set('package_name', pkg);
+                if (totalP) params.set('total_price', String(totalP));
+                if (curr) params.set('currency_code', curr);
+                if (pMethod) params.set('payment_method', pMethod);
+                if (st) params.set('status', st);
+            }
+
+            const qs = params.toString();
+            const url = `/api/tours/bookings/${encodeURIComponent(bookingId)}/gatepass.pdf${qs ? `?${qs}` : ''}`;
+            const response = await fetch(url, { cache: 'no-store' });
+            const ctype = (response.headers.get('content-type') || '').toLowerCase();
+            if (!response.ok || !ctype.includes('pdf')) {
+                throw new Error('PDF endpoint returned non-PDF response');
+            }
+            const blob = await response.blob();
+            const blobUrl = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const safeId = String(bookingId).replace(/[^a-zA-Z0-9_-]/g, '_');
+            a.href = blobUrl;
+            a.download = `Official-Gate-Pass-${safeId}.pdf`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(blobUrl), 4000);
+
+            if (typeof showToast === 'function') {
+                showToast('Official Gate Pass PDF Downloaded', `Official-Gate-Pass-${safeId}.pdf saved to your device.`, 'success');
+            }
+        } catch (err) {
+            console.warn('Gate Pass PDF download fallback:', err.message);
+            const fallbackOrder = fallbackMeta || (window.TeaFactoryStore ? window.TeaFactoryStore.getOrderById(bookingId) : null);
+            if (fallbackOrder && typeof window.generateAllocationCertificate === 'function') {
+                window.generateAllocationCertificate(fallbackOrder);
+            } else if (typeof showToast === 'function') {
+                showToast('Download Failed', 'Could not generate Official Gate Pass PDF right now.', 'error');
+            }
+        } finally {
+            if (triggerBtn) {
+                triggerBtn.disabled = false;
+                triggerBtn.style.opacity = '';
+                if (origHtml !== null) triggerBtn.innerHTML = origHtml;
+            }
+        }
+    }
+    window.downloadTourGatePassPdf = downloadTourGatePassPdf;
+
     // Global event delegation for certificate and gate pass download buttons
     document.addEventListener('click', (e) => {
-        const certBtn = e.target.closest('.btn-cert-download, .btn-tour-cert-download, #btn-cert-download');
+        const tourPdfBtn = e.target.closest('.btn-tour-gatepass-pdf, .btn-tour-cert-download');
+        if (tourPdfBtn) {
+            e.preventDefault();
+            const bookingId = tourPdfBtn.getAttribute('data-order-id') || document.getElementById('order-id-input')?.value?.trim();
+            let parsedMeta = null;
+            const rawMeta = tourPdfBtn.getAttribute('data-tour-meta');
+            if (rawMeta) {
+                try { parsedMeta = JSON.parse(decodeURIComponent(rawMeta)); } catch (_) {}
+            }
+            if (bookingId) {
+                downloadTourGatePassPdf(bookingId, parsedMeta, tourPdfBtn);
+            }
+            return;
+        }
+
+        const certBtn = e.target.closest('.btn-cert-download, #btn-cert-download');
         if (certBtn) {
             e.preventDefault();
             const orderId = certBtn.getAttribute('data-order-id') || document.getElementById('order-id-input')?.value?.trim();
@@ -11884,6 +12312,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 activeAdminSubTab = targetSubTab;
                 renderTabContent('admin');
+                if ((targetSubTab === 'revenue' || targetSubTab === 'orders') && window.TeaFactoryStore && typeof window.TeaFactoryStore.syncWithBackend === 'function') {
+                    window.TeaFactoryStore.syncWithBackend();
+                }
             });
         });
 
@@ -11899,13 +12330,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 activeAdminSubTab = targetSubTab;
                 renderTabContent('admin');
+                if ((targetSubTab === 'revenue' || targetSubTab === 'orders') && window.TeaFactoryStore && typeof window.TeaFactoryStore.syncWithBackend === 'function') {
+                    window.TeaFactoryStore.syncWithBackend();
+                }
             });
         });
 
         // 3c. Revenue Checks & Stream Analytics Controls
         const getRevState = () => {
             if (!window.adminRevenueState) {
-                window.adminRevenueState = { period: 'all', stream: 'all', includePending: true, search: '' };
+                window.adminRevenueState = { period: 'all', stream: 'all', includePending: false, search: '' };
             }
             return window.adminRevenueState;
         };
@@ -11966,7 +12400,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (!emptyRow) {
                         emptyRow = document.createElement('tr');
                         emptyRow.className = 'rev-empty-search-row';
-                        emptyRow.innerHTML = '<td colspan="7" style="text-align:center; padding:1.5rem; color:var(--text-secondary);">No matching revenue transactions for your search query.</td>';
+                        emptyRow.innerHTML = '<td colspan="8" style="text-align:center; padding:1.5rem; color:var(--text-secondary);">No matching revenue transactions for your search query.</td>';
                         tbody.appendChild(emptyRow);
                     }
                     emptyRow.style.display = '';
@@ -11981,6 +12415,28 @@ document.addEventListener('DOMContentLoaded', () => {
             if (revLedgerSearch.value) {
                 applyLedgerSearchFilter(revLedgerSearch.value);
             }
+        }
+
+        const btnRevSyncTurso = document.getElementById('btn-rev-sync-turso');
+        if (btnRevSyncTurso) {
+            btnRevSyncTurso.addEventListener('click', async () => {
+                if (!window.TeaFactoryStore || typeof window.TeaFactoryStore.syncWithBackend !== 'function') return;
+                btnRevSyncTurso.disabled = true;
+                btnRevSyncTurso.textContent = 'Syncing...';
+                await window.TeaFactoryStore.syncWithBackend();
+                const syncMeta = typeof window.TeaFactoryStore.getRevenueSyncStatus === 'function'
+                    ? window.TeaFactoryStore.getRevenueSyncStatus()
+                    : { ordersSource: 'unknown' };
+                if (typeof showToast === 'function') {
+                    showToast(
+                        syncMeta.ordersSource === 'turso'
+                            ? 'Synced latest live orders & revenue from Turso Cloud DB.'
+                            : `Synced revenue ledger (${syncMeta.ordersSource}).`,
+                        syncMeta.ordersSource === 'turso' ? 'success' : 'info'
+                    );
+                }
+                renderTabContent('admin');
+            });
         }
 
         const btnExportRevCsv = document.getElementById('btn-export-revenue-csv');
@@ -12036,6 +12492,27 @@ document.addEventListener('DOMContentLoaded', () => {
                 setTimeout(() => URL.revokeObjectURL(url), 1000);
             });
         }
+
+        document.querySelectorAll('.btn-rev-delete-tx').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const txId = btn.getAttribute('data-id');
+                const txStream = btn.getAttribute('data-stream') || '';
+                if (!txId) return;
+                if (!confirm(`Permanently delete transaction ${txId} from Estate Revenue & database? This cannot be undone.`)) return;
+
+                btn.disabled = true;
+                btn.textContent = 'Deleting...';
+                const res = await window.TeaFactoryStore.deleteRevenueTransaction(txId, txStream);
+                if (res && res.success === false) {
+                    if (typeof showToast === 'function') showToast(`Could not delete ${txId}: ${res.error || 'Database error'}`, 'error');
+                    btn.disabled = false;
+                    btn.textContent = 'Delete';
+                    return;
+                }
+                if (typeof showToast === 'function') showToast(`Removed ${txId} from Estate Revenue & database.`, 'success');
+                renderTabContent('admin');
+            });
+        });
 
         // Season Reset Form
         const resetForm = document.getElementById('season-reset-form');
@@ -12717,6 +13194,311 @@ document.addEventListener('DOMContentLoaded', () => {
                         if (typeof initHeroSlider === 'function') {
                             initHeroSlider();
                         }
+                    }
+                });
+            });
+        }
+
+        // ─── Tea Experience Photos Desk Bindings ─────────────────────────────
+        const tourPhotoForm = document.getElementById('admin-tour-photo-form');
+        const tourPhotoEditIdInput = document.getElementById('tour-photo-edit-id');
+        const tourPhotoSrcHidden = document.getElementById('tour-photo-src-hidden');
+        const tourPhotoZone = document.getElementById('tour-photo-image-zone');
+        const tourPhotoFileInput = document.getElementById('tour-photo-file-input');
+        const tourPhotoPreviewWrap = document.getElementById('tour-photo-preview-wrap');
+        const tourPhotoPreviewImg = document.getElementById('tour-photo-preview-img');
+        const tourPhotoPreviewNote = document.getElementById('tour-photo-preview-note');
+        const tourPhotoGalleryPicker = document.getElementById('tour-photo-gallery-picker');
+        const tourPhotoCatInput = document.getElementById('tour-photo-category-input');
+        const tourPhotoTagInput = document.getElementById('tour-photo-tag-input');
+        const tourPhotoTitleInput = document.getElementById('tour-photo-title-input');
+        const tourPhotoDescInput = document.getElementById('tour-photo-desc-input');
+        const tourPhotoFormTitle = document.getElementById('tour-photo-form-title');
+        const tourPhotoFormDesc = document.getElementById('tour-photo-form-desc');
+        const saveTourPhotoBtn = document.getElementById('btn-save-tour-photo');
+        const cancelTourPhotoEditBtn = document.getElementById('btn-cancel-edit-tour-photo');
+        let tourPhotoOptimizing = false;
+        let tourPhotoTagManuallyEdited = false;
+
+        function setTourPhotoPreview(srcUrl, noteText = 'Ready to publish') {
+            if (!srcUrl) {
+                if (tourPhotoPreviewWrap) tourPhotoPreviewWrap.style.display = 'none';
+                if (tourPhotoZone) tourPhotoZone.classList.remove('has-file');
+                return;
+            }
+            if (tourPhotoSrcHidden) tourPhotoSrcHidden.value = srcUrl;
+            if (tourPhotoPreviewImg) tourPhotoPreviewImg.src = srcUrl;
+            if (tourPhotoPreviewNote) tourPhotoPreviewNote.textContent = noteText;
+            if (tourPhotoPreviewWrap) tourPhotoPreviewWrap.style.display = 'block';
+            if (tourPhotoZone) tourPhotoZone.classList.add('has-file');
+        }
+
+        function resetTourPhotoFormState() {
+            if (tourPhotoForm) tourPhotoForm.reset();
+            if (tourPhotoEditIdInput) tourPhotoEditIdInput.value = '';
+            if (tourPhotoSrcHidden) tourPhotoSrcHidden.value = '';
+            setTourPhotoPreview('');
+            tourPhotoTagManuallyEdited = false;
+            if (tourPhotoTagInput) tourPhotoTagInput.value = 'Tourist Experience';
+            if (tourPhotoFormTitle) tourPhotoFormTitle.textContent = 'Add Tea Experience Photo';
+            if (tourPhotoFormDesc) tourPhotoFormDesc.textContent = 'Upload a fresh photo or pick one from the Estate Gallery, choose its category filter, and publish live.';
+            if (saveTourPhotoBtn) {
+                saveTourPhotoBtn.disabled = false;
+                saveTourPhotoBtn.textContent = '+ Publish Photo to Tea Experience';
+            }
+            if (cancelTourPhotoEditBtn) cancelTourPhotoEditBtn.style.display = 'none';
+        }
+
+        async function handleTourPhotoFile(file) {
+            if (!file) return;
+            tourPhotoOptimizing = true;
+            if (saveTourPhotoBtn) {
+                saveTourPhotoBtn.disabled = true;
+                saveTourPhotoBtn.textContent = 'Optimizing Photo...';
+            }
+            try {
+                const optimizedSrc = await optimizeUploadedImageFile(file, {
+                    maxW: 1400,
+                    maxH: 1000,
+                    targetBytes: 260 * 1024,
+                    hardMaxBytes: 420 * 1024
+                });
+                setTourPhotoPreview(optimizedSrc, `${file.name} (${Math.round(optimizedSrc.length / 1024)} KB)`);
+                if (tourPhotoGalleryPicker) tourPhotoGalleryPicker.value = '';
+                showToast('Photo Ready', `"${file.name}" optimized and ready to save.`, 'info');
+            } catch (err) {
+                showToast('Image Upload Error', err.message || 'Please upload a valid photo under 15MB.', 'error');
+            } finally {
+                tourPhotoOptimizing = false;
+                if (saveTourPhotoBtn) {
+                    saveTourPhotoBtn.disabled = false;
+                    const isEdit = !!(tourPhotoEditIdInput && tourPhotoEditIdInput.value);
+                    saveTourPhotoBtn.textContent = isEdit ? 'Save Photo Changes' : '+ Publish Photo to Tea Experience';
+                }
+            }
+        }
+
+        if (tourPhotoZone && tourPhotoFileInput) {
+            tourPhotoZone.addEventListener('click', (e) => {
+                if (e.target.tagName !== 'INPUT') tourPhotoFileInput.click();
+            });
+            tourPhotoZone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                tourPhotoZone.classList.add('drag-over');
+            });
+            tourPhotoZone.addEventListener('dragleave', () => tourPhotoZone.classList.remove('drag-over'));
+            tourPhotoZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                tourPhotoZone.classList.remove('drag-over');
+                if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                    handleTourPhotoFile(e.dataTransfer.files[0]);
+                }
+            });
+            tourPhotoFileInput.addEventListener('change', () => {
+                if (tourPhotoFileInput.files && tourPhotoFileInput.files.length > 0) {
+                    handleTourPhotoFile(tourPhotoFileInput.files[0]);
+                }
+            });
+        }
+
+        if (tourPhotoGalleryPicker) {
+            tourPhotoGalleryPicker.addEventListener('change', () => {
+                const pickedSrc = tourPhotoGalleryPicker.value;
+                if (pickedSrc) {
+                    const opt = tourPhotoGalleryPicker.options[tourPhotoGalleryPicker.selectedIndex];
+                    const cap = opt ? (opt.getAttribute('data-caption') || '') : '';
+                    setTourPhotoPreview(pickedSrc, 'Selected from Estate Gallery');
+                    if (cap && tourPhotoTitleInput && !tourPhotoTitleInput.value.trim()) {
+                        tourPhotoTitleInput.value = cap;
+                    }
+                }
+            });
+        }
+
+        if (tourPhotoTagInput) {
+            tourPhotoTagInput.addEventListener('input', () => {
+                tourPhotoTagManuallyEdited = true;
+            });
+        }
+
+        if (tourPhotoCatInput && tourPhotoTagInput) {
+            tourPhotoCatInput.addEventListener('change', () => {
+                const isEdit = !!(tourPhotoEditIdInput && tourPhotoEditIdInput.value);
+                if (!isEdit && !tourPhotoTagManuallyEdited) {
+                    const opt = tourPhotoCatInput.options[tourPhotoCatInput.selectedIndex];
+                    const defTag = opt ? opt.getAttribute('data-default-tag') : '';
+                    if (defTag) tourPhotoTagInput.value = defTag;
+                }
+            });
+        }
+
+        if (cancelTourPhotoEditBtn) {
+            cancelTourPhotoEditBtn.addEventListener('click', () => {
+                resetTourPhotoFormState();
+            });
+        }
+
+        if (tourPhotoForm) {
+            tourPhotoForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                if (tourPhotoOptimizing) {
+                    showToast('Please Wait', 'Photo optimization is still running...', 'info');
+                    return;
+                }
+                const editId = tourPhotoEditIdInput ? tourPhotoEditIdInput.value.trim() : '';
+                const src = tourPhotoSrcHidden ? tourPhotoSrcHidden.value.trim() : '';
+                const category = tourPhotoCatInput ? tourPhotoCatInput.value.trim() : 'mountain';
+                const tag = tourPhotoTagInput ? tourPhotoTagInput.value.trim() : 'Estate Moment';
+                const title = tourPhotoTitleInput ? tourPhotoTitleInput.value.trim() : '';
+                const desc = tourPhotoDescInput ? tourPhotoDescInput.value.trim() : '';
+
+                if (!src) {
+                    showToast('Photo Required', 'Please upload a photo or pick one from the Estate Gallery.', 'error');
+                    return;
+                }
+                if (!title) {
+                    showToast('Headline Required', 'Please enter a photo headline / caption.', 'error');
+                    return;
+                }
+
+                if (saveTourPhotoBtn) {
+                    saveTourPhotoBtn.disabled = true;
+                    saveTourPhotoBtn.textContent = editId ? 'Updating Cloud...' : 'Publishing to Cloud...';
+                }
+
+                if (editId) {
+                    window.TeaFactoryStore.updateTourPhoto(editId, { src, category, tag, title, desc });
+                } else {
+                    window.TeaFactoryStore.addTourPhoto({ src, category, tag, title, desc, enabled: true });
+                }
+
+                const syncRes = window.TeaFactoryStore.waitForTourGallerySync
+                    ? await window.TeaFactoryStore.waitForTourGallerySync()
+                    : { success: true };
+
+                if (!syncRes || !syncRes.success) {
+                    if (saveTourPhotoBtn) {
+                        saveTourPhotoBtn.disabled = false;
+                        saveTourPhotoBtn.textContent = editId ? 'Save Photo Changes' : '+ Publish Photo to Tea Experience';
+                    }
+                    showToast('Cloud Save Failed', (syncRes && syncRes.error) || 'Photo saved locally, but cloud sync failed.', 'error', 6000);
+                    return;
+                }
+
+                showToast(
+                    editId ? 'Tea Experience Photo Updated' : 'Tea Experience Photo Added',
+                    `"${title}" saved to Cloud and updated on the Tea Experience page.`,
+                    'success'
+                );
+                resetTourPhotoFormState();
+                renderTabContent('admin');
+            });
+        }
+
+        document.querySelectorAll('.btn-edit-tour-photo').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const id = btn.getAttribute('data-id');
+                const list = window.TeaFactoryStore.getTourGallery(true);
+                const photo = list.find(p => String(p.id) === String(id));
+                if (!photo) return;
+                if (tourPhotoEditIdInput) tourPhotoEditIdInput.value = photo.id;
+                if (tourPhotoCatInput) tourPhotoCatInput.value = photo.category || 'mountain';
+                if (tourPhotoTagInput) tourPhotoTagInput.value = photo.tag || '';
+                if (tourPhotoTitleInput) tourPhotoTitleInput.value = photo.title || '';
+                if (tourPhotoDescInput) tourPhotoDescInput.value = photo.desc || '';
+                tourPhotoTagManuallyEdited = true;
+                setTourPhotoPreview(photo.src, 'Current photograph (upload new file above to replace)');
+                if (tourPhotoFormTitle) tourPhotoFormTitle.textContent = 'Edit Tea Experience Photo';
+                if (tourPhotoFormDesc) tourPhotoFormDesc.textContent = 'Replace the photograph or update its category filter, badge tag, title, and description.';
+                if (saveTourPhotoBtn) saveTourPhotoBtn.textContent = 'Save Photo Changes';
+                if (cancelTourPhotoEditBtn) cancelTourPhotoEditBtn.style.display = 'inline-block';
+                tourPhotoForm?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+        });
+
+        document.querySelectorAll('.btn-toggle-tour-photo').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const id = btn.getAttribute('data-id');
+                btn.disabled = true;
+                const updated = window.TeaFactoryStore.toggleTourPhoto(id);
+                if (updated) {
+                    const syncRes = await window.TeaFactoryStore.waitForTourGallerySync();
+                    if (!syncRes || !syncRes.success) {
+                        showToast('Cloud Sync Warning', (syncRes && syncRes.error) || 'Visibility changed locally, but cloud sync failed.', 'error');
+                    } else {
+                        showToast(
+                            updated.enabled !== false ? 'Photo Visible' : 'Photo Hidden',
+                            updated.enabled !== false ? 'Photo is now shown on Tea Experience.' : 'Photo is hidden from Tea Experience.',
+                            'info'
+                        );
+                    }
+                    renderTabContent('admin');
+                }
+            });
+        });
+
+        document.querySelectorAll('.btn-move-tour-photo-up').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const id = btn.getAttribute('data-id');
+                btn.disabled = true;
+                window.TeaFactoryStore.moveTourPhoto(id, 'up');
+                await window.TeaFactoryStore.waitForTourGallerySync();
+                renderTabContent('admin');
+            });
+        });
+
+        document.querySelectorAll('.btn-move-tour-photo-down').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const id = btn.getAttribute('data-id');
+                btn.disabled = true;
+                window.TeaFactoryStore.moveTourPhoto(id, 'down');
+                await window.TeaFactoryStore.waitForTourGallerySync();
+                renderTabContent('admin');
+            });
+        });
+
+        document.querySelectorAll('.btn-delete-tour-photo').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const id = btn.getAttribute('data-id');
+                const title = btn.getAttribute('data-title') || 'Tea Experience Photo';
+                showDeleteConfirmModal({
+                    title: 'Remove Tea Experience Photo',
+                    subtitle: 'Real Estate Photography Desk',
+                    itemName: title,
+                    message: 'Are you sure you want to remove this photograph from the Tea Experience showcase?',
+                    confirmText: 'Remove Photo',
+                    onConfirm: async () => {
+                        window.TeaFactoryStore.deleteTourPhoto(id);
+                        const syncRes = await window.TeaFactoryStore.waitForTourGallerySync();
+                        if (!syncRes || !syncRes.success) {
+                            showToast('Cloud Sync Warning', (syncRes && syncRes.error) || 'Removed locally, but cloud delete failed.', 'error');
+                        } else {
+                            showToast('Photo Removed', 'The photograph was removed from Tea Experience.', 'success');
+                        }
+                        renderTabContent('admin');
+                    }
+                });
+            });
+        });
+
+        const resetTourPhotosBtn = document.getElementById('btn-reset-tour-photos');
+        if (resetTourPhotosBtn) {
+            resetTourPhotosBtn.addEventListener('click', () => {
+                showDeleteConfirmModal({
+                    title: 'Reset Curated Tea Experience Photos',
+                    subtitle: 'Real Estate Photography Desk',
+                    itemName: 'Curated 11-Photo Estate Collection',
+                    message: 'Restore the Tea Experience photo showcase back to the original 11 estate photographs?',
+                    confirmText: 'Reset Curated',
+                    onConfirm: async () => {
+                        window.TeaFactoryStore.resetTourGallery();
+                        const syncRes = await window.TeaFactoryStore.waitForTourGallerySync();
+                        if (!syncRes || !syncRes.success) {
+                            showToast('Cloud Sync Warning', (syncRes && syncRes.error) || 'Reset locally, but cloud sync failed.', 'error');
+                        } else {
+                            showToast('Photos Restored', 'Tea Experience photography reset to curated defaults.', 'success');
+                        }
+                        renderTabContent('admin');
                     }
                 });
             });
@@ -14640,16 +15422,16 @@ document.addEventListener('DOMContentLoaded', () => {
             tourSettingsForm.addEventListener('submit', (e) => {
                 e.preventDefault();
                 const pkgName = String(document.getElementById('tour-cfg-pkg-name')?.value.trim() || 'Gongfu-Style Black Tea Brewing Experience').replace(/^\s*0?1\.\s*/, '').trim() || 'Gongfu-Style Black Tea Brewing Experience';
-                const pkgDesc = document.getElementById('tour-cfg-pkg-desc')?.value.trim() || 'Handcrafted Ceylon Black Tea from our wild forest garden in Sri Lanka’s Uva Medium Region.';
+                const pkgDesc = document.getElementById('tour-cfg-pkg-desc')?.value.trim() || 'One Estate. One Black Tea. Three Unique Experiences.';
                 const priceLkr = parseFloat(pLkrIn?.value) || 1450;
                 const priceUsd = parseFloat(pUsdIn?.value) || (priceLkr / 305);
                 const transferUsd = parseFloat(tUsdIn?.value) || 25.0;
                 const transferLkr = parseFloat(tLkrIn?.value) || 7625;
-                const opDays = document.getElementById('tour-cfg-operating-days')?.value.trim() || 'Monday – Saturday';
-                const opHours = document.getElementById('tour-cfg-operating-hours')?.value.trim() || '9:00 AM – 5:00 PM';
-                const duration = document.getElementById('tour-cfg-duration')?.value.trim() || 'Approximately 1.5–2 Hours';
+                const opDays = document.getElementById('tour-cfg-operating-days')?.value.trim() || 'Monday – Saturday (Advance Booking Required)';
+                const opHours = document.getElementById('tour-cfg-operating-hours')?.value.trim() || '9:30 AM / 11:30 AM / 2:00 PM';
+                const duration = document.getElementById('tour-cfg-duration')?.value.trim() || 'Approximately 1.5–2 hours';
                 const maxCap = parseInt(document.getElementById('tour-cfg-max-capacity')?.value) || 10;
-                const highlandTerroir = document.getElementById('tour-cfg-terroir')?.value.trim() || '1,240m Elevation';
+                const highlandTerroir = document.getElementById('tour-cfg-terroir')?.value.trim() || 'Uva Region, Sri Lanka';
                 const locationSummary = document.getElementById('tour-cfg-location')?.value.trim() || 'Ettampitiya • 29 km (~45 min) from Ella';
                 const bocAcc = document.getElementById('tour-cfg-boc-acc')?.value.trim() || '94945708';
                 const bocName = document.getElementById('tour-cfg-boc-name')?.value.trim() || 'P.G.P.B.S. Thilakarathna';
@@ -14671,6 +15453,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         operatingHours: opHours,
                         sessionDuration: duration,
                         maxCapacity: maxCap,
+                        maxCapacityVersion: 2,
                         highlandTerroir: highlandTerroir,
                         locationSummary: locationSummary,
                         bocAccount: bocAcc,
@@ -14793,12 +15576,47 @@ document.addEventListener('DOMContentLoaded', () => {
                             await fetch(`/api/tours/bookings/${encodeURIComponent(id)}`, { method: 'DELETE' });
                             if (window.TeaFactoryStore && window.TeaFactoryStore.state && window.TeaFactoryStore.state.bookings) {
                                 window.TeaFactoryStore.state.bookings = window.TeaFactoryStore.state.bookings.filter(x => x.id !== id && x.bookingId !== id);
+                                if (window.TeaFactoryStore.state.tourReservedDates) {
+                                    Object.keys(window.TeaFactoryStore.state.tourReservedDates).forEach(dKey => {
+                                        if (String(window.TeaFactoryStore.state.tourReservedDates[dKey]?.bookingId) === String(id)) {
+                                            delete window.TeaFactoryStore.state.tourReservedDates[dKey];
+                                        }
+                                    });
+                                }
                                 window.TeaFactoryStore.saveState();
                             }
                             showToast("Booking Removed", `Booking ${id} was cancelled and removed.`, "info");
                             renderTabContent('admin');
                         } catch (e) {
                             showToast("Error", "Failed to delete booking.", "error");
+                        }
+                    }
+                });
+            });
+        });
+
+        // ─── Release Locked Tour Date / Cancel Booking ───────────────────────
+        document.querySelectorAll('.btn-release-tour-date').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const id = btn.getAttribute('data-id');
+                const dateStr = btn.getAttribute('data-date') || 'this date';
+                if (!id) return;
+
+                showDeleteConfirmModal({
+                    title: 'Release Reserved Tour Date',
+                    subtitle: 'One Group Per Day Lock',
+                    itemName: `${dateStr} (${id})`,
+                    message: `Cancel booking ${id} and reopen all 3 daily time slots (9:30 AM, 11:30 AM & 2:00 PM) on ${dateStr}?`,
+                    confirmText: 'Release Date',
+                    onConfirm: async () => {
+                        try {
+                            if (window.TeaFactoryStore && typeof window.TeaFactoryStore.cancelTourBooking === 'function') {
+                                await window.TeaFactoryStore.cancelTourBooking(id, 'Released by Admin');
+                            }
+                            showToast('Date Released', `All 3 daily slots (9:30 AM, 11:30 AM, 2:00 PM) are now open on ${dateStr}.`, 'success');
+                            renderTabContent('admin');
+                        } catch (err) {
+                            showToast('Error', err.message || 'Could not release date.', 'error');
                         }
                     }
                 });
@@ -19919,15 +20737,43 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
             return false;
         }
 
-        async function handleCustomerSignOut() {
+        async function handleCustomerSignOut(e) {
+            if (e && typeof e.preventDefault === 'function') e.preventDefault();
+            if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+
             try {
                 if (window.TeaFactoryAPI && typeof window.TeaFactoryAPI.logoutCustomer === 'function') {
                     window.TeaFactoryAPI.logoutCustomer().catch(() => {});
                 }
-                if (window.TeaFactoryStore && typeof window.TeaFactoryStore.logoutCustomer === 'function') {
-                    window.TeaFactoryStore.logoutCustomer();
+                if (window.TeaFactoryStore) {
+                    if (typeof window.TeaFactoryStore.logoutCustomer === 'function') {
+                        window.TeaFactoryStore.logoutCustomer();
+                    }
+                    if (typeof window.TeaFactoryStore.clearCurrentUser === 'function') {
+                        window.TeaFactoryStore.clearCurrentUser();
+                    }
                 }
-            } catch (e) {}
+                try {
+                    localStorage.removeItem('tea_factory_patron_user');
+                    sessionStorage.removeItem('tea_factory_patron_user');
+                } catch (_) {}
+
+                // Disable Google Identity Services auto-select & cancel One-Tap prompts so user can sign out cleanly
+                if (window.google && window.google.accounts && window.google.accounts.id) {
+                    if (typeof window.google.accounts.id.disableAutoSelect === 'function') {
+                        window.google.accounts.id.disableAutoSelect();
+                    }
+                    if (typeof window.google.accounts.id.cancel === 'function') {
+                        window.google.accounts.id.cancel();
+                    }
+                }
+            } catch (err) {}
+
+            // Reset Google button state in modal for next sign-in
+            if (authGoogleBtn) {
+                authGoogleBtn.disabled = false;
+                authGoogleBtn.style.opacity = '1';
+            }
 
             // Clear any lingering staff console session on patron logout
             isAdminAuthenticated = false;
@@ -19943,7 +20789,7 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
 
             // Refresh cart drawer checkout lock if open
             const cartOverlay = document.getElementById('cart-drawer-overlay');
-            if (cartOverlay && cartOverlay.classList.contains('open') && window.UIComponents.renderCartDrawer) {
+            if (cartOverlay && (cartOverlay.classList.contains('open') || cartOverlay.classList.contains('active')) && window.UIComponents.renderCartDrawer) {
                 window.UIComponents.renderCartDrawer('cart-drawer-body');
                 if (window.appBindCartDrawerEvents) window.appBindCartDrawerEvents();
             }
@@ -20513,35 +21359,50 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
             return c;
         };
 
-        // 1. Christmas Snow Crystal & Glowing Orb
-        spriteCache.snowCrystal = makeSprite(32, 32, (ctx) => {
-            ctx.translate(16, 16);
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
-            ctx.lineWidth = 1.2;
-            ctx.lineCap = 'round';
-            for (let i = 0; i < 6; i++) {
-                ctx.save();
-                ctx.rotate((i * 60 * Math.PI) / 180);
-                ctx.beginPath();
-                ctx.moveTo(0, 0);
-                ctx.lineTo(0, -13);
-                ctx.moveTo(0, -7);
-                ctx.lineTo(-4, -10);
-                ctx.moveTo(0, -7);
-                ctx.lineTo(4, -10);
-                ctx.stroke();
-                ctx.restore();
-            }
+        // 1. Christmas Snow Crystal & Glowing Orb (visible on both dark & ivory/white surfaces)
+        spriteCache.snowCrystal = makeSprite(34, 34, (ctx) => {
+            ctx.translate(17, 17);
+            const halo = ctx.createRadialGradient(0, 0, 1, 0, 0, 15);
+            halo.addColorStop(0, 'rgba(186, 230, 253, 0.55)');
+            halo.addColorStop(0.6, 'rgba(125, 211, 252, 0.22)');
+            halo.addColorStop(1, 'rgba(125, 211, 252, 0)');
+            ctx.fillStyle = halo;
+            ctx.beginPath();
+            ctx.arc(0, 0, 15, 0, Math.PI * 2);
+            ctx.fill();
+
+            const drawArms = (strokeColor, width) => {
+                ctx.strokeStyle = strokeColor;
+                ctx.lineWidth = width;
+                ctx.lineCap = 'round';
+                for (let i = 0; i < 6; i++) {
+                    ctx.save();
+                    ctx.rotate((i * 60 * Math.PI) / 180);
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.lineTo(0, -13);
+                    ctx.moveTo(0, -7);
+                    ctx.lineTo(-4, -10);
+                    ctx.moveTo(0, -7);
+                    ctx.lineTo(4, -10);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+            };
+            // Subtle cool sky-blue outline for crisp contrast on light ivory backgrounds
+            drawArms('rgba(56, 189, 248, 0.65)', 2.2);
+            drawArms('rgba(255, 255, 255, 0.98)', 1.25);
         });
 
-        spriteCache.snowOrb = makeSprite(24, 24, (ctx) => {
-            const grad = ctx.createRadialGradient(12, 12, 0, 12, 12, 11);
-            grad.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
-            grad.addColorStop(0.5, 'rgba(230, 245, 255, 0.6)');
-            grad.addColorStop(1, 'rgba(230, 245, 255, 0)');
+        spriteCache.snowOrb = makeSprite(26, 26, (ctx) => {
+            const grad = ctx.createRadialGradient(13, 13, 0, 13, 13, 11.5);
+            grad.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
+            grad.addColorStop(0.45, 'rgba(224, 242, 254, 0.85)');
+            grad.addColorStop(0.75, 'rgba(125, 211, 252, 0.4)');
+            grad.addColorStop(1, 'rgba(125, 211, 252, 0)');
             ctx.fillStyle = grad;
             ctx.beginPath();
-            ctx.arc(12, 12, 11, 0, Math.PI * 2);
+            ctx.arc(13, 13, 11.5, 0, Math.PI * 2);
             ctx.fill();
         });
 
@@ -21166,7 +22027,9 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
         window.addEventListener('resize', window._teaAmbientResizeHandler, { passive: true });
 
         const isMobile = window.innerWidth < 768;
-        const particleCount = isMobile ? 12 : 24;
+        const particleCount = activeEffectType === 'snow'
+            ? (isMobile ? 32 : 64)
+            : (isMobile ? 12 : 24);
         particles = [];
 
         // ── A. Fireworks Simulation Subsystem (New Year) ──
@@ -21228,9 +22091,11 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
             let pulseSpeed = 0;
 
             if (effectType === 'snow') {
-                sprite = (i % 2 === 0) ? spriteCache.snowCrystal : spriteCache.snowOrb;
-                baseSize = (i % 2 === 0) ? 14 : 10;
-                speedY = Math.random() * 0.8 + 0.4;
+                sprite = (i % 3 !== 2) ? spriteCache.snowCrystal : spriteCache.snowOrb;
+                baseSize = (i % 3 !== 2) ? (12 + Math.random() * 10) : (9 + Math.random() * 7);
+                speedY = Math.random() * 1.1 + 0.65;
+                speedX = (Math.random() - 0.5) * 1.1;
+                opacity = Math.random() * 0.35 + 0.6;
             } else if (effectType === 'lanterns') {
                 // Lunar New Year: Rising silk lanterns & gold coins
                 isRising = true;

@@ -9,8 +9,14 @@ const crypto = require('crypto');
 const router = express.Router();
 const { db } = require('../db/database');
 const { isTursoAvailable, queryTurso, executeTurso } = require('../db/turso');
-const { sendOrderPlacedEmails, sendOrderPaymentConfirmedEmail } = require('../services/email');
+const {
+    sendOrderPlacedEmails,
+    sendOrderPaymentConfirmedEmail,
+    sendTourDepositReceivedAdminAlert,
+    sendTourGatePassEmail
+} = require('../services/email');
 const { validateCheckoutConsent, recordOrderConsent, ensureConsentSchema } = require('../services/consent');
+const { getSriLankaTodayIso, isValidTourIsoDate, withTourDateLock } = require('../services/tourDateLock');
 
 const LKR_EXCHANGE_RATE = 305;
 const DEFAULT_PAYCORP_ENDPOINT = 'https://paycorp-cbc.prod.aws.paycorp.lk/rest/service/proxy';
@@ -262,11 +268,35 @@ async function ensurePaycorpTable() {
         try { await executeTurso(`ALTER TABLE paycorp_sessions ADD COLUMN client_id TEXT`); } catch (_) {}
         try { await executeTurso(`ALTER TABLE paycorp_sessions ADD COLUMN terms_accepted_at TEXT`); } catch (_) {}
         try { await executeTurso(`ALTER TABLE paycorp_sessions ADD COLUMN terms_version TEXT`); } catch (_) {}
+        for (const colDef of [
+            'slip_image TEXT',
+            'validated_at TEXT',
+            'validation_note TEXT',
+            'total_price REAL DEFAULT 0',
+            "currency_code TEXT DEFAULT 'USD'",
+            'total_in_currency REAL DEFAULT 0',
+            'package_name TEXT',
+            "payment_method TEXT DEFAULT 'bank'"
+        ]) {
+            try { await executeTurso(`ALTER TABLE tour_bookings ADD COLUMN ${colDef}`); } catch (_) {}
+        }
     }
     try { db.prepare(ddl).run(); } catch (_) {}
     try { db.prepare(`ALTER TABLE paycorp_sessions ADD COLUMN client_id TEXT`).run(); } catch (_) {}
     try { db.prepare(`ALTER TABLE paycorp_sessions ADD COLUMN terms_accepted_at TEXT`).run(); } catch (_) {}
     try { db.prepare(`ALTER TABLE paycorp_sessions ADD COLUMN terms_version TEXT`).run(); } catch (_) {}
+    for (const colDef of [
+        'slip_image TEXT',
+        'validated_at TEXT',
+        'validation_note TEXT',
+        'total_price REAL DEFAULT 0',
+        "currency_code TEXT DEFAULT 'USD'",
+        'total_in_currency REAL DEFAULT 0',
+        'package_name TEXT',
+        "payment_method TEXT DEFAULT 'bank'"
+    ]) {
+        try { db.prepare(`ALTER TABLE tour_bookings ADD COLUMN ${colDef}`).run(); } catch (_) {}
+    }
 }
 
 async function getSessionRecord(reqid) {
@@ -306,6 +336,53 @@ async function getOrderAndItems(orderId) {
         } catch (_) {}
     }
     return { order, items };
+}
+
+const INACTIVE_TOUR_STATUSES = new Set(['cancelled', 'canceled', 'rejected', 'slip rejected', 'declined', 'pending_card', 'card declined']);
+
+function normalizeTourSlotLabel(raw) {
+    const clean = String(raw || '').trim().toUpperCase().replace(/^0/, '');
+    if (clean.startsWith('9:30')) return '9:30 AM';
+    if (clean.startsWith('11:30')) return '11:30 AM';
+    if (clean.startsWith('2:00') || clean.startsWith('14:00')) return '2:00 PM';
+    return String(raw || '').trim() || '9:30 AM';
+}
+
+async function getTourBookingById(bookingId) {
+    if (!bookingId) return null;
+    if (isTursoAvailable()) {
+        try {
+            const rows = await queryTurso('SELECT * FROM tour_bookings WHERE id = ? LIMIT 1', [bookingId]);
+            if (Array.isArray(rows) && rows[0]) return rows[0];
+        } catch (_) {}
+    }
+    try {
+        return db.prepare('SELECT * FROM tour_bookings WHERE id = ? LIMIT 1').get(bookingId) || null;
+    } catch (_) {
+        return null;
+    }
+}
+
+async function hasTourDateConflict(tourDate, excludeBookingId = '') {
+    const cleanDate = String(tourDate || '').trim();
+    if (!cleanDate || cleanDate === 'Daily') return null;
+    let rows = [];
+    if (isTursoAvailable()) {
+        try {
+            const tRows = await queryTurso('SELECT id, tour_date, time_slot, status FROM tour_bookings WHERE tour_date = ?', [cleanDate]);
+            if (Array.isArray(tRows)) rows = tRows;
+        } catch (_) {}
+    }
+    if (!rows.length) {
+        try {
+            rows = db.prepare('SELECT id, tour_date, time_slot, status FROM tour_bookings WHERE tour_date = ?').all(cleanDate) || [];
+        } catch (_) {}
+    }
+    return rows.find(r => {
+        if (!r || String(r.id || '') === String(excludeBookingId || '')) return false;
+        const st = String(r.status || '').trim().toLowerCase();
+        return !INACTIVE_TOUR_STATUSES.has(st);
+    }) || null;
 }
 
 /**
@@ -379,6 +456,7 @@ async function completePaycorpSession(reqid, hint = {}) {
     const cardLast4 = cardMasked ? cardMasked.slice(-4) : '';
     const extra = (typeof rd.extraData === 'object' && rd.extraData !== null) ? rd.extraData : {};
     const orderId = String((existingSession && existingSession.order_id) || extra.orderId || rd.clientRef || '').trim();
+    const isTourBooking = String(extra.bookingType || '').toLowerCase() === 'tour' || orderId.startsWith('TB-');
     const boxNumber = extra.boxNumber ? parseInt(extra.boxNumber, 10) : null;
     const txAmt = rd.transactionAmount || {};
     const amountCents = Number(txAmt.paymentAmount || (existingSession && existingSession.amount_cents) || 0);
@@ -429,94 +507,156 @@ async function completePaycorpSession(reqid, hint = {}) {
             : `Rs ${settledAmount.toLocaleString()} LKR`;
         const note = `Paid via Commercial Bank PLC (${cardDesc} • ${settledTag} • Ref: ${txnReference || cleanReqid}${authCode ? ` • Auth: ${authCode}` : ''}) on ${nowFormatted}`;
 
-        if (isTursoAvailable()) {
+        if (isTourBooking) {
+            if (isTursoAvailable()) {
+                try {
+                    await executeTurso(`
+                        UPDATE tour_bookings
+                        SET status = 'confirmed', payment_method = 'card', validated_at = ?, validation_note = ?
+                        WHERE id = ?
+                    `, [nowIso, note, orderId]);
+                } catch (te) {
+                    console.warn('⚠️ [Paycorp Turso] Tour update warning:', te.message);
+                }
+            }
             try {
-                await executeTurso(`
+                db.prepare(`
+                    UPDATE tour_bookings
+                    SET status = 'confirmed', payment_method = 'card', validated_at = ?, validation_note = ?
+                    WHERE id = ?
+                `).run(nowIso, note, orderId);
+            } catch (_) {}
+
+            if (!existingSession || existingSession.status !== 'APPROVED') {
+                try {
+                    const tb = await getTourBookingById(orderId);
+                    if (tb) {
+                        const mailBooking = {
+                            ...tb,
+                            status: 'confirmed',
+                            payment_method: `Commercial Bank PLC Card (${cardDesc})`,
+                            validation_note: note
+                        };
+                        await sendTourDepositReceivedAdminAlert(mailBooking);
+                        if (mailBooking.guest_email) {
+                            await sendTourGatePassEmail(mailBooking);
+                        }
+                    }
+                } catch (mailErr) {
+                    console.warn('⚠️ [Paycorp] Tour Gate Pass email notice:', mailErr.message);
+                }
+            }
+        } else {
+            if (isTursoAvailable()) {
+                try {
+                    await executeTurso(`
+                        UPDATE orders
+                        SET payment_status = 'paid', payment_method = 'card', validated_at = ?, validation_note = ?
+                        WHERE id = ?
+                    `, [nowIso, note, orderId]);
+                    if (boxNumber && !isNaN(boxNumber)) {
+                        const { order } = await getOrderAndItems(orderId);
+                        await executeTurso(`
+                            UPDATE boxes SET status = 'booked', allocated_to = ?, updated_at = CURRENT_TIMESTAMP
+                            WHERE number = ?
+                        `, [(order && order.customer_name) || 'Collector', boxNumber]);
+                    }
+                } catch (te) {
+                    console.warn('⚠️ [Paycorp Turso] Order update warning:', te.message);
+                }
+            }
+
+            try {
+                db.prepare(`
                     UPDATE orders
                     SET payment_status = 'paid', payment_method = 'card', validated_at = ?, validation_note = ?
                     WHERE id = ?
-                `, [nowIso, note, orderId]);
+                `).run(nowIso, note, orderId);
                 if (boxNumber && !isNaN(boxNumber)) {
                     const { order } = await getOrderAndItems(orderId);
-                    await executeTurso(`
+                    db.prepare(`
                         UPDATE boxes SET status = 'booked', allocated_to = ?, updated_at = CURRENT_TIMESTAMP
                         WHERE number = ?
-                    `, [(order && order.customer_name) || 'Collector', boxNumber]);
+                    `).run((order && order.customer_name) || 'Collector', boxNumber);
                 }
-            } catch (te) {
-                console.warn('⚠️ [Paycorp Turso] Order update warning:', te.message);
-            }
-        }
+            } catch (_) {}
 
-        try {
-            db.prepare(`
-                UPDATE orders
-                SET payment_status = 'paid', payment_method = 'card', validated_at = ?, validation_note = ?
-                WHERE id = ?
-            `).run(nowIso, note, orderId);
-            if (boxNumber && !isNaN(boxNumber)) {
-                const { order } = await getOrderAndItems(orderId);
-                db.prepare(`
-                    UPDATE boxes SET status = 'booked', allocated_to = ?, updated_at = CURRENT_TIMESTAMP
-                    WHERE number = ?
-                `).run((order && order.customer_name) || 'Collector', boxNumber);
-            }
-        } catch (_) {}
-
-        // Send Order Confirmation + Payment Confirmation emails (guarded by session state transition)
-        if (!existingSession || existingSession.status !== 'APPROVED') {
-            try {
-                const { order, items } = await getOrderAndItems(orderId);
-                if (order && order.customer_email) {
-                    const ordCurrCode = String(order.currency_code || 'USD').toUpperCase();
-                    const mailOrder = {
-                        ...order,
-                        payment_status: 'paid',
-                        payment_method: `Commercial Bank PLC Card (${cardDesc})`,
-                        payment_method_label: `Commercial Bank PLC • Credit / Debit Card (${cardDesc} • ${currency})`,
-                        total_usd: (currency === 'USD' && (!Number(order.total_usd) || Number(order.total_usd) <= 0))
-                            ? settledAmount
-                            : order.total_usd,
-                        total_in_currency: (currency === 'LKR' && ordCurrCode === 'LKR')
-                            ? settledAmount
-                            : ((currency === 'USD' && ordCurrCode === 'USD') ? settledAmount : order.total_in_currency),
-                        ...(currency === 'LKR' ? { settled_lkr: settledAmount } : {}),
-                        settled_currency: currency,
-                        settled_amount: settledAmount,
-                        txn_reference: txnReference || cleanReqid,
-                        auth_code: authCode || '',
-                        card_brand: cardBrand,
-                        card_masked: cardMasked,
-                        validation_note: note,
-                        items: items || []
-                    };
-                    await sendOrderPlacedEmails(mailOrder, { skipCustomerEmail: true });
-                    await sendOrderPaymentConfirmedEmail(mailOrder);
+            // Send Order Confirmation + Payment Confirmation emails (guarded by session state transition)
+            if (!existingSession || existingSession.status !== 'APPROVED') {
+                try {
+                    const { order, items } = await getOrderAndItems(orderId);
+                    if (order && order.customer_email) {
+                        const ordCurrCode = String(order.currency_code || 'USD').toUpperCase();
+                        const mailOrder = {
+                            ...order,
+                            payment_status: 'paid',
+                            payment_method: `Commercial Bank PLC Card (${cardDesc})`,
+                            payment_method_label: `Commercial Bank PLC • Credit / Debit Card (${cardDesc} • ${currency})`,
+                            total_usd: (currency === 'USD' && (!Number(order.total_usd) || Number(order.total_usd) <= 0))
+                                ? settledAmount
+                                : order.total_usd,
+                            total_in_currency: (currency === 'LKR' && ordCurrCode === 'LKR')
+                                ? settledAmount
+                                : ((currency === 'USD' && ordCurrCode === 'USD') ? settledAmount : order.total_in_currency),
+                            ...(currency === 'LKR' ? { settled_lkr: settledAmount } : {}),
+                            settled_currency: currency,
+                            settled_amount: settledAmount,
+                            txn_reference: txnReference || cleanReqid,
+                            auth_code: authCode || '',
+                            card_brand: cardBrand,
+                            card_masked: cardMasked,
+                            validation_note: note,
+                            items: items || []
+                        };
+                        await sendOrderPlacedEmails(mailOrder, { skipCustomerEmail: true });
+                        await sendOrderPaymentConfirmedEmail(mailOrder);
+                    }
+                } catch (mailErr) {
+                    console.warn('⚠️ [Paycorp] Email dispatch notice:', mailErr.message);
                 }
-            } catch (mailErr) {
-                console.warn('⚠️ [Paycorp] Email dispatch notice:', mailErr.message);
             }
         }
     } else if (!isApproved && orderId) {
         const declNote = `Card Payment Declined (${responseCode || 'ERR'}): ${responseText}${txnReference ? ` • Ref: ${txnReference}` : ''}`;
-        if (isTursoAvailable()) {
+        if (isTourBooking) {
+            if (isTursoAvailable()) {
+                try {
+                    await executeTurso(`
+                        UPDATE tour_bookings
+                        SET status = 'declined', validated_at = ?, validation_note = ?
+                        WHERE id = ? AND LOWER(COALESCE(status, '')) IN ('pending_card', 'pending', '')
+                    `, [nowIso, declNote, orderId]);
+                } catch (te) {
+                    console.warn('⚠️ [Paycorp Turso] Tour decline update warning:', te.message);
+                }
+            }
             try {
-                await executeTurso(`
+                db.prepare(`
+                    UPDATE tour_bookings
+                    SET status = 'declined', validated_at = ?, validation_note = ?
+                    WHERE id = ? AND LOWER(COALESCE(status, '')) IN ('pending_card', 'pending', '')
+                `).run(nowIso, declNote, orderId);
+            } catch (_) {}
+        } else {
+            if (isTursoAvailable()) {
+                try {
+                    await executeTurso(`
+                        UPDATE orders
+                        SET payment_status = 'declined', fulfillment_status = 'cancelled', validated_at = ?, validation_note = ?
+                        WHERE id = ? AND LOWER(COALESCE(payment_status, '')) IN ('pending_card', 'pending', '')
+                    `, [nowIso, declNote, orderId]);
+                } catch (te) {
+                    console.warn('⚠️ [Paycorp Turso] Order decline update warning:', te.message);
+                }
+            }
+            try {
+                db.prepare(`
                     UPDATE orders
                     SET payment_status = 'declined', fulfillment_status = 'cancelled', validated_at = ?, validation_note = ?
                     WHERE id = ? AND LOWER(COALESCE(payment_status, '')) IN ('pending_card', 'pending', '')
-                `, [nowIso, declNote, orderId]);
-            } catch (te) {
-                console.warn('⚠️ [Paycorp Turso] Order decline update warning:', te.message);
-            }
+                `).run(nowIso, declNote, orderId);
+            } catch (_) {}
         }
-        try {
-            db.prepare(`
-                UPDATE orders
-                SET payment_status = 'declined', fulfillment_status = 'cancelled', validated_at = ?, validation_note = ?
-                WHERE id = ? AND LOWER(COALESCE(payment_status, '')) IN ('pending_card', 'pending', '')
-            `).run(nowIso, declNote, orderId);
-        } catch (_) {}
     }
 
     return {
@@ -525,6 +665,7 @@ async function completePaycorpSession(reqid, hint = {}) {
         reqid: cleanReqid,
         clientId: usedClientId,
         orderId,
+        bookingType: isTourBooking ? 'tour' : 'order',
         clientRef: String(rd.clientRef || (existingSession && existingSession.client_ref) || orderId),
         responseCode,
         responseText,
@@ -593,33 +734,67 @@ router.post('/init', async (req, res) => {
         }
 
         const orderData = body.order || body;
-        const orderId = String(orderData.id || body.orderId || ('ORD-CARD-' + Date.now().toString(36).toUpperCase())).trim();
+        const rawOrderId = String(orderData.id || body.orderId || '').trim();
+        const isTour = String(orderData.bookingType || body.bookingType || orderData.type || '').toLowerCase() === 'tour'
+            || rawOrderId.startsWith('TB-')
+            || Boolean(orderData.tour_date || orderData.tourDate);
+        const orderId = rawOrderId || ((isTour ? 'TB-' : 'ORD-CARD-') + Date.now().toString(36).toUpperCase());
 
-        const customerName = String(orderData.customer_name || orderData.customerName || '').trim();
-        const customerEmail = String(orderData.customer_email || orderData.email || '').trim();
-        const customerPhone = String(orderData.customer_phone || orderData.phone || '').trim();
-        const shippingAddress = String(orderData.shipping_address || orderData.address || 'Customer Checkout Address').trim();
+        const customerName = String(orderData.customer_name || orderData.customerName || orderData.guest_name || '').trim();
+        const customerEmail = String(orderData.customer_email || orderData.email || orderData.guest_email || '').trim();
+        const customerPhone = String(orderData.customer_phone || orderData.phone || orderData.guest_phone || '').trim();
+        const shippingAddress = String(orderData.shipping_address || orderData.address || (isTour ? 'Rock One Wild Tea Estate, Ettampitiya' : 'Customer Checkout Address')).trim();
         const items = Array.isArray(orderData.items) ? orderData.items : [];
-        const subtotalUsd = Number(orderData.subtotal_usd ?? orderData.subtotal ?? orderData.total_usd ?? orderData.price ?? 0) || 0;
+        const subtotalUsd = Number(orderData.subtotal_usd ?? orderData.subtotal ?? orderData.total_usd ?? orderData.total_price ?? orderData.price ?? 0) || 0;
         const shippingUsd = Number(orderData.shipping_usd ?? orderData.shippingFee ?? 0) || 0;
         const discountUsd = Number(orderData.discount_usd ?? 0) || 0;
-        const totalUsd = Number(orderData.total_usd ?? orderData.price ?? (subtotalUsd + shippingUsd - discountUsd)) || 0;
+        const totalUsd = Number(orderData.total_usd ?? orderData.total_price ?? orderData.price ?? (subtotalUsd + shippingUsd - discountUsd)) || 0;
         const currencyCode = String(orderData.currency_code || orderData.currency || 'USD').toUpperCase();
         const currencyRate = Number(orderData.currency_rate || orderData.currencyRate || (currencyCode === 'LKR' ? LKR_EXCHANGE_RATE : 1.0)) || 1.0;
         const totalInCurrency = Number(orderData.total_in_currency ?? orderData.convertedTotal ?? totalUsd) || totalUsd;
         const bespokeNotes = String(orderData.bespoke_notes || orderData.notes || '').trim();
         const boxNumber = body.boxNumber ? parseInt(body.boxNumber, 10) : null;
 
-        // If initializing against an existing pending order, pull fallback totals from DB if omitted
+        // Tour-specific metadata & One-Group-Per-Day enforcement before Paycorp handshake
+        const tourDate = String(orderData.tour_date || orderData.tourDate || '').trim();
+        const tourSlot = normalizeTourSlotLabel(orderData.time_slot || orderData.timeSlot || '9:30 AM');
+        const tourGuests = Math.max(1, Math.min(10, parseInt(orderData.guest_count || orderData.guests || 1, 10) || 1));
+        const tourPackage = String(orderData.package_name || orderData.packageName || 'Gongfu-Style Black Tea Brewing Experience').replace(/^\s*0?1\.\s*/, '').trim();
+
         let dbOrder = null;
-        if (orderId) {
+        let dbTour = null;
+        if (isTour) {
+            dbTour = await getTourBookingById(orderId);
+            const effectiveTourDate = tourDate || (dbTour && dbTour.tour_date) || '';
+            if (!isValidTourIsoDate(effectiveTourDate)) {
+                return res.status(400).json({
+                    success: false,
+                    code: 'INVALID_TOUR_DATE',
+                    error: 'Please select a valid visit date (YYYY-MM-DD).'
+                });
+            }
+            if (effectiveTourDate < getSriLankaTodayIso()) {
+                return res.status(400).json({
+                    success: false,
+                    code: 'PAST_TOUR_DATE',
+                    error: `Cannot book a past date (${effectiveTourDate}). Advance booking is required.`
+                });
+            }
+            if (!['9:30 AM', '11:30 AM', '2:00 PM'].includes(tourSlot)) {
+                return res.status(400).json({
+                    success: false,
+                    code: 'INVALID_TIME_SLOT',
+                    error: 'Invalid time slot. Only 9:30 AM, 11:30 AM, or 2:00 PM can be reserved.'
+                });
+            }
+        } else if (orderId) {
             const found = await getOrderAndItems(orderId);
             dbOrder = found.order;
         }
 
-        const effectiveTotalUsd = totalUsd > 0 ? totalUsd : Number((dbOrder && dbOrder.total_usd) || 0);
-        const effectiveCurrCode = totalUsd > 0 ? currencyCode : String((dbOrder && dbOrder.currency_code) || currencyCode || 'USD');
-        const effectiveCurrTotal = totalInCurrency > 0 ? totalInCurrency : Number((dbOrder && dbOrder.total_in_currency) || effectiveTotalUsd);
+        const effectiveTotalUsd = totalUsd > 0 ? totalUsd : Number((dbTour && dbTour.total_price) || (dbOrder && dbOrder.total_usd) || 0);
+        const effectiveCurrCode = totalUsd > 0 ? currencyCode : String((dbTour && dbTour.currency_code) || (dbOrder && dbOrder.currency_code) || currencyCode || 'USD');
+        const effectiveCurrTotal = totalInCurrency > 0 ? totalInCurrency : Number((dbTour && dbTour.total_in_currency) || (dbOrder && dbOrder.total_in_currency) || effectiveTotalUsd);
 
         const settlement = resolvePaycorpSettlement({
             totalUsd: effectiveTotalUsd,
@@ -645,8 +820,54 @@ router.post('/init', async (req, res) => {
             ? settlement.amountLkr
             : (effectiveCurrCode === 'USD' ? settlement.amountUsd : effectiveCurrTotal);
 
-        // Persist pending order record before Paycorp handshake so callback can always reconcile
-        if (!dbOrder && customerName && customerEmail) {
+        // Persist pending tour booking or pending order record before Paycorp handshake
+        if (isTour) {
+            const effectiveTourDate = tourDate || (dbTour && dbTour.tour_date) || '';
+            const tourLockErr = await withTourDateLock(effectiveTourDate, async () => {
+                const conflict = await hasTourDateConflict(effectiveTourDate, orderId);
+                if (conflict) {
+                    const bookedSlot = normalizeTourSlotLabel(conflict.time_slot);
+                    return {
+                        status: 409,
+                        body: {
+                            success: false,
+                            code: 'DATE_ALREADY_BOOKED',
+                            error: `This date (${effectiveTourDate}) already has a reserved session at ${bookedSlot}. Only one time slot can be booked per day; the remaining time slots are unavailable. Please select another date.`,
+                            reservedDate: effectiveTourDate,
+                            reservedSlot: bookedSlot
+                        }
+                    };
+                }
+                if (!dbTour && customerName && customerEmail && effectiveTourDate) {
+                    if (isTursoAvailable()) {
+                        await executeTurso(`
+                            INSERT OR REPLACE INTO tour_bookings
+                            (id, tour_slot_id, tour_date, time_slot, guest_name, guest_email, guest_phone, guest_count, notes, slip_image, status, total_price, currency_code, total_in_currency, package_name, payment_method)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', 'pending_card', ?, ?, ?, ?, 'card')
+                        `, [
+                            orderId, orderData.tour_slot_id || null, effectiveTourDate, tourSlot,
+                            customerName, customerEmail, customerPhone, tourGuests,
+                            bespokeNotes, effectiveTotalUsd, effectiveCurrCode, storedCurrTotal, tourPackage
+                        ]);
+                    }
+                    try {
+                        db.prepare(`
+                            INSERT OR REPLACE INTO tour_bookings
+                            (id, tour_slot_id, tour_date, time_slot, guest_name, guest_email, guest_phone, guest_count, notes, slip_image, status, total_price, currency_code, total_in_currency, package_name, payment_method)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', 'pending_card', ?, ?, ?, ?, 'card')
+                        `).run(
+                            orderId, orderData.tour_slot_id || null, effectiveTourDate, tourSlot,
+                            customerName, customerEmail, customerPhone, tourGuests,
+                            bespokeNotes, effectiveTotalUsd, effectiveCurrCode, storedCurrTotal, tourPackage
+                        );
+                    } catch (_) {}
+                }
+                return null;
+            });
+            if (tourLockErr) {
+                return res.status(tourLockErr.status).json(tourLockErr.body);
+            }
+        } else if (!dbOrder && customerName && customerEmail) {
             const effectiveItems = items.length > 0 ? items : [{
                 id: boxNumber ? `box-${boxNumber}` : 'prod-rock-one-black-tea',
                 name: orderData.boxName || orderData.productName || 'Rock One Wild Tea Reserve',
@@ -709,7 +930,7 @@ router.post('/init', async (req, res) => {
             acceptedAt: consent.acceptedAt,
             customerIp: consent.customerIp,
             userAgent: consent.userAgent,
-            checkoutChannel: boxNumber ? 'paycorp_box' : 'paycorp_checkout'
+            checkoutChannel: isTour ? 'paycorp_tour' : (boxNumber ? 'paycorp_box' : 'paycorp_checkout')
         });
 
         const origin = getRequestOrigin(req);
@@ -721,12 +942,13 @@ router.post('/init', async (req, res) => {
         const buildInitAttempt = (s) => {
             const retUrl = `${origin}/api/paycorp/callback?client_id=${encodeURIComponent(s.clientId)}&curr=${encodeURIComponent(s.currency)}`;
             const canUrl = `${origin}/api/paycorp/callback?cancelled=1&orderId=${encodeURIComponent(orderId)}&client_id=${encodeURIComponent(s.clientId)}&curr=${encodeURIComponent(s.currency)}`;
-            const cmt = `Rock One Wild Tea Order ${orderId} (${s.currency})`.slice(0, 100);
+            const cmt = `${isTour ? 'Rock One Wild Tea Tour' : 'Rock One Wild Tea Order'} ${orderId} (${s.currency})`.slice(0, 100);
             const ext = {
                 orderId,
                 settlementCurrency: s.currency,
                 clientId: String(s.clientId)
             };
+            if (isTour) ext.bookingType = 'tour';
             if (boxNumber && !isNaN(boxNumber)) ext.boxNumber = String(boxNumber);
 
             return callPaycorpGateway('PAYMENT_INIT', {
@@ -795,14 +1017,14 @@ router.post('/init', async (req, res) => {
                 INSERT OR REPLACE INTO paycorp_sessions
                 (reqid, order_id, client_ref, client_id, amount_cents, currency, amount_usd, customer_email, return_origin, status, terms_accepted_at, terms_version)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'INITIATED', ?, ?)
-            `, [rd.reqid, orderId, clientRef, String(activeSettlement.clientId), activeSettlement.amountCents, activeSettlement.currency, sessionUsdVal, customerEmail || (dbOrder && dbOrder.customer_email) || '', origin, consent.acceptedAt, consent.termsVersion]);
+            `, [rd.reqid, orderId, clientRef, String(activeSettlement.clientId), activeSettlement.amountCents, activeSettlement.currency, sessionUsdVal, customerEmail || (dbOrder && dbOrder.customer_email) || (dbTour && dbTour.guest_email) || '', origin, consent.acceptedAt, consent.termsVersion]);
         }
         try {
             db.prepare(`
                 INSERT OR REPLACE INTO paycorp_sessions
                 (reqid, order_id, client_ref, client_id, amount_cents, currency, amount_usd, customer_email, return_origin, status, terms_accepted_at, terms_version)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'INITIATED', ?, ?)
-            `).run(rd.reqid, orderId, clientRef, String(activeSettlement.clientId), activeSettlement.amountCents, activeSettlement.currency, sessionUsdVal, customerEmail || (dbOrder && dbOrder.customer_email) || '', origin, consent.acceptedAt, consent.termsVersion);
+            `).run(rd.reqid, orderId, clientRef, String(activeSettlement.clientId), activeSettlement.amountCents, activeSettlement.currency, sessionUsdVal, customerEmail || (dbOrder && dbOrder.customer_email) || (dbTour && dbTour.guest_email) || '', origin, consent.acceptedAt, consent.termsVersion);
         } catch (_) {}
 
         res.json({

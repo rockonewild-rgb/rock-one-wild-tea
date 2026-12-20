@@ -4,6 +4,7 @@ const { db } = require('../db/database');
 const { isTursoAvailable, queryTurso, executeTurso } = require('../db/turso');
 const { sendOrderPlacedEmails, sendOrderPaymentConfirmedEmail, sendOrderPackingEmail, sendOrderDispatchedEmail, sendOrderDeliveredEmail, sendTourGatePassEmail } = require('../services/email');
 const { validateCheckoutConsent, recordOrderConsent, ensureConsentSchema } = require('../services/consent');
+const { ensureUatCleanupApplied } = require('../services/uatCleanup');
 
 /**
  * POST /api/orders
@@ -210,6 +211,7 @@ router.post('/', async (req, res) => {
  */
 router.get('/', async (req, res) => {
     try {
+        await ensureUatCleanupApplied();
         // 1. Turso Cloud (Primary - parallel fetch + O(N+M) Map indexing)
         if (isTursoAvailable()) {
             const [tursoOrders, tursoItemsRaw, tursoConsentsRaw] = await Promise.all([
@@ -629,7 +631,9 @@ router.delete('/:id', async (req, res) => {
     try {
         const orderId = req.params.id;
         if (isTursoAvailable()) {
-            await executeTurso('DELETE FROM order_items WHERE order_id = ?', [orderId]);
+            await executeTurso('DELETE FROM order_items WHERE order_id = ?', [orderId]).catch(() => {});
+            await executeTurso('DELETE FROM order_consents WHERE order_number = ?', [orderId]).catch(() => {});
+            await executeTurso('DELETE FROM paycorp_sessions WHERE order_id = ?', [orderId]).catch(() => {});
             const delRes = await executeTurso('DELETE FROM orders WHERE id = ?', [orderId]);
             if (!delRes) {
                 return res.status(503).json({ success: false, error: 'Could not delete order from Turso cloud database.' });
@@ -638,6 +642,8 @@ router.delete('/:id', async (req, res) => {
 
         try {
             db.prepare('DELETE FROM order_items WHERE order_id = ?').run(orderId);
+            db.prepare('DELETE FROM order_consents WHERE order_number = ?').run(orderId);
+            db.prepare('DELETE FROM paycorp_sessions WHERE order_id = ?').run(orderId);
             db.prepare('DELETE FROM orders WHERE id = ?').run(orderId);
         } catch (e) {}
 

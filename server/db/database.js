@@ -333,6 +333,20 @@ function initSchema() {
             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
         );
 
+        -- 16b. Tea Experience (Real Estate Photography) Gallery Table
+        CREATE TABLE IF NOT EXISTS tour_gallery_images (
+            id TEXT PRIMARY KEY,
+            sort_order INTEGER DEFAULT 0,
+            src TEXT NOT NULL,
+            category TEXT DEFAULT 'mountain',
+            tag TEXT DEFAULT 'Mountain Landscape',
+            title TEXT NOT NULL,
+            description TEXT DEFAULT '',
+            enabled INTEGER DEFAULT 1,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
+
         -- 17. Google Business Profile Reviews Cache & Archive Tables
         CREATE TABLE IF NOT EXISTS google_reviews_cache (
             id TEXT PRIMARY KEY,
@@ -544,7 +558,7 @@ function seedInitialData() {
         }
     }
 
-    // 3. Seed Tour Slots
+    // 3. Seed Tour Slots (3 Daily Sessions: 9:30 AM, 11:30 AM, 2:00 PM; max 10 guests, 1 group/day)
     const tourCount = db.prepare('SELECT COUNT(*) as count FROM tour_slots').get().count;
     if (tourCount === 0) {
         const insertTour = db.prepare(`
@@ -553,15 +567,33 @@ function seedInitialData() {
         `);
 
         const defaultTourSlots = [
-            { id: 'tour-01', tour_date: '2026-09-05', time_slot: '09:30 AM', name: 'Gongfu-Style Black Tea Brewing Experience', category: 'gongfu_experience', max_capacity: 10, booked_seats: 2, price_usd: 4.75 },
-            { id: 'tour-02', tour_date: '2026-09-05', time_slot: '11:00 AM', name: 'Gongfu-Style Black Tea Brewing Experience', category: 'gongfu_experience', max_capacity: 10, booked_seats: 0, price_usd: 4.75 },
-            { id: 'tour-03', tour_date: '2026-09-05', time_slot: '01:30 PM', name: 'Gongfu-Style Black Tea Brewing Experience', category: 'gongfu_experience', max_capacity: 10, booked_seats: 1, price_usd: 4.75 },
-            { id: 'tour-04', tour_date: '2026-09-05', time_slot: '03:30 PM', name: 'Gongfu-Style Black Tea Brewing Experience', category: 'gongfu_experience', max_capacity: 10, booked_seats: 0, price_usd: 4.75 }
+            { id: 'tour-01', tour_date: 'Daily', time_slot: '9:30 AM', name: 'Gongfu-Style Black Tea Brewing Experience', category: 'gongfu_experience', max_capacity: 10, booked_seats: 0, price_usd: 4.75 },
+            { id: 'tour-02', tour_date: 'Daily', time_slot: '11:30 AM', name: 'Gongfu-Style Black Tea Brewing Experience', category: 'gongfu_experience', max_capacity: 10, booked_seats: 0, price_usd: 4.75 },
+            { id: 'tour-03', tour_date: 'Daily', time_slot: '2:00 PM', name: 'Gongfu-Style Black Tea Brewing Experience', category: 'gongfu_experience', max_capacity: 10, booked_seats: 0, price_usd: 4.75 }
         ];
 
         defaultTourSlots.forEach(t => {
             insertTour.run(t.id, t.tour_date, t.time_slot, t.name, t.category, t.max_capacity, t.booked_seats, t.price_usd, 1);
         });
+    } else {
+        // Migrate legacy 4-slot defaults cleanly to the 3 official daily time slots
+        try {
+            const legacySlot = db.prepare("SELECT id FROM tour_slots WHERE id IN ('tour-02','tour-03','tour-04') AND time_slot IN ('11:00 AM','01:30 PM','03:30 PM') LIMIT 1").get();
+            if (legacySlot) {
+                db.prepare("DELETE FROM tour_slots WHERE id IN ('tour-01','tour-02','tour-03','tour-04')").run();
+                const insertMigrated = db.prepare(`
+                    INSERT OR REPLACE INTO tour_slots (id, tour_date, time_slot, name, category, max_capacity, booked_seats, price_usd, is_active)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                `);
+                [
+                    { id: 'tour-01', tour_date: 'Daily', time_slot: '9:30 AM', name: 'Gongfu-Style Black Tea Brewing Experience', category: 'gongfu_experience', max_capacity: 10, booked_seats: 0, price_usd: 4.75 },
+                    { id: 'tour-02', tour_date: 'Daily', time_slot: '11:30 AM', name: 'Gongfu-Style Black Tea Brewing Experience', category: 'gongfu_experience', max_capacity: 10, booked_seats: 0, price_usd: 4.75 },
+                    { id: 'tour-03', tour_date: 'Daily', time_slot: '2:00 PM', name: 'Gongfu-Style Black Tea Brewing Experience', category: 'gongfu_experience', max_capacity: 10, booked_seats: 0, price_usd: 4.75 }
+                ].forEach(t => {
+                    insertMigrated.run(t.id, t.tour_date, t.time_slot, t.name, t.category, t.max_capacity, t.booked_seats, t.price_usd, 1);
+                });
+            }
+        } catch (_) {}
     }
 
     // 4. Seed Reviews (Only on brand-new fresh database creation)

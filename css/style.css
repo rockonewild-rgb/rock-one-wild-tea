@@ -393,10 +393,10 @@
     position: fixed;
     top: 0;
     left: 0;
-    width: 100vw;
-    height: 100vh;
+    width: 100vw !important;
+    height: 100vh !important;
     pointer-events: none;
-    z-index: 99;
+    z-index: 1045;
     will-change: transform;
     transform: translate3d(0, 0, 0);
     backface-visibility: hidden;
@@ -13200,59 +13200,92 @@ input, select, textarea, button {
 
 .seasonal-sky-flyer.active .seasonal-sky-rig,
 .christmas-santa-flyer.active .christmas-santa-rig {
-    animation: seasonalSkyFlightLeft 18s cubic-bezier(0.35, 0.05, 0.25, 0.95) infinite;
+    animation: seasonalSkyFlightLeft 30s linear infinite;
 }
 
+/* Flies gracefully across the sky (~13s), then takes ~17s off-screen break before the next pass */
 @keyframes seasonalSkyFlightLeft {
     0% {
-        transform: translate3d(calc(100vw + 50px), 60px, 0) rotate(2deg) scale(0.92);
+        transform: translate3d(calc(100vw + 80px), 60px, 0) rotate(2deg) scale(0.92);
         opacity: 0;
+        visibility: hidden;
     }
-    3% {
+    2% {
         opacity: 1;
+        visibility: visible;
     }
-    25% {
-        transform: translate3d(70vw, 20px, 0) rotate(0deg) scale(0.96);
-    }
-    50% {
-        transform: translate3d(45vw, -12px, 0) rotate(-3deg) scale(1);
-    }
-    75% {
-        transform: translate3d(18vw, 10px, 0) rotate(1deg) scale(0.96);
-    }
-    97% {
+    12% {
+        transform: translate3d(72vw, 22px, 0) rotate(0deg) scale(0.96);
         opacity: 1;
+        visibility: visible;
     }
-    100% {
-        transform: translate3d(-380px, -50px, 0) rotate(-4deg) scale(0.9);
+    22% {
+        transform: translate3d(44vw, -12px, 0) rotate(-3deg) scale(1);
+        opacity: 1;
+        visibility: visible;
+    }
+    33% {
+        transform: translate3d(16vw, 10px, 0) rotate(1deg) scale(0.96);
+        opacity: 1;
+        visibility: visible;
+    }
+    42% {
+        transform: translate3d(-410px, -42px, 0) rotate(-4deg) scale(0.9);
+        opacity: 1;
+        visibility: visible;
+    }
+    44% {
+        transform: translate3d(-480px, -55px, 0) rotate(-4deg) scale(0.9);
         opacity: 0;
+        visibility: hidden;
+    }
+    45%, 100% {
+        transform: translate3d(calc(100vw + 80px), 60px, 0) rotate(2deg) scale(0.92);
+        opacity: 0;
+        visibility: hidden;
     }
 }
 
 /* Backward-compatible animation name alias */
 @keyframes santaFlightPathLeft {
     0% {
-        transform: translate3d(calc(100vw + 50px), 60px, 0) rotate(2deg) scale(0.92);
+        transform: translate3d(calc(100vw + 80px), 60px, 0) rotate(2deg) scale(0.92);
         opacity: 0;
+        visibility: hidden;
     }
-    3% {
+    2% {
         opacity: 1;
+        visibility: visible;
     }
-    25% {
-        transform: translate3d(70vw, 20px, 0) rotate(0deg) scale(0.96);
-    }
-    50% {
-        transform: translate3d(45vw, -12px, 0) rotate(-3deg) scale(1);
-    }
-    75% {
-        transform: translate3d(18vw, 10px, 0) rotate(1deg) scale(0.96);
-    }
-    97% {
+    12% {
+        transform: translate3d(72vw, 22px, 0) rotate(0deg) scale(0.96);
         opacity: 1;
+        visibility: visible;
     }
-    100% {
-        transform: translate3d(-380px, -50px, 0) rotate(-4deg) scale(0.9);
+    22% {
+        transform: translate3d(44vw, -12px, 0) rotate(-3deg) scale(1);
+        opacity: 1;
+        visibility: visible;
+    }
+    33% {
+        transform: translate3d(16vw, 10px, 0) rotate(1deg) scale(0.96);
+        opacity: 1;
+        visibility: visible;
+    }
+    42% {
+        transform: translate3d(-410px, -42px, 0) rotate(-4deg) scale(0.9);
+        opacity: 1;
+        visibility: visible;
+    }
+    44% {
+        transform: translate3d(-480px, -55px, 0) rotate(-4deg) scale(0.9);
         opacity: 0;
+        visibility: hidden;
+    }
+    45%, 100% {
+        transform: translate3d(calc(100vw + 80px), 60px, 0) rotate(2deg) scale(0.92);
+        opacity: 0;
+        visibility: hidden;
     }
 }
 
@@ -13265,6 +13298,7 @@ input, select, textarea, button {
     filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.5));
 }
 
+.theme-sky-img,
 .santa-reindeer-img {
     width: 100%;
     height: auto;
@@ -25098,6 +25132,250 @@ body,
 .app-footer {
     content-visibility: auto;
     contain-intrinsic-size: auto 520px;
+}
+
+/* ==========================================================================
+   FOOTER SIMPLE MATCHING LUXURY PALETTE & ACCEPTED CARDS SECTION
+   ========================================================================== */
+.app-footer {
+    background: linear-gradient(180deg, #f6f2e9 0%, #ede6d7 100%) !important;
+    border-top: 2px solid rgba(150, 112, 10, 0.42) !important;
+    color: #3f4a43 !important;
+    content-visibility: visible !important;
+    contain: none !important;
+}
+
+.app-footer .footer-container {
+    gap: 3rem !important;
+}
+
+.app-footer .footer-social-col {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    min-width: 0;
+}
+
+.app-footer .footer-brand-title {
+    color: #855b05 !important;
+}
+
+.app-footer .footer-brand-tagline,
+.app-footer .footer-social-text,
+.app-footer .footer-contact-item,
+.app-footer .footer-links-list li,
+.app-footer .footer-links-list span,
+.app-footer .footer-links-list a {
+    color: #4b5563 !important;
+}
+
+.app-footer .footer-social-text {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+}
+
+.app-footer .footer-brand-subline {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #166534;
+}
+
+.app-footer .footer-col-title {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    color: #14261c !important;
+}
+
+.app-footer .footer-contact-item strong {
+    color: #14261c !important;
+}
+
+.app-footer .footer-links-list span:hover,
+.app-footer .footer-links-list a:hover,
+.app-footer .footer-contact-item a:hover {
+    color: #855b05 !important;
+}
+
+/* Clean real brand-colored social buttons inside Follow the Ritual */
+.app-footer .footer-social-icons {
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    align-items: center !important;
+    gap: 0.55rem !important;
+    flex-wrap: wrap !important;
+}
+
+.app-footer .footer-social-icons .footer-social-link {
+    width: 38px !important;
+    height: 38px !important;
+    border-radius: 50% !important;
+    display: inline-flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    align-items: center !important;
+    justify-content: center !important;
+    position: relative !important;
+    color: #ffffff !important;
+    border: none !important;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.14) !important;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease !important;
+}
+
+.app-footer .footer-social-icons .footer-social-instagram {
+    background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285AEB 90%) !important;
+}
+
+.app-footer .footer-social-icons .footer-social-youtube {
+    background: #FF0000 !important;
+}
+
+.app-footer .footer-social-icons .footer-social-facebook {
+    background: #1877F2 !important;
+}
+
+.app-footer .footer-social-icons .footer-social-whatsapp {
+    background: #25D366 !important;
+}
+
+.app-footer .footer-social-icons .footer-social-tripadvisor {
+    background: #00AF87 !important;
+}
+
+.app-footer .footer-social-icons .footer-social-maps {
+    background: #34A853 !important;
+}
+
+.app-footer .footer-social-icons .footer-social-link::before,
+.app-footer .footer-social-icons .footer-social-link::after {
+    display: none !important;
+    content: none !important;
+}
+
+.app-footer .footer-social-icons .footer-social-link svg {
+    width: 18px !important;
+    height: 18px !important;
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    color: #ffffff !important;
+    flex-shrink: 0 !important;
+}
+
+.app-footer .footer-social-icons .footer-social-link svg:not([fill="none"]),
+.app-footer .footer-social-icons .footer-social-link svg:not([fill="none"]) * {
+    fill: #ffffff !important;
+    stroke: none !important;
+}
+
+.app-footer .footer-social-icons .footer-social-link svg[fill="none"],
+.app-footer .footer-social-icons .footer-social-link svg[fill="none"] * {
+    fill: none !important;
+    stroke: #ffffff !important;
+}
+
+.app-footer .footer-social-icons .footer-social-link:hover {
+    transform: translateY(-2px) scale(1.05) !important;
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.2) !important;
+    filter: brightness(1.05) !important;
+}
+
+.app-footer .footer-social-icons .footer-social-link:hover svg {
+    color: #ffffff !important;
+}
+
+.app-footer .footer-bottom {
+    border-top: 1px solid rgba(150, 112, 10, 0.22) !important;
+    color: #4b5563 !important;
+}
+
+.app-footer .footer-staff-portal-btn {
+    background: none;
+    border: none;
+    color: rgba(20, 38, 28, 0.45);
+    font-size: 0.72rem;
+    cursor: pointer;
+    padding: 0.15rem 0.45rem;
+    margin-left: 0.35rem;
+    transition: color 0.2s ease;
+}
+
+.app-footer .footer-staff-portal-btn:hover {
+    color: #855b05;
+}
+
+.footer-accepted-cards {
+    margin-top: 1.35rem;
+    padding-top: 1.15rem;
+    border-top: 1px solid rgba(150, 112, 10, 0.22);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.65rem;
+}
+
+.footer-payment-cards-label {
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.9px;
+    color: #855b05;
+    white-space: nowrap;
+}
+
+.footer-card-logos-row {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.55rem;
+    flex-wrap: wrap;
+}
+
+.footer-card-logo-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 36px;
+    padding: 0 11px;
+    background: #ffffff;
+    border: 1px solid rgba(150, 112, 10, 0.26);
+    border-radius: 7px;
+    box-shadow: 0 1px 3px rgba(20, 38, 28, 0.06);
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.footer-card-logo-pill:hover {
+    transform: translateY(-1px);
+    border-color: rgba(150, 112, 10, 0.65);
+    box-shadow: 0 3px 8px rgba(20, 38, 28, 0.1);
+}
+
+.footer-card-logo-pill--amex {
+    background: #006FCF;
+    border-color: #0057a3;
+}
+
+.footer-mc-wordmark {
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 11px;
+    font-weight: 800;
+    color: #1f2937;
+    letter-spacing: -0.2px;
+}
+
+@media screen and (max-width: 480px) {
+    .footer-accepted-cards {
+        margin-top: 1.15rem;
+        padding-top: 0.95rem;
+    }
+
+    .footer-card-logo-pill {
+        height: 32px;
+        padding: 0 9px;
+    }
 }
 
 
