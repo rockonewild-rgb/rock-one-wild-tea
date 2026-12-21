@@ -672,10 +672,11 @@
             try {
                 const params = new URLSearchParams(window.location.search || '');
                 const reqid = params.get('paycorp_reqid');
-                const statusParam = params.get('paycorp_status');
+                const statusParam = String(params.get('paycorp_status') || '').toLowerCase();
                 const orderParam = params.get('paycorp_order');
                 const clientParam = params.get('paycorp_client');
                 const currParam = params.get('paycorp_curr');
+                const msgParam = params.get('paycorp_msg');
                 if (!reqid && !statusParam) return;
 
                 const cleanUrl = window.location.origin + window.location.pathname + (window.location.hash || '');
@@ -687,6 +688,7 @@
                     sessionStorage.removeItem('paycorp_pending_context');
                 } catch (_) {}
 
+                let result = null;
                 if (reqid) {
                     const res = await fetch('/api/paycorp/complete', {
                         method: 'POST',
@@ -699,55 +701,98 @@
                             currency: currParam || ctx.currency || ''
                         })
                     });
-                    const result = await res.json();
-                    if (result && result.approved) {
-                        const targetOrderId = result.orderId || orderParam || ctx.orderId;
-                        if (window.TeaFactoryStore && typeof window.TeaFactoryStore.markOrderPaidByCard === 'function') {
+                    result = await res.json().catch(() => null);
+                }
+
+                const targetOrderId = (result && result.orderId) || orderParam || ctx.orderId;
+                const isExplicitFailureParam = statusParam === 'cancelled' || statusParam === 'declined' || statusParam === 'failed' || statusParam === 'error';
+
+                if (result && result.approved === true && !result.error && !isExplicitFailureParam) {
+                    if (window.TeaFactoryStore && typeof window.TeaFactoryStore.markOrderPaidByCard === 'function') {
+                        window.TeaFactoryStore.markOrderPaidByCard(targetOrderId, result, {
+                            clearCart: ctx.contextType === 'cart'
+                        });
+                    }
+                    if (typeof window.appUpdateCartBadges === 'function') {
+                        window.appUpdateCartBadges();
+                    }
+                    if (window.TeaFactoryStore && typeof window.TeaFactoryStore.syncWithBackend === 'function') {
+                        await window.TeaFactoryStore.syncWithBackend();
+                        if (typeof window.TeaFactoryStore.markOrderPaidByCard === 'function') {
                             window.TeaFactoryStore.markOrderPaidByCard(targetOrderId, result, {
                                 clearCart: ctx.contextType === 'cart'
                             });
                         }
-                        if (typeof window.appUpdateCartBadges === 'function') {
-                            window.appUpdateCartBadges();
-                        }
-                        if (window.TeaFactoryStore && typeof window.TeaFactoryStore.syncWithBackend === 'function') {
-                            await window.TeaFactoryStore.syncWithBackend();
-                            if (typeof window.TeaFactoryStore.markOrderPaidByCard === 'function') {
-                                window.TeaFactoryStore.markOrderPaidByCard(targetOrderId, result, {
-                                    clearCart: ctx.contextType === 'cart'
-                                });
-                            }
-                        }
-                        const isTourReturn = String(targetOrderId || '').startsWith('TB-') || String(result.bookingType || '').toLowerCase() === 'tour' || ctx.contextType === 'tour';
-                        if (isTourReturn && window.UIComponents && typeof window.UIComponents.renderTourTimeline === 'function') {
-                            window.UIComponents.renderTourTimeline('tours-timeline-container');
-                        }
-                        if (window.showToast) {
-                            window.showToast(
-                                'Payment Approved!',
-                                isTourReturn
-                                    ? `Tour Gate Pass ${targetOrderId} confirmed via Commercial Bank PLC.`
-                                    : `Order ${targetOrderId} confirmed via Commercial Bank PLC.`,
-                                'success',
-                                6500
-                            );
-                        }
-                        if (typeof window.appSwitchTab === 'function') {
-                            window.appSwitchTab('order');
-                            setTimeout(() => {
-                                if (typeof window.appOpenOrderById === 'function' && targetOrderId) {
-                                    window.appOpenOrderById(targetOrderId);
-                                }
-                            }, 180);
-                        }
-                    } else if (window.showToast) {
-                        window.showToast('Card Payment Not Approved', (result && result.responseText) || 'Card payment was not completed. Your cart items remain saved.', 'warning', 9000);
                     }
-                } else if (statusParam === 'cancelled' && window.showToast) {
-                    window.showToast('Payment Cancelled', 'Commercial Bank card payment was cancelled. Your order items remain saved.', 'info');
+                    const isTourReturn = String(targetOrderId || '').startsWith('TB-') || String(result.bookingType || '').toLowerCase() === 'tour' || ctx.contextType === 'tour';
+                    if (isTourReturn && window.UIComponents && typeof window.UIComponents.renderTourTimeline === 'function') {
+                        window.UIComponents.renderTourTimeline('tours-timeline-container');
+                    }
+                    if (window.showToast) {
+                        window.showToast(
+                            'Payment Approved!',
+                            isTourReturn
+                                ? `Tour Gate Pass ${targetOrderId} confirmed via Commercial Bank PLC.`
+                                : `Order ${targetOrderId} confirmed via Commercial Bank PLC.`,
+                            'success',
+                            6500
+                        );
+                    }
+                    if (typeof window.appSwitchTab === 'function') {
+                        window.appSwitchTab('order');
+                        setTimeout(() => {
+                            if (typeof window.appOpenOrderById === 'function' && targetOrderId) {
+                                window.appOpenOrderById(targetOrderId);
+                            }
+                        }, 180);
+                    }
+                    return;
+                }
+
+                // Declined, cancelled, rejected, or verification error -> NEVER treat as completed
+                const isCancelled = statusParam === 'cancelled'
+                    || String((result && result.responseCode) || '').toUpperCase() === 'CANCELLED';
+
+                if (window.TeaFactoryStore && typeof window.TeaFactoryStore.markOrderDeclinedByCard === 'function' && targetOrderId) {
+                    window.TeaFactoryStore.markOrderDeclinedByCard(targetOrderId, result || { responseText: msgParam || '' }, {
+                        cancelled: isCancelled
+                    });
+                }
+                if (typeof window.appUpdateCartBadges === 'function') {
+                    window.appUpdateCartBadges();
+                }
+
+                const declineDetail = (result && (result.responseText || result.error)) || msgParam || '';
+                if (window.showToast) {
+                    if (isCancelled) {
+                        window.showToast(
+                            'Card Payment Cancelled',
+                            'Commercial Bank card payment was cancelled. No charge was made, and your cart items remain saved.',
+                            'warning',
+                            9000
+                        );
+                    } else {
+                        const cleanReason = declineDetail
+                            ? `${esc(declineDetail.replace(/\.$/, ''))}. `
+                            : '';
+                        window.showToast(
+                            'Card Payment Declined',
+                            `${cleanReason}Your card was rejected and no charge was made. Your items remain saved to retry.`,
+                            'error',
+                            10000
+                        );
+                    }
                 }
             } catch (e) {
                 console.warn('Paycorp return handling error:', e.message);
+                if (window.showToast) {
+                    window.showToast(
+                        'Card Payment Not Completed',
+                        'We could not verify card authorization with the bank. No payment was confirmed — please check your card or try again.',
+                        'error',
+                        9000
+                    );
+                }
             }
         }
     };

@@ -3550,6 +3550,54 @@ class TeaFactoryStore {
         return matched;
     }
 
+    /**
+     * Mark a pending-card order or booking as Declined/Cancelled without clearing the customer's cart
+     */
+    markOrderDeclinedByCard(orderId, cardResult = {}, options = {}) {
+        const cleanId = String(orderId || '').trim();
+        if (!cleanId) return false;
+
+        const isCancelled = Boolean(options.cancelled);
+        const label = isCancelled ? 'Payment Cancelled' : 'Card Declined';
+        const payStatus = isCancelled ? 'cancelled' : 'declined';
+        const reason = String((cardResult && (cardResult.responseText || cardResult.error)) || '').trim();
+        const code = String((cardResult && cardResult.responseCode) || '').trim();
+        const note = `${label}${code ? ` (${code})` : ''}${reason ? `: ${reason}` : ''}`;
+        let matched = false;
+
+        const isFinalPaid = (rec) => {
+            const st = String((rec && rec.status) || '').toLowerCase();
+            const ps = String((rec && rec.paymentStatus) || '').toLowerCase();
+            return st === 'paid & confirmed' || st === 'confirmed' || st === 'completed' || ps === 'paid' || ps === 'paid & confirmed';
+        };
+
+        if (Array.isArray(this.state.orders)) {
+            const idx = this.state.orders.findIndex(o => o && String(o.id) === cleanId);
+            if (idx !== -1 && !isFinalPaid(this.state.orders[idx])) {
+                this.state.orders[idx].status = label;
+                this.state.orders[idx].paymentStatus = payStatus;
+                this.state.orders[idx].validationNote = note;
+                this.state.orders[idx].ownerNote = note;
+                matched = true;
+            }
+        }
+
+        if (Array.isArray(this.state.bookings)) {
+            const bIdx = this.state.bookings.findIndex(b => b && String(b.id) === cleanId);
+            if (bIdx !== -1 && !isFinalPaid(this.state.bookings[bIdx])) {
+                this.state.bookings[bIdx].status = label;
+                this.state.bookings[bIdx].paymentStatus = payStatus;
+                this.state.bookings[bIdx].validationNote = note;
+                matched = true;
+            }
+        }
+
+        if (matched) {
+            this.saveState();
+        }
+        return matched;
+    }
+
     // Gallery Management (Add, Delete + Turso Cloud Sync)
     waitForGallerySync() {
         return this._gallerySyncPromise || Promise.resolve({ success: true });
@@ -4869,8 +4917,10 @@ Rock One Wild Tea Tour Coordinators
         // Add to global bookings list
         this.state.bookings.unshift(newBooking);
 
-        // Generate Automated Email Notification Log
-        this.logMockProductEmail(newBooking);
+        // Generate Automated Email Notification Log only when not waiting on card authorization
+        if (!isPendingCard) {
+            this.logMockProductEmail(newBooking);
+        }
 
         // Save order ID to device memory so it appears in My Orders
         this.saveRecentOrderId(bookingId);
@@ -5421,8 +5471,10 @@ Direct Desk: +94 76 789 7817 (Voice) | +94 77 320 9950 (WhatsApp) | rockonewild@
         if (!this.state.bookings) this.state.bookings = [];
         this.state.bookings.unshift(newBooking);
 
-        // 3. Generate mock email notification
-        this.logMockCartOrderEmail(newOrder);
+        // 3. Generate mock email notification (defer until card authorization succeeds)
+        if (!customerData.pendingCard) {
+            this.logMockCartOrderEmail(newOrder);
+        }
 
         // 4. Empty the cart (defer when waiting on Commercial Bank Paycorp card verification)
         if (!customerData.pendingCard) {

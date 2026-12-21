@@ -402,8 +402,9 @@ async function completePaycorpSession(reqid, hint = {}) {
     const resolvedCreds = resolvePaycorpCredentialsForClient(cfg, hintedClientId, hintedCurr);
 
     // Idempotent fast-return if this reqid was already reconciled by /callback or a prior /complete call
-    if (existingSession && (existingSession.status === 'APPROVED' || (existingSession.status === 'DECLINED' && existingSession.completed_at))) {
-        const isApprovedSession = existingSession.status === 'APPROVED' && String(existingSession.response_code) === '00';
+    if (!hint.cancelled && existingSession && (existingSession.status === 'APPROVED' || (existingSession.status === 'DECLINED' && existingSession.completed_at))) {
+        const prevDeclineText = /declin|reject|fail|invalid|cancel|error|insufficient|expired|do not honor|not approved|unsuccessful|denied|unable|not completed/i.test(String(existingSession.response_text || ''));
+        const isApprovedSession = existingSession.status === 'APPROVED' && String(existingSession.response_code) === '00' && !prevDeclineText;
         const masked = existingSession.card_masked || '';
         const sessCurr = String(existingSession.currency || resolvedCreds.currency || 'LKR').toUpperCase();
         const sessMinor = Number(existingSession.amount_cents || 0);
@@ -417,7 +418,7 @@ async function completePaycorpSession(reqid, hint = {}) {
             orderId: existingSession.order_id,
             clientRef: existingSession.client_ref || existingSession.order_id,
             responseCode: existingSession.response_code || '',
-            responseText: existingSession.response_text || (isApprovedSession ? 'TRANSACTION APPROVED' : 'Payment declined'),
+            responseText: existingSession.response_text || (isApprovedSession ? 'TRANSACTION APPROVED' : 'Card payment declined by bank gateway.'),
             txnReference: existingSession.txn_reference || '',
             authCode: existingSession.auth_code || '',
             cardBrand: existingSession.card_brand || 'Card',
@@ -439,17 +440,54 @@ async function completePaycorpSession(reqid, hint = {}) {
     });
 
     const rd = (completeJson && completeJson.responseData) || {};
-    const responseCode = String(rd.responseCode || '');
-    const responseText = String(rd.responseText || (
-        responseCode === '00'
+    const txnReference = String(rd.txnReference || '').trim();
+    const authCode = String(rd.authCode || '').trim();
+    const rawCompleted = rd.completed;
+    const rawSettled = rd.settled;
+    let responseCode = String(rd.responseCode || '').trim();
+    let responseText = String(rd.responseText || '').trim();
+
+    console.log('[Paycorp] PAYMENT_COMPLETE summary:', {
+        reqid: cleanReqid,
+        clientId: resolvedCreds.clientId,
+        responseCode,
+        responseText,
+        completed: rawCompleted,
+        settled: rawSettled,
+        hasTxnRef: Boolean(txnReference),
+        hasAuthCode: Boolean(authCode),
+        hasGatewayError: Boolean(completeJson && completeJson.error)
+    });
+
+    const isExplicitCancelled = Boolean(hint && hint.cancelled);
+    const hasGatewayError = Boolean(completeJson && completeJson.error);
+    const explicitDeclineText = /declin|reject|fail|invalid|cancel|error|insufficient|expired|do not honor|not approved|unsuccessful|denied|unable|not completed|timed out|timeout/i.test(responseText);
+    const paidMinorAmount = Number((rd.transactionAmount && rd.transactionAmount.paymentAmount) || 0);
+
+    const isApproved = !isExplicitCancelled
+        && !hasGatewayError
+        && responseCode === '00'
+        && rawCompleted !== false
+        && rawCompleted !== 'false'
+        && rawSettled !== false
+        && rawSettled !== 'false'
+        && !explicitDeclineText
+        && Boolean(txnReference || authCode || paidMinorAmount > 0);
+
+    if (isExplicitCancelled) {
+        if (!responseCode || responseCode === '00') responseCode = 'CANCELLED';
+        if (!responseText || responseCode === 'CANCELLED' || /approved/i.test(responseText)) {
+            responseText = 'Payment cancelled by cardholder.';
+        }
+    } else if (!responseText) {
+        responseText = isApproved
             ? 'TRANSACTION APPROVED'
             : (responseCode
-                ? 'Payment declined'
-                : 'Bank authorization did not complete (live gateway requires an active 3D-Secure card; test card numbers will not authorize).')
-    ));
-    const isApproved = responseCode === '00';
-    const txnReference = String(rd.txnReference || '');
-    const authCode = String(rd.authCode || '');
+                ? 'Card payment was declined by your bank or card issuer.'
+                : 'Card authorization was declined or not completed.');
+    } else if (!isApproved && /approved/i.test(responseText)) {
+        responseText = 'Card payment could not be verified and was not approved.';
+    }
     const cc = rd.creditCard || {};
     const cardBrand = String(cc.type || 'Card');
     const cardMasked = String(cc.number || '');
@@ -535,9 +573,18 @@ async function completePaycorpSession(reqid, hint = {}) {
                             ...tb,
                             status: 'confirmed',
                             payment_method: `Commercial Bank PLC Card (${cardDesc})`,
+                            settled_currency: currency,
+                            settled_amount: settledAmount,
+                            txn_reference: txnReference || cleanReqid,
+                            auth_code: authCode || '',
+                            card_brand: cardBrand,
+                            card_masked: cardMasked,
                             validation_note: note
                         };
-                        await sendTourDepositReceivedAdminAlert(mailBooking);
+                        const adminAlertRes = await sendTourDepositReceivedAdminAlert(mailBooking);
+                        if (!adminAlertRes || !adminAlertRes.success) {
+                            console.warn('⚠️ [Paycorp] Admin tour verification email notice:', adminAlertRes && (adminAlertRes.error || adminAlertRes.reason));
+                        }
                         if (mailBooking.guest_email) {
                             await sendTourGatePassEmail(mailBooking);
                         }
@@ -1101,11 +1148,20 @@ router.get('/callback', async (req, res) => {
         try {
             result = await completePaycorpSession(reqid, {
                 clientId: hintClientId,
-                currency: hintCurr
+                currency: hintCurr,
+                cancelled
             });
         } catch (err) {
             result.error = err.message;
             result.responseText = err.message;
+        }
+    }
+
+    if (cancelled) {
+        result.success = false;
+        result.approved = false;
+        if (!result.responseCode || result.responseCode === '00') {
+            result.responseCode = 'CANCELLED';
         }
     }
 
@@ -1120,21 +1176,30 @@ router.get('/callback', async (req, res) => {
         ...result
     }).replace(/</g, '\\u003c');
 
-    const redirectUrl = `/?paycorp_reqid=${encodeURIComponent(result.reqid || '')}&paycorp_order=${encodeURIComponent(result.orderId || '')}&paycorp_status=${result.approved ? 'approved' : (cancelled ? 'cancelled' : 'declined')}&paycorp_client=${encodeURIComponent(result.clientId || hintClientId || '')}&paycorp_curr=${encodeURIComponent(result.currency || hintCurr || '')}`;
+    const redirectUrl = `/?paycorp_reqid=${encodeURIComponent(result.reqid || '')}&paycorp_order=${encodeURIComponent(result.orderId || '')}&paycorp_status=${result.approved ? 'approved' : (cancelled ? 'cancelled' : 'declined')}&paycorp_client=${encodeURIComponent(result.clientId || hintClientId || '')}&paycorp_curr=${encodeURIComponent(result.currency || hintCurr || '')}&paycorp_msg=${encodeURIComponent(result.responseText || '')}`;
     const settledDisplayHtml = result.currency === 'USD'
         ? (Number(result.settledAmount || result.amountUsd || 0) > 0 ? `$${Number(result.settledAmount || result.amountUsd).toFixed(2)} USD` : '')
         : (Number(result.settledAmount || result.amountLkr || 0) > 0 ? `Rs ${Math.round(Number(result.settledAmount || result.amountLkr)).toLocaleString()} LKR` : '');
+
+    const cardBorder = result.approved ? '#22c55e' : (cancelled ? '#f59e0b' : '#ef4444');
+    const cardBg = result.approved ? '#0d2216' : (cancelled ? '#1f1808' : '#230b0e');
+    const bodyBg = result.approved ? '#07140c' : (cancelled ? '#140f04' : '#140608');
+    const badgeBg = result.approved ? 'rgba(34,197,94,0.18)' : (cancelled ? 'rgba(245,158,11,0.18)' : 'rgba(239,68,68,0.2)');
+    const badgeColor = result.approved ? '#86efac' : (cancelled ? '#fde68a' : '#fca5a5');
+    const badgeBorder = result.approved ? 'rgba(34,197,94,0.45)' : (cancelled ? 'rgba(245,158,11,0.45)' : 'rgba(239,68,68,0.55)');
+    const headingText = result.approved ? 'Transaction Approved' : (cancelled ? 'Payment Cancelled' : 'Card Payment Declined');
+    const badgeText = result.approved ? 'Payment Confirmed' : (cancelled ? 'Cancelled' : `Declined (${result.responseCode || 'ERR'})`);
 
     res.send(`<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>${result.approved ? 'Payment Approved' : 'Payment Status'} | Rock One Wild Tea</title>
+    <title>${result.approved ? 'Payment Approved' : (cancelled ? 'Payment Cancelled' : 'Payment Declined')} | Rock One Wild Tea</title>
     <style>
-        body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #07140c; color: #f8fafc; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; }
-        .card { max-width: 440px; width: 100%; background: #0d2216; border: 1.5px solid ${result.approved ? '#22c55e' : '#d4af37'}; border-radius: 16px; padding: 28px 24px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.45); }
-        .badge { display: inline-block; padding: 5px 14px; border-radius: 20px; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; background: ${result.approved ? 'rgba(34,197,94,0.18)' : 'rgba(245,158,11,0.18)'}; color: ${result.approved ? '#86efac' : '#fde68a'}; border: 1px solid ${result.approved ? 'rgba(34,197,94,0.45)' : 'rgba(245,158,11,0.45)'}; }
+        body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: ${bodyBg}; color: #f8fafc; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; }
+        .card { max-width: 440px; width: 100%; background: ${cardBg}; border: 1.5px solid ${cardBorder}; border-radius: 16px; padding: 28px 24px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.45); }
+        .badge { display: inline-block; padding: 5px 14px; border-radius: 20px; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; background: ${badgeBg}; color: ${badgeColor}; border: 1px solid ${badgeBorder}; }
         h1 { font-family: Georgia, serif; font-size: 22px; margin: 14px 0 8px; color: #ffffff; }
         p { font-size: 13.5px; color: #cbd5e1; line-height: 1.55; margin: 0 0 18px; }
         .ref { background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 12px 14px; font-size: 12.5px; text-align: left; margin-bottom: 18px; }
@@ -1144,14 +1209,14 @@ router.get('/callback', async (req, res) => {
 </head>
 <body>
     <div class="card">
-        <span class="badge">${result.approved ? 'Payment Confirmed' : esc(result.responseCode || 'Notice')}</span>
-        <h1>${result.approved ? 'Transaction Approved' : (cancelled ? 'Payment Cancelled' : 'Transaction Not Completed')}</h1>
-        <p>${esc(result.responseText || '')}</p>
+        <span class="badge">${esc(badgeText)}</span>
+        <h1>${esc(headingText)}</h1>
+        <p>${esc(result.responseText || (result.approved ? 'Your payment is confirmed.' : 'Your card was declined and no charge was made.'))}</p>
         <div class="ref">
             ${result.orderId ? `<div><span>Order ID</span><strong>${esc(result.orderId)}</strong></div>` : ''}
             ${result.txnReference ? `<div><span>Bank Reference</span><strong>${esc(result.txnReference)}</strong></div>` : ''}
             ${result.cardMasked ? `<div><span>Card</span><strong>${esc(result.cardBrand || 'Card')} ${esc(result.cardMasked)}</strong></div>` : ''}
-            ${settledDisplayHtml ? `<div><span>Settled Amount</span><strong>${esc(settledDisplayHtml)}</strong></div>` : ''}
+            ${settledDisplayHtml ? `<div><span>${result.approved ? 'Settled Amount' : 'Attempted Amount'}</span><strong>${esc(settledDisplayHtml)}</strong></div>` : ''}
         </div>
         <a class="btn" id="return-btn" href="${esc(redirectUrl)}">Return to Rock One Wild Tea</a>
     </div>

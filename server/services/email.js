@@ -636,24 +636,38 @@ function buildInvoiceCertificatePdfBuffer(order, {
 }
 
 function resolveTourPaymentSummary(booking) {
-    const methodStr = String(booking.payment_method || booking.paymentMethod || 'bank').toLowerCase();
+    const rawMethod = String(booking.payment_method || booking.paymentMethod || 'bank').trim();
+    const methodStr = rawMethod.toLowerCase();
     const statusStr = String(booking.status || '').toLowerCase();
     const guestCount = Math.max(1, Number(booking.guest_count || booking.guests || 1));
-    const currCode = String(booking.currency_code || booking.currencyCode || 'USD').toUpperCase();
-    const rawUsd = Number(booking.total_price || booking.totalPrice || booking.deposit_paid || booking.depositPaid || (guestCount * 4.754));
+    const currCode = String(booking.settled_currency || booking.currency_code || booking.currencyCode || 'USD').toUpperCase();
+    const settledAmt = Number(booking.settled_amount || 0);
+    const totalInCurr = Number(booking.total_in_currency || 0);
+    const rawUsd = Number(
+        booking.total_price || booking.totalPrice || booking.deposit_paid || booking.depositPaid ||
+        (currCode === 'USD' && settledAmt > 0 ? settledAmt : (currCode === 'LKR' && totalInCurr > 0 ? (totalInCurr / 305) : (guestCount * 4.754)))
+    );
     const lkrPerGuest = 1450;
-    const rawLkr = Math.round(guestCount * lkrPerGuest);
+    const rawLkr = (currCode === 'LKR' && (settledAmt > 0 || totalInCurr > 0))
+        ? Math.round(settledAmt > 0 ? settledAmt : totalInCurr)
+        : (rawUsd > 0 ? Math.round(rawUsd * 305) : Math.round(guestCount * lkrPerGuest));
     const amountDisplay = currCode === 'LKR'
         ? `LKR ${rawLkr.toLocaleString()} ($${rawUsd.toFixed(2)} USD)`
         : `$${rawUsd.toFixed(2)} USD (approx. LKR ${rawLkr.toLocaleString()})`;
 
-    const isConfirmed = statusStr === 'confirmed' || statusStr === 'paid & confirmed' || statusStr === 'paid' || statusStr === 'authorized' || methodStr === 'card' || methodStr === 'paypal';
     const isArrival = methodStr === 'arrival' || methodStr === 'pay_on_arrival' || methodStr === 'cash';
+    const isCard = methodStr === 'card' || methodStr.includes('card') || methodStr.includes('commercial bank') || methodStr.includes('paycorp');
+    const isPayPal = methodStr.includes('paypal');
+    const isConfirmed = statusStr === 'confirmed' || statusStr === 'paid & confirmed' || statusStr === 'paid' || statusStr === 'authorized' || isCard || isPayPal;
 
     let methodLabel = 'Bank Deposit / Wire Transfer';
-    if (methodStr === 'card') methodLabel = 'Commercial Bank Gateway (Visa / Mastercard)';
-    else if (methodStr === 'paypal') methodLabel = 'PayPal Express Checkout';
-    else if (isArrival) methodLabel = 'Pay on Arrival (Estate Reception)';
+    if (isCard) {
+        methodLabel = (rawMethod && methodStr !== 'card') ? rawMethod : 'Commercial Bank Gateway (Visa / Mastercard)';
+    } else if (isPayPal) {
+        methodLabel = 'PayPal Express Checkout';
+    } else if (isArrival) {
+        methodLabel = 'Pay on Arrival (Estate Reception)';
+    }
 
     let clearanceLabel = 'PENDING DEPOSIT VERIFICATION';
     let clearanceColor = '#b45309';
@@ -678,6 +692,8 @@ function resolveTourPaymentSummary(booking) {
         clearanceColor,
         clearanceBg,
         isConfirmed,
+        isCard,
+        isPayPal,
         isArrival
     };
 }
@@ -1456,9 +1472,9 @@ const sendOrderDeliveredEmail = (order) => sendOrderFulfillmentEmail(order, 'del
  * Triggered immediately when a guest books a tour and attaches/submits a payment deposit slip.
  */
 async function sendTourDepositReceivedAdminAlert(booking) {
-    if (!resend) {
-        console.log('🌿 [Email Service] RESEND_API_KEY not set. Logged tour booking deposit to database:', booking.id);
-        return { success: false, reason: 'RESEND_API_KEY not configured' };
+    if (!resend && !getSmtpTransporter()) {
+        console.log('🌿 [Email Service] Email provider not configured. Logged tour booking deposit to database:', booking.id);
+        return { success: false, adminEmailSent: false, reason: 'Email provider not configured' };
     }
 
     const guestName = booking.guest_name || booking.name || booking.customerName || 'Valued Guest';
@@ -1466,85 +1482,136 @@ async function sendTourDepositReceivedAdminAlert(booking) {
     const guestPhone = booking.guest_phone || booking.phone || '';
     const cleanPhone = guestPhone.replace(/[^0-9+]/g, '');
     const tourDate = booking.tour_date || booking.tourDate || 'Selected Date';
-    const timeSlot = booking.time_slot || booking.timeSlot || '10:00 AM - 11:30 AM';
-    const guestCount = Number(booking.guest_count || booking.guests || 1);
+    const timeSlot = booking.time_slot || booking.timeSlot || '9:30 AM';
     const packageName = booking.package_name || booking.packageName || 'Gongfu-Style Black Tea Brewing Experience';
     const notes = booking.notes || booking.dietaryNotes || '';
     const slipImage = booking.slip_image || booking.slipImage || '';
-    
-    // Price calculations (LKR and USD)
-    const usdAmount = Number(booking.total_price || booking.totalPrice || booking.deposit_paid || booking.depositPaid || (guestCount * 4.754)).toFixed(2);
-    const lkrAmount = (guestCount * 1450).toLocaleString();
-    const formattedAmount = `LKR ${lkrAmount} (approx. $${usdAmount} USD)`;
+    const validationNote = String(booking.validation_note || '').trim();
+    const txnRef = String(booking.txn_reference || '').trim();
+    const authCode = String(booking.auth_code || '').trim();
 
-    const waLink = cleanPhone ? `https://wa.me/${cleanPhone.replace('+', '')}?text=Hello%20${encodeURIComponent(guestName)},%20thank%20you%20for%20your%20factory%20tour%20booking%20at%20Rock%20One%20Wild%20Tea%20Estate%20[Ref:%20${booking.id}].` : 'https://wa.me/94773209950';
+    const {
+        guestCount,
+        amountDisplay,
+        methodLabel,
+        isConfirmed,
+        isCard,
+        isPayPal,
+        isArrival
+    } = resolveTourPaymentSummary(booking);
 
-    try {
-        const adminSubject = `[Tour Deposit Received ${booking.id}] ${guestName} (${guestCount} Guests) - ${tourDate} @ ${timeSlot}`;
-        const adminEmail = await resend.emails.send({
-            from: SENDER_EMAIL,
-            to: CONCIERGE_INBOX,
-            replyTo: guestEmail || undefined,
-            subject: adminSubject,
-            html: `
+    const waLink = cleanPhone
+        ? `https://wa.me/${cleanPhone.replace('+', '')}?text=Hello%20${encodeURIComponent(guestName)},%20thank%20you%20for%20your%20factory%20tour%20booking%20at%20Rock%20One%20Wild%20Tea%20Estate%20[Ref:%20${booking.id}].`
+        : 'https://wa.me/94773209950';
+
+    const adminSubject = (isCard || isPayPal || isConfirmed)
+        ? `[Tour Payment Verified & Confirmed ${booking.id}] ${guestName} (${guestCount} Guests) - ${tourDate} @ ${timeSlot}`
+        : (isArrival
+            ? `[Tour Reserved • Pay on Arrival ${booking.id}] ${guestName} (${guestCount} Guests) - ${tourDate} @ ${timeSlot}`
+            : `[Tour Deposit Received ${booking.id}] ${guestName} (${guestCount} Guests) - ${tourDate} @ ${timeSlot}`);
+
+    const headingTitle = (isCard || isPayPal || isConfirmed)
+        ? 'Tour Payment Verified &amp; Booking Confirmed'
+        : (isArrival ? 'New Private Tour Reserved (Pay on Arrival)' : 'Tour Booking &amp; Deposit Slip Received');
+
+    const bannerCopy = (isCard || isPayPal || isConfirmed)
+        ? 'A guest has completed online payment for their private Estate Tea Experience. Payment has been <strong>verified and settled</strong>, and the guest&rsquo;s <strong>Official Tour Gate Pass PDF</strong> has been automatically issued (also attached below for your estate records).'
+        : (isArrival
+            ? 'A new private factory tour slot has been exclusively reserved with <strong>Pay on Arrival at Estate Reception</strong>. Please record this reservation on the Tour Schedule Desk and welcome the guest at the estate lodge.'
+            : 'A new factory tour booking has been placed with a <strong>payment deposit</strong>. Please review the attached bank deposit slip in the Admin Panel Orders Desk and click <strong>"Approve &amp; Confirm Payment"</strong> to automatically dispatch the official Gate Pass to the guest.');
+
+    const statusBadgeHtml = (isCard || isPayPal || isConfirmed)
+        ? '<span style="background: rgba(34,197,94,0.22); color: #86efac; padding: 3px 10px; border-radius: 12px; font-size: 12px; font-weight: bold; border: 1px solid rgba(34,197,94,0.45);">PAID &amp; CONFIRMED</span>'
+        : (isArrival
+            ? '<span style="background: rgba(59,130,246,0.22); color: #93c5fd; padding: 3px 10px; border-radius: 12px; font-size: 12px; font-weight: bold; border: 1px solid rgba(59,130,246,0.45);">RESERVED &bull; PAY AT GATE</span>'
+            : '<span style="background: rgba(212,175,55,0.25); color: #ffd875; padding: 3px 10px; border-radius: 12px; font-size: 12px; font-weight: bold; border: 1px solid rgba(212,175,55,0.4);">Deposit Review Pending</span>');
+
+    let attachments = [];
+    if (isCard || isPayPal || isConfirmed || isArrival) {
+        try {
+            const pdfBuffer = await buildTourGatePassPdfBuffer(booking);
+            if (pdfBuffer && pdfBuffer.length > 0) {
+                const fileSafeId = String(booking.id || 'GATEPASS').replace(/[^a-zA-Z0-9_-]/g, '_');
+                attachments = [{
+                    filename: `Official-Gate-Pass-${fileSafeId}.pdf`,
+                    content: pdfBuffer,
+                    contentType: 'application/pdf'
+                }];
+            }
+        } catch (pdfErr) {
+            console.warn('⚠️ [Email Service] Admin alert Gate Pass PDF build notice:', pdfErr.message);
+        }
+    }
+
+    const emailHtml = `
                 <div style="background-color: #040e08; font-family: 'Helvetica Neue', Arial, sans-serif; color: #f5f5f5; padding: 40px 20px; max-width: 650px; margin: 0 auto; border-radius: 12px; border: 1px solid #d4af37;">
                     <!-- Header -->
                     <div style="text-align: center; padding-bottom: 25px; border-bottom: 1px solid rgba(212, 175, 55, 0.3);">
                         <span style="color: #d4af37; font-size: 11px; text-transform: uppercase; letter-spacing: 3px; font-weight: bold;">Rock One Wild Tea Estate &bull; Concierge Desk</span>
-                        <h1 style="color: #ffffff; font-size: 22px; margin: 10px 0 0 0; font-family: Georgia, serif;">Tour Booking &amp; Deposit Slip Received</h1>
-                        <p style="color: #ffd875; font-size: 13px; margin: 5px 0 0 0;">Booking Reference: <strong style="color:#ffffff;">${booking.id}</strong></p>
+                        <h1 style="color: #ffffff; font-size: 22px; margin: 10px 0 0 0; font-family: Georgia, serif;">${headingTitle}</h1>
+                        <p style="color: #ffd875; font-size: 13px; margin: 5px 0 0 0;">Booking Reference: <strong style="color:#ffffff;">${escHtml(booking.id)}</strong></p>
                     </div>
 
                     <!-- Notification Banner -->
-                    <div style="background: rgba(212, 175, 55, 0.1); border-left: 4px solid #d4af37; border-radius: 4px; padding: 14px 18px; margin: 22px 0;">
+                    <div style="background: rgba(${isConfirmed || isCard || isPayPal ? '34, 197, 94, 0.12' : '212, 175, 55, 0.1'}); border-left: 4px solid ${isConfirmed || isCard || isPayPal ? '#22c55e' : '#d4af37'}; border-radius: 4px; padding: 14px 18px; margin: 22px 0;">
                         <p style="margin: 0; font-size: 13px; color: #f3f4f6; line-height: 1.6;">
-                            A new factory tour booking has been placed with a <strong>payment deposit</strong>. Please review the attached bank deposit slip in the Admin Panel Orders Desk and click <strong>"Approve &amp; Confirm Payment"</strong> to automatically dispatch the official Gate Pass to the guest.
+                            ${bannerCopy}
                         </p>
                     </div>
 
                     <!-- Tour & Guest Particulars Card -->
                     <div style="background: rgba(255, 255, 255, 0.04); border-radius: 8px; padding: 22px; margin: 20px 0; border: 1px solid rgba(255, 255, 255, 0.1);">
-                        <h3 style="color: #d4af37; font-size: 13px; margin-top: 0; text-transform: uppercase; letter-spacing: 1.5px; border-bottom: 1px solid rgba(212,175,55,0.2); padding-bottom: 8px;">Reservation Particulars</h3>
+                        <h3 style="color: #d4af37; font-size: 13px; margin-top: 0; text-transform: uppercase; letter-spacing: 1.5px; border-bottom: 1px solid rgba(212,175,55,0.2); padding-bottom: 8px;">Reservation &amp; Payment Particulars</h3>
                         <table style="width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px;">
                             <tr>
                                 <td style="padding: 7px 0; color: #9ca3af; width: 40%;"><strong>Lead Guest:</strong></td>
-                                <td style="padding: 7px 0; color: #ffffff; font-weight: bold;">${guestName}</td>
+                                <td style="padding: 7px 0; color: #ffffff; font-weight: bold;">${escHtml(guestName)}</td>
                             </tr>
                             <tr>
                                 <td style="padding: 7px 0; color: #9ca3af;"><strong>Email:</strong></td>
-                                <td style="padding: 7px 0;"><a href="mailto:${guestEmail}" style="color: #86efac; text-decoration: none; font-weight: bold;">${guestEmail}</a></td>
+                                <td style="padding: 7px 0;"><a href="mailto:${escHtml(guestEmail)}" style="color: #86efac; text-decoration: none; font-weight: bold;">${escHtml(guestEmail || 'Not provided')}</a></td>
                             </tr>
                             <tr>
                                 <td style="padding: 7px 0; color: #9ca3af;"><strong>Phone / WhatsApp:</strong></td>
-                                <td style="padding: 7px 0; color: #ffffff;">${guestPhone || 'Not provided'}</td>
+                                <td style="padding: 7px 0; color: #ffffff;">${escHtml(guestPhone || 'Not provided')}</td>
                             </tr>
                             <tr>
                                 <td style="padding: 7px 0; color: #9ca3af;"><strong>Experience:</strong></td>
-                                <td style="padding: 7px 0; color: #ffd875; font-weight: bold;">${packageName}</td>
+                                <td style="padding: 7px 0; color: #ffd875; font-weight: bold;">${escHtml(packageName)}</td>
                             </tr>
                             <tr>
                                 <td style="padding: 7px 0; color: #9ca3af;"><strong>Tour Date:</strong></td>
-                                <td style="padding: 7px 0; color: #ffffff; font-weight: bold;">${tourDate}</td>
+                                <td style="padding: 7px 0; color: #ffffff; font-weight: bold;">${escHtml(tourDate)}</td>
                             </tr>
                             <tr>
                                 <td style="padding: 7px 0; color: #9ca3af;"><strong>Time Slot:</strong></td>
-                                <td style="padding: 7px 0; color: #86efac; font-weight: bold;">${timeSlot}</td>
+                                <td style="padding: 7px 0; color: #86efac; font-weight: bold;">${escHtml(timeSlot)}</td>
                             </tr>
                             <tr>
                                 <td style="padding: 7px 0; color: #9ca3af;"><strong>Party Size:</strong></td>
                                 <td style="padding: 7px 0; color: #ffffff; font-weight: bold;">${guestCount} ${guestCount === 1 ? 'Guest' : 'Guests'}</td>
                             </tr>
                             <tr>
-                                <td style="padding: 7px 0; color: #9ca3af;"><strong>Total Payable:</strong></td>
-                                <td style="padding: 7px 0; color: #ffd875; font-weight: bold; font-size: 15px;">${formattedAmount}</td>
+                                <td style="padding: 7px 0; color: #9ca3af;"><strong>Total Amount:</strong></td>
+                                <td style="padding: 7px 0; color: #ffd875; font-weight: bold; font-size: 15px;">${escHtml(amountDisplay)}</td>
                             </tr>
                             <tr>
                                 <td style="padding: 7px 0; color: #9ca3af;"><strong>Payment Mode:</strong></td>
-                                <td style="padding: 7px 0; color: #ffffff;">Bank Cash Deposit / Wire Transfer</td>
+                                <td style="padding: 7px 0; color: #ffffff; font-weight: bold;">${escHtml(methodLabel)}</td>
                             </tr>
+                            ${txnRef ? `
+                            <tr>
+                                <td style="padding: 7px 0; color: #9ca3af;"><strong>Bank / Txn Reference:</strong></td>
+                                <td style="padding: 7px 0; color: #86efac; font-family: monospace; font-weight: bold;">${escHtml(txnRef)}${authCode ? ` (Auth: ${escHtml(authCode)})` : ''}</td>
+                            </tr>` : ''}
+                            ${validationNote ? `
+                            <tr>
+                                <td style="padding: 7px 0; color: #9ca3af; vertical-align: top;"><strong>Verification Log:</strong></td>
+                                <td style="padding: 7px 0; color: #e5e7eb; font-size: 13px;">${escHtml(validationNote)}</td>
+                            </tr>` : ''}
                             <tr>
                                 <td style="padding: 7px 0; color: #9ca3af;"><strong>Current Status:</strong></td>
-                                <td style="padding: 7px 0;"><span style="background: rgba(212,175,55,0.25); color: #ffd875; padding: 3px 10px; border-radius: 12px; font-size: 12px; font-weight: bold; border: 1px solid rgba(212,175,55,0.4);">Deposit Review Pending</span></td>
+                                <td style="padding: 7px 0;">${statusBadgeHtml}</td>
                             </tr>
                         </table>
                     </div>
@@ -1560,23 +1627,23 @@ async function sendTourDepositReceivedAdminAlert(booking) {
                                 <img src="${slipImage}" alt="Bank Deposit Slip" style="max-width: 100%; max-height: 280px; border-radius: 6px; border: 1px solid rgba(212,175,55,0.4); object-fit: contain; background: #000;">
                             </div>
                         </div>
-                    ` : `
+                    ` : (!isCard && !isPayPal && !isArrival ? `
                         <div style="background: rgba(255, 255, 255, 0.03); border: 1px dashed rgba(255,255,255,0.15); border-radius: 6px; padding: 12px; margin: 15px 0; font-size: 12px; color: #9ca3af;">
                             No image file attached directly; verification requested via direct bank ledger / teller check.
                         </div>
-                    `}
+                    ` : '')}
 
                     <!-- Notes -->
                     ${notes ? `
                         <div style="background: rgba(4, 28, 14, 0.9); border-left: 3px solid #d4af37; padding: 14px 18px; margin: 20px 0; border-radius: 4px;">
                             <h4 style="color: #d4af37; margin: 0 0 6px 0; font-size: 12px; text-transform: uppercase;">Special Dietary / Transport Notes:</h4>
-                            <p style="color: #f3f4f6; font-size: 13px; margin: 0; line-height: 1.6;">${notes}</p>
+                            <p style="color: #f3f4f6; font-size: 13px; margin: 0; line-height: 1.6;">${escHtml(notes)}</p>
                         </div>
                     ` : ''}
 
                     <!-- Action Buttons -->
                     <div style="text-align: center; margin-top: 30px; padding-top: 20px; border-top: 1px solid rgba(255, 255, 255, 0.1);">
-                        <a href="mailto:${guestEmail}?subject=Re: Rock One Wild Tea Tour Booking Deposit [${booking.id}]" style="background: #d4af37; color: #040a06; text-decoration: none; padding: 12px 24px; border-radius: 25px; font-weight: bold; font-size: 13px; display: inline-block; margin-right: 10px;">Reply to Guest</a>
+                        <a href="mailto:${escHtml(guestEmail)}?subject=Re: Rock One Wild Tea Tour Booking [${escHtml(booking.id)}]" style="background: #d4af37; color: #040a06; text-decoration: none; padding: 12px 24px; border-radius: 25px; font-weight: bold; font-size: 13px; display: inline-block; margin-right: 10px;">Reply to Guest</a>
                         ${cleanPhone ? `<a href="${waLink}" style="background: #25D366; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 25px; font-weight: bold; font-size: 13px; display: inline-block;">WhatsApp Guest</a>` : ''}
                     </div>
 
@@ -1585,14 +1652,23 @@ async function sendTourDepositReceivedAdminAlert(booking) {
                         <p>Rock One Wild Tea Estate &bull; Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka<br>Direct Voice Hotline: +94 76 789 7817 &bull; WhatsApp Desk: +94 77 320 9950</p>
                     </div>
                 </div>
-            `
-        });
-        console.log('🌿 [Email Service] Tour deposit received alert dispatched to:', CONCIERGE_INBOX);
-        return { success: true, adminEmail };
-    } catch (err) {
-        console.error('❌ [Email Service] Tour deposit alert failed:', err.message);
-        return { success: false, error: err.message };
+            `;
+
+    const adminRes = await sendEmailSafe({
+        from: SENDER_EMAIL,
+        to: CONCIERGE_INBOX,
+        replyTo: guestEmail || undefined,
+        subject: adminSubject,
+        html: emailHtml,
+        attachments
+    }, 'Admin tour booking & payment verification alert');
+
+    if (adminRes.sent) {
+        console.log('🌿 [Email Service] Tour booking & payment verification alert dispatched to:', CONCIERGE_INBOX);
+        return { success: true, adminEmailSent: true, adminEmail: adminRes.data };
     }
+    console.error('❌ [Email Service] Tour admin alert failed:', adminRes.error);
+    return { success: false, adminEmailSent: false, error: adminRes.error };
 }
 
 /**

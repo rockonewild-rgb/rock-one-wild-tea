@@ -4586,7 +4586,23 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 }
 
 .toast.toast-error {
-    border-left: 4px solid var(--color-error);
+    border-color: rgba(239, 68, 68, 0.55);
+    border-left: 4px solid #ef4444;
+    background: #1f0a0d;
+    color: #ffffff;
+}
+
+.toast.toast-error .toast-title {
+    color: #ffffff;
+}
+
+.toast.toast-error .toast-msg {
+    color: #fecaca;
+}
+
+.toast.toast-warning {
+    border-color: rgba(245, 158, 11, 0.55);
+    border-left: 4px solid #f59e0b;
 }
 
 .toast-icon {
@@ -4594,7 +4610,8 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 }
 
 .toast-success .toast-icon { color: var(--color-success); }
-.toast-error .toast-icon { color: var(--color-error); }
+.toast-error .toast-icon { color: #f87171; }
+.toast-warning .toast-icon { color: #fbbf24; }
 
 .toast-content {
     flex-grow: 1;
