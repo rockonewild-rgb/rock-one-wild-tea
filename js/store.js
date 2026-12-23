@@ -645,11 +645,15 @@ const DEFAULT_TOUR_SETTINGS = {
     gongfuSessionDuration: "1 Hour",
     gongfuPriceLkr: 1450,
     gongfuPriceUsd: 4.75,
+    gongfuLocalPriceLkr: 1450,
+    gongfuForeignPriceUsd: 4.75,
+    gongfuForeignFreeEnabled: true,
+    gongfuLocalFreeEnabled: false,
     gongfuMaxCapacity: 10,
     gongfuTimeSlots: [...DEFAULT_GONGFU_TOUR_SLOTS],
     gongfuPromoFreeEnabled: true,
     gongfuPromoEndDate: "",
-    gongfuPromoLabel: "Limited-Time Opening Promotion — Free Entry",
+    gongfuPromoLabel: "Seasonal Offer — Complimentary Estate Hospitality",
 
     // 02. Second Experience: ONE FAMILY. ONE ESTATE. ONE SPECIAL EXPERIENCE. (9:30 AM / 11:30 AM / 2:00 PM)
     specialPackageName: "ONE FAMILY. ONE ESTATE. ONE SPECIAL EXPERIENCE.",
@@ -2132,12 +2136,24 @@ class TeaFactoryStore {
         if (!raw.gongfuPackageName) {
             merged.gongfuPackageName = DEFAULT_TOUR_SETTINGS.gongfuPackageName;
         }
-        if (raw.gongfuPriceLkr === undefined) merged.gongfuPriceLkr = Number(merged.priceLkr) || DEFAULT_TOUR_SETTINGS.gongfuPriceLkr;
-        else merged.gongfuPriceLkr = Math.max(0, Number(raw.gongfuPriceLkr) || 0);
-        if (raw.gongfuPriceUsd === undefined) merged.gongfuPriceUsd = Number(merged.priceUsd) || DEFAULT_TOUR_SETTINGS.gongfuPriceUsd;
-        else merged.gongfuPriceUsd = Math.max(0, Number(raw.gongfuPriceUsd) || 0);
-        if (raw.gongfuPromoFreeEnabled === undefined) merged.gongfuPromoFreeEnabled = true;
-        else merged.gongfuPromoFreeEnabled = Boolean(raw.gongfuPromoFreeEnabled);
+        if (raw.gongfuLocalPriceLkr !== undefined) merged.gongfuLocalPriceLkr = Math.max(0, Number(raw.gongfuLocalPriceLkr) || 0);
+        else if (raw.gongfuPriceLkr !== undefined) merged.gongfuLocalPriceLkr = Math.max(0, Number(raw.gongfuPriceLkr) || 0);
+        else merged.gongfuLocalPriceLkr = Number(merged.priceLkr) || DEFAULT_TOUR_SETTINGS.gongfuLocalPriceLkr;
+        merged.gongfuPriceLkr = merged.gongfuLocalPriceLkr;
+
+        if (raw.gongfuForeignPriceUsd !== undefined) merged.gongfuForeignPriceUsd = Math.max(0, Number(raw.gongfuForeignPriceUsd) || 0);
+        else if (raw.gongfuPriceUsd !== undefined) merged.gongfuForeignPriceUsd = Math.max(0, Number(raw.gongfuPriceUsd) || 0);
+        else merged.gongfuForeignPriceUsd = Number(merged.priceUsd) || DEFAULT_TOUR_SETTINGS.gongfuForeignPriceUsd;
+        merged.gongfuPriceUsd = merged.gongfuForeignPriceUsd;
+
+        if (raw.gongfuForeignFreeEnabled !== undefined) merged.gongfuForeignFreeEnabled = Boolean(raw.gongfuForeignFreeEnabled);
+        else if (raw.gongfuPromoFreeEnabled !== undefined) merged.gongfuForeignFreeEnabled = Boolean(raw.gongfuPromoFreeEnabled);
+        else merged.gongfuForeignFreeEnabled = true;
+
+        if (raw.gongfuLocalFreeEnabled !== undefined) merged.gongfuLocalFreeEnabled = Boolean(raw.gongfuLocalFreeEnabled);
+        else merged.gongfuLocalFreeEnabled = false;
+
+        merged.gongfuPromoFreeEnabled = merged.gongfuForeignFreeEnabled || merged.gongfuLocalFreeEnabled;
         if (raw.gongfuPromoEndDate === undefined) merged.gongfuPromoEndDate = DEFAULT_TOUR_SETTINGS.gongfuPromoEndDate;
         else merged.gongfuPromoEndDate = String(raw.gongfuPromoEndDate || '').trim();
         if (!raw.gongfuPromoLabel) merged.gongfuPromoLabel = DEFAULT_TOUR_SETTINGS.gongfuPromoLabel;
@@ -2183,20 +2199,101 @@ class TeaFactoryStore {
         return this.state.tourSettings;
     }
 
-    isGongfuPromoFreeActive(settingsObj = null) {
+    isGongfuPromoDateValid(settingsObj = null) {
         const cfg = settingsObj || this.getTourSettings();
-        if (!cfg || !cfg.gongfuPromoFreeEnabled) return false;
-        const endStr = String(cfg.gongfuPromoEndDate || '').trim();
+        const endStr = String((cfg && cfg.gongfuPromoEndDate) || '').trim();
         if (!endStr) return true;
         const todayLk = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().split('T')[0];
         return todayLk <= endStr;
     }
 
+    isGongfuPromoFreeActive(settingsObj = null, visitorCountry = 'Worldwide') {
+        const cfg = settingsObj || this.getTourSettings();
+        if (!cfg || !this.isGongfuPromoDateValid(cfg)) return false;
+        const cStr = String(visitorCountry || '').trim().toLowerCase();
+        const isLocal = cStr === 'sri lanka' || cStr === 'local';
+        if (isLocal) {
+            return Boolean(cfg.gongfuLocalFreeEnabled);
+        }
+        return cfg.gongfuForeignFreeEnabled !== undefined
+            ? Boolean(cfg.gongfuForeignFreeEnabled)
+            : Boolean(cfg.gongfuPromoFreeEnabled);
+    }
+
+    getTourRateForCountry(expType = 'gongfu', country = 'Sri Lanka', settingsObj = null) {
+        const cfg = settingsObj || this.getTourSettings();
+        const resolvedExp = expType === 'special' ? 'special' : 'gongfu';
+        const countryClean = String(country || 'Sri Lanka').trim();
+        const isLocal = countryClean.toLowerCase() === 'sri lanka' || countryClean.toLowerCase() === 'local';
+
+        if (resolvedExp === 'special') {
+            const sLkr = Math.max(0, Number(cfg.specialPriceLkr ?? cfg.priceLkr ?? 1450));
+            const sUsd = Math.max(0, Number(cfg.specialPriceUsd ?? cfg.priceUsd ?? (Number((sLkr / 305).toFixed(2)) || 4.75)));
+            const priceLkr = isLocal ? sLkr : Math.round(sUsd * 305);
+            const priceUsd = isLocal ? Number((sLkr / 305).toFixed(2)) : sUsd;
+            return {
+                expType: 'special',
+                country: countryClean,
+                isLocal,
+                visitorType: isLocal ? 'local' : 'foreign',
+                visitorLabel: isLocal ? 'Sri Lankan Resident (Local Rate)' : 'International Visitor (Foreign Rate)',
+                promoFreeActive: false,
+                isFree: isLocal ? sLkr <= 0 : sUsd <= 0,
+                priceLkr,
+                priceUsd,
+                regularPriceLkr: sLkr,
+                regularPriceUsd: sUsd
+            };
+        }
+
+        const gLocalLkr = Math.max(0, Number(cfg.gongfuLocalPriceLkr ?? cfg.gongfuPriceLkr ?? cfg.priceLkr ?? 1450));
+        const gForeignUsd = Math.max(0, Number(cfg.gongfuForeignPriceUsd ?? cfg.gongfuPriceUsd ?? cfg.priceUsd ?? 4.75));
+        const localPromo = this.isGongfuPromoFreeActive(cfg, 'Sri Lanka');
+        const foreignPromo = this.isGongfuPromoFreeActive(cfg, 'Worldwide');
+
+        if (isLocal) {
+            const effLkr = localPromo ? 0 : gLocalLkr;
+            const effUsd = localPromo ? 0 : Number((gLocalLkr / 305).toFixed(2));
+            return {
+                expType: 'gongfu',
+                country: countryClean,
+                isLocal: true,
+                visitorType: 'local',
+                visitorLabel: 'Sri Lankan Resident (Local Rate)',
+                promoFreeActive: localPromo,
+                isFree: localPromo || effLkr <= 0,
+                priceLkr: effLkr,
+                priceUsd: effUsd,
+                regularPriceLkr: gLocalLkr,
+                regularPriceUsd: Number((gLocalLkr / 305).toFixed(2))
+            };
+        }
+
+        const effUsd = foreignPromo ? 0 : gForeignUsd;
+        const effLkr = foreignPromo ? 0 : Math.round(gForeignUsd * 305);
+        return {
+            expType: 'gongfu',
+            country: countryClean,
+            isLocal: false,
+            visitorType: 'foreign',
+            visitorLabel: 'Foreign / International Visitor',
+            promoFreeActive: foreignPromo,
+            isFree: foreignPromo || effUsd <= 0,
+            priceLkr: effLkr,
+            priceUsd: effUsd,
+            regularPriceLkr: Math.round(gForeignUsd * 305),
+            regularPriceUsd: gForeignUsd
+        };
+    }
+
     getTourExperienceCatalog() {
         const cfg = this.getTourSettings();
-        const gLkr = cfg.gongfuPriceLkr !== undefined ? Math.max(0, Number(cfg.gongfuPriceLkr)) : (Number(cfg.priceLkr) || 1450);
-        const gUsd = cfg.gongfuPriceUsd !== undefined ? Math.max(0, Number(cfg.gongfuPriceUsd)) : (Number((gLkr / 305).toFixed(2)) || 4.75);
-        const promoFreeActive = this.isGongfuPromoFreeActive(cfg);
+        const gLocalLkr = cfg.gongfuLocalPriceLkr !== undefined ? Math.max(0, Number(cfg.gongfuLocalPriceLkr)) : (cfg.gongfuPriceLkr !== undefined ? Math.max(0, Number(cfg.gongfuPriceLkr)) : 1450);
+        const gLocalUsd = Number((gLocalLkr / 305).toFixed(2));
+        const gForeignUsd = cfg.gongfuForeignPriceUsd !== undefined ? Math.max(0, Number(cfg.gongfuForeignPriceUsd)) : (cfg.gongfuPriceUsd !== undefined ? Math.max(0, Number(cfg.gongfuPriceUsd)) : 4.75);
+        const gForeignLkr = Math.round(gForeignUsd * 305);
+        const foreignPromoActive = this.isGongfuPromoFreeActive(cfg, 'Worldwide');
+        const localPromoActive = this.isGongfuPromoFreeActive(cfg, 'Sri Lanka');
         const promoEndDate = String(cfg.gongfuPromoEndDate || '').trim();
         const promoLabel = String(cfg.gongfuPromoLabel || DEFAULT_TOUR_SETTINGS.gongfuPromoLabel).trim();
         const sLkr = Number(cfg.specialPriceLkr ?? cfg.priceLkr) || 1450;
@@ -2211,12 +2308,22 @@ class TeaFactoryStore {
                 subtitle: cfg.gongfuSubtitle || DEFAULT_TOUR_SETTINGS.gongfuSubtitle,
                 operatingHours: cfg.gongfuOperatingHours || '8:30 AM – 7:00 PM',
                 sessionDuration: cfg.gongfuSessionDuration || '1 Hour',
-                priceLkr: promoFreeActive ? 0 : gLkr,
-                priceUsd: promoFreeActive ? 0 : gUsd,
-                regularPriceLkr: gLkr,
-                regularPriceUsd: gUsd,
-                promoFreeEnabled: Boolean(cfg.gongfuPromoFreeEnabled),
-                promoFreeActive,
+                priceLkr: localPromoActive ? 0 : gLocalLkr,
+                priceUsd: foreignPromoActive ? 0 : gForeignUsd,
+                regularPriceLkr: gLocalLkr,
+                regularPriceUsd: gForeignUsd,
+                localPriceLkr: localPromoActive ? 0 : gLocalLkr,
+                localRegularPriceLkr: gLocalLkr,
+                localPriceUsd: localPromoActive ? 0 : gLocalUsd,
+                foreignPriceUsd: foreignPromoActive ? 0 : gForeignUsd,
+                foreignRegularPriceUsd: gForeignUsd,
+                foreignPriceLkr: foreignPromoActive ? 0 : gForeignLkr,
+                foreignFreeEnabled: cfg.gongfuForeignFreeEnabled !== undefined ? Boolean(cfg.gongfuForeignFreeEnabled) : Boolean(cfg.gongfuPromoFreeEnabled),
+                localFreeEnabled: Boolean(cfg.gongfuLocalFreeEnabled),
+                foreignPromoActive,
+                localPromoActive,
+                promoFreeEnabled: Boolean(cfg.gongfuForeignFreeEnabled ?? cfg.gongfuPromoFreeEnabled),
+                promoFreeActive: foreignPromoActive,
                 promoEndDate,
                 promoLabel,
                 maxCapacity: Math.max(1, Math.min(10, Number(cfg.gongfuMaxCapacity ?? cfg.maxCapacity) || 10)),

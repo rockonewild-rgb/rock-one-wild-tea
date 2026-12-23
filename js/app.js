@@ -3992,18 +3992,33 @@ document.addEventListener('DOMContentLoaded', () => {
                 : tourMinDate);
 
             // Get selected package details
-            const selectedPkgCard = document.querySelector('.package-card.selected');
-            let pkgName = String((data && data.package) || activeExpCfg.packageName || (selectedPkgCard ? selectedPkgCard.getAttribute('data-package') : 'Gongfu-Style Black Tea Brewing Experience')).replace(/^\s*0?[12]\.\s*/, '');
-            let lkrPerGuest = (data && data.price_lkr !== undefined)
-                ? Number(data.price_lkr)
-                : ((data && data.unitPriceLkr !== undefined) ? Number(data.unitPriceLkr) : (activeExpCfg.priceLkr !== undefined ? Number(activeExpCfg.priceLkr) : 1450));
-            let baseUsdPerGuest = (data && data.price !== undefined)
-                ? Number(data.price)
-                : ((data && data.unitPriceUsd !== undefined) ? Number(data.unitPriceUsd) : (activeExpCfg.priceUsd !== undefined ? Number(activeExpCfg.priceUsd) : (lkrPerGuest > 0 ? lkrPerGuest / 305 : 0)));
-
-            const selectedCountry = window.lastSelectedCheckoutCountry || (data && data.country) || 'Sri Lanka';
-            const isSriLanka = selectedCountry === 'Sri Lanka';
+            const selectedCountry = (data && data.country) || window.lastSelectedCheckoutCountry || 'Sri Lanka';
+            const isSriLanka = String(selectedCountry).trim().toLowerCase() === 'sri lanka';
             const currInfo = window.getCountryCurrency ? window.getCountryCurrency(selectedCountry) : (isSriLanka ? { code: 'LKR', symbol: 'Rs ', rate: 305, decimals: 0 } : { code: 'USD', symbol: '$', rate: 1.0, decimals: 2 });
+
+            const resolveDrawerCountryRate = (expType, countryStr) => {
+                if (window.TeaFactoryStore && typeof window.TeaFactoryStore.getTourRateForCountry === 'function') {
+                    return window.TeaFactoryStore.getTourRateForCountry(expType, countryStr);
+                }
+                const isLK = String(countryStr || '').trim().toLowerCase() === 'sri lanka';
+                const expObj = expType === 'special' ? tourCatalog.special : tourCatalog.gongfu;
+                if (expType === 'special') {
+                    const sLkr = Number(expObj.priceLkr ?? 1450);
+                    const sUsd = Number(expObj.priceUsd ?? 4.75);
+                    return { isLocal: isLK, isFree: isLK ? sLkr <= 0 : sUsd <= 0, priceLkr: isLK ? sLkr : Math.round(sUsd * 305), priceUsd: isLK ? Number((sLkr / 305).toFixed(2)) : sUsd };
+                }
+                if (isLK) {
+                    const lkr = Number(expObj.localPriceLkr ?? expObj.priceLkr ?? 1450);
+                    return { isLocal: true, isFree: Boolean(expObj.localPromoActive) || lkr <= 0, priceLkr: lkr, priceUsd: Number((lkr / 305).toFixed(2)) };
+                }
+                const usd = Number(expObj.foreignPriceUsd ?? expObj.priceUsd ?? 0);
+                return { isLocal: false, isFree: Boolean(expObj.foreignPromoActive) || usd <= 0, priceLkr: Math.round(usd * 305), priceUsd: usd };
+            };
+
+            let pkgName = String((data && data.package) || activeExpCfg.packageName || (selectedPkgCard ? selectedPkgCard.getAttribute('data-package') : 'Gongfu-Style Black Tea Brewing Experience')).replace(/^\s*0?[12]\.\s*/, '');
+            let activeCountryRate = resolveDrawerCountryRate(activeExpType, selectedCountry);
+            let lkrPerGuest = activeCountryRate.priceLkr;
+            let baseUsdPerGuest = activeCountryRate.priceUsd;
 
             let tourGuests = Math.max(1, Math.min(10, Number(data && (data.guests || data.guestCount)) || 1));
             let transportOption = (data && data.transportOption) || 'self'; // 'self' or 'chauffeur'
@@ -4015,13 +4030,16 @@ document.addEventListener('DOMContentLoaded', () => {
             let discountedTourSubtotalUSD = tourSubtotalUSD;
             let tourGrandTotalUSD = discountedTourSubtotalUSD + transportFeeUSD;
 
-            let formattedPerGuest = baseUsdPerGuest <= 0
-                ? 'FREE ($0.00)'
-                : (window.formatAmountInCurrency ? window.formatAmountInCurrency(baseUsdPerGuest, currInfo) : `$${baseUsdPerGuest.toFixed(2)}`);
+            let formattedPerGuest = (baseUsdPerGuest <= 0 && lkrPerGuest <= 0)
+                ? 'Seasonal Offer ($0.00)'
+                : (isSriLanka ? `Rs ${Math.round(Number(lkrPerGuest) || 0).toLocaleString()} LKR` : (window.formatAmountInCurrency ? window.formatAmountInCurrency(baseUsdPerGuest, currInfo) : `$${baseUsdPerGuest.toFixed(2)}`));
+            const initTransportLkr = transportFeeUSD > 0 ? Math.round(Number(tourCfg?.transportFeeLkr) || (transportFeeUSD * 305)) : 0;
+            let tourGrandTotalLKR = isSriLanka
+                ? Math.max(0, Math.round((Number(lkrPerGuest) || 0) * tourGuests) + initTransportLkr)
+                : Math.round(tourGrandTotalUSD * 305);
             let formattedTourTotal = tourGrandTotalUSD <= 0
-                ? 'FREE ($0.00)'
-                : (window.formatAmountInCurrency ? window.formatAmountInCurrency(tourGrandTotalUSD, currInfo) : `$${tourGrandTotalUSD.toFixed(2)}`);
-            let tourGrandTotalLKR = Math.round(tourGrandTotalUSD * 305);
+                ? 'Seasonal Offer ($0.00)'
+                : (isSriLanka ? `Rs ${tourGrandTotalLKR.toLocaleString()} LKR` : (window.formatAmountInCurrency ? window.formatAmountInCurrency(tourGrandTotalUSD, currInfo) : `$${tourGrandTotalUSD.toFixed(2)}`));
 
             drawerTitle.innerHTML = `<div style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;"><span id="tour-drawer-title-text">Tour Reservation: ${pkgName}</span><span style="font-size:0.68rem; font-weight:700; color:#15803d; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:20px; padding:0.2rem 0.65rem; display:inline-flex; align-items:center; gap:0.3rem;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg> 256-Bit SSL Encrypted</span></div>`;
 
@@ -4136,7 +4154,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                                 <option value="India" ${selectedCountry === 'India' ? 'selected' : ''}>🇮🇳 India (INR ₹)</option>
                                                 <option value="Switzerland" ${selectedCountry === 'Switzerland' ? 'selected' : ''}>🇨🇭 Switzerland (CHF)</option>
                                                 <option value="China" ${selectedCountry === 'China' ? 'selected' : ''}>🇨🇳 China (CNY ¥)</option>
-                                                <option value="Worldwide" ${selectedCountry === 'Worldwide' ? 'selected' : ''}>🌐 Rest of World (USD $)</option>
+                                                <option value="Worldwide" ${selectedCountry === 'Worldwide' ? 'selected' : ''}>🌐 Foreign / International Visitor (USD $)</option>
                                             </select>
                                         </div>
 
@@ -4159,6 +4177,13 @@ document.addEventListener('DOMContentLoaded', () => {
                                                 <input class="form-input" type="text" id="tour-cust-region" placeholder="e.g. London / Zurich / Berlin" style="font-size: 0.82rem; padding: 0.65rem 0.75rem;" required>
                                             `}
                                         </div>
+                                    </div>
+                                    <div id="tour-drawer-country-rate-banner" style="margin-top: 0.75rem; padding: 0.55rem 0.85rem; border-radius: 8px; font-size: 0.78rem; font-weight: 700; ${activeCountryRate.isFree ? 'background:#f0fdf4; border:1px solid #86efac; color:#15803d;' : 'background:#fffdf7; border:1px solid #e6d5b2; color:#855b05;'}">
+                                        ${activeExpType === 'gongfu'
+                                            ? (activeCountryRate.isFree
+                                                ? '✨ Seasonal Offer Applied — Complimentary Entry ($0.00 / visitor)'
+                                                : (isSriLanka ? `🇱🇰 Sri Lankan Resident Rate: Rs ${Number(lkrPerGuest).toLocaleString()} LKR / visitor` : `🌍 International Visitor Rate: $${Number(baseUsdPerGuest).toFixed(2)} USD / visitor`))
+                                            : (isSriLanka ? `🇱🇰 Family Estate Rate: Rs ${Number(lkrPerGuest).toLocaleString()} LKR / visitor` : `🌍 Family Estate Rate: $${Number(baseUsdPerGuest).toFixed(2)} USD / visitor`)}
                                     </div>
                                 </div>
 
@@ -4378,9 +4403,9 @@ document.addEventListener('DOMContentLoaded', () => {
                                     <div id="tour-pay-panel-complimentary" class="pay-panel" style="display: ${tourGrandTotalUSD <= 0 ? 'block' : 'none'}; margin-bottom: 0.75rem;">
                                         <div style="background: #f0fdf4; border: 1.5px solid #22c55e; border-radius: 10px; padding: 1.25rem; text-align: center;">
                                             <div style="font-size: 1.75rem; margin-bottom: 0.35rem;">🎁</div>
-                                            <h4 style="color: #15803d; font-size: 1.05rem; margin-bottom: 0.35rem; font-weight: 800;">Complimentary Promotion Active — No Payment Required</h4>
+                                            <h4 style="color: #15803d; font-size: 1.05rem; margin-bottom: 0.35rem; font-weight: 800;">Complimentary Seasonal Offer — No Entry Fee Due</h4>
                                             <p style="font-size: 0.82rem; color: #374151; line-height: 1.5; margin: 0 0 0.75rem 0;">
-                                                Your <strong>Gongfu-Style Black Tea Brewing Experience</strong> reservation is <strong>100% Free</strong> during our limited-time promotion. Click below to confirm your slot and receive your official Gate Pass immediately.
+                                                Your <strong>Gongfu-Style Black Tea Brewing Experience</strong> reservation qualifies for our <strong>Seasonal Offer ($0.00)</strong>. Click below to confirm your slot and receive your official Gate Pass immediately.
                                             </p>
                                             <div style="background: #ffffff; border: 1px solid #bbf7d0; border-radius: 8px; padding: 0.55rem 1rem; display: inline-flex; align-items: center; gap: 0.6rem;">
                                                 <span style="font-size: 0.76rem; color: #4b5563;">Promotional Total Due:</span>
@@ -4686,7 +4711,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
                         </div>
                         <span class="season-badge" style="background: ${(isArrival || isComplimentary) ? 'rgba(37,211,102,0.2)' : (isCard ? 'rgba(37,99,235,0.15)' : 'rgba(212,175,55,0.15)')}; color: ${(isArrival || isComplimentary) ? '#4ade80' : (isCard ? '#38bdf8' : 'var(--color-gold)')}; font-size: 0.72rem; padding: 0.25rem 0.75rem; border-radius: 20px; text-transform: uppercase; letter-spacing: 1px;">
-                            ${isComplimentary ? 'Confirmed &bull; Free Promotion Gate Pass Issued' : (isArrival ? 'Reserved &bull; Pay on Arrival at Gate' : (isCard ? `Paid &bull; Direct Card Settlement (${booking.cardBrand || 'Card'} •••• ${booking.cardLast4 || '4242'})` : (isPayPal ? 'Paid &bull; Instant Gate Pass Release' : 'Reservation Registered &bull; Slip Attached')))}
+                            ${isComplimentary ? 'Confirmed &bull; Seasonal Offer Gate Pass Issued' : (isArrival ? 'Reserved &bull; Pay on Arrival at Gate' : (isCard ? `Paid &bull; Direct Card Settlement (${booking.cardBrand || 'Card'} •••• ${booking.cardLast4 || '4242'})` : (isPayPal ? 'Paid &bull; Instant Gate Pass Release' : 'Reservation Registered &bull; Slip Attached')))}
                         </span>
                         <h3 style="font-family: var(--font-serif); font-size: 1.5rem; color: #ffffff; margin: 0.75rem 0 0.25rem 0;">Private Tour Reserved</h3>
                         <p style="font-size: 0.85rem; color: var(--color-text-muted); margin-bottom: 1.5rem;">
@@ -4717,7 +4742,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             <div style="display: flex; justify-content: space-between;">
                                 <span style="font-size: 0.8rem; color: var(--color-text-muted);">Payment Mode</span>
                                 <span style="color: ${(isArrival || isComplimentary) ? '#4ade80' : (isCard ? '#38bdf8' : 'var(--color-gold)')}; font-size: 0.85rem; font-weight: 700;">
-                                    ${isComplimentary ? 'Complimentary Promotion (Free Entry)' : (isArrival ? 'Pay on Arrival at Estate Gate' : (isCard ? `Credit / Debit Card` : (isPayPal ? 'PayPal Express' : 'Bank of Ceylon Deposit')))}
+                                    ${isComplimentary ? 'Seasonal Hospitality Offer (Complimentary)' : (isArrival ? 'Pay on Arrival at Estate Gate' : (isCard ? `Credit / Debit Card` : (isPayPal ? 'PayPal Express' : 'Bank of Ceylon Deposit')))}
                                 </span>
                             </div>
                         </div>
@@ -4871,10 +4896,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
             // Dynamic Currency & Total Calculation
             const updateTourPricing = () => {
-                const country = document.getElementById('tour-cust-country')?.value || (window.lastSelectedCheckoutCountry || 'Sri Lanka');
+                const country = document.getElementById('tour-cust-country')?.value || selectedCountry || 'Worldwide';
                 window.lastSelectedCheckoutCountry = country;
-                const isLK = country === 'Sri Lanka';
+                const isLK = String(country).trim().toLowerCase() === 'sri lanka';
                 const cur = window.getCountryCurrency ? window.getCountryCurrency(country) : (isLK ? { code: 'LKR', symbol: 'Rs ', rate: 305, decimals: 0 } : { code: 'USD', symbol: '$', rate: 1.0, decimals: 2 });
+
+                activeCountryRate = resolveDrawerCountryRate(activeExpType, country);
+                lkrPerGuest = activeCountryRate.priceLkr;
+                baseUsdPerGuest = activeCountryRate.priceUsd;
+
+                const countryRateBanner = document.getElementById('tour-drawer-country-rate-banner');
+                if (countryRateBanner) {
+                    const isFreeRate = Boolean(activeCountryRate.isFree);
+                    countryRateBanner.style.background = isFreeRate ? '#f0fdf4' : '#fffdf7';
+                    countryRateBanner.style.borderColor = isFreeRate ? '#86efac' : '#e6d5b2';
+                    countryRateBanner.style.color = isFreeRate ? '#15803d' : '#855b05';
+                    countryRateBanner.textContent = activeExpType === 'gongfu'
+                        ? (isFreeRate
+                            ? '✨ Seasonal Offer Applied — Complimentary Entry ($0.00 / visitor)'
+                            : (isLK ? `🇱🇰 Sri Lankan Resident Rate: Rs ${Number(lkrPerGuest).toLocaleString()} LKR / visitor` : `🌍 International Visitor Rate: $${Number(baseUsdPerGuest).toFixed(2)} USD / visitor`))
+                        : (isLK ? `🇱🇰 Family Estate Rate: Rs ${Number(lkrPerGuest).toLocaleString()} LKR / visitor` : `🌍 Family Estate Rate: $${Number(baseUsdPerGuest).toFixed(2)} USD / visitor`);
+                }
 
                 const selectedTrans = drawerFormContainer.querySelector('input[name="tour-transport-option"]:checked')?.value || 'self';
                 transportFeeUSD = selectedTrans === 'chauffeur' ? (Number(tourCfg?.transportFeeUsd) || 25.0) : 0.0;
@@ -4888,19 +4930,30 @@ document.addEventListener('DOMContentLoaded', () => {
                 tourGrandTotalUSD = discountedTourSubtotalUSD + transportFeeUSD;
                 const isComplimentaryTotal = tourGrandTotalUSD <= 0;
 
-                formattedPerGuest = baseUsdPerGuest <= 0
-                    ? 'FREE ($0.00)'
-                    : (window.formatAmountInCurrency ? window.formatAmountInCurrency(baseUsdPerGuest, cur) : `$${baseUsdPerGuest.toFixed(2)}`);
-                const formattedDiscount = discountUSD > 0 ? (window.formatAmountInCurrency ? window.formatAmountInCurrency(discountUSD, cur) : `$${discountUSD.toFixed(2)}`) : '';
-                const formattedTransport = transportFeeUSD > 0 ? (window.formatAmountInCurrency ? window.formatAmountInCurrency(transportFeeUSD, cur) : `+$25.00`) : 'Complimentary';
+                const formatLocalOrIntl = (usdVal, exactLkrVal = null) => {
+                    if (isLK && exactLkrVal !== null) {
+                        return `Rs ${Math.round(Number(exactLkrVal) || 0).toLocaleString()} LKR`;
+                    }
+                    return window.formatAmountInCurrency ? window.formatAmountInCurrency(usdVal, cur) : `$${Number(usdVal).toFixed(2)}`;
+                };
+
+                const rawSubtotalLkr = isLK ? Math.round((Number(lkrPerGuest) || 0) * tourGuests) : Math.round(tourSubtotalUSD * 305);
+                const discountLkr = activeTourPromo ? Math.round(rawSubtotalLkr * (activeTourPromo.percent / 100)) : 0;
+                const transportFeeLkr = transportFeeUSD > 0 ? Math.round(Number(tourCfg?.transportFeeLkr) || (transportFeeUSD * 305)) : 0;
+                tourGrandTotalLKR = isLK ? Math.max(0, rawSubtotalLkr - discountLkr + transportFeeLkr) : Math.round(tourGrandTotalUSD * 305);
+
+                formattedPerGuest = baseUsdPerGuest <= 0 && lkrPerGuest <= 0
+                    ? 'Seasonal Offer ($0.00)'
+                    : formatLocalOrIntl(baseUsdPerGuest, isLK ? lkrPerGuest : null);
+                const formattedDiscount = discountUSD > 0 ? formatLocalOrIntl(discountUSD, isLK ? discountLkr : null) : '';
+                const formattedTransport = transportFeeUSD > 0 ? formatLocalOrIntl(transportFeeUSD, isLK ? transportFeeLkr : null) : 'Complimentary';
                 formattedTourTotal = isComplimentaryTotal
-                    ? 'FREE ($0.00)'
-                    : (window.formatAmountInCurrency ? window.formatAmountInCurrency(tourGrandTotalUSD, cur) : `$${tourGrandTotalUSD.toFixed(2)}`);
-                tourGrandTotalLKR = Math.round(tourGrandTotalUSD * 305);
+                    ? 'Seasonal Offer ($0.00)'
+                    : formatLocalOrIntl(tourGrandTotalUSD, isLK ? tourGrandTotalLKR : null);
 
                 const unitPriceEl = document.getElementById('tour-sidebar-unit-price');
                 if (unitPriceEl) {
-                    unitPriceEl.textContent = baseUsdPerGuest <= 0 ? '🎁 Promotional Offer • FREE / visitor' : `${formattedPerGuest} / visitor`;
+                    unitPriceEl.textContent = (baseUsdPerGuest <= 0 && lkrPerGuest <= 0) ? '✨ Seasonal Hospitality Offer' : `${formattedPerGuest} / visitor`;
                 }
                 const largeBadgeGuestsEl = document.getElementById('tour-large-badge-guests');
                 if (largeBadgeGuestsEl) largeBadgeGuestsEl.textContent = `Guests: ${tourGuests}`;
@@ -4927,7 +4980,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (rateChipEl) rateChipEl.textContent = formattedPerGuest;
 
                 const summarySubtotal = document.getElementById('tour-summary-subtotal');
-                if (summarySubtotal) summarySubtotal.textContent = window.formatAmountInCurrency ? window.formatAmountInCurrency(tourSubtotalUSD, cur) : `$${tourSubtotalUSD.toFixed(2)}`;
+                if (summarySubtotal) {
+                    summarySubtotal.textContent = (baseUsdPerGuest <= 0 && lkrPerGuest <= 0)
+                        ? 'Seasonal Offer ($0.00)'
+                        : formatLocalOrIntl(tourSubtotalUSD, isLK ? rawSubtotalLkr : null);
+                }
 
                 const discountRow = document.getElementById('tour-discount-row');
                 const discountAmtEl = document.getElementById('tour-discount-amt');
@@ -4974,7 +5031,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const submitOrderBtn = document.getElementById('tour-submit-order-btn-text');
                 if (submitOrderBtn) {
                     submitOrderBtn.innerHTML = isComplimentaryTotal
-                        ? 'Confirm Free Gate Pass &bull; $0.00'
+                        ? 'Confirm Seasonal Offer Gate Pass'
                         : `Confirm &amp; Reserve Tour &bull; ${formattedTourTotal}`;
                 }
 
@@ -5016,7 +5073,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const actionBtnText = document.getElementById('tour-action-btn-text');
                 if (actionBtnText) {
                     actionBtnText.innerHTML = isComplimentaryTotal
-                        ? (currentCheckoutStage === 1 ? 'Proceed to Confirm Free Pass &bull; $0.00' : 'Confirm Free Gate Pass &bull; $0.00')
+                        ? (currentCheckoutStage === 1 ? 'Proceed to Confirm Seasonal Pass' : 'Confirm Seasonal Offer Gate Pass')
                         : (currentCheckoutStage === 1 
                             ? `Proceed to Payment &bull; ${formattedTourTotal}` 
                             : `Confirm &amp; Reserve &bull; ${formattedTourTotal}`);
@@ -5244,8 +5301,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 activeExpType = nextExpType === 'special' ? 'special' : 'gongfu';
                 activeExpCfg = tourCatalog[activeExpType] || tourCatalog.gongfu;
                 pkgName = String(activeExpCfg.packageName || 'Gongfu-Style Black Tea Brewing Experience').replace(/^\s*0?[12]\.\s*/, '');
-                lkrPerGuest = activeExpCfg.priceLkr !== undefined ? Number(activeExpCfg.priceLkr) : 1450;
-                baseUsdPerGuest = activeExpCfg.priceUsd !== undefined ? Number(activeExpCfg.priceUsd) : (lkrPerGuest > 0 ? Number((lkrPerGuest / 305).toFixed(2)) : 0);
+                const liveCountryVal = document.getElementById('tour-cust-country')?.value || selectedCountry || 'Worldwide';
+                activeCountryRate = resolveDrawerCountryRate(activeExpType, liveCountryVal);
+                lkrPerGuest = activeCountryRate.priceLkr;
+                baseUsdPerGuest = activeCountryRate.priceUsd;
 
                 const titleEl = document.getElementById('tour-drawer-title-text');
                 if (titleEl) titleEl.textContent = `Tour Reservation: ${pkgName}`;
@@ -5498,8 +5557,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
                     const cardBtn = document.getElementById('tour-pay-card-btn');
                     const cardBtnText = document.getElementById('tour-pay-card-btn-text');
-                    const cur = window.getCountryCurrency ? window.getCountryCurrency(country) : (country === 'Sri Lanka' ? { code: 'LKR', symbol: 'Rs ', rate: 305, decimals: 0 } : { code: 'USD', symbol: '$', rate: 1.0, decimals: 2 });
-                    const convertedTotal = Math.round(tourGrandTotalUSD * (cur.rate || 1) * 100) / 100;
+                    const isCardLk = String(country || '').trim().toLowerCase() === 'sri lanka';
+                    const cur = window.getCountryCurrency ? window.getCountryCurrency(country) : (isCardLk ? { code: 'LKR', symbol: 'Rs ', rate: 305, decimals: 0 } : { code: 'USD', symbol: '$', rate: 1.0, decimals: 2 });
+                    const convertedTotal = isCardLk ? tourGrandTotalLKR : Math.round(tourGrandTotalUSD * (cur.rate || 1) * 100) / 100;
                     const defaultCardLabel = `Continue to Payment • ${cur.code === 'USD' ? `$${tourGrandTotalUSD.toFixed(2)} USD` : formattedTourTotal}`;
 
                     const restoreTourCardBtn = () => {
@@ -5618,9 +5678,13 @@ document.addEventListener('DOMContentLoaded', () => {
                     submitBtn.innerHTML = '<span class="loading-spinner"></span> Confirming Gate Pass...';
                 }
 
+                const liveIsLK = String(country || '').trim().toLowerCase() === 'sri lanka';
+                const liveCur = window.getCountryCurrency ? window.getCountryCurrency(country) : (liveIsLK ? { code: 'LKR', symbol: 'Rs ', rate: 305, decimals: 0 } : { code: 'USD', symbol: '$', rate: 1.0, decimals: 2 });
                 const bookingPayload = {
                     tour_date: dateVal,
                     time_slot: slotVal,
+                    visitor_country: country,
+                    country,
                     guest_name: customerName,
                     guest_email: email,
                     guest_phone: phone,
@@ -5628,9 +5692,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     notes: tourCombinedNotes,
                     package_name: pkgName,
                     experience_type: activeExpType,
-                    currency_code: currInfo.code,
+                    currency_code: liveCur.code,
                     total_price: tourGrandTotalUSD,
-                    total_in_currency: isSriLanka ? tourGrandTotalLKR : tourGrandTotalUSD,
+                    total_in_currency: liveIsLK ? tourGrandTotalLKR : Math.round(tourGrandTotalUSD * (liveCur.rate || 1) * (liveCur.decimals === 0 ? 1 : 100)) / (liveCur.decimals === 0 ? 1 : 100),
                     payment_method: effectivePayMethod,
                     slip_image: isFreePromoCheckout ? null : (selectedTourSlipBase64 || null),
                     termsAccepted: consentCheck.termsAccepted,
@@ -15787,41 +15851,60 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (!isNaN(val) && val >= 0 && lkrEl) lkrEl.value = Math.round(val * 305);
                 });
             };
-            wireRatePair(gLkrIn, gUsdIn);
+            // Gongfu Foreign (USD) & Local (LKR) are independent per-person rates; Special & Transfer stay paired
             wireRatePair(sLkrIn, sUsdIn);
             wireRatePair(tLkrIn, tUsdIn);
 
             const gPromoCheckIn = document.getElementById('tour-cfg-gongfu-promo-free');
+            const gLocalFreeCheckIn = document.getElementById('tour-cfg-gongfu-local-free');
             const gPromoEndIn = document.getElementById('tour-cfg-gongfu-promo-end');
             const syncPromoPill = () => {
                 const pill = document.getElementById('admin-gongfu-promo-badge');
                 const previewBanner = document.getElementById('admin-tour-promo-preview');
-                const enabled = Boolean(gPromoCheckIn && gPromoCheckIn.checked);
+                const usdHint = document.getElementById('tour-cfg-gongfu-usd-hint');
+                const lkrHint = document.getElementById('tour-cfg-gongfu-lkr-hint');
+
+                const foreignChecked = Boolean(gPromoCheckIn && gPromoCheckIn.checked);
+                const localChecked = Boolean(gLocalFreeCheckIn && gLocalFreeCheckIn.checked);
                 const endStr = String(gPromoEndIn?.value || '').trim();
                 const todayLk = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().split('T')[0];
-                const isLive = enabled && (!endStr || todayLk <= endStr);
+                const dateValid = !endStr || todayLk <= endStr;
+                const foreignLive = foreignChecked && dateValid;
+                const localLive = localChecked && dateValid;
+
+                const gLkrVal = Math.max(0, Math.round(parseFloat(gLkrIn?.value) || 0));
+                const gUsdVal = Math.max(0, parseFloat(gUsdIn?.value) || 0);
+                const sLkrVal = Math.max(0, Math.round(parseFloat(sLkrIn?.value) || 0));
+                const sUsdVal = Math.max(0, parseFloat(sUsdIn?.value) || 0);
+
+                if (usdHint) usdHint.textContent = `≈ Rs ${Math.round(gUsdVal * 305).toLocaleString()} LKR (if promo off)`;
+                if (lkrHint) lkrHint.textContent = `≈ $${(gLkrVal / 305).toFixed(2)} USD per local guest`;
+
                 if (pill) {
-                    pill.textContent = isLive ? '🎁 FREE PROMO LIVE ($0.00)' : '8:30 AM – 7:00 PM • PAID';
-                    pill.style.background = isLive ? '#dcfce7' : '#f3f4f6';
-                    pill.style.color = isLive ? '#15803d' : '#374151';
-                    pill.style.border = isLive ? '1px solid #86efac' : '';
+                    pill.textContent = (foreignLive && !localLive)
+                        ? '🎁 FOREIGN FREE • LOCAL PAID'
+                        : ((foreignLive && localLive)
+                            ? '🎁 FREE FOR ALL'
+                            : ((!foreignLive && localLive)
+                                ? '🎁 LOCAL FREE • FOREIGN PAID'
+                                : '8:30 AM – 7:00 PM • PAID'));
+                    const anyFree = foreignLive || localLive;
+                    pill.style.background = anyFree ? '#dcfce7' : '#f3f4f6';
+                    pill.style.color = anyFree ? '#15803d' : '#374151';
+                    pill.style.border = anyFree ? '1px solid #86efac' : '';
                 }
                 if (previewBanner) {
-                    const gLkrVal = Math.max(0, Math.round(parseFloat(gLkrIn?.value) || 0));
-                    const gUsdVal = Math.max(0, parseFloat(gUsdIn?.value) || 0);
-                    const sLkrVal = Math.max(0, Math.round(parseFloat(sLkrIn?.value) || 0));
-                    const sUsdVal = Math.max(0, parseFloat(sUsdIn?.value) || 0);
-                    const gSummary = isLive
-                        ? `FREE ($0.00)${endStr ? ` until ${endStr}` : ' — Limited-Time Promo'}`
-                        : `Rs ${gLkrVal.toLocaleString()} / $${gUsdVal.toFixed(2)} USD`;
+                    const foreignSummary = foreignLive ? 'FREE ($0.00)' : `$${gUsdVal.toFixed(2)} USD`;
+                    const localSummary = localLive ? 'FREE (Rs 0)' : `Rs ${gLkrVal.toLocaleString()} LKR`;
                     previewBanner.innerHTML = `
                         <div style="display: flex; align-items: center; gap: 0.75rem;">
-                            <span style="font-size: 1.35rem;">${isLive ? '🎁' : '🍃'}</span>
+                            <span style="font-size: 1.35rem;">${(foreignLive || localLive) ? '🎁' : '🍃'}</span>
                             <div>
-                                <div style="font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: #855b05;">Current Live Storefront Display</div>
+                                <div style="font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: #855b05;">Current Live Storefront Display (Per Person)</div>
                                 <div style="font-size: 0.86rem; color: #111827; font-weight: 600;">
-                                    01 Gongfu: <strong style="color: ${isLive ? '#15803d' : '#111827'};">${gSummary}</strong>
-                                    &nbsp;&bull;&nbsp;
+                                    01 Gongfu: <strong style="color: ${foreignLive ? '#15803d' : '#111827'};">Foreign ${foreignSummary}</strong>
+                                    &bull; <strong style="color: ${localLive ? '#15803d' : '#855b05'};">Local ${localSummary}</strong>
+                                    &nbsp;|&nbsp;
                                     02 One Family: <strong>Rs ${sLkrVal.toLocaleString()} / $${sUsdVal.toFixed(2)} USD</strong>
                                 </div>
                             </div>
@@ -15831,6 +15914,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             };
             gPromoCheckIn?.addEventListener('change', syncPromoPill);
+            gLocalFreeCheckIn?.addEventListener('change', syncPromoPill);
             gPromoEndIn?.addEventListener('change', syncPromoPill);
             [gLkrIn, gUsdIn, sLkrIn, sUsdIn].forEach(el => el?.addEventListener('input', syncPromoPill));
 
@@ -15842,11 +15926,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 const gongfuDuration = document.getElementById('tour-cfg-gongfu-duration')?.value.trim() || '1 Hour Session';
                 const rawGongfuLkr = parseFloat(gLkrIn?.value);
                 const rawGongfuUsd = parseFloat(gUsdIn?.value);
-                const gongfuLkr = (!isNaN(rawGongfuLkr) && rawGongfuLkr >= 0) ? rawGongfuLkr : 1450;
-                const gongfuUsd = (!isNaN(rawGongfuUsd) && rawGongfuUsd >= 0) ? rawGongfuUsd : Number((gongfuLkr / 305).toFixed(2));
-                const gongfuPromoFreeEnabled = Boolean(document.getElementById('tour-cfg-gongfu-promo-free')?.checked);
+                const gongfuLkr = (!isNaN(rawGongfuLkr) && rawGongfuLkr >= 0) ? Math.round(rawGongfuLkr) : 1450;
+                const gongfuUsd = (!isNaN(rawGongfuUsd) && rawGongfuUsd >= 0) ? Number(rawGongfuUsd.toFixed(2)) : 4.75;
+                const gongfuForeignFreeEnabled = Boolean(document.getElementById('tour-cfg-gongfu-promo-free')?.checked);
+                const gongfuLocalFreeEnabled = Boolean(document.getElementById('tour-cfg-gongfu-local-free')?.checked);
                 const gongfuPromoEndDate = document.getElementById('tour-cfg-gongfu-promo-end')?.value.trim() || '';
-                const gongfuPromoLabel = document.getElementById('tour-cfg-gongfu-promo-label')?.value.trim() || 'Limited-Time Opening Promotion — Free Entry';
+                const gongfuPromoLabel = document.getElementById('tour-cfg-gongfu-promo-label')?.value.trim() || 'Seasonal Offer — Complimentary Estate Hospitality';
                 const gongfuMax = Math.min(10, Math.max(1, parseInt(document.getElementById('tour-cfg-gongfu-max')?.value) || 10));
 
                 const specialName = String(document.getElementById('tour-cfg-special-name')?.value.trim() || 'ONE FAMILY. ONE ESTATE. ONE SPECIAL EXPERIENCE.').replace(/^\s*0?2\.\s*/, '').trim() || 'ONE FAMILY. ONE ESTATE. ONE SPECIAL EXPERIENCE.';
@@ -15886,7 +15971,11 @@ document.addEventListener('DOMContentLoaded', () => {
                         gongfuDuration: gongfuDuration,
                         gongfuPriceLkr: gongfuLkr,
                         gongfuPriceUsd: gongfuUsd,
-                        gongfuPromoFreeEnabled: gongfuPromoFreeEnabled,
+                        gongfuLocalPriceLkr: gongfuLkr,
+                        gongfuForeignPriceUsd: gongfuUsd,
+                        gongfuForeignFreeEnabled,
+                        gongfuLocalFreeEnabled,
+                        gongfuPromoFreeEnabled: gongfuForeignFreeEnabled || gongfuLocalFreeEnabled,
                         gongfuPromoEndDate: gongfuPromoEndDate,
                         gongfuPromoLabel: gongfuPromoLabel,
                         gongfuMaxCapacity: gongfuMax,

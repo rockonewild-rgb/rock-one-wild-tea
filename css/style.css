@@ -25789,6 +25789,12 @@ body,
     gap: 0.65rem;
 }
 
+.tour-admin-nationality-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
 .tour-admin-preview-banner {
     background: linear-gradient(135deg, #ffffff 0%, #fdfbf7 100%);
     border: 1px solid #e6d5b2;
@@ -25930,7 +25936,9 @@ body,
     }
 
     /* Admin Tour Pricing & Promotion grids: stack comfortably without tiny inputs */
+    .tour-admin-nationality-grid,
     #admin-tour-settings-form .tour-admin-promo-box div[style*="165px 1fr"],
+    #admin-tour-settings-form div[style*="155px 1fr 90px"],
     #admin-tour-settings-form div[style*="1fr 1fr 95px"],
     #admin-tour-settings-form div[style*="minmax(200px"],
     #admin-tour-settings-form div[style*="minmax(210px"] {

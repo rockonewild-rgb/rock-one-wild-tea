@@ -509,6 +509,7 @@ router.post('/book', async (req, res) => {
             guest_name, guest_email, guest_phone,
             guest_count = 1, notes = '', slip_image = '',
             package_name = '', experience_type = '', experienceType = '',
+            visitor_country = '', country = '',
             total_price = 0,
             currency_code = 'USD', total_in_currency = 0,
             payment_method = 'bank'
@@ -561,18 +562,62 @@ router.post('/book', async (req, res) => {
             package_name || (resolvedExpType === TOUR_EXPERIENCE_SPECIAL ? SPECIAL_PACKAGE_NAME : GONGFU_PACKAGE_NAME)
         ).replace(/^\s*0?[12]\.\s*/, '').trim();
 
+        const count = Math.max(1, Math.min(10, Number(guest_count) || 1));
+
+        // Load configured per-person Foreign vs Local rules from tour_settings
+        let tourCfg = {};
+        try {
+            let cfgRow = null;
+            if (isTursoAvailable()) {
+                const tCfg = await queryTurso('SELECT value FROM tour_settings WHERE key = ?', ['main_tour_config']);
+                if (Array.isArray(tCfg) && tCfg[0]) cfgRow = tCfg[0];
+            }
+            if (!cfgRow) {
+                cfgRow = db.prepare('SELECT value FROM tour_settings WHERE key = ?').get('main_tour_config');
+            }
+            if (cfgRow && cfgRow.value) {
+                tourCfg = typeof cfgRow.value === 'string' ? JSON.parse(cfgRow.value) : cfgRow.value;
+            }
+        } catch (_) {}
+
+        const rawCountry = String(visitor_country || country || '').trim();
+        const notesCountryMatch = String(notes || '').match(/Country:\s*([^|]+)/i);
+        const resolvedCountry = rawCountry || (notesCountryMatch ? notesCountryMatch[1].trim() : (String(currency_code).toUpperCase() === 'LKR' ? 'Sri Lanka' : 'Worldwide'));
+        const isLocalVisitor = resolvedCountry.toLowerCase() === 'sri lanka' || resolvedCountry.toLowerCase() === 'local';
+        const promoEnd = String(tourCfg.gongfuPromoEndDate || '').trim();
+        const promoDateValid = !promoEnd || todayLk <= promoEnd;
+        const foreignFreeActive = promoDateValid && (tourCfg.gongfuForeignFreeEnabled !== undefined ? Boolean(tourCfg.gongfuForeignFreeEnabled) : (tourCfg.gongfuPromoFreeEnabled !== undefined ? Boolean(tourCfg.gongfuPromoFreeEnabled) : true));
+        const localFreeActive = promoDateValid && Boolean(tourCfg.gongfuLocalFreeEnabled);
+        const configuredLocalLkr = Math.max(0, Number(tourCfg.gongfuLocalPriceLkr ?? tourCfg.gongfuPriceLkr ?? tourCfg.priceLkr ?? 1450));
+        const configuredForeignUsd = Math.max(0, Number(tourCfg.gongfuForeignPriceUsd ?? tourCfg.gongfuPriceUsd ?? tourCfg.priceUsd ?? 4.75));
+        const isFreeAllowedForVisitor = resolvedExpType === TOUR_EXPERIENCE_GONGFU
+            ? (isLocalVisitor ? (localFreeActive || configuredLocalLkr <= 0) : (foreignFreeActive || configuredForeignUsd <= 0))
+            : false;
+
+        const defaultUnitUsd = resolvedExpType === TOUR_EXPERIENCE_GONGFU
+            ? (isLocalVisitor ? Number((configuredLocalLkr / 305).toFixed(2)) : configuredForeignUsd)
+            : Number(tourCfg.specialPriceUsd ?? 4.75);
         const rawTotalUsd = total_price !== undefined && total_price !== null && total_price !== '' && !isNaN(Number(total_price))
             ? Math.max(0, Number(total_price))
-            : (count * 4.75);
+            : (isFreeAllowedForVisitor ? 0 : count * defaultUnitUsd);
         const rawTotalInCurr = total_in_currency !== undefined && total_in_currency !== null && total_in_currency !== '' && !isNaN(Number(total_in_currency))
             ? Math.max(0, Number(total_in_currency))
-            : (currency_code === 'LKR' ? count * 1450 : rawTotalUsd);
+            : (isFreeAllowedForVisitor ? 0 : (String(currency_code).toUpperCase() === 'LKR' ? count * configuredLocalLkr : rawTotalUsd));
 
-        const count = Math.max(1, Math.min(10, Number(guest_count) || 1));
         const bookingId = customId || ('TB-' + Date.now().toString(36).toUpperCase());
         const payMethodClean = String(payment_method || 'bank').trim().toLowerCase();
         const isCard = payMethodClean === 'card';
-        const isComplimentary = (payMethodClean === 'complimentary' || payMethodClean === 'free_promo') && rawTotalUsd === 0;
+        const wantsComplimentary = payMethodClean === 'complimentary' || payMethodClean === 'free_promo' || rawTotalUsd === 0;
+        if (wantsComplimentary && !isFreeAllowedForVisitor) {
+            return res.status(400).json({
+                success: false,
+                code: 'COMPLIMENTARY_FOREIGN_ONLY',
+                error: isLocalVisitor
+                    ? `Free entry applies to foreign visitors only. Please proceed with the Sri Lankan Local guest rate (Rs ${configuredLocalLkr.toLocaleString()} LKR / person).`
+                    : 'This session requires payment confirmation.'
+            });
+        }
+        const isComplimentary = wantsComplimentary && isFreeAllowedForVisitor;
         const initialStatus = (isCard || isComplimentary) ? 'confirmed' : 'deposit_pending';
 
         const bookingRecord = {

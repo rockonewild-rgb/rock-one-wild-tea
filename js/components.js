@@ -2311,13 +2311,19 @@ const UIComponents = {
                     subtitle: 'One-Hour Immersive Handcrafted Ceylon Black Tea Tasting',
                     operatingHours: '8:30 AM – 7:00 PM',
                     sessionDuration: '1 Hour',
-                    priceLkr: 0,
+                    priceLkr: 1450,
                     priceUsd: 0,
                     regularPriceLkr: 1450,
                     regularPriceUsd: 4.75,
+                    localPriceLkr: 1450,
+                    localRegularPriceLkr: 1450,
+                    foreignPriceUsd: 0,
+                    foreignRegularPriceUsd: 4.75,
+                    foreignPromoActive: true,
+                    localPromoActive: false,
                     promoFreeActive: true,
                     promoEndDate: '',
-                    promoLabel: 'Limited-Time Opening Promotion — Free Entry',
+                    promoLabel: 'Seasonal Offer — Complimentary Estate Hospitality',
                     maxCapacity: 10,
                     timeSlots: [
                         '8:30 AM - 9:30 AM', '9:30 AM - 10:30 AM', '10:30 AM - 11:30 AM',
@@ -2347,19 +2353,25 @@ const UIComponents = {
         const gongfuCfg = expCatalog.gongfu;
         const specialCfg = expCatalog.special;
 
-        const fmtRegular = (cfg) => activeCurr === 'USD'
-            ? `$${Number(cfg.regularPriceUsd || cfg.priceUsd || 4.75).toFixed(2)} USD`
-            : `Rs ${Number(cfg.regularPriceLkr || cfg.priceLkr || 1450).toLocaleString()} LKR`;
-        const fmtRate = (cfg) => (cfg.promoFreeActive || (Number(cfg.priceUsd) === 0 && Number(cfg.priceLkr) === 0))
-            ? 'FREE ($0.00)'
-            : fmtRegular(cfg);
-
         const escTourHtml = (str) => String(str || '')
             .replace(/&/g, '&amp;')
             .replace(/</g, '&lt;')
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;')
             .replace(/'/g, '&#39;');
+
+        const hasSeasonalOffer = Boolean(gongfuCfg.foreignPromoActive || gongfuCfg.localPromoActive);
+        const gongfuOfferLabel = String(gongfuCfg.promoLabel || 'Seasonal Offer').trim();
+        const fmtSpecialSummary = (cfg) => activeCurr === 'USD'
+            ? `$${Number(cfg.priceUsd || 4.75).toFixed(2)} USD`
+            : `Rs ${Number(cfg.priceLkr || 1450).toLocaleString()} LKR`;
+        const gongfuStdSummary = fmtSpecialSummary({
+            priceLkr: gongfuCfg.localRegularPriceLkr ?? gongfuCfg.regularPriceLkr ?? 1450,
+            priceUsd: gongfuCfg.foreignRegularPriceUsd ?? gongfuCfg.regularPriceUsd ?? 4.75
+        });
+        const gongfuCardBadge = hasSeasonalOffer
+            ? `✨ Seasonal Offer${gongfuCfg.promoEndDate ? ` &bull; Until ${escTourHtml(gongfuCfg.promoEndDate)}` : ''}`
+            : `${gongfuStdSummary} / guest`;
 
         const tomorrow = new Date();
         tomorrow.setDate(tomorrow.getDate() + 1);
@@ -2433,9 +2445,7 @@ const UIComponents = {
                                  loading="eager">
                             <div class="tour-ux-exp-badges">
                                 <span style="background: #15803d; color: #ffffff; font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; padding: 0.26rem 0.72rem; border-radius: 999px; box-shadow: 0 2px 8px rgba(0,0,0,0.25);">01 &bull; Main Experience</span>
-                                ${gongfuCfg.promoFreeActive
-                                    ? `<span style="background: #dcfce7; border: 1.5px solid #22c55e; color: #166534; font-size: 0.72rem; font-weight: 800; padding: 0.24rem 0.72rem; border-radius: 999px; box-shadow: 0 2px 8px rgba(0,0,0,0.18);">🎁 FREE PROMO ($0.00)${gongfuCfg.promoEndDate ? ` &bull; Until ${escTourHtml(gongfuCfg.promoEndDate)}` : ''}</span>`
-                                    : `<span style="background: rgba(17,24,39,0.85); color: #f3d57a; font-size: 0.72rem; font-weight: 700; padding: 0.24rem 0.72rem; border-radius: 999px;">${fmtRate(gongfuCfg)} / guest</span>`}
+                                <span style="background: ${hasSeasonalOffer ? '#dcfce7' : 'rgba(17,24,39,0.85)'}; border: 1.5px solid ${hasSeasonalOffer ? '#22c55e' : 'rgba(243,213,122,0.4)'}; color: ${hasSeasonalOffer ? '#166534' : '#f3d57a'}; font-size: 0.71rem; font-weight: 800; padding: 0.24rem 0.72rem; border-radius: 999px; box-shadow: 0 2px 8px rgba(0,0,0,0.18);">${gongfuCardBadge}</span>
                             </div>
                         </div>
                         <div class="tour-ux-exp-body">
@@ -2444,22 +2454,23 @@ const UIComponents = {
                                     ${escTourHtml(gongfuCfg.packageName)}
                                 </h3>
                                 <div style="text-align:right; flex-shrink:0;">
-                                    <div style="font-weight:800; font-size:1.05rem; color:${gongfuCfg.promoFreeActive ? '#15803d' : '#855b05'}; white-space:nowrap;">${gongfuCfg.promoFreeActive ? 'FREE ($0.00)' : fmtRate(gongfuCfg)}</div>
-                                    ${gongfuCfg.promoFreeActive ? `<s style="font-size:0.72rem; color:#9ca3af;">${fmtRegular(gongfuCfg)}</s>` : `<span style="font-size:0.7rem; color:#6b7280;">per guest</span>`}
+                                    ${hasSeasonalOffer
+                                        ? `<div style="font-weight:800; font-size:0.98rem; color:#15803d; white-space:nowrap;">Seasonal Offer</div><span style="font-size:0.7rem; color:#6b7280; white-space:nowrap;">Calculated at checkout</span>`
+                                        : `<div style="font-weight:800; font-size:1.05rem; color:#855b05; white-space:nowrap;">${gongfuStdSummary}</div><span style="font-size:0.7rem; color:#6b7280;">per guest</span>`}
                                 </div>
                             </div>
                             <p style="font-size: 0.88rem; color: #4b5563; line-height: 1.55; margin: 0;">
-                                Guided 1-hour multi-infusion Gongfu brewing ceremony exploring aroma, warm liquor clarity, and handcrafted TRI 2025 Ceylon Black Tea.
+                                Guided 1-hour multi-infusion Gongfu brewing ceremony exploring aroma, warm liquor clarity, and handcrafted TRI 2025 Ceylon Black Tea. ${hasSeasonalOffer ? `<strong style="color:#15803d;">${escTourHtml(gongfuOfferLabel)}</strong> now available when booking online.` : ''}
                             </p>
                             <div class="tour-ux-facts-row">
                                 <span class="tour-ux-fact-chip">🕒 ${escTourHtml(gongfuCfg.operatingHours)}</span>
                                 <span class="tour-ux-fact-chip">⏱️ ${escTourHtml(gongfuCfg.sessionDuration)} Slots</span>
                                 <span class="tour-ux-fact-chip">👥 Max ${Math.min(10, gongfuCfg.maxCapacity)} Guests</span>
-                                <span class="tour-ux-fact-chip">🍃 10 Daily Sessions</span>
+                                <span class="tour-ux-fact-chip">${hasSeasonalOffer ? '✨ Seasonal Hospitality Offer' : '🍃 10 Daily Sessions'}</span>
                             </div>
                             <div style="margin-top: auto; padding-top: 0.5rem; display:flex; align-items:center; justify-content:space-between; gap:0.75rem; flex-wrap:wrap;">
                                 <button type="button" class="btn btn-primary btn-select-tour-method" data-exp="gongfu" style="padding: 0.72rem 1.25rem; font-size: 0.88rem; width: 100%; justify-content: center; display: inline-flex; align-items: center; gap: 0.45rem;">
-                                    <span>${gongfuCfg.promoFreeActive ? 'Book Free Gongfu Session ($0.00)' : 'Select Gongfu Experience (1HR)'}</span>
+                                    <span>${hasSeasonalOffer ? 'Select Gongfu Seasonal Offer (1HR)' : 'Select Gongfu Experience (1HR)'}</span>
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
                                 </button>
                             </div>
@@ -2476,7 +2487,7 @@ const UIComponents = {
                                  loading="lazy">
                             <div class="tour-ux-exp-badges">
                                 <span style="background: #855b05; color: #ffffff; font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; padding: 0.26rem 0.72rem; border-radius: 999px; box-shadow: 0 2px 8px rgba(0,0,0,0.25);">02 &bull; Estate Family Tour</span>
-                                <span style="background: rgba(17,24,39,0.85); color: #f3d57a; font-size: 0.72rem; font-weight: 700; padding: 0.24rem 0.72rem; border-radius: 999px;">${fmtRate(specialCfg)} / guest</span>
+                                <span style="background: rgba(17,24,39,0.85); color: #f3d57a; font-size: 0.72rem; font-weight: 700; padding: 0.24rem 0.72rem; border-radius: 999px;">${fmtSpecialSummary(specialCfg)} / guest</span>
                             </div>
                         </div>
                         <div class="tour-ux-exp-body">
@@ -2485,7 +2496,7 @@ const UIComponents = {
                                     ${escTourHtml(specialCfg.packageName)}
                                 </h3>
                                 <div style="text-align:right; flex-shrink:0;">
-                                    <div style="font-weight:800; font-size:1.05rem; color:#855b05; white-space:nowrap;">${fmtRate(specialCfg)}</div>
+                                    <div style="font-weight:800; font-size:1.05rem; color:#855b05; white-space:nowrap;">${fmtSpecialSummary(specialCfg)}</div>
                                     <span style="font-size:0.7rem; color:#6b7280;">per guest</span>
                                 </div>
                             </div>
@@ -2522,10 +2533,10 @@ const UIComponents = {
                         </div>
                         <div style="text-align: right; background: #fbf9f5; border: 1px solid #e5d5ad; border-radius: 12px; padding: 0.6rem 1rem;">
                             <span style="font-size: 0.68rem; color: #7a5a06; text-transform: uppercase; font-weight: 800; letter-spacing: 0.8px; display: block;">Rate Per Guest</span>
-                            <div id="tour-rate-per-guest-display" style="font-size: 1.3rem; font-family: var(--font-serif); font-weight: 700; color: ${gongfuCfg.promoFreeActive ? '#15803d' : '#855b05'}; line-height: 1.15;">
-                                ${fmtRate(gongfuCfg)}
+                            <div id="tour-rate-per-guest-display" style="font-size: 1.3rem; font-family: var(--font-serif); font-weight: 700; color: ${hasSeasonalOffer ? '#15803d' : '#855b05'}; line-height: 1.15;">
+                                ${hasSeasonalOffer ? 'Seasonal Offer' : gongfuStdSummary}
                             </div>
-                            <span id="tour-rate-per-guest-meta" style="font-size: 0.7rem; color: #6b7280;">${escTourHtml(gongfuCfg.sessionDuration)} session</span>
+                            <span id="tour-rate-per-guest-meta" style="font-size: 0.7rem; color: #6b7280;">${hasSeasonalOffer ? 'Rate applied by country in checkout' : `${escTourHtml(gongfuCfg.sessionDuration)} session`}</span>
                         </div>
                     </div>
 
@@ -2541,12 +2552,12 @@ const UIComponents = {
                                 <button type="button" class="tour-exp-method-card tour-ux-exp-pill selected" data-exp="gongfu">
                                     <span style="font-size: 0.64rem; font-weight: 800; color: #15803d; text-transform: uppercase;">01 &bull; Main (1HR)</span>
                                     <strong style="font-size: 0.82rem; color: #111827;">Gongfu Brewing</strong>
-                                    <span style="font-size: 0.7rem; color: ${gongfuCfg.promoFreeActive ? '#15803d' : '#855b05'}; font-weight: 700;">${gongfuCfg.promoFreeActive ? 'FREE ($0)' : fmtRate(gongfuCfg)}</span>
+                                    <span id="tour-pill-gongfu-rate" style="font-size: 0.7rem; color: ${hasSeasonalOffer ? '#15803d' : '#855b05'}; font-weight: 700;">${hasSeasonalOffer ? 'Seasonal Offer' : gongfuStdSummary}</span>
                                 </button>
                                 <button type="button" class="tour-exp-method-card tour-ux-exp-pill" data-exp="special">
                                     <span style="font-size: 0.64rem; font-weight: 800; color: #855b05; text-transform: uppercase;">02 &bull; Private</span>
                                     <strong style="font-size: 0.82rem; color: #111827;">One Family Tour</strong>
-                                    <span style="font-size: 0.7rem; color: #855b05; font-weight: 700;">${fmtRate(specialCfg)}</span>
+                                    <span id="tour-pill-special-rate" style="font-size: 0.7rem; color: #855b05; font-weight: 700;">${fmtSpecialSummary(specialCfg)}</span>
                                 </button>
                             </div>
                         </div>
@@ -2581,7 +2592,7 @@ const UIComponents = {
                             </div>
                             <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.72rem; color: #4b5563;">
                                 <span>Subtotal (<span id="tour-guest-plural-wrap">1 guest</span>):</span>
-                                <strong id="tour-stepper-total-chip" style="color: #855b05; font-size: 0.82rem;">${fmtRate(gongfuCfg)}</strong>
+                                <strong id="tour-stepper-total-chip" style="color: ${hasSeasonalOffer ? '#15803d' : '#855b05'}; font-size: 0.82rem;">${hasSeasonalOffer ? 'Seasonal Offer' : gongfuStdSummary}</strong>
                             </div>
                             <div id="tour-stepper-policy-note" style="display: none;"></div>
                         </div>
@@ -2609,8 +2620,8 @@ const UIComponents = {
                             <span style="font-size: 0.7rem; text-transform: uppercase; color: #7a5a06; font-weight: 800; letter-spacing: 0.9px; display: block;">
                                 Your Reservation Summary
                             </span>
-                            <div id="tour-summary-total-display" style="font-size: 1.65rem; font-family: var(--font-serif); font-weight: 700; color: #111827; line-height: 1.15;">
-                                ${fmtRate(gongfuCfg)}
+                            <div id="tour-summary-total-display" style="font-size: 1.65rem; font-family: var(--font-serif); font-weight: 700; color: ${hasSeasonalOffer ? '#15803d' : '#111827'}; line-height: 1.15;">
+                                ${hasSeasonalOffer ? 'Seasonal Offer' : gongfuStdSummary}
                             </div>
                             <span id="tour-summary-subtext" style="font-size: 0.78rem; color: #4b5563;">
                                 1 Visitor &bull; Slot: ${gongfuCfg.timeSlots[0]} &bull; ${escTourHtml(gongfuCfg.packageName)}
@@ -2618,7 +2629,7 @@ const UIComponents = {
                         </div>
                         <div style="display: flex; gap: 0.65rem; align-items: center; flex-wrap: wrap;">
                             <button type="button" id="tour-submit-reservation-btn" class="btn btn-primary" style="padding: 0.88rem 1.75rem; font-size: 0.95rem; font-weight: 700; box-shadow: 0 4px 18px rgba(184,134,11,0.26); display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer;">
-                                <span>Proceed to Tour Checkout (${fmtRate(gongfuCfg)})</span>
+                                <span>Proceed to Tour Checkout</span>
                                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
                             </button>
                             <a href="https://wa.me/${String((store && store.getTourSettings ? store.getTourSettings().whatsappHotline : '') || '94773209950').replace(/[^0-9]/g, '')}?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20would%20like%20to%20book%20a%20Tea%20Experience." target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="border-color: #16a34a; color: #16a34a; font-size: 0.82rem; padding: 0.84rem 1.1rem; display: inline-flex; align-items: center; gap: 0.35rem; background: #f0fdf4;">
@@ -2824,7 +2835,7 @@ const UIComponents = {
                 const maxCap = Math.max(1, Number(meta.maxCapacity) || 10);
                 if (currentGuests > maxCap) currentGuests = maxCap;
 
-                const isFreeRate = Boolean(meta.promoFreeActive) || (Number(meta.priceUsd) === 0 && Number(meta.priceLkr) === 0);
+                const isGongfuOffer = activeExpType === 'gongfu' && hasSeasonalOffer;
                 expCards.forEach(c => {
                     const isSel = c.getAttribute('data-exp') === activeExpType;
                     c.classList.toggle('selected', isSel);
@@ -2837,12 +2848,12 @@ const UIComponents = {
                 if (selectedExpInput) selectedExpInput.value = activeExpType;
                 if (expHeading) expHeading.textContent = meta.packageName;
                 if (rateDisplay) {
-                    rateDisplay.textContent = fmtRate(meta);
-                    rateDisplay.style.color = isFreeRate ? '#15803d' : '#855b05';
+                    rateDisplay.textContent = isGongfuOffer ? 'Seasonal Offer' : fmtSpecialSummary(meta);
+                    rateDisplay.style.color = isGongfuOffer ? '#15803d' : '#855b05';
                 }
                 if (rateMeta) rateMeta.textContent = activeExpType === 'special'
                     ? `Per guest • ${meta.sessionDuration} • One group per day`
-                    : `Per guest • ${meta.sessionDuration} • ${meta.operatingHours}`;
+                    : (isGongfuOffer ? `Rate applied by country in checkout • ${meta.sessionDuration}` : `Per guest • ${meta.sessionDuration} • ${meta.operatingHours}`);
                 if (maxGuestsBadge) maxGuestsBadge.textContent = String(maxCap);
                 if (stepperPolicyNote) stepperPolicyNote.innerHTML = activeExpType === 'special'
                     ? 'Intimate family estate hosting &bull; Strictly one group per day (locks overlapping Gongfu hours).'
@@ -3038,23 +3049,29 @@ const UIComponents = {
                     guestPluralWrap.textContent = `${currentGuests} guest${currentGuests > 1 ? 's' : ''}`;
                 }
 
-                const isFree = Boolean(meta.promoFreeActive) || (Number(meta.priceUsd) === 0 && Number(meta.priceLkr) === 0);
-                const totalLkr = isFree ? 0 : currentGuests * (Number(meta.priceLkr) || 1450);
-                const totalUsd = isFree ? 0 : currentGuests * (Number(meta.priceUsd) || 4.75);
-                const formattedTotal = isFree
-                    ? 'FREE ($0.00 • Promo)'
+                const isGongfuOffer = activeExpType === 'gongfu' && hasSeasonalOffer;
+                const totalLkr = currentGuests * (Number(meta.priceLkr) || 1450);
+                const totalUsd = currentGuests * (Number(meta.priceUsd) || 4.75);
+                const formattedTotal = isGongfuOffer
+                    ? 'Seasonal Offer'
                     : (activeCurr === 'USD'
                         ? `$${totalUsd.toFixed(2)} USD`
                         : `Rs ${totalLkr.toLocaleString()} LKR`);
 
-                if (stepperTotalChip) stepperTotalChip.textContent = formattedTotal;
-                if (summaryTotal) summaryTotal.textContent = formattedTotal;
+                if (stepperTotalChip) {
+                    stepperTotalChip.textContent = formattedTotal;
+                    stepperTotalChip.style.color = isGongfuOffer ? '#15803d' : '#855b05';
+                }
+                if (summaryTotal) {
+                    summaryTotal.textContent = formattedTotal;
+                    summaryTotal.style.color = isGongfuOffer ? '#15803d' : '#111827';
+                }
 
                 const currentSlot = selectedSlotInput ? selectedSlotInput.value : meta.timeSlots[0];
                 if (summarySubtext) {
                     summarySubtext.textContent = currentDateBlockedAll
                         ? `No open slots on selected date — pick another date or switch experience`
-                        : `${currentGuests} Visitor${currentGuests > 1 ? 's' : ''} • ${meta.packageName}${isFree ? ' • Complimentary Promo' : ''} • Slot: ${currentSlot} • ${datePicker?.value || defaultTourDate}`;
+                        : `${currentGuests} Visitor${currentGuests > 1 ? 's' : ''} • ${meta.packageName}${isGongfuOffer ? ' • Seasonal Offer' : ''} • Slot: ${currentSlot} • ${datePicker?.value || defaultTourDate}`;
                 }
 
                 if (submitBtn) {
@@ -3063,7 +3080,7 @@ const UIComponents = {
                     submitBtn.style.cursor = currentDateBlockedAll ? 'not-allowed' : 'pointer';
                     submitBtn.innerHTML = currentDateBlockedAll
                         ? `<span>Select Another Open Date / Experience</span>`
-                        : `<span>${isFree ? 'Confirm Free Promo Booking ($0.00)' : `Proceed to Tour Checkout &bull; ${formattedTotal}`}</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>`;
+                        : `<span>${isGongfuOffer ? 'Proceed to Tour Checkout' : `Proceed to Tour Checkout &bull; ${formattedTotal}`}</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>`;
                 }
             }
 
@@ -3305,9 +3322,7 @@ const UIComponents = {
                         package: meta.packageName,
                         duration: meta.sessionDuration,
                         operatingHours: meta.operatingHours,
-                        image: meta.image || (activeExpType === 'special' ? 'images/New%20folder/IMG_2345.JPG.jpeg' : 'images/New%20folder/IMG_1315.HEIC.jpeg'),
-                        price: meta.priceUsd,
-                        price_lkr: meta.priceLkr
+                        image: meta.image || (activeExpType === 'special' ? 'images/New%20folder/IMG_2345.JPG.jpeg' : 'images/New%20folder/IMG_1315.HEIC.jpeg')
                     };
 
                     if (typeof window.openTourCheckout === 'function') {
@@ -5652,7 +5667,7 @@ const UIComponents = {
                     <div class="tour-admin-kpi-card is-teal">
                         <div class="tour-admin-kpi-label">Tour Gross Revenue</div>
                         <div class="tour-admin-kpi-value" style="font-size: 1.45rem;">$${totalTourRevenueUsd.toFixed(2)}</div>
-                        <div class="tour-admin-kpi-sub">&approx; Rs ${totalTourRevenueLkr.toLocaleString()} LKR (${tourCatalog.gongfu.promoFreeActive ? 'Gongfu Free Promo On' : 'Standard Paid'})</div>
+                        <div class="tour-admin-kpi-sub">&approx; Rs ${totalTourRevenueLkr.toLocaleString()} LKR (${tourCatalog.gongfu.foreignPromoActive && !tourCatalog.gongfu.localPromoActive ? 'Gongfu: Foreign Free • Local Paid' : (tourCatalog.gongfu.foreignPromoActive ? 'Gongfu Free Promo On' : 'Standard Paid')})</div>
                     </div>
                 </div>
 
@@ -5664,7 +5679,7 @@ const UIComponents = {
                     </button>
                     <button type="button" class="tour-admin-subtab-btn ${activeTourAdminView === 'pricing' ? 'active' : ''}" data-tour-admin-tab="pricing" role="tab" aria-selected="${activeTourAdminView === 'pricing' ? 'true' : 'false'}">
                         <span>&#127873; Promotion &amp; Pricing</span>
-                        <span class="tour-admin-subtab-pill" style="${tourCatalog.gongfu.promoFreeActive ? 'background:#dcfce7;color:#15803d;' : ''}">${tourCatalog.gongfu.promoFreeActive ? 'FREE PROMO' : 'PAID'}</span>
+                        <span class="tour-admin-subtab-pill" style="${tourCatalog.gongfu.foreignPromoActive || tourCatalog.gongfu.localPromoActive ? 'background:#dcfce7;color:#15803d;' : ''}">${tourCatalog.gongfu.foreignPromoActive && !tourCatalog.gongfu.localPromoActive ? 'FOREIGN FREE' : (tourCatalog.gongfu.foreignPromoActive ? 'FREE PROMO' : 'PAID')}</span>
                     </button>
                     <button type="button" class="tour-admin-subtab-btn ${activeTourAdminView === 'slots' ? 'active' : ''}" data-tour-admin-tab="slots" role="tab" aria-selected="${activeTourAdminView === 'slots' ? 'true' : 'false'}">
                         <span>&#128339; Daily Time Slots</span>
@@ -5798,12 +5813,15 @@ const UIComponents = {
                             <!-- Live Storefront Rate Preview Banner -->
                             <div class="tour-admin-preview-banner" id="admin-tour-promo-preview">
                                 <div style="display: flex; align-items: center; gap: 0.75rem;">
-                                    <span style="font-size: 1.35rem;">${tourCatalog.gongfu.promoFreeActive ? '🎁' : '🍃'}</span>
+                                    <span style="font-size: 1.35rem;">${tourCatalog.gongfu.foreignPromoActive || tourCatalog.gongfu.localPromoActive ? '🎁' : '🍃'}</span>
                                     <div>
-                                        <div style="font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: #855b05;">Current Live Storefront Display</div>
+                                        <div style="font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: #855b05;">Current Live Storefront Display (Per Person)</div>
                                         <div style="font-size: 0.86rem; color: #111827; font-weight: 600;">
-                                            01 Gongfu: <strong style="color: ${tourCatalog.gongfu.promoFreeActive ? '#15803d' : '#111827'};">${tourCatalog.gongfu.promoFreeActive ? `FREE ($0.00)${tourCatalog.gongfu.promoEndDate ? ' until ' + escSlot(tourCatalog.gongfu.promoEndDate) : ' — Limited-Time Promo'}` : `Rs ${Number(tourCatalog.gongfu.regularPriceLkr).toLocaleString()} / $${Number(tourCatalog.gongfu.regularPriceUsd).toFixed(2)} USD`}</strong>
-                                            &nbsp;&bull;&nbsp;
+                                            01 Gongfu:
+                                            <strong style="color: ${tourCatalog.gongfu.foreignPromoActive ? '#15803d' : '#111827'};">Foreign ${tourCatalog.gongfu.foreignPromoActive ? 'FREE ($0.00)' : `$${Number(tourCatalog.gongfu.foreignRegularPriceUsd ?? 4.75).toFixed(2)} USD`}</strong>
+                                            &bull;
+                                            <strong style="color: ${tourCatalog.gongfu.localPromoActive ? '#15803d' : '#855b05'};">Local ${tourCatalog.gongfu.localPromoActive ? 'FREE (Rs 0)' : `Rs ${Number(tourCatalog.gongfu.localRegularPriceLkr ?? 1450).toLocaleString()} LKR`}</strong>
+                                            &nbsp;|&nbsp;
                                             02 One Family: <strong>Rs ${Number(tourCatalog.special.priceLkr).toLocaleString()} / $${Number(tourCatalog.special.priceUsd).toFixed(2)} USD</strong>
                                         </div>
                                     </div>
@@ -5817,8 +5835,8 @@ const UIComponents = {
                                 <div class="tour-admin-exp-card">
                                     <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
                                         <span style="font-size: 0.74rem; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: #855b05;">01 &bull; Main Gongfu Ritual (1HR)</span>
-                                        <span id="admin-gongfu-promo-badge" class="box-badge ${tourCatalog.gongfu.promoFreeActive ? 'status-available' : ''}" style="font-size: 0.66rem; ${tourCatalog.gongfu.promoFreeActive ? 'background:#dcfce7; color:#15803d; border:1px solid #86efac;' : 'background:#f3f4f6; color:#374151;'}">
-                                            ${tourCatalog.gongfu.promoFreeActive ? '🎁 FREE PROMO LIVE ($0.00)' : '8:30 AM – 7:00 PM • PAID'}
+                                        <span id="admin-gongfu-promo-badge" class="box-badge ${tourCatalog.gongfu.foreignPromoActive || tourCatalog.gongfu.localPromoActive ? 'status-available' : ''}" style="font-size: 0.66rem; ${tourCatalog.gongfu.foreignPromoActive || tourCatalog.gongfu.localPromoActive ? 'background:#dcfce7; color:#15803d; border:1px solid #86efac;' : 'background:#f3f4f6; color:#374151;'}">
+                                            ${tourCatalog.gongfu.foreignPromoActive && !tourCatalog.gongfu.localPromoActive ? '🎁 FOREIGN FREE • LOCAL PAID' : (tourCatalog.gongfu.foreignPromoActive && tourCatalog.gongfu.localPromoActive ? '🎁 FREE FOR ALL' : (!tourCatalog.gongfu.foreignPromoActive && tourCatalog.gongfu.localPromoActive ? '🎁 LOCAL FREE • FOREIGN PAID' : '8:30 AM – 7:00 PM • PAID'))}
                                         </span>
                                     </div>
                                     <div class="form-group" style="display: flex; flex-direction: column; gap: 0.3rem; margin: 0;">
@@ -5839,35 +5857,47 @@ const UIComponents = {
                                             <input class="form-input" type="text" id="tour-cfg-gongfu-duration" value="${escSlot(tourCatalog.gongfu.sessionDuration)}" required>
                                         </div>
                                     </div>
-                                    <!-- Promotion Control Box -->
-                                    <div class="tour-admin-promo-box">
-                                        <label style="display: flex; align-items: center; gap: 0.55rem; cursor: pointer; font-size: 0.84rem; color: #166534; font-weight: 800;">
-                                            <input type="checkbox" id="tour-cfg-gongfu-promo-free" ${tourCatalog.gongfu.promoFreeEnabled ? 'checked' : ''} style="width: 17px; height: 17px; accent-color: #15803d;">
-                                            <span>🎁 Enable Complimentary Free Promotion ($0.00 / Rs 0)</span>
-                                        </label>
-                                        <div style="display: grid; grid-template-columns: 165px 1fr; gap: 0.65rem;">
+
+                                    <!-- Per-Person Visitor Charges: Foreign Visitors vs Sri Lankan Locals -->
+                                    <div class="tour-admin-nationality-grid">
+                                        <div class="tour-admin-promo-box" style="margin:0;">
+                                            <div style="font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.7px; color: #166534;">🌍 Foreign Visitor (1 Person)</div>
+                                            <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer; font-size: 0.8rem; color: #166534; font-weight: 800;">
+                                                <input type="checkbox" id="tour-cfg-gongfu-promo-free" ${tourCatalog.gongfu.foreignFreeEnabled ? 'checked' : ''} style="width: 16px; height: 16px; accent-color: #15803d;">
+                                                <span>Free for Foreigners ($0.00)</span>
+                                            </label>
                                             <div class="form-group" style="display: flex; flex-direction: column; gap: 0.25rem; margin: 0;">
-                                                <label class="form-label" for="tour-cfg-gongfu-promo-end" style="font-size: 0.69rem; font-weight: 700; color: #374151;">Promo End Date</label>
-                                                <input class="form-input" type="date" id="tour-cfg-gongfu-promo-end" value="${escSlot(tourCatalog.gongfu.promoEndDate || '')}" style="font-size: 0.8rem;">
-                                            </div>
-                                            <div class="form-group" style="display: flex; flex-direction: column; gap: 0.25rem; margin: 0;">
-                                                <label class="form-label" for="tour-cfg-gongfu-promo-label" style="font-size: 0.69rem; font-weight: 700; color: #374151;">Promotion Badge Label</label>
-                                                <input class="form-input" type="text" id="tour-cfg-gongfu-promo-label" value="${escSlot(tourCatalog.gongfu.promoLabel || 'Limited-Time Opening Promotion — Free Entry')}" style="font-size: 0.8rem;" placeholder="e.g. Opening Free Promotion">
+                                                <label class="form-label" for="tour-cfg-gongfu-usd" style="font-size: 0.69rem; font-weight: 700; color: #374151;">Foreign Rate / Person (USD) *</label>
+                                                <input class="form-input" type="number" step="0.01" min="0" id="tour-cfg-gongfu-usd" value="${Number(tourCatalog.gongfu.foreignRegularPriceUsd ?? 4.75).toFixed(2)}" required style="font-weight: 700;">
+                                                <small id="tour-cfg-gongfu-usd-hint" style="font-size: 0.69rem; color: #4b5563;">&approx; Rs ${Math.round(Number(tourCatalog.gongfu.foreignRegularPriceUsd ?? 4.75) * 305).toLocaleString()} LKR (if promo off)</small>
                                             </div>
                                         </div>
-                                        <span style="font-size: 0.72rem; color: #166534; line-height: 1.4;">Uncheck this box — or let the End Date pass — and the standard LKR/USD pricing below takes effect automatically.</span>
+
+                                        <div class="tour-admin-promo-box" style="margin:0; background:#fffdf7; border-color:#d4af37;">
+                                            <div style="font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.7px; color: #855b05;">🇱🇰 Local Visitor (1 Person)</div>
+                                            <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer; font-size: 0.8rem; color: #855b05; font-weight: 800;">
+                                                <input type="checkbox" id="tour-cfg-gongfu-local-free" ${tourCatalog.gongfu.localFreeEnabled ? 'checked' : ''} style="width: 16px; height: 16px; accent-color: #b8860b;">
+                                                <span>Free for Sri Lankan Locals</span>
+                                            </label>
+                                            <div class="form-group" style="display: flex; flex-direction: column; gap: 0.25rem; margin: 0;">
+                                                <label class="form-label" for="tour-cfg-gongfu-lkr" style="font-size: 0.69rem; font-weight: 700; color: #374151;">Local Rate / Person (LKR) *</label>
+                                                <input class="form-input" type="number" step="1" min="0" id="tour-cfg-gongfu-lkr" value="${Number(tourCatalog.gongfu.localRegularPriceLkr ?? 1450)}" required style="font-weight: 700;">
+                                                <small id="tour-cfg-gongfu-lkr-hint" style="font-size: 0.69rem; color: #4b5563;">&approx; $${(Number(tourCatalog.gongfu.localRegularPriceLkr ?? 1450) / 305).toFixed(2)} USD per local guest</small>
+                                            </div>
+                                        </div>
                                     </div>
-                                    <div style="display: grid; grid-template-columns: 1fr 1fr 95px; gap: 0.7rem;">
-                                        <div class="form-group" style="display: flex; flex-direction: column; gap: 0.3rem; margin: 0;">
-                                            <label class="form-label" for="tour-cfg-gongfu-lkr" style="font-size: 0.7rem; font-weight: 700; color: #15803d;">Post-Promo LKR *</label>
-                                            <input class="form-input" type="number" step="1" min="0" id="tour-cfg-gongfu-lkr" value="${tourCatalog.gongfu.regularPriceLkr}" required style="font-weight: 700;">
+
+                                    <div style="display: grid; grid-template-columns: 155px 1fr 90px; gap: 0.65rem;">
+                                        <div class="form-group" style="display: flex; flex-direction: column; gap: 0.25rem; margin: 0;">
+                                            <label class="form-label" for="tour-cfg-gongfu-promo-end" style="font-size: 0.69rem; font-weight: 700; color: #374151;">Promo End Date</label>
+                                            <input class="form-input" type="date" id="tour-cfg-gongfu-promo-end" value="${escSlot(tourCatalog.gongfu.promoEndDate || '')}" style="font-size: 0.8rem;">
                                         </div>
-                                        <div class="form-group" style="display: flex; flex-direction: column; gap: 0.3rem; margin: 0;">
-                                            <label class="form-label" for="tour-cfg-gongfu-usd" style="font-size: 0.7rem; font-weight: 700; color: #855b05;">Post-Promo USD *</label>
-                                            <input class="form-input" type="number" step="0.01" min="0" id="tour-cfg-gongfu-usd" value="${Number(tourCatalog.gongfu.regularPriceUsd).toFixed(2)}" required style="font-weight: 700;">
+                                        <div class="form-group" style="display: flex; flex-direction: column; gap: 0.25rem; margin: 0;">
+                                            <label class="form-label" for="tour-cfg-gongfu-promo-label" style="font-size: 0.69rem; font-weight: 700; color: #374151;">Promotion Badge Label</label>
+                                            <input class="form-input" type="text" id="tour-cfg-gongfu-promo-label" value="${escSlot(tourCatalog.gongfu.promoLabel || 'Limited-Time Opening Promotion — Free for Foreign Visitors')}" style="font-size: 0.8rem;" placeholder="e.g. Opening Free Promotion for Foreigners">
                                         </div>
-                                        <div class="form-group" style="display: flex; flex-direction: column; gap: 0.3rem; margin: 0;">
-                                            <label class="form-label" for="tour-cfg-gongfu-max" style="font-size: 0.7rem; font-weight: 700; color: #374151;">Max (1–10) *</label>
+                                        <div class="form-group" style="display: flex; flex-direction: column; gap: 0.25rem; margin: 0;">
+                                            <label class="form-label" for="tour-cfg-gongfu-max" style="font-size: 0.69rem; font-weight: 700; color: #374151;">Max (1–10) *</label>
                                             <input class="form-input" type="number" min="1" max="10" id="tour-cfg-gongfu-max" value="${Math.min(10, tourCatalog.gongfu.maxCapacity || 10)}" required>
                                         </div>
                                     </div>
@@ -6038,8 +6068,8 @@ const UIComponents = {
                                             const upcomingCnt = Number(slot.upcomingBookingsCount || 0);
                                             const isBooked = Boolean(slot.booking) || slot.status === 'Booked' || upcomingCnt > 0;
                                             const statusStr = isBooked ? 'Booked' : 'Available';
-                                            const priceUsd = (expType === 'gongfu' && expCfg.promoFreeActive) ? 0 : (slot.price !== undefined ? Number(slot.price) : Number(expCfg.priceUsd ?? 4.75));
-                                            const priceLkr = (expType === 'gongfu' && expCfg.promoFreeActive) ? 0 : (slot.price_lkr !== undefined ? Number(slot.price_lkr) : (Math.round(priceUsd * 305) || Number(expCfg.priceLkr ?? 1450)));
+                                            const priceUsd = (expType === 'gongfu' && expCfg.foreignPromoActive) ? 0 : (slot.price !== undefined ? Number(slot.price) : Number(expCfg.priceUsd ?? 4.75));
+                                            const priceLkr = (expType === 'gongfu' && expCfg.localPromoActive) ? 0 : (expType === 'gongfu' ? Number(expCfg.localPriceLkr ?? 1450) : (slot.price_lkr !== undefined ? Number(slot.price_lkr) : (Math.round(priceUsd * 305) || Number(expCfg.priceLkr ?? 1450))));
 
                                             return `
                                             <tr data-slot-exp="${expType}">
@@ -6059,8 +6089,9 @@ const UIComponents = {
                                                     </span>
                                                 </td>
                                                 <td>
-                                                    ${priceUsd === 0 && priceLkr === 0
-                                                        ? `<span style="font-size: 0.76rem; color: #15803d; background: #dcfce7; border: 1px solid #86efac; border-radius: 999px; padding: 0.14rem 0.55rem; font-weight: 800; white-space: nowrap;">FREE PROMO ($0)</span>`
+                                                    ${expType === 'gongfu'
+                                                        ? `<span style="font-size: 0.76rem; color: ${priceUsd === 0 ? '#15803d' : '#111827'}; font-weight: 700; display: block; white-space: nowrap;">Foreign: ${priceUsd === 0 ? 'FREE ($0)' : `$${priceUsd.toFixed(2)} USD`}</span>
+                                                           <span style="font-size: 0.76rem; color: ${priceLkr === 0 ? '#15803d' : '#855b05'}; font-weight: 700; display: block; white-space: nowrap;">Local: ${priceLkr === 0 ? 'FREE (Rs 0)' : `LKR ${priceLkr.toLocaleString()}`}</span>`
                                                         : `<span style="font-size: 0.84rem; color: #111827; font-weight: 700; white-space: nowrap;">LKR ${priceLkr.toLocaleString()}</span><small style="display: block; color: #6b7280; font-size: 0.72rem;">($${priceUsd.toFixed(2)} USD)</small>`}
                                                 </td>
                                                 <td>
