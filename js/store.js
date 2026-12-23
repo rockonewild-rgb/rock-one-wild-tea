@@ -616,19 +616,61 @@ const DEFAULT_HERO_SLIDES = [
     }
 ];
 
+const DEFAULT_GONGFU_TOUR_SLOTS = [
+    '8:30 AM - 9:30 AM',
+    '9:30 AM - 10:30 AM',
+    '10:30 AM - 11:30 AM',
+    '11:30 AM - 12:30 PM',
+    '12:30 PM - 1:30 PM',
+    '1:30 PM - 2:30 PM',
+    '2:30 PM - 3:30 PM',
+    '3:30 PM - 4:30 PM',
+    '4:30 PM - 5:30 PM',
+    '5:30 PM - 6:30 PM'
+];
+const DEFAULT_SPECIAL_TOUR_SLOTS = ['9:30 AM', '11:30 AM', '2:00 PM'];
+const DEFAULT_SPECIAL_SLOT_WINDOWS = {
+    '9:30 AM': [570, 690],
+    '11:30 AM': [690, 810],
+    '2:00 PM': [840, 960]
+};
+
 const DEFAULT_TOUR_SETTINGS = {
+    // 01. Main Experience: Gongfu-Style Black Tea Brewing Experience (8:30 AM – 7:00 PM, 1HR slots)
     packageName: "Gongfu-Style Black Tea Brewing Experience",
-    packageSubtitle: "One Estate. One Black Tea. Three Unique Experiences.",
+    packageSubtitle: "One-Hour Immersive Handcrafted Ceylon Black Tea Tasting",
+    gongfuPackageName: "Gongfu-Style Black Tea Brewing Experience",
+    gongfuSubtitle: "One-Hour Immersive Handcrafted Ceylon Black Tea Tasting",
+    gongfuOperatingHours: "8:30 AM – 7:00 PM",
+    gongfuSessionDuration: "1 Hour",
+    gongfuPriceLkr: 1450,
+    gongfuPriceUsd: 4.75,
+    gongfuMaxCapacity: 10,
+    gongfuTimeSlots: [...DEFAULT_GONGFU_TOUR_SLOTS],
+    gongfuPromoFreeEnabled: true,
+    gongfuPromoEndDate: "",
+    gongfuPromoLabel: "Limited-Time Opening Promotion — Free Entry",
+
+    // 02. Second Experience: ONE FAMILY. ONE ESTATE. ONE SPECIAL EXPERIENCE. (9:30 AM / 11:30 AM / 2:00 PM)
+    specialPackageName: "ONE FAMILY. ONE ESTATE. ONE SPECIAL EXPERIENCE.",
+    specialSubtitle: "One Estate. One Black Tea. Three Unique Experiences.",
+    specialOperatingHours: "9:30 AM / 11:30 AM / 2:00 PM",
+    specialSessionDuration: "Approximately 1.5–2 hours",
+    specialPriceLkr: 1450,
+    specialPriceUsd: 4.75,
+    specialMaxCapacity: 10,
+    specialTimeSlots: [...DEFAULT_SPECIAL_TOUR_SLOTS],
+
     priceLkr: 1450,
     priceUsd: 4.75,
     transportFeeUsd: 25.00,
     transportFeeLkr: 7625,
     maxCapacity: 10,
     oneGroupPerDay: true,
-    timeSlots: ['9:30 AM', '11:30 AM', '2:00 PM'],
+    timeSlots: [...DEFAULT_SPECIAL_TOUR_SLOTS],
     operatingDays: "Monday – Saturday (Advance Booking Required)",
-    operatingHours: "9:30 AM / 11:30 AM / 2:00 PM",
-    sessionDuration: "Approximately 1.5–2 hours",
+    operatingHours: "8:30 AM – 7:00 PM",
+    sessionDuration: "1 Hour (Gongfu) • ~1.5–2 Hours (Special Estate)",
     highlandTerroir: "Uva Region, Sri Lanka",
     locationSummary: "Ettampitiya • 29 km (~45 min) from Ella",
     bocAccount: "94945708",
@@ -830,14 +872,38 @@ class TeaFactoryStore {
         this._revenueSyncMeta = { ordersSource: 'pending', toursSource: 'pending', lastSyncedAt: null };
         this._shippingOverridesCache = null;
         this._donationOverridesCache = null;
+        this._operationalSynced = false;
+        this._operationalSyncPromise = null;
         this.loadState();
         if (typeof window !== 'undefined') {
+            const routeStr = `${window.location.hash || ''} ${window.location.search || ''}`;
+            const needsImmediateGallery = /gallery|admin/i.test(routeStr);
+            const needsImmediateTourGallery = /tours|booking|admin/i.test(routeStr);
+
             setTimeout(() => this.syncSeasonalThemeFast(), 0);
             setTimeout(() => this.syncProductsFast(), 0);
             setTimeout(() => this.syncHeroSlides(), 15);
-            setTimeout(() => this.syncGallery(), 25);
-            setTimeout(() => this.syncTourGallery(), 30);
-            setTimeout(() => this.syncWithBackend(), 40);
+            setTimeout(() => this.syncWithBackend(), 35);
+
+            const scheduleIdle = (fn, fallbackMs) => {
+                if (typeof window.requestIdleCallback === 'function') {
+                    window.requestIdleCallback(() => fn(), { timeout: fallbackMs });
+                } else {
+                    setTimeout(fn, Math.min(480, fallbackMs));
+                }
+            };
+
+            if (needsImmediateGallery) {
+                setTimeout(() => this.syncGallery(), 25);
+            } else {
+                scheduleIdle(() => this.syncGallery(), 900);
+            }
+
+            if (needsImmediateTourGallery) {
+                setTimeout(() => this.syncTourGallery(), 30);
+            } else {
+                scheduleIdle(() => this.syncTourGallery(), 1000);
+            }
         }
     }
 
@@ -2057,16 +2123,43 @@ class TeaFactoryStore {
     }
 
     _normalizeTourSettings(rawObj) {
-        const merged = { ...DEFAULT_TOUR_SETTINGS, ...(rawObj || {}) };
+        const raw = rawObj || {};
+        const merged = { ...DEFAULT_TOUR_SETTINGS, ...raw };
         if (!merged.maxCapacityVersion && Number(merged.maxCapacity) === 8) {
             merged.maxCapacity = DEFAULT_TOUR_SETTINGS.maxCapacity;
         }
-        if (!merged.sessionDuration || merged.sessionDuration === '~1.5 – 2.0 Hours' || merged.sessionDuration === '~1.5 – 2 Hours' || merged.sessionDuration === 'Approximately 1.5–2 Hours') {
-            merged.sessionDuration = DEFAULT_TOUR_SETTINGS.sessionDuration;
+        // Keep two-experience defaults populated seamlessly when migrating older saved settings
+        if (!raw.gongfuPackageName) {
+            merged.gongfuPackageName = DEFAULT_TOUR_SETTINGS.gongfuPackageName;
         }
-        if (!merged.operatingHours || merged.operatingHours === '9:00 AM – 5:00 PM') {
-            merged.operatingHours = DEFAULT_TOUR_SETTINGS.operatingHours;
+        if (raw.gongfuPriceLkr === undefined) merged.gongfuPriceLkr = Number(merged.priceLkr) || DEFAULT_TOUR_SETTINGS.gongfuPriceLkr;
+        else merged.gongfuPriceLkr = Math.max(0, Number(raw.gongfuPriceLkr) || 0);
+        if (raw.gongfuPriceUsd === undefined) merged.gongfuPriceUsd = Number(merged.priceUsd) || DEFAULT_TOUR_SETTINGS.gongfuPriceUsd;
+        else merged.gongfuPriceUsd = Math.max(0, Number(raw.gongfuPriceUsd) || 0);
+        if (raw.gongfuPromoFreeEnabled === undefined) merged.gongfuPromoFreeEnabled = true;
+        else merged.gongfuPromoFreeEnabled = Boolean(raw.gongfuPromoFreeEnabled);
+        if (raw.gongfuPromoEndDate === undefined) merged.gongfuPromoEndDate = DEFAULT_TOUR_SETTINGS.gongfuPromoEndDate;
+        else merged.gongfuPromoEndDate = String(raw.gongfuPromoEndDate || '').trim();
+        if (!raw.gongfuPromoLabel) merged.gongfuPromoLabel = DEFAULT_TOUR_SETTINGS.gongfuPromoLabel;
+        if (raw.gongfuMaxCapacity === undefined) merged.gongfuMaxCapacity = Math.min(10, Math.max(1, Number(merged.maxCapacity) || DEFAULT_TOUR_SETTINGS.gongfuMaxCapacity));
+        else merged.gongfuMaxCapacity = Math.min(10, Math.max(1, Number(raw.gongfuMaxCapacity) || 10));
+        if (!raw.gongfuOperatingHours) merged.gongfuOperatingHours = DEFAULT_TOUR_SETTINGS.gongfuOperatingHours;
+        if (!raw.gongfuSessionDuration) merged.gongfuSessionDuration = DEFAULT_TOUR_SETTINGS.gongfuSessionDuration;
+        if (!Array.isArray(merged.gongfuTimeSlots) || merged.gongfuTimeSlots.length === 0) {
+            merged.gongfuTimeSlots = [...DEFAULT_GONGFU_TOUR_SLOTS];
         }
+
+        if (!raw.specialPackageName) merged.specialPackageName = DEFAULT_TOUR_SETTINGS.specialPackageName;
+        if (raw.specialPriceLkr === undefined) merged.specialPriceLkr = Number(merged.priceLkr) || DEFAULT_TOUR_SETTINGS.specialPriceLkr;
+        if (raw.specialPriceUsd === undefined) merged.specialPriceUsd = Number(merged.priceUsd) || DEFAULT_TOUR_SETTINGS.specialPriceUsd;
+        if (raw.specialMaxCapacity === undefined) merged.specialMaxCapacity = Math.min(10, Math.max(1, Number(merged.maxCapacity) || DEFAULT_TOUR_SETTINGS.specialMaxCapacity));
+        else merged.specialMaxCapacity = Math.min(10, Math.max(1, Number(raw.specialMaxCapacity) || 10));
+        if (!raw.specialOperatingHours) merged.specialOperatingHours = DEFAULT_TOUR_SETTINGS.specialOperatingHours;
+        if (!raw.specialSessionDuration) merged.specialSessionDuration = DEFAULT_TOUR_SETTINGS.specialSessionDuration;
+        if (!Array.isArray(merged.specialTimeSlots) || merged.specialTimeSlots.length === 0) {
+            merged.specialTimeSlots = [...DEFAULT_SPECIAL_TOUR_SLOTS];
+        }
+
         if (!merged.highlandTerroir) merged.highlandTerroir = DEFAULT_TOUR_SETTINGS.highlandTerroir;
         if (!merged.locationSummary) merged.locationSummary = DEFAULT_TOUR_SETTINGS.locationSummary;
         return merged;
@@ -2090,23 +2183,93 @@ class TeaFactoryStore {
         return this.state.tourSettings;
     }
 
+    isGongfuPromoFreeActive(settingsObj = null) {
+        const cfg = settingsObj || this.getTourSettings();
+        if (!cfg || !cfg.gongfuPromoFreeEnabled) return false;
+        const endStr = String(cfg.gongfuPromoEndDate || '').trim();
+        if (!endStr) return true;
+        const todayLk = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().split('T')[0];
+        return todayLk <= endStr;
+    }
+
+    getTourExperienceCatalog() {
+        const cfg = this.getTourSettings();
+        const gLkr = cfg.gongfuPriceLkr !== undefined ? Math.max(0, Number(cfg.gongfuPriceLkr)) : (Number(cfg.priceLkr) || 1450);
+        const gUsd = cfg.gongfuPriceUsd !== undefined ? Math.max(0, Number(cfg.gongfuPriceUsd)) : (Number((gLkr / 305).toFixed(2)) || 4.75);
+        const promoFreeActive = this.isGongfuPromoFreeActive(cfg);
+        const promoEndDate = String(cfg.gongfuPromoEndDate || '').trim();
+        const promoLabel = String(cfg.gongfuPromoLabel || DEFAULT_TOUR_SETTINGS.gongfuPromoLabel).trim();
+        const sLkr = Number(cfg.specialPriceLkr ?? cfg.priceLkr) || 1450;
+        const sUsd = Number(cfg.specialPriceUsd ?? cfg.priceUsd) || Number((sLkr / 305).toFixed(2)) || 4.75;
+
+        return {
+            gongfu: {
+                id: 'gongfu',
+                order: 1,
+                badge: '01 • Main Experience',
+                packageName: String(cfg.gongfuPackageName || DEFAULT_TOUR_SETTINGS.gongfuPackageName).replace(/^\s*0?[12]\.\s*/, '').trim(),
+                subtitle: cfg.gongfuSubtitle || DEFAULT_TOUR_SETTINGS.gongfuSubtitle,
+                operatingHours: cfg.gongfuOperatingHours || '8:30 AM – 7:00 PM',
+                sessionDuration: cfg.gongfuSessionDuration || '1 Hour',
+                priceLkr: promoFreeActive ? 0 : gLkr,
+                priceUsd: promoFreeActive ? 0 : gUsd,
+                regularPriceLkr: gLkr,
+                regularPriceUsd: gUsd,
+                promoFreeEnabled: Boolean(cfg.gongfuPromoFreeEnabled),
+                promoFreeActive,
+                promoEndDate,
+                promoLabel,
+                maxCapacity: Math.max(1, Math.min(10, Number(cfg.gongfuMaxCapacity ?? cfg.maxCapacity) || 10)),
+                timeSlots: Array.isArray(cfg.gongfuTimeSlots) && cfg.gongfuTimeSlots.length > 0 ? [...cfg.gongfuTimeSlots] : [...DEFAULT_GONGFU_TOUR_SLOTS],
+                image: 'images/New%20folder/IMG_1315.HEIC.jpeg',
+                oneGroupPerDay: false
+            },
+            special: {
+                id: 'special',
+                order: 2,
+                badge: '02 • Intimate Family Estate Experience',
+                packageName: String(cfg.specialPackageName || DEFAULT_TOUR_SETTINGS.specialPackageName).replace(/^\s*0?[12]\.\s*/, '').trim(),
+                subtitle: cfg.specialSubtitle || DEFAULT_TOUR_SETTINGS.specialSubtitle,
+                operatingHours: cfg.specialOperatingHours || '9:30 AM / 11:30 AM / 2:00 PM',
+                sessionDuration: cfg.specialSessionDuration || 'Approximately 1.5–2 hours',
+                priceLkr: sLkr,
+                priceUsd: sUsd,
+                regularPriceLkr: sLkr,
+                regularPriceUsd: sUsd,
+                promoFreeEnabled: false,
+                promoFreeActive: false,
+                promoEndDate: '',
+                promoLabel: '',
+                maxCapacity: Math.max(1, Math.min(10, Number(cfg.specialMaxCapacity ?? cfg.maxCapacity) || 10)),
+                timeSlots: Array.isArray(cfg.specialTimeSlots) && cfg.specialTimeSlots.length > 0 ? [...cfg.specialTimeSlots] : [...DEFAULT_SPECIAL_TOUR_SLOTS],
+                image: 'images/New%20folder/IMG_2345.JPG.jpeg',
+                oneGroupPerDay: true
+            }
+        };
+    }
+
     updateTourSettings(newSettings) {
         this.getTourSettings();
-        this.state.tourSettings = {
+        this.state.tourSettings = this._normalizeTourSettings({
             ...this.state.tourSettings,
             ...newSettings
-        };
-        const cfg = this.state.tourSettings;
+        });
+        const cat = this.getTourExperienceCatalog();
         if (Array.isArray(this.state.tourSlots) && this.state.tourSlots.length > 0) {
-            const cleanPkg = String(cfg.packageName || 'Gongfu-Style Black Tea Brewing Experience').replace(/^\s*0?1\.\s*/, '').trim();
-            this.state.tourSlots = this.state.tourSlots.map(s => ({
-                ...s,
-                package: cleanPkg,
-                name: cleanPkg,
-                max_capacity: Number(cfg.maxCapacity) || s.max_capacity || 10,
-                price: Number(cfg.priceUsd) || s.price || 4.75,
-                price_lkr: Number(cfg.priceLkr) || s.price_lkr || 1450
-            }));
+            this.state.tourSlots = this.state.tourSlots.map(s => {
+                const exp = this.resolveTourExperienceType(s.experienceType || s.category || s.package || s.name, s.timeSlot || s.time_slot);
+                const meta = exp === 'special' ? cat.special : cat.gongfu;
+                return {
+                    ...s,
+                    experienceType: exp,
+                    category: exp === 'special' ? 'special_experience' : 'gongfu_experience',
+                    package: meta.packageName,
+                    name: meta.packageName,
+                    max_capacity: meta.maxCapacity,
+                    price: meta.priceUsd,
+                    price_lkr: meta.priceLkr
+                };
+            });
         }
         try {
             localStorage.setItem('tea_factory_tour_settings', JSON.stringify(this.state.tourSettings));
@@ -2124,16 +2287,114 @@ class TeaFactoryStore {
         return (this.state.bookings || []).filter(b => b.type === 'tour');
     }
 
-    getCanonicalTourTimeSlots() {
-        return ['9:30 AM', '11:30 AM', '2:00 PM'];
+    getGongfuTourTimeSlots() {
+        const cfg = this.getTourSettings();
+        return Array.isArray(cfg.gongfuTimeSlots) && cfg.gongfuTimeSlots.length > 0
+            ? [...cfg.gongfuTimeSlots]
+            : [...DEFAULT_GONGFU_TOUR_SLOTS];
     }
 
-    _normalizeTourSlotTime(raw) {
-        const clean = String(raw || '').trim().toUpperCase().replace(/^0/, '');
-        if (clean.startsWith('9:30')) return '9:30 AM';
-        if (clean.startsWith('11:30')) return '11:30 AM';
-        if (clean.startsWith('2:00') || clean.startsWith('14:00')) return '2:00 PM';
-        return String(raw || '').trim() || '9:30 AM';
+    getSpecialTourTimeSlots() {
+        const cfg = this.getTourSettings();
+        return Array.isArray(cfg.specialTimeSlots) && cfg.specialTimeSlots.length > 0
+            ? [...cfg.specialTimeSlots]
+            : [...DEFAULT_SPECIAL_TOUR_SLOTS];
+    }
+
+    getCanonicalTourTimeSlots(experienceType = 'special') {
+        return experienceType === 'gongfu' ? this.getGongfuTourTimeSlots() : this.getSpecialTourTimeSlots();
+    }
+
+    resolveTourExperienceType(experienceOrPkg = '', timeSlot = '') {
+        const raw = String(experienceOrPkg || '').trim().toLowerCase();
+        const slotStr = String(timeSlot || '').trim().replace(/^0/, '');
+        if (raw === 'special' || raw === 'family_special' || raw === 'special_experience' || /one\s*family|one\s*estate|one\s*special/.test(raw)) {
+            return 'special';
+        }
+        if (raw === 'gongfu' || raw === 'gongfu_experience') {
+            return 'gongfu';
+        }
+        if (DEFAULT_GONGFU_TOUR_SLOTS.some(s => s.toLowerCase() === slotStr.toLowerCase()) || slotStr.includes('-')) {
+            return 'gongfu';
+        }
+        if (DEFAULT_SPECIAL_TOUR_SLOTS.some(s => s.toLowerCase() === slotStr.toLowerCase())) {
+            return 'special';
+        }
+        return 'gongfu';
+    }
+
+    _parseClockMinutes(timeStr) {
+        const clean = String(timeStr || '').trim().toUpperCase().replace(/\./g, ':');
+        const m = clean.match(/^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?$/i);
+        if (!m) return null;
+        let h = parseInt(m[1], 10);
+        const mins = parseInt(m[2], 10);
+        const ampm = (m[3] || '').toUpperCase();
+        if (isNaN(h) || isNaN(mins) || mins < 0 || mins > 59) return null;
+        if (ampm === 'PM' && h < 12) h += 12;
+        if (ampm === 'AM' && h === 12) h = 0;
+        return h * 60 + mins;
+    }
+
+    _formatMinutesClock(mins) {
+        const clamped = Math.max(0, Math.min(23 * 60 + 59, Math.round(mins)));
+        const h24 = Math.floor(clamped / 60);
+        const m = clamped % 60;
+        const ampm = h24 >= 12 ? 'PM' : 'AM';
+        const h12 = h24 % 12 === 0 ? 12 : (h24 % 12);
+        return `${h12}:${String(m).padStart(2, '0')} ${ampm}`;
+    }
+
+    _normalizeTourSlotTime(raw, experienceType = '') {
+        const clean = String(raw || '').trim().replace(/\s*[\u2013\u2014-]\s*/g, ' - ').replace(/^0/, '');
+        const exp = this.resolveTourExperienceType(experienceType, clean);
+        if (exp === 'gongfu') {
+            const matched = DEFAULT_GONGFU_TOUR_SLOTS.find(s => s.toLowerCase() === clean.toLowerCase());
+            if (matched) return matched;
+            const upper = clean.toUpperCase();
+            const prefixMatch = DEFAULT_GONGFU_TOUR_SLOTS.find(s => s.toUpperCase().startsWith(upper + ' '));
+            if (prefixMatch) return prefixMatch;
+            if (clean.includes(' - ')) {
+                const [sPart, ePart] = clean.split(' - ');
+                const sMin = this._parseClockMinutes(sPart);
+                const eMin = this._parseClockMinutes(ePart);
+                if (sMin !== null && eMin !== null && eMin > sMin) {
+                    return `${this._formatMinutesClock(sMin)} - ${this._formatMinutesClock(eMin)}`;
+                }
+            }
+            const single = this._parseClockMinutes(clean);
+            if (single !== null && single >= 510 && single <= 1080) {
+                return `${this._formatMinutesClock(single)} - ${this._formatMinutesClock(single + 60)}`;
+            }
+            return clean || DEFAULT_GONGFU_TOUR_SLOTS[0];
+        }
+        const upper = clean.toUpperCase().replace(/^0/, '');
+        if (upper.startsWith('9:30')) return '9:30 AM';
+        if (upper.startsWith('11:30')) return '11:30 AM';
+        if (upper.startsWith('2:00') || upper.startsWith('14:00')) return '2:00 PM';
+        return clean || '9:30 AM';
+    }
+
+    _parseTourSlotWindow(timeSlot, experienceType = '', packageName = '') {
+        const exp = this.resolveTourExperienceType(experienceType || packageName, timeSlot);
+        const norm = this._normalizeTourSlotTime(timeSlot, exp);
+        if (exp === 'special' || DEFAULT_SPECIAL_SLOT_WINDOWS[norm]) {
+            if (DEFAULT_SPECIAL_SLOT_WINDOWS[norm]) return DEFAULT_SPECIAL_SLOT_WINDOWS[norm];
+            const st = this._parseClockMinutes(norm);
+            return st !== null ? [st, st + 120] : [570, 690];
+        }
+        if (norm.includes(' - ')) {
+            const [sPart, ePart] = norm.split(' - ');
+            const sMin = this._parseClockMinutes(sPart);
+            const eMin = this._parseClockMinutes(ePart);
+            if (sMin !== null && eMin !== null && eMin > sMin) return [sMin, eMin];
+        }
+        const st = this._parseClockMinutes(norm);
+        return st !== null ? [st, st + 60] : [510, 570];
+    }
+
+    _tourWindowsOverlap(winA, winB) {
+        return Array.isArray(winA) && Array.isArray(winB) && winA[0] < winB[1] && winB[0] < winA[1];
     }
 
     _isTourBookingActive(booking) {
@@ -2142,76 +2403,279 @@ class TeaFactoryStore {
         return !['cancelled', 'canceled', 'rejected', 'slip rejected', 'declined', 'pending_card', 'awaiting card payment', 'card declined'].includes(st);
     }
 
-    getReservedTourDatesMap() {
-        const map = {};
-        if (this.state && this.state.tourReservedDates && typeof this.state.tourReservedDates === 'object') {
-            Object.entries(this.state.tourReservedDates).forEach(([dKey, info]) => {
-                if (dKey && info && this._isTourBookingActive(info)) {
-                    map[String(dKey).trim()] = {
-                        date: String(dKey).trim(),
-                        timeSlot: this._normalizeTourSlotTime(info.timeSlot || info.time_slot),
-                        bookingId: info.bookingId || info.id || '',
-                        status: info.status || 'reserved',
-                        guestCount: Number(info.guestCount || info.guest_count) || 1
+    getActiveTourBookingsForDate(dateStr) {
+        const cleanDate = String(dateStr || '').trim();
+        if (!cleanDate) return [];
+        const byId = new Map();
+
+        const serverDateSummary = this.state && this.state.tourDateSummaries && this.state.tourDateSummaries[cleanDate];
+        if (serverDateSummary && Array.isArray(serverDateSummary.activeBookings)) {
+            serverDateSummary.activeBookings.forEach(item => {
+                if (!item) return;
+                const exp = this.resolveTourExperienceType(item.experienceType || item.packageName, item.timeSlot);
+                const key = String(item.id || `${cleanDate}-${exp}-${item.timeSlot}`);
+                byId.set(key, {
+                    id: item.id || key,
+                    tourDate: cleanDate,
+                    experienceType: exp,
+                    packageName: item.packageName || '',
+                    timeSlot: this._normalizeTourSlotTime(item.timeSlot, exp),
+                    guestCount: Number(item.guestCount) || 1,
+                    status: item.status || 'reserved'
+                });
+            });
+        }
+
+        if (this.state && this.state.tourReservedDates && this.state.tourReservedDates[cleanDate]) {
+            const info = this.state.tourReservedDates[cleanDate];
+            const list = Array.isArray(info.bookings) && info.bookings.length > 0 ? info.bookings : [info];
+            list.forEach(entry => {
+                if (!entry || !this._isTourBookingActive(entry)) return;
+                const exp = this.resolveTourExperienceType(entry.experienceType || entry.packageName, entry.timeSlot || entry.time_slot);
+                const slot = this._normalizeTourSlotTime(entry.timeSlot || entry.time_slot, exp);
+                const id = String(entry.bookingId || entry.id || `${cleanDate}-${exp}-${slot}`);
+                if (!byId.has(id)) {
+                    byId.set(id, {
+                        id,
+                        tourDate: cleanDate,
+                        experienceType: exp,
+                        packageName: entry.packageName || '',
+                        timeSlot: slot,
+                        guestCount: Number(entry.guestCount || entry.guest_count) || 1,
+                        status: entry.status || 'reserved'
+                    });
+                }
+            });
+        }
+
+        (this.state.bookings || []).forEach(b => {
+            if (!b || b.type !== 'tour' || !this._isTourBookingActive(b)) return;
+            const dKey = String(b.tourDate || b.tour_date || '').trim();
+            if (dKey !== cleanDate) return;
+            const exp = this.resolveTourExperienceType(b.experienceType || b.packageName, b.timeSlot || b.time_slot);
+            const slot = this._normalizeTourSlotTime(b.timeSlot || b.time_slot, exp);
+            const id = String(b.id || b.bookingId || `${cleanDate}-${exp}-${slot}`);
+            if (!byId.has(id)) {
+                byId.set(id, {
+                    id,
+                    tourDate: cleanDate,
+                    experienceType: exp,
+                    packageName: b.packageName || '',
+                    timeSlot: slot,
+                    guestCount: Number(b.guests || b.guestCount || b.guest_count) || 1,
+                    status: b.status || 'Pending Verification'
+                });
+            }
+        });
+
+        return Array.from(byId.values());
+    }
+
+    checkTourBookingConflict(dateStr, timeSlot, experienceType = 'gongfu', excludeBookingId = '') {
+        const cleanDate = String(dateStr || '').trim();
+        if (!cleanDate) return { isBlocked: false };
+
+        const targetExp = this.resolveTourExperienceType(experienceType, timeSlot);
+        const normTargetSlot = this._normalizeTourSlotTime(timeSlot, targetExp);
+        const targetWin = this._parseTourSlotWindow(normTargetSlot, targetExp);
+        const activeRows = this.getActiveTourBookingsForDate(cleanDate);
+
+        for (const r of activeRows) {
+            if (!r) continue;
+            if (excludeBookingId && String(r.id) === String(excludeBookingId)) continue;
+            const rExp = this.resolveTourExperienceType(r.experienceType || r.packageName, r.timeSlot);
+            const rSlot = this._normalizeTourSlotTime(r.timeSlot, rExp);
+            const rWin = this._parseTourSlotWindow(rSlot, rExp, r.packageName);
+
+            if (targetExp === 'special' && rExp === 'special') {
+                return {
+                    isBlocked: true,
+                    code: 'DATE_ALREADY_BOOKED',
+                    blockedByExperience: 'special',
+                    blockedBySlot: rSlot,
+                    bookingId: r.id,
+                    reason: `${cleanDate} already has a ONE FAMILY. ONE ESTATE. ONE SPECIAL EXPERIENCE. reservation at ${rSlot} (1 group per day).`
+                };
+            }
+
+            if (this._tourWindowsOverlap(targetWin, rWin)) {
+                if (targetExp === 'gongfu' && rExp === 'special') {
+                    return {
+                        isBlocked: true,
+                        code: 'TIME_SLOT_CONFLICT',
+                        blockedByExperience: 'special',
+                        blockedBySlot: rSlot,
+                        bookingId: r.id,
+                        reason: `Blocked by ONE FAMILY. ONE ESTATE. ONE SPECIAL EXPERIENCE. (${rSlot}).`
                     };
                 }
+                if (targetExp === 'special' && rExp === 'gongfu') {
+                    return {
+                        isBlocked: true,
+                        code: 'TIME_SLOT_CONFLICT',
+                        blockedByExperience: 'gongfu',
+                        blockedBySlot: rSlot,
+                        bookingId: r.id,
+                        reason: `Overlaps Gongfu-Style Black Tea Brewing Experience (${rSlot}).`
+                    };
+                }
+                return {
+                    isBlocked: true,
+                    code: 'TIME_SLOT_CONFLICT',
+                    blockedByExperience: 'gongfu',
+                    blockedBySlot: rSlot,
+                    bookingId: r.id,
+                    reason: `This 1-hour Gongfu session (${rSlot}) is already reserved.`
+                };
+            }
+        }
+        return { isBlocked: false };
+    }
+
+    getTourSlotAvailabilityForDate(dateStr, experienceType = 'gongfu', excludeBookingId = '') {
+        const cleanDate = String(dateStr || '').trim();
+        const targetExp = this.resolveTourExperienceType(experienceType);
+        const slotList = targetExp === 'special' ? this.getSpecialTourTimeSlots() : this.getGongfuTourTimeSlots();
+        const activeRows = this.getActiveTourBookingsForDate(cleanDate);
+        const specialBooking = activeRows.find(r => this.resolveTourExperienceType(r.experienceType || r.packageName, r.timeSlot) === 'special') || null;
+
+        const slots = slotList.map(slot => {
+            const c = this.checkTourBookingConflict(cleanDate, slot, targetExp, excludeBookingId);
+            return {
+                slot,
+                available: !c.isBlocked,
+                isBlocked: Boolean(c.isBlocked),
+                code: c.code || null,
+                blockedByExperience: c.blockedByExperience || null,
+                blockedBySlot: c.blockedBySlot || null,
+                blockedById: c.bookingId || null,
+                reason: c.reason || null
+            };
+        });
+
+        return {
+            date: cleanDate,
+            experienceType: targetExp,
+            specialBooked: Boolean(specialBooking),
+            specialBookedSlot: specialBooking ? specialBooking.timeSlot : null,
+            activeBookings: activeRows,
+            slots,
+            hasAvailableSlots: slots.some(s => s.available)
+        };
+    }
+
+    getReservedTourDatesMap() {
+        const map = {};
+        const addBookingToMap = (entry) => {
+            if (!entry || !entry.date || !this._isTourBookingActive(entry)) return;
+            const dKey = String(entry.date).trim();
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(dKey)) return;
+            const exp = this.resolveTourExperienceType(entry.experienceType || entry.packageName, entry.timeSlot);
+            const item = {
+                date: dKey,
+                experienceType: exp,
+                packageName: entry.packageName || '',
+                timeSlot: this._normalizeTourSlotTime(entry.timeSlot, exp),
+                bookingId: entry.bookingId || entry.id || '',
+                status: entry.status || 'reserved',
+                guestCount: Number(entry.guestCount) || 1
+            };
+            if (!map[dKey]) {
+                map[dKey] = { ...item, bookings: [item] };
+            } else {
+                const dup = map[dKey].bookings.some(b => String(b.bookingId) === String(item.bookingId) && b.timeSlot === item.timeSlot);
+                if (!dup) map[dKey].bookings.push(item);
+                if (exp === 'special' && map[dKey].experienceType !== 'special') {
+                    map[dKey] = { ...item, bookings: map[dKey].bookings };
+                }
+            }
+        };
+
+        if (this.state && this.state.tourReservedDates && typeof this.state.tourReservedDates === 'object') {
+            Object.entries(this.state.tourReservedDates).forEach(([dKey, info]) => {
+                if (!info) return;
+                const list = Array.isArray(info.bookings) && info.bookings.length > 0 ? info.bookings : [info];
+                list.forEach(item => addBookingToMap({
+                    date: dKey,
+                    experienceType: item.experienceType || item.packageName,
+                    packageName: item.packageName,
+                    timeSlot: item.timeSlot || item.time_slot,
+                    bookingId: item.bookingId || item.id,
+                    status: item.status || 'reserved',
+                    guestCount: item.guestCount || item.guest_count || 1
+                }));
             });
         }
         (this.state.bookings || []).forEach(b => {
             if (!b || b.type !== 'tour' || !this._isTourBookingActive(b)) return;
-            const dKey = String(b.tourDate || b.tour_date || '').trim();
-            if (!dKey || dKey === 'Daily' || !/^\d{4}-\d{2}-\d{2}$/.test(dKey)) return;
-            if (!map[dKey]) {
-                map[dKey] = {
-                    date: dKey,
-                    timeSlot: this._normalizeTourSlotTime(b.timeSlot || b.time_slot),
-                    bookingId: b.id || b.bookingId || '',
-                    status: b.status || 'Pending Verification',
-                    guestCount: Number(b.guests || b.guestCount || b.guest_count) || 1
-                };
-            }
+            addBookingToMap({
+                date: b.tourDate || b.tour_date,
+                experienceType: b.experienceType || b.packageName,
+                packageName: b.packageName,
+                timeSlot: b.timeSlot || b.time_slot,
+                bookingId: b.id || b.bookingId,
+                status: b.status || 'Pending Verification',
+                guestCount: b.guests || b.guestCount || b.guest_count || 1
+            });
         });
         return map;
     }
 
-    getTourDateLockInfo(dateStr) {
+    getTourDateLockInfo(dateStr, experienceType = 'special') {
         const cleanDate = String(dateStr || '').trim();
-        if (!cleanDate) return { isReserved: false, date: cleanDate, reservedSlot: null };
-        const map = this.getReservedTourDatesMap();
-        const found = map[cleanDate] || null;
-        return found
-            ? { isReserved: true, date: cleanDate, reservedSlot: found.timeSlot, ...found }
-            : { isReserved: false, date: cleanDate, reservedSlot: null };
+        if (!cleanDate) return { isReserved: false, isSpecialReserved: false, date: cleanDate, reservedSlot: null, bookings: [] };
+        const avail = this.getTourSlotAvailabilityForDate(cleanDate, experienceType);
+        const allBooked = !avail.hasAvailableSlots;
+        return {
+            isReserved: experienceType === 'special' ? avail.specialBooked : allBooked,
+            isSpecialReserved: avail.specialBooked,
+            hasAnyBookings: avail.activeBookings.length > 0,
+            date: cleanDate,
+            reservedSlot: avail.specialBookedSlot || (avail.activeBookings[0] ? avail.activeBookings[0].timeSlot : null),
+            bookings: avail.activeBookings,
+            slots: avail.slots
+        };
     }
 
-    findFirstAvailableTourDate(minDateStr) {
+    findFirstAvailableTourDate(minDateStr, experienceType = 'gongfu') {
         const start = minDateStr && /^\d{4}-\d{2}-\d{2}$/.test(minDateStr)
             ? new Date(minDateStr + 'T12:00:00')
             : new Date(Date.now() + 86400000);
-        const map = this.getReservedTourDatesMap();
         for (let i = 0; i < 90; i++) {
             const d = new Date(start.getTime() + i * 86400000);
             const iso = d.toISOString().split('T')[0];
-            if (!map[iso]) return iso;
+            const avail = this.getTourSlotAvailabilityForDate(iso, experienceType);
+            if (avail.hasAvailableSlots) return iso;
         }
         return start.toISOString().split('T')[0];
     }
 
-    _setTourDateLockLocal(tourDate, timeSlot, bookingId, status = 'reserved', guestCount = 1) {
+    _setTourDateLockLocal(tourDate, timeSlot, bookingId, status = 'reserved', guestCount = 1, experienceType = '', packageName = '') {
         const dKey = String(tourDate || '').trim();
         if (!dKey || !/^\d{4}-\d{2}-\d{2}$/.test(dKey)) return;
         if (!this.state.tourReservedDates || typeof this.state.tourReservedDates !== 'object') {
             this.state.tourReservedDates = {};
         }
+        const exp = this.resolveTourExperienceType(experienceType || packageName, timeSlot);
+        const normSlot = this._normalizeTourSlotTime(timeSlot, exp);
         const entry = {
             date: dKey,
-            timeSlot: this._normalizeTourSlotTime(timeSlot),
+            experienceType: exp,
+            packageName: packageName || '',
+            timeSlot: normSlot,
             bookingId: bookingId || '',
             status,
             guestCount: Number(guestCount) || 1
         };
         if (this._isTourBookingActive(entry)) {
-            this.state.tourReservedDates[dKey] = entry;
+            const prev = this.state.tourReservedDates[dKey];
+            const prevList = prev && Array.isArray(prev.bookings) ? [...prev.bookings] : (prev ? [prev] : []);
+            const filtered = prevList.filter(x => String(x.bookingId) !== String(entry.bookingId));
+            filtered.push(entry);
+            this.state.tourReservedDates[dKey] = {
+                ...entry,
+                bookings: filtered
+            };
         }
     }
 
@@ -2219,11 +2683,16 @@ class TeaFactoryStore {
         if (!this.state.bookings) this.state.bookings = [];
         const id = bookingData.id || ('TB-' + Date.now().toString(36).toUpperCase());
         const tourDate = String(bookingData.tourDate || bookingData.tour_date || '').trim();
-        const timeSlot = this._normalizeTourSlotTime(bookingData.timeSlot || bookingData.time_slot);
+        const rawPkg = String(bookingData.packageName || bookingData.package_name || '').replace(/^\s*0?[12]\.\s*/, '').trim();
+        const expType = this.resolveTourExperienceType(bookingData.experienceType || bookingData.experience_type || rawPkg, bookingData.timeSlot || bookingData.time_slot);
+        const cat = this.getTourExperienceCatalog();
+        const pkgName = rawPkg || (expType === 'special' ? cat.special.packageName : cat.gongfu.packageName);
+        const timeSlot = this._normalizeTourSlotTime(bookingData.timeSlot || bookingData.time_slot, expType);
         const rec = {
             id,
             bookingId: id,
             type: 'tour',
+            experienceType: expType,
             customerName: bookingData.customerName || 'Estate Guest',
             email: bookingData.email || '',
             phone: bookingData.phone || '',
@@ -2232,7 +2701,7 @@ class TeaFactoryStore {
             timeSlot,
             guests: Number(bookingData.guests) || 1,
             guestCount: Number(bookingData.guests) || 1,
-            packageName: String(bookingData.packageName || 'Gongfu-Style Black Tea Brewing Experience').replace(/^\s*0?1\.\s*/, '').trim(),
+            packageName: pkgName,
             formattedPrice: bookingData.formattedPrice || '',
             price: Number(bookingData.price) || 0,
             totalPrice: Number(bookingData.price) || 0,
@@ -2250,12 +2719,12 @@ class TeaFactoryStore {
             this.state.bookings.unshift(rec);
         }
         if (this._isTourBookingActive(rec) && tourDate && /^\d{4}-\d{2}-\d{2}$/.test(tourDate)) {
-            this._setTourDateLockLocal(tourDate, timeSlot, id, rec.status, rec.guests);
+            this._setTourDateLockLocal(tourDate, timeSlot, id, rec.status, rec.guests, expType, pkgName);
         }
         this.saveRecentOrderId(id);
         this.saveState();
         if (typeof window !== 'undefined') {
-            window.dispatchEvent(new CustomEvent('tea_tour_availability_changed', { detail: { tourDate, timeSlot, bookingId: id } }));
+            window.dispatchEvent(new CustomEvent('tea_tour_availability_changed', { detail: { tourDate, timeSlot, experienceType: expType, bookingId: id } }));
         }
         return rec;
     }
@@ -2271,8 +2740,24 @@ class TeaFactoryStore {
                 this.state.bookings[idx].validationNote = reason;
             }
         }
-        if (releasedDate && this.state.tourReservedDates && this.state.tourReservedDates[releasedDate]) {
-            delete this.state.tourReservedDates[releasedDate];
+        if (releasedDate) {
+            if (this.state.tourDateSummaries && this.state.tourDateSummaries[releasedDate]) {
+                delete this.state.tourDateSummaries[releasedDate];
+            }
+            if (this.state.tourReservedDates && this.state.tourReservedDates[releasedDate]) {
+                const entry = this.state.tourReservedDates[releasedDate];
+                if (Array.isArray(entry.bookings)) {
+                    const remaining = entry.bookings.filter(x => String(x.bookingId || x.id) !== cleanId);
+                    if (remaining.length > 0) {
+                        const first = remaining[0];
+                        this.state.tourReservedDates[releasedDate] = { ...first, bookings: remaining };
+                    } else {
+                        delete this.state.tourReservedDates[releasedDate];
+                    }
+                } else if (String(entry.bookingId || entry.id) === cleanId) {
+                    delete this.state.tourReservedDates[releasedDate];
+                }
+            }
         }
         this.saveState();
         let remoteRes = { success: true };
@@ -2484,7 +2969,9 @@ class TeaFactoryStore {
     _isLegacyTourSlotSet(slots) {
         if (!Array.isArray(slots) || slots.length === 0) return true;
         const legacyTimes = new Set(['11:00 AM', '01:30 PM', '03:30 PM', '10:00 AM - 11:30 AM', '01:00 PM - 02:30 PM', '10:15 AM - 11:15 AM']);
-        return slots.some(s => s && (legacyTimes.has(String(s.timeSlot || s.time_slot || '').trim()) || String(s.id || '') === 'tour-04'))
+        const isOldSingle3 = slots.length <= 3 && slots.every(s => s && ['tour-01', 'tour-02', 'tour-03'].includes(String(s.id))) && !slots.some(s => String(s.id || '').startsWith('gongfu-'));
+        return isOldSingle3
+            || slots.some(s => s && (legacyTimes.has(String(s.timeSlot || s.time_slot || '').trim()) || String(s.id || '') === 'tour-04'))
             || slots.every(s => s && ['tour-01', 'tour-02', 'tour-03', 'tour-04', 1, 2, 3, 4].includes(s.id) && Number(s.price_usd || s.price) === 65);
     }
 
@@ -2492,32 +2979,34 @@ class TeaFactoryStore {
         if (!Array.isArray(this.state.tourSlots) || this.state.tourSlots.length === 0 || this._isLegacyTourSlotSet(this.state.tourSlots)) {
             this.resetTourSlots();
         }
-        const cfg = this.getTourSettings();
-        const defaultPkg = String(cfg.packageName || 'Gongfu-Style Black Tea Brewing Experience').replace(/^\s*0?1\.\s*/, '').trim();
-        const defaultCap = Number(cfg.maxCapacity) || 10;
-        const defaultLkr = Number(cfg.priceLkr) || 1450;
-        const defaultUsd = Number(cfg.priceUsd) || 4.75;
+        const cat = this.getTourExperienceCatalog();
         const todayLk = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().split('T')[0];
 
         const activeBookings = (this.getTourBookings() || [])
             .filter(b => this._isTourBookingActive(b))
-            .map(b => ({
-                ...b,
-                _normSlot: this._normalizeTourSlotTime(b.timeSlot || b.time_slot),
-                _dateStr: String(b.tourDate || b.tour_date || '').trim()
-            }));
+            .map(b => {
+                const exp = this.resolveTourExperienceType(b.experienceType || b.packageName, b.timeSlot || b.time_slot);
+                return {
+                    ...b,
+                    _expType: exp,
+                    _normSlot: this._normalizeTourSlotTime(b.timeSlot || b.time_slot, exp),
+                    _dateStr: String(b.tourDate || b.tour_date || '').trim()
+                };
+            });
 
         return (this.state.tourSlots || []).map((slot, idx) => {
-            const normTime = this._normalizeTourSlotTime(slot.timeSlot || slot.time_slot || slot.time || '9:30 AM');
+            const exp = this.resolveTourExperienceType(slot.experienceType || slot.experience_type || slot.category || slot.package || slot.name, slot.timeSlot || slot.time_slot || slot.time);
+            const expMeta = exp === 'special' ? cat.special : cat.gongfu;
+            const normTime = this._normalizeTourSlotTime(slot.timeSlot || slot.time_slot || slot.time || (exp === 'special' ? '9:30 AM' : DEFAULT_GONGFU_TOUR_SLOTS[0]), exp);
             const capRaw = Number(slot.max_capacity);
-            const maxCap = (capRaw === 8 || capRaw === 12 || !capRaw) ? defaultCap : capRaw;
+            const maxCap = (capRaw === 8 || capRaw === 12 || !capRaw) ? expMeta.maxCapacity : capRaw;
             const rawUsd = Number(slot.price_usd ?? slot.price ?? 0);
-            const priceUsd = rawUsd > 0 && rawUsd !== 65 ? rawUsd : defaultUsd;
-            const priceLkr = Number(slot.price_lkr) || Math.round(priceUsd * 305) || defaultLkr;
-            const pkgName = String(slot.package || slot.name || defaultPkg).replace(/^\s*0?1\.\s*/, '').trim() || defaultPkg;
+            const priceUsd = rawUsd > 0 && rawUsd !== 65 ? rawUsd : expMeta.priceUsd;
+            const priceLkr = Number(slot.price_lkr) || Math.round(priceUsd * 305) || expMeta.priceLkr;
+            const pkgName = String(slot.package || slot.name || expMeta.packageName).replace(/^\s*0?[12]\.\s*/, '').trim() || expMeta.packageName;
 
             const matchingBookings = activeBookings
-                .filter(b => b._normSlot === normTime)
+                .filter(b => b._normSlot === normTime && b._expType === exp)
                 .sort((a, b) => String(a._dateStr || '').localeCompare(String(b._dateStr || '')));
             const upcomingBookings = matchingBookings.filter(b => !b._dateStr || b._dateStr >= todayLk);
             const featuredBooking = upcomingBookings[0] || matchingBookings[matchingBookings.length - 1] || null;
@@ -2525,8 +3014,11 @@ class TeaFactoryStore {
 
             return {
                 ...slot,
-                id: slot.id || `tour-0${idx + 1}`,
+                id: slot.id || `${exp}-${String(idx + 1).padStart(2, '0')}`,
                 displayNumber: idx + 1,
+                experienceType: exp,
+                category: exp === 'special' ? 'special_experience' : 'gongfu_experience',
+                durationLabel: expMeta.sessionDuration,
                 timeSlot: normTime,
                 time_slot: normTime,
                 package: pkgName,
@@ -3533,7 +4025,7 @@ class TeaFactoryStore {
                 matched = true;
 
                 if (bk.type === 'tour' && bk.tourDate && typeof this._setTourDateLockLocal === 'function') {
-                    this._setTourDateLockLocal(bk.tourDate, bk.timeSlot, bk.id, 'Paid & Confirmed');
+                    this._setTourDateLockLocal(bk.tourDate, bk.timeSlot, bk.id, 'Paid & Confirmed', bk.guests || bk.guestCount || 1, bk.experienceType || '', bk.packageName || '');
                 }
                 if (bk.boxId && Array.isArray(this.state.boxes)) {
                     const bx = this.state.boxes.find(b => b && String(b.id) === String(bk.boxId));
@@ -3958,17 +4450,45 @@ class TeaFactoryStore {
         return { success: true, booking: tourBooking };
     }
 
-    // Reset Tour slots (aligned to 3 official daily slots & live Tour Settings)
+    // Reset Tour slots (aligned to Experience 01 Gongfu 1HR slots & Experience 02 Special Estate slots)
     resetTourSlots() {
-        const cfg = this.getTourSettings();
-        const pLkr = Number(cfg.priceLkr) || 1450;
-        const pUsd = Number(cfg.priceUsd) || 4.75;
-        const maxCap = Number(cfg.maxCapacity) || 10;
-        const pkg = String(cfg.packageName || "Gongfu-Style Black Tea Brewing Experience").replace(/^\s*0?1\.\s*/, '').trim();
+        const cat = this.getTourExperienceCatalog();
+        const g = cat.gongfu;
+        const sp = cat.special;
+        const specialLabels = { '9:30 AM': 'Morning Session', '11:30 AM': 'Midday Session', '2:00 PM': 'Afternoon Session' };
         this.state.tourSlots = [
-            { id: 'tour-01', timeSlot: "9:30 AM", time_slot: "9:30 AM", slotTitle: "Morning Session", status: "Available", booking: null, booked_seats: 0, package: pkg, name: pkg, max_capacity: maxCap, price: pUsd, price_lkr: pLkr },
-            { id: 'tour-02', timeSlot: "11:30 AM", time_slot: "11:30 AM", slotTitle: "Midday Session", status: "Available", booking: null, booked_seats: 0, package: pkg, name: pkg, max_capacity: maxCap, price: pUsd, price_lkr: pLkr },
-            { id: 'tour-03', timeSlot: "2:00 PM", time_slot: "2:00 PM", slotTitle: "Afternoon Session", status: "Available", booking: null, booked_seats: 0, package: pkg, name: pkg, max_capacity: maxCap, price: pUsd, price_lkr: pLkr }
+            ...g.timeSlots.map((timeSlot, idx) => ({
+                id: `gongfu-${String(idx + 1).padStart(2, '0')}`,
+                timeSlot,
+                time_slot: timeSlot,
+                slotTitle: `Gongfu Hour ${idx + 1} (1HR)`,
+                experienceType: 'gongfu',
+                category: 'gongfu_experience',
+                status: 'Available',
+                booking: null,
+                booked_seats: 0,
+                package: g.packageName,
+                name: g.packageName,
+                max_capacity: g.maxCapacity,
+                price: g.priceUsd,
+                price_lkr: g.priceLkr
+            })),
+            ...sp.timeSlots.map((timeSlot, idx) => ({
+                id: `special-${String(idx + 1).padStart(2, '0')}`,
+                timeSlot,
+                time_slot: timeSlot,
+                slotTitle: specialLabels[timeSlot] || 'Special Session',
+                experienceType: 'special',
+                category: 'special_experience',
+                status: 'Available',
+                booking: null,
+                booked_seats: 0,
+                package: sp.packageName,
+                name: sp.packageName,
+                max_capacity: sp.maxCapacity,
+                price: sp.priceUsd,
+                price_lkr: sp.priceLkr
+            }))
         ];
         this.saveState();
         return this.state.tourSlots;
@@ -4134,10 +4654,15 @@ class TeaFactoryStore {
     addTourSlot(slotData) {
         if (!this.state.tourSlots) this.state.tourSlots = [];
         const id = slotData.id || ('tour-' + Date.now().toString(36));
-        const time = this._normalizeTourSlotTime(slotData.timeSlot || slotData.time_slot || "9:30 AM");
-        const pkg = String(slotData.package || slotData.name || "Gongfu-Style Black Tea Brewing Experience").replace(/^\s*0?1\.\s*/, '').trim();
+        const expType = this.resolveTourExperienceType(slotData.experienceType || slotData.category || slotData.package || slotData.name, slotData.timeSlot || slotData.time_slot);
+        const time = this._normalizeTourSlotTime(slotData.timeSlot || slotData.time_slot || (expType === 'special' ? '9:30 AM' : DEFAULT_GONGFU_TOUR_SLOTS[0]), expType);
+        const cat = this.getTourExperienceCatalog();
+        const defPkg = expType === 'special' ? cat.special.packageName : cat.gongfu.packageName;
+        const pkg = String(slotData.package || slotData.name || defPkg).replace(/^\s*0?[12]\.\s*/, '').trim();
         const newSlot = {
             id,
+            experienceType: expType,
+            category: expType === 'special' ? 'special_experience' : 'gongfu_experience',
             timeSlot: time,
             time_slot: time,
             package: pkg,
@@ -4167,10 +4692,11 @@ class TeaFactoryStore {
         if (idx === -1) return null;
 
         const current = this.state.tourSlots[idx];
+        const updatedPkg = String(updatedData.package !== undefined ? updatedData.package : (current.package || current.name || 'Gongfu-Style Black Tea Brewing Experience')).replace(/^\s*0?[12]\.\s*/, '').trim();
+        const expType = this.resolveTourExperienceType(updatedData.experienceType || updatedData.category || updatedPkg || current.experienceType || current.category, updatedData.timeSlot || current.timeSlot || current.time_slot);
         const updatedTime = updatedData.timeSlot !== undefined
-            ? this._normalizeTourSlotTime(updatedData.timeSlot)
-            : this._normalizeTourSlotTime(current.timeSlot || current.time_slot);
-        const updatedPkg = String(updatedData.package !== undefined ? updatedData.package : (current.package || current.name || 'Gongfu-Style Black Tea Brewing Experience')).replace(/^\s*0?1\.\s*/, '').trim();
+            ? this._normalizeTourSlotTime(updatedData.timeSlot, expType)
+            : this._normalizeTourSlotTime(current.timeSlot || current.time_slot, expType);
         const updatedStatus = updatedData.status !== undefined ? updatedData.status : current.status;
         const updatedCapacity = updatedData.max_capacity !== undefined ? Number(updatedData.max_capacity) : (Number(current.max_capacity) || 10);
         const updatedPrice = updatedData.price !== undefined ? Number(updatedData.price) : (Number(current.price) || 4.75);
@@ -4178,6 +4704,8 @@ class TeaFactoryStore {
 
         this.state.tourSlots[idx] = {
             ...current,
+            experienceType: expType,
+            category: expType === 'special' ? 'special_experience' : 'gongfu_experience',
             timeSlot: updatedTime,
             time_slot: updatedTime,
             package: updatedPkg,
@@ -6213,6 +6741,248 @@ Rock One Wild Tea Sanctuary Concierge Team
         return this._productsFastPromise;
     }
 
+    _needsOperationalSync() {
+        try {
+            if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('tea_factory_admin_auth') === 'true') {
+                return true;
+            }
+        } catch (_) {}
+        if (this.isCustomerLoggedIn && this.isCustomerLoggedIn()) {
+            return true;
+        }
+        if (typeof window !== 'undefined') {
+            const routeMeta = `${window.location.hash || ''} ${window.location.search || ''}`;
+            if (/[#&?](admin|order|reserve|gifts|pay=|orderId=|tx=|clientRef=)/i.test(routeMeta)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    _applyOperationalResponses({ boxRes, inqRes, ordRes, bookRes, userRes }) {
+        // Collector Boxes
+        if (boxRes && boxRes.status === 'fulfilled' && Array.isArray(boxRes.value)) {
+            this.state.boxes = boxRes.value.map(b => ({
+                id: b.number,
+                number: b.number,
+                name: b.name,
+                status: (b.status || 'Available').charAt(0).toUpperCase() + (b.status || 'Available').slice(1),
+                price: b.price_usd,
+                allocated_to: b.allocated_to,
+                gold_seal_code: b.gold_seal_code,
+                reserve_flush: b.reserve_flush
+            }));
+        }
+
+        // Inquiries
+        if (inqRes && inqRes.status === 'fulfilled' && Array.isArray(inqRes.value)) {
+            this.state.inquiries = inqRes.value.map(inq => ({
+                id: inq.id,
+                fullName: inq.full_name || inq.fullName || inq.name || 'Anonymous Patron',
+                email: inq.email || '',
+                phone: inq.phone || '',
+                country: inq.country || (inq.budget_range ? inq.budget_range : 'Global Connoisseur'),
+                organization: inq.organization || inq.service_interested || 'Private Reserve Member',
+                service_interested: inq.service_interested || '',
+                budget_range: inq.budget_range || '',
+                volumeTier: inq.volumeTier || inq.service_interested || inq.budget_range || 'VIP Reserve Tier',
+                interests: Array.isArray(inq.interests) ? inq.interests : (inq.service_interested ? [inq.service_interested] : ['VIP Allocation']),
+                contactMethod: inq.contactMethod || (inq.phone ? 'WhatsApp Priority Desk' : 'Email Concierge'),
+                notes: inq.notes || inq.message || '',
+                message: inq.message || inq.notes || '',
+                date: inq.created_at ? new Date(inq.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : (inq.date || 'Recent'),
+                status: inq.status || 'Pending Concierge Review',
+                created_at: inq.created_at || new Date().toISOString()
+            }));
+        }
+
+        // Orders
+        if (ordRes && ordRes.status === 'fulfilled' && Array.isArray(ordRes.value)) {
+            this.state.orders = ordRes.value.map(o => {
+                const fStat = String(o.fulfillment_status || 'processing');
+                const pStat = String(o.payment_status || (fStat.toLowerCase() === 'completed' ? 'paid' : 'pending_deposit')).toLowerCase().trim();
+                let derivedStatus = fStat;
+                if (pStat === 'declined' || pStat === 'failed') {
+                    derivedStatus = 'Card Declined';
+                } else if (pStat === 'pending_card') {
+                    derivedStatus = 'Awaiting Card Payment';
+                } else if (pStat === 'paid') {
+                    derivedStatus = 'Paid & Confirmed';
+                } else if (pStat === 'pending_cod') {
+                    derivedStatus = 'Order Confirmed (COD)';
+                } else if (pStat === 'slip_submitted' || (pStat === 'pending_deposit' && o.slip_image)) {
+                    derivedStatus = 'Slip Submitted';
+                } else if (pStat === 'pending_deposit') {
+                    derivedStatus = 'Order Created';
+                }
+
+                const currCode = String(o.currency_code || 'USD').toUpperCase();
+                const currRate = Number(o.currency_rate || (currCode === 'LKR' ? 305 : 1.0)) || 1.0;
+                const totalInCurr = Number(o.total_in_currency || o.total_usd || 0) || 0;
+                const rawUsd = Number(o.total_usd || 0) || 0;
+                const totalUsd = rawUsd > 0 ? rawUsd : (totalInCurr > 0 && currRate > 0 ? totalInCurr / currRate : 0);
+
+                const mappedItems = Array.isArray(o.order_items) ? o.order_items.map(it => {
+                    const qty = Number(it.quantity) || 1;
+                    const unitUsd = Number(it.unit_price_usd) || 0;
+                    const lineUsd = Number(it.total_price_usd) || (unitUsd * qty);
+                    const prodName = it.product_name || it.name || 'Artisanal Tea Item';
+                    return {
+                        id: it.id,
+                        productId: it.product_id,
+                        productName: prodName,
+                        name: prodName,
+                        quantity: qty,
+                        unitPrice: unitUsd,
+                        price: unitUsd,
+                        totalPrice: lineUsd,
+                        formattedTotalPrice: this._formatSyncedOrderAmount(lineUsd, currCode, currRate, currCode === 'USD' ? lineUsd : lineUsd * currRate),
+                        giftOptions: it.gift_options || {}
+                    };
+                }) : [];
+
+                return this._normalizeOrderRecord({
+                    id: o.id,
+                    orderId: o.id,
+                    customerName: o.customer_name || 'Estate Patron',
+                    email: o.customer_email || '',
+                    phone: o.customer_phone || '',
+                    address: o.shipping_address || '',
+                    subtotal: Number(o.subtotal_usd || 0),
+                    shippingFee: Number(o.shipping_usd || 0),
+                    discount: Number(o.discount_usd || 0),
+                    total: totalUsd,
+                    total_usd: totalUsd,
+                    price: totalUsd,
+                    currency: currCode,
+                    currencyCode: currCode,
+                    currencyRate: currRate,
+                    convertedTotal: totalInCurr,
+                    totalInCurrency: totalInCurr,
+                    paymentMethod: o.payment_method || 'bank',
+                    paymentStatus: pStat,
+                    status: derivedStatus,
+                    fulfillmentStatus: fStat,
+                    dispatchCourier: o.dispatch_courier || '',
+                    trackingNumber: o.tracking_number || '',
+                    dispatchedAt: o.dispatched_at || '',
+                    deliveredAt: o.delivered_at || '',
+                    dispatchNote: o.dispatch_note || '',
+                    packedBy: o.packed_by || '',
+                    validationNote: o.validation_note || '',
+                    validatedAt: o.validated_at || '',
+                    bespokeNotes: o.bespoke_notes || '',
+                    ownerNote: o.validation_note || o.bespoke_notes || '',
+                    slipImage: o.slip_image || '',
+                    termsVersion: o.terms_version || '',
+                    termsAcceptedAt: o.terms_accepted_at || '',
+                    termsAcceptedIp: o.terms_accepted_ip || '',
+                    date: o.created_at ? new Date(o.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : 'Recent',
+                    createdAt: o.created_at,
+                    items: mappedItems
+                });
+            });
+        }
+
+        // Tour Bookings
+        if (bookRes && bookRes.status === 'fulfilled' && Array.isArray(bookRes.value)) {
+            const tourList = bookRes.value.map(b => {
+                const rawSt = String(b.status || '').toLowerCase();
+                const expType = this.resolveTourExperienceType(b.experience_type || b.package_name, b.time_slot);
+                const pkgDefault = expType === 'special' ? DEFAULT_TOUR_SETTINGS.specialPackageName : DEFAULT_TOUR_SETTINGS.gongfuPackageName;
+                const mappedStatus = rawSt === 'confirmed'
+                    ? 'Paid & Confirmed'
+                    : (rawSt === 'cancelled' || rawSt === 'canceled'
+                        ? 'Cancelled'
+                        : (rawSt === 'pending_card'
+                            ? 'Awaiting Card Payment'
+                            : ((rawSt === 'declined' || rawSt === 'card declined')
+                                ? 'Card Declined'
+                                : (rawSt === 'deposit_pending' ? 'Pending Verification' : (b.status || 'Pending')))));
+                return {
+                    id: b.id,
+                    bookingId: b.id,
+                    tourSlotId: b.tour_slot_id,
+                    experienceType: expType,
+                    tourDate: b.tour_date,
+                    timeSlot: this._normalizeTourSlotTime(b.time_slot, expType),
+                    customerName: b.guest_name,
+                    email: b.guest_email,
+                    phone: b.guest_phone || '',
+                    guestCount: b.guest_count || 1,
+                    guests: b.guest_count || 1,
+                    packageName: String(b.package_name || pkgDefault).replace(/^\s*0?[12]\.\s*/, ''),
+                    totalPrice: Number(b.total_price) || 0,
+                    price: Number(b.total_price) || 0,
+                    currencyCode: b.currency_code || 'USD',
+                    totalInCurrency: Number(b.total_in_currency) || 0,
+                    paymentMethod: b.payment_method || 'bank',
+                    status: mappedStatus,
+                    notes: b.notes || '',
+                    slipImage: b.slip_image || '',
+                    type: 'tour',
+                    date: b.created_at ? new Date(b.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : 'Recent',
+                    bookingDate: b.created_at
+                };
+            });
+            const cleanNonTourBookings = (this.state.bookings || []).filter(b => {
+                if (!b || b.type === 'tour') return false;
+                const bId = String(b.id || '').toUpperCase();
+                if (ordRes && ordRes.status === 'fulfilled') {
+                    return bId.startsWith('ENQ-') || String(b.status || '').toLowerCase() === 'enquiry pending';
+                }
+                return true;
+            });
+            this.state.bookings = [...tourList, ...cleanNonTourBookings];
+        }
+
+        // Users
+        if (userRes && userRes.status === 'fulfilled' && Array.isArray(userRes.value)) {
+            this.state.users = userRes.value;
+        }
+
+        const ordersOk = Boolean(ordRes && ordRes.status === 'fulfilled' && Array.isArray(ordRes.value));
+        const toursOk = Boolean(bookRes && bookRes.status === 'fulfilled' && Array.isArray(bookRes.value));
+        if (ordersOk || toursOk) {
+            this._operationalSynced = true;
+            this._revenueSyncMeta = {
+                ordersSource: ordersOk ? (TeaFactoryAPI._lastOrdersSource || 'turso') : 'offline',
+                toursSource: toursOk ? (TeaFactoryAPI._lastToursSource || 'turso') : 'offline',
+                lastSyncedAt: new Date().toISOString()
+            };
+        }
+        return { ordersOk, toursOk };
+    }
+
+    async syncOperationalData(force = false) {
+        if (typeof TeaFactoryAPI === 'undefined') return false;
+        if (this._operationalSynced && !force) return true;
+        if (this._operationalSyncPromise) return this._operationalSyncPromise;
+        this._operationalSyncPromise = (async () => {
+            try {
+                const [boxRes, inqRes, ordRes, bookRes, userRes] = await Promise.allSettled([
+                    TeaFactoryAPI.fetchBoxes(),
+                    TeaFactoryAPI.fetchInquiries(),
+                    TeaFactoryAPI.fetchOrders(),
+                    TeaFactoryAPI.fetchTourBookings(),
+                    TeaFactoryAPI.fetchUsers()
+                ]);
+                const res = this._applyOperationalResponses({ boxRes, inqRes, ordRes, bookRes, userRes });
+                this.saveState();
+                if (typeof window !== 'undefined') {
+                    window.dispatchEvent(new CustomEvent('tea_store_synced', { detail: this.state }));
+                }
+                return res.ordersOk || res.toursOk;
+            } catch (e) {
+                console.warn('🌿 [Store] Operational sync notice:', e.message);
+                return false;
+            } finally {
+                this._operationalSyncPromise = null;
+            }
+        })();
+        return this._operationalSyncPromise;
+    }
+
     // Synchronize Store state with the Backend SQLite/Turso Database in a Single Parallel Wave
     async syncWithBackend() {
         if (typeof TeaFactoryAPI === 'undefined') return;
@@ -6221,21 +6991,22 @@ Rock One Wild Tea Sanctuary Concierge Team
         try {
             const prodSeqAtStart = this._productsMutationSeq;
             const themeSeqAtStart = this._themeMutationSeq || 0;
+            const includeOps = Boolean(this._operationalSynced || this._needsOperationalSync());
             const [
                 prodRes, boxRes, tourRes, revRes, googRevRes,
                 annRes, inqRes, ordRes, bookRes, userRes,
                 tourCfgRes, couponRes, traceRes, availRes, themeRes
             ] = await Promise.allSettled([
                 (this._productsFastPromise ? this._productsFastPromise.then(() => null) : TeaFactoryAPI.fetchProducts()),
-                TeaFactoryAPI.fetchBoxes(),
+                includeOps ? TeaFactoryAPI.fetchBoxes() : Promise.resolve(null),
                 TeaFactoryAPI.fetchTourSlots(),
                 TeaFactoryAPI.fetchReviews(),
                 TeaFactoryAPI.fetchGoogleReviews(),
                 TeaFactoryAPI.fetchAnnouncements(),
-                TeaFactoryAPI.fetchInquiries(),
-                TeaFactoryAPI.fetchOrders(),
-                TeaFactoryAPI.fetchTourBookings(),
-                TeaFactoryAPI.fetchUsers(),
+                includeOps ? TeaFactoryAPI.fetchInquiries() : Promise.resolve(null),
+                includeOps ? TeaFactoryAPI.fetchOrders() : Promise.resolve(null),
+                includeOps ? TeaFactoryAPI.fetchTourBookings() : Promise.resolve(null),
+                includeOps ? TeaFactoryAPI.fetchUsers() : Promise.resolve(null),
                 fetch('/api/tours/settings').then(r => r.json()).catch(() => null),
                 TeaFactoryAPI.fetchCoupons ? TeaFactoryAPI.fetchCoupons() : Promise.resolve(null),
                 TeaFactoryAPI.fetchTraceabilityBatches ? TeaFactoryAPI.fetchTraceabilityBatches() : Promise.resolve(null),
@@ -6252,35 +7023,36 @@ Rock One Wild Tea Sanctuary Concierge Team
                 this._applyServerProducts(prodRes.value, false);
             }
 
-            // 2. Sync Collector Boxes
-            if (boxRes.status === 'fulfilled' && Array.isArray(boxRes.value)) {
-                this.state.boxes = boxRes.value.map(b => ({
-                    id: b.number,
-                    number: b.number,
-                    name: b.name,
-                    status: (b.status || 'Available').charAt(0).toUpperCase() + (b.status || 'Available').slice(1),
-                    price: b.price_usd,
-                    allocated_to: b.allocated_to,
-                    gold_seal_code: b.gold_seal_code,
-                    reserve_flush: b.reserve_flush
-                }));
+            // 2. Sync Operational Tables (Orders, Tour Bookings, Users, Inquiries, Collector Boxes) when authorized or needed
+            if (includeOps) {
+                this._applyOperationalResponses({ boxRes, inqRes, ordRes, bookRes, userRes });
+            } else if (!this._revenueSyncMeta) {
+                this._revenueSyncMeta = {
+                    ordersSource: 'deferred',
+                    toursSource: 'deferred',
+                    lastSyncedAt: null
+                };
             }
 
-            // 3. Sync Tour Slots (map legacy seeded sample rows to the 3 official daily time slots)
+            // 3. Sync Tour Slots across both Tour Experiences
             if (tourRes.status === 'fulfilled' && Array.isArray(tourRes.value)) {
                 const rawSlots = tourRes.value;
                 if (this._isLegacyTourSlotSet(rawSlots)) {
                     this.resetTourSlots();
                 } else {
-                    const cfg = this.getTourSettings();
+                    const cat = this.getTourExperienceCatalog();
                     this.state.tourSlots = rawSlots.map(s => {
+                        const exp = this.resolveTourExperienceType(s.experience_type || s.category || s.name || s.package, s.time_slot || s.timeSlot || s.time);
+                        const meta = exp === 'special' ? cat.special : cat.gongfu;
                         const rawCap = Number(s.max_capacity);
-                        const maxCap = (rawCap === 8 || rawCap === 12 || !rawCap) ? (Number(cfg.maxCapacity) || 10) : rawCap;
-                        const time = this._normalizeTourSlotTime(s.time_slot || s.timeSlot || s.time || '9:30 AM');
-                        const pkg = String(s.name || s.package || cfg.packageName || 'Gongfu-Style Black Tea Brewing Experience').replace(/^\s*0?1\.\s*/, '').trim();
-                        const priceUsd = Number(s.price_usd || s.price || cfg.priceUsd || 4.75);
+                        const maxCap = (rawCap === 8 || rawCap === 12 || !rawCap) ? meta.maxCapacity : rawCap;
+                        const time = this._normalizeTourSlotTime(s.time_slot || s.timeSlot || s.time || (exp === 'special' ? '9:30 AM' : DEFAULT_GONGFU_TOUR_SLOTS[0]), exp);
+                        const pkg = String(s.name || s.package || meta.packageName).replace(/^\s*0?[12]\.\s*/, '').trim();
+                        const priceUsd = Number(s.price_usd || s.price || meta.priceUsd);
                         return {
                             id: s.id,
+                            experienceType: exp,
+                            category: s.category || (exp === 'special' ? 'special_experience' : 'gongfu_experience'),
                             timeSlot: time,
                             time_slot: time,
                             package: pkg,
@@ -6348,169 +7120,16 @@ Rock One Wild Tea Sanctuary Concierge Team
                 }));
             }
 
-            // 6. Sync Inquiries
-            if (inqRes.status === 'fulfilled' && Array.isArray(inqRes.value)) {
-                this.state.inquiries = inqRes.value.map(inq => ({
-                    id: inq.id,
-                    fullName: inq.full_name || inq.fullName || inq.name || 'Anonymous Patron',
-                    email: inq.email || '',
-                    phone: inq.phone || '',
-                    country: inq.country || (inq.budget_range ? inq.budget_range : 'Global Connoisseur'),
-                    organization: inq.organization || inq.service_interested || 'Private Reserve Member',
-                    service_interested: inq.service_interested || '',
-                    budget_range: inq.budget_range || '',
-                    volumeTier: inq.volumeTier || inq.service_interested || inq.budget_range || 'VIP Reserve Tier',
-                    interests: Array.isArray(inq.interests) ? inq.interests : (inq.service_interested ? [inq.service_interested] : ['VIP Allocation']),
-                    contactMethod: inq.contactMethod || (inq.phone ? 'WhatsApp Priority Desk' : 'Email Concierge'),
-                    notes: inq.notes || inq.message || '',
-                    message: inq.message || inq.notes || '',
-                    date: inq.created_at ? new Date(inq.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : (inq.date || 'Recent'),
-                    status: inq.status || 'Pending Concierge Review',
-                    created_at: inq.created_at || new Date().toISOString()
-                }));
-            }
+            // 6–9. Operational Tables (Inquiries, Orders, Tour Bookings, Users) are handled by _applyOperationalResponses above
 
-            // 7. Sync Orders
-            if (ordRes.status === 'fulfilled' && Array.isArray(ordRes.value)) {
-                this.state.orders = ordRes.value.map(o => {
-                    const fStat = String(o.fulfillment_status || 'processing');
-                    const pStat = String(o.payment_status || (fStat.toLowerCase() === 'completed' ? 'paid' : 'pending_deposit')).toLowerCase().trim();
-                    let derivedStatus = fStat;
-                    if (pStat === 'declined' || pStat === 'failed') {
-                        derivedStatus = 'Card Declined';
-                    } else if (pStat === 'pending_card') {
-                        derivedStatus = 'Awaiting Card Payment';
-                    } else if (pStat === 'paid') {
-                        derivedStatus = 'Paid & Confirmed';
-                    } else if (pStat === 'pending_cod') {
-                        derivedStatus = 'Order Confirmed (COD)';
-                    } else if (pStat === 'slip_submitted' || (pStat === 'pending_deposit' && o.slip_image)) {
-                        derivedStatus = 'Slip Submitted';
-                    } else if (pStat === 'pending_deposit') {
-                        derivedStatus = 'Order Created';
-                    }
-
-                    const currCode = String(o.currency_code || 'USD').toUpperCase();
-                    const currRate = Number(o.currency_rate || (currCode === 'LKR' ? 305 : 1.0)) || 1.0;
-                    const totalInCurr = Number(o.total_in_currency || o.total_usd || 0) || 0;
-                    const rawUsd = Number(o.total_usd || 0) || 0;
-                    const totalUsd = rawUsd > 0 ? rawUsd : (totalInCurr > 0 && currRate > 0 ? totalInCurr / currRate : 0);
-
-                    const mappedItems = Array.isArray(o.order_items) ? o.order_items.map(it => {
-                        const qty = Number(it.quantity) || 1;
-                        const unitUsd = Number(it.unit_price_usd) || 0;
-                        const lineUsd = Number(it.total_price_usd) || (unitUsd * qty);
-                        const prodName = it.product_name || it.name || 'Artisanal Tea Item';
-                        return {
-                            id: it.id,
-                            productId: it.product_id,
-                            productName: prodName,
-                            name: prodName,
-                            quantity: qty,
-                            unitPrice: unitUsd,
-                            price: unitUsd,
-                            totalPrice: lineUsd,
-                            formattedTotalPrice: this._formatSyncedOrderAmount(lineUsd, currCode, currRate, currCode === 'USD' ? lineUsd : lineUsd * currRate),
-                            giftOptions: it.gift_options || {}
-                        };
-                    }) : [];
-
-                    return this._normalizeOrderRecord({
-                        id: o.id,
-                        orderId: o.id,
-                        customerName: o.customer_name || 'Estate Patron',
-                        email: o.customer_email || '',
-                        phone: o.customer_phone || '',
-                        address: o.shipping_address || '',
-                        subtotal: Number(o.subtotal_usd || 0),
-                        shippingFee: Number(o.shipping_usd || 0),
-                        discount: Number(o.discount_usd || 0),
-                        total: totalUsd,
-                        total_usd: totalUsd,
-                        price: totalUsd,
-                        currency: currCode,
-                        currencyCode: currCode,
-                        currencyRate: currRate,
-                        convertedTotal: totalInCurr,
-                        totalInCurrency: totalInCurr,
-                        paymentMethod: o.payment_method || 'bank',
-                        paymentStatus: pStat,
-                        status: derivedStatus,
-                        fulfillmentStatus: fStat,
-                        dispatchCourier: o.dispatch_courier || '',
-                        trackingNumber: o.tracking_number || '',
-                        dispatchedAt: o.dispatched_at || '',
-                        deliveredAt: o.delivered_at || '',
-                        dispatchNote: o.dispatch_note || '',
-                        packedBy: o.packed_by || '',
-                        validationNote: o.validation_note || '',
-                        validatedAt: o.validated_at || '',
-                        bespokeNotes: o.bespoke_notes || '',
-                        ownerNote: o.validation_note || o.bespoke_notes || '',
-                        slipImage: o.slip_image || '',
-                        termsVersion: o.terms_version || '',
-                        termsAcceptedAt: o.terms_accepted_at || '',
-                        termsAcceptedIp: o.terms_accepted_ip || '',
-                        date: o.created_at ? new Date(o.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : 'Recent',
-                        createdAt: o.created_at,
-                        items: mappedItems
-                    });
-                });
-            }
-
-            // 8. Sync Tour Bookings
-            if (bookRes.status === 'fulfilled' && Array.isArray(bookRes.value)) {
-                const tourList = bookRes.value.map(b => {
-                    const rawSt = String(b.status || '').toLowerCase();
-                    const mappedStatus = rawSt === 'confirmed'
-                        ? 'Paid & Confirmed'
-                        : (rawSt === 'cancelled' || rawSt === 'canceled'
-                            ? 'Cancelled'
-                            : (rawSt === 'pending_card'
-                                ? 'Awaiting Card Payment'
-                                : ((rawSt === 'declined' || rawSt === 'card declined')
-                                    ? 'Card Declined'
-                                    : (rawSt === 'deposit_pending' ? 'Pending Verification' : (b.status || 'Pending')))));
-                    return {
-                        id: b.id,
-                        bookingId: b.id,
-                        tourSlotId: b.tour_slot_id,
-                        tourDate: b.tour_date,
-                        timeSlot: this._normalizeTourSlotTime(b.time_slot),
-                        customerName: b.guest_name,
-                        email: b.guest_email,
-                        phone: b.guest_phone || '',
-                        guestCount: b.guest_count || 1,
-                        guests: b.guest_count || 1,
-                        packageName: String(b.package_name || 'Gongfu-Style Black Tea Brewing Experience').replace(/^\s*0?1\.\s*/, ''),
-                        totalPrice: Number(b.total_price) || 0,
-                        price: Number(b.total_price) || 0,
-                        currencyCode: b.currency_code || 'USD',
-                        totalInCurrency: Number(b.total_in_currency) || 0,
-                        paymentMethod: b.payment_method || 'bank',
-                        status: mappedStatus,
-                        notes: b.notes || '',
-                        slipImage: b.slip_image || '',
-                        type: 'tour',
-                        date: b.created_at ? new Date(b.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : 'Recent',
-                        bookingDate: b.created_at
-                    };
-                });
-                const cleanNonTourBookings = (this.state.bookings || []).filter(b => {
-                    if (!b || b.type === 'tour') return false;
-                    const bId = String(b.id || '').toUpperCase();
-                    // Keep only un-synced collector chest enquiries; Turso /api/orders is authoritative for product & card orders
-                    if (ordRes && ordRes.status === 'fulfilled') {
-                        return bId.startsWith('ENQ-') || String(b.status || '').toLowerCase() === 'enquiry pending';
-                    }
-                    return true;
-                });
-                this.state.bookings = [...tourList, ...cleanNonTourBookings];
-            }
-
-            // 8a. Sync Tour Availability (One Group Per Day lock map)
-            if (availRes && availRes.status === 'fulfilled' && availRes.value && availRes.value.reservedDates) {
-                this.state.tourReservedDates = availRes.value.reservedDates;
+            // 8a. Sync Tour Availability (cross-experience + 1 Group/Day locks)
+            if (availRes && availRes.status === 'fulfilled' && availRes.value) {
+                if (availRes.value.reservedDates) {
+                    this.state.tourReservedDates = availRes.value.reservedDates;
+                }
+                if (availRes.value.dateSummaries) {
+                    this.state.tourDateSummaries = availRes.value.dateSummaries;
+                }
             }
 
             // 8b. Sync Tour Operations Configuration (preserving newer local Admin fields)
@@ -6523,17 +7142,12 @@ Rock One Wild Tea Sanctuary Concierge Team
                         if (rawLocal) localSaved = JSON.parse(rawLocal) || {};
                     } catch (e) {}
                     this.state.tourSettings = this._normalizeTourSettings({
-                        ...tourCfgJson.data,
-                        ...localSaved
+                        ...localSaved,
+                        ...tourCfgJson.data
                     });
                     localStorage.setItem('tea_factory_tour_settings', JSON.stringify(this.state.tourSettings));
                 }
             } catch (tce) {}
-
-            // 9. Sync Users
-            if (userRes.status === 'fulfilled' && Array.isArray(userRes.value)) {
-                this.state.users = userRes.value;
-            }
 
             // 10. Sync Promotional Coupons & Vouchers
             if (couponRes && couponRes.status === 'fulfilled' && Array.isArray(couponRes.value) && couponRes.value.length > 0) {
@@ -6545,16 +7159,9 @@ Rock One Wild Tea Sanctuary Concierge Team
                 this.state.traceabilityBatches = traceRes.value;
             }
 
-            const ordersOk = ordRes.status === 'fulfilled' && Array.isArray(ordRes.value);
-            const toursOk = bookRes.status === 'fulfilled' && Array.isArray(bookRes.value);
-            this._revenueSyncMeta = {
-                ordersSource: ordersOk ? (TeaFactoryAPI._lastOrdersSource || 'turso') : 'offline',
-                toursSource: toursOk ? (TeaFactoryAPI._lastToursSource || 'turso') : 'offline',
-                lastSyncedAt: (ordersOk || toursOk) ? new Date().toISOString() : (this._revenueSyncMeta && this._revenueSyncMeta.lastSyncedAt) || null
-            };
-
             this.saveState();
-            console.log(`🌿 [Store] Full database sync complete (orders: ${this._revenueSyncMeta.ordersSource}, tours: ${this._revenueSyncMeta.toursSource}).`);
+            const syncMeta = this._revenueSyncMeta || { ordersSource: 'deferred', toursSource: 'deferred' };
+            console.log(`🌿 [Store] Storefront sync complete (orders: ${syncMeta.ordersSource}, tours: ${syncMeta.toursSource}).`);
 
             if (typeof window !== 'undefined') {
                 window.dispatchEvent(new CustomEvent('tea_store_synced', { detail: this.state }));

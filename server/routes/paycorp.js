@@ -16,7 +16,20 @@ const {
     sendTourGatePassEmail
 } = require('../services/email');
 const { validateCheckoutConsent, recordOrderConsent, ensureConsentSchema } = require('../services/consent');
-const { getSriLankaTodayIso, isValidTourIsoDate, withTourDateLock } = require('../services/tourDateLock');
+const {
+    TOUR_EXPERIENCE_GONGFU,
+    TOUR_EXPERIENCE_SPECIAL,
+    GONGFU_PACKAGE_NAME,
+    SPECIAL_PACKAGE_NAME,
+    GONGFU_TOUR_SLOTS,
+    SPECIAL_TOUR_SLOTS,
+    getSriLankaTodayIso,
+    isValidTourIsoDate,
+    resolveTourExperienceType,
+    normalizeTourSlotLabel,
+    checkTourBookingConflict,
+    withTourDateLock
+} = require('../services/tourDateLock');
 
 const LKR_EXCHANGE_RATE = 305;
 const DEFAULT_PAYCORP_ENDPOINT = 'https://paycorp-cbc.prod.aws.paycorp.lk/rest/service/proxy';
@@ -338,16 +351,6 @@ async function getOrderAndItems(orderId) {
     return { order, items };
 }
 
-const INACTIVE_TOUR_STATUSES = new Set(['cancelled', 'canceled', 'rejected', 'slip rejected', 'declined', 'pending_card', 'card declined']);
-
-function normalizeTourSlotLabel(raw) {
-    const clean = String(raw || '').trim().toUpperCase().replace(/^0/, '');
-    if (clean.startsWith('9:30')) return '9:30 AM';
-    if (clean.startsWith('11:30')) return '11:30 AM';
-    if (clean.startsWith('2:00') || clean.startsWith('14:00')) return '2:00 PM';
-    return String(raw || '').trim() || '9:30 AM';
-}
-
 async function getTourBookingById(bookingId) {
     if (!bookingId) return null;
     if (isTursoAvailable()) {
@@ -363,26 +366,29 @@ async function getTourBookingById(bookingId) {
     }
 }
 
-async function hasTourDateConflict(tourDate, excludeBookingId = '') {
+async function hasTourDateConflict(tourDate, tourSlot = '', experienceType = '', packageName = '', excludeBookingId = '') {
     const cleanDate = String(tourDate || '').trim();
     if (!cleanDate || cleanDate === 'Daily') return null;
     let rows = [];
     if (isTursoAvailable()) {
         try {
-            const tRows = await queryTurso('SELECT id, tour_date, time_slot, status FROM tour_bookings WHERE tour_date = ?', [cleanDate]);
+            const tRows = await queryTurso('SELECT id, tour_date, time_slot, package_name, status FROM tour_bookings WHERE tour_date = ?', [cleanDate]);
             if (Array.isArray(tRows)) rows = tRows;
         } catch (_) {}
     }
     if (!rows.length) {
         try {
-            rows = db.prepare('SELECT id, tour_date, time_slot, status FROM tour_bookings WHERE tour_date = ?').all(cleanDate) || [];
+            rows = db.prepare('SELECT id, tour_date, time_slot, package_name, status FROM tour_bookings WHERE tour_date = ?').all(cleanDate) || [];
         } catch (_) {}
     }
-    return rows.find(r => {
-        if (!r || String(r.id || '') === String(excludeBookingId || '')) return false;
-        const st = String(r.status || '').trim().toLowerCase();
-        return !INACTIVE_TOUR_STATUSES.has(st);
-    }) || null;
+    return checkTourBookingConflict({
+        existingRows: rows,
+        targetDate: cleanDate,
+        targetSlot: tourSlot,
+        targetExperienceType: experienceType,
+        targetPackageName: packageName,
+        excludeBookingId
+    });
 }
 
 /**
@@ -802,11 +808,16 @@ router.post('/init', async (req, res) => {
         const bespokeNotes = String(orderData.bespoke_notes || orderData.notes || '').trim();
         const boxNumber = body.boxNumber ? parseInt(body.boxNumber, 10) : null;
 
-        // Tour-specific metadata & One-Group-Per-Day enforcement before Paycorp handshake
+        // Tour-specific metadata & Two-Experience Overlap Enforcement before Paycorp handshake
         const tourDate = String(orderData.tour_date || orderData.tourDate || '').trim();
-        const tourSlot = normalizeTourSlotLabel(orderData.time_slot || orderData.timeSlot || '9:30 AM');
+        const rawPkgOrExp = String(orderData.experience_type || orderData.experienceType || orderData.package_name || orderData.packageName || '').trim();
+        const rawTimeSlot = String(orderData.time_slot || orderData.timeSlot || '').trim();
+        const tourExpType = resolveTourExperienceType(rawPkgOrExp, rawTimeSlot);
+        const tourSlot = normalizeTourSlotLabel(rawTimeSlot || (tourExpType === TOUR_EXPERIENCE_SPECIAL ? '9:30 AM' : GONGFU_TOUR_SLOTS[0]), tourExpType);
         const tourGuests = Math.max(1, Math.min(10, parseInt(orderData.guest_count || orderData.guests || 1, 10) || 1));
-        const tourPackage = String(orderData.package_name || orderData.packageName || 'Gongfu-Style Black Tea Brewing Experience').replace(/^\s*0?1\.\s*/, '').trim();
+        const tourPackage = String(
+            orderData.package_name || orderData.packageName || (tourExpType === TOUR_EXPERIENCE_SPECIAL ? SPECIAL_PACKAGE_NAME : GONGFU_PACKAGE_NAME)
+        ).replace(/^\s*0?[12]\.\s*/, '').trim();
 
         let dbOrder = null;
         let dbTour = null;
@@ -827,11 +838,19 @@ router.post('/init', async (req, res) => {
                     error: `Cannot book a past date (${effectiveTourDate}). Advance booking is required.`
                 });
             }
-            if (!['9:30 AM', '11:30 AM', '2:00 PM'].includes(tourSlot)) {
+            if (tourExpType === TOUR_EXPERIENCE_SPECIAL) {
+                if (!SPECIAL_TOUR_SLOTS.includes(tourSlot)) {
+                    return res.status(400).json({
+                        success: false,
+                        code: 'INVALID_TIME_SLOT',
+                        error: 'Invalid time slot for ONE FAMILY. ONE ESTATE. ONE SPECIAL EXPERIENCE. Only 9:30 AM, 11:30 AM, or 2:00 PM can be reserved.'
+                    });
+                }
+            } else if (!GONGFU_TOUR_SLOTS.includes(tourSlot) && !tourSlot.includes(' - ')) {
                 return res.status(400).json({
                     success: false,
                     code: 'INVALID_TIME_SLOT',
-                    error: 'Invalid time slot. Only 9:30 AM, 11:30 AM, or 2:00 PM can be reserved.'
+                    error: 'Invalid time slot for Gongfu-Style Black Tea Brewing Experience (8:30 AM – 7:00 PM, 1-hour slots).'
                 });
             }
         } else if (orderId) {
@@ -871,17 +890,17 @@ router.post('/init', async (req, res) => {
         if (isTour) {
             const effectiveTourDate = tourDate || (dbTour && dbTour.tour_date) || '';
             const tourLockErr = await withTourDateLock(effectiveTourDate, async () => {
-                const conflict = await hasTourDateConflict(effectiveTourDate, orderId);
+                const conflict = await hasTourDateConflict(effectiveTourDate, tourSlot, tourExpType, tourPackage, orderId);
                 if (conflict) {
-                    const bookedSlot = normalizeTourSlotLabel(conflict.time_slot);
                     return {
                         status: 409,
                         body: {
                             success: false,
-                            code: 'DATE_ALREADY_BOOKED',
-                            error: `This date (${effectiveTourDate}) already has a reserved session at ${bookedSlot}. Only one time slot can be booked per day; the remaining time slots are unavailable. Please select another date.`,
-                            reservedDate: effectiveTourDate,
-                            reservedSlot: bookedSlot
+                            code: conflict.code || 'TIME_SLOT_CONFLICT',
+                            error: conflict.error,
+                            reservedDate: conflict.reservedDate,
+                            reservedSlot: conflict.reservedSlot,
+                            conflictExperience: conflict.conflictExperience
                         }
                     };
                 }

@@ -2292,54 +2292,67 @@ const UIComponents = {
         container.innerHTML = html;
     },
 
-    // 3. Render Factory Tour Booking Packages & Timeline
+    // 3. Render Factory Tour Booking Packages & Timeline (Two Experiences + Cross-Conflict Matrix)
     renderTourTimeline(containerId) {
         const container = document.getElementById(containerId);
         if (!container) return;
 
-        const slots = window.TeaFactoryStore.getTourSlots();
-        const activeCurr = (window.TeaFactoryStore && typeof window.TeaFactoryStore.getActiveCurrency === 'function') 
-            ? window.TeaFactoryStore.getActiveCurrency() 
+        const store = window.TeaFactoryStore;
+        const activeCurr = (store && typeof store.getActiveCurrency === 'function')
+            ? store.getActiveCurrency()
             : 'USD';
 
-        const tourSettings = (window.TeaFactoryStore && typeof window.TeaFactoryStore.getTourSettings === 'function')
-            ? window.TeaFactoryStore.getTourSettings()
+        const expCatalog = (store && typeof store.getTourExperienceCatalog === 'function')
+            ? store.getTourExperienceCatalog()
             : {
-                packageName: "Gongfu-Style Black Tea Brewing Experience",
-                packageSubtitle: "One Estate. One Black Tea. Three Unique Experiences.",
-                priceLkr: 1450,
-                priceUsd: 4.75,
-                maxCapacity: 10,
-                operatingDays: "Monday – Saturday (Advance Booking Required)",
-                operatingHours: "9:30 AM / 11:30 AM / 2:00 PM",
-                sessionDuration: "Approximately 1.5–2 hours",
-                highlandTerroir: "Uva Region, Sri Lanka",
-                locationSummary: "Ettampitiya • 29 km (~45 min) from Ella"
+                gongfu: {
+                    id: 'gongfu',
+                    packageName: 'Gongfu-Style Black Tea Brewing Experience',
+                    subtitle: 'One-Hour Immersive Handcrafted Ceylon Black Tea Tasting',
+                    operatingHours: '8:30 AM – 7:00 PM',
+                    sessionDuration: '1 Hour',
+                    priceLkr: 0,
+                    priceUsd: 0,
+                    regularPriceLkr: 1450,
+                    regularPriceUsd: 4.75,
+                    promoFreeActive: true,
+                    promoEndDate: '',
+                    promoLabel: 'Limited-Time Opening Promotion — Free Entry',
+                    maxCapacity: 10,
+                    timeSlots: [
+                        '8:30 AM - 9:30 AM', '9:30 AM - 10:30 AM', '10:30 AM - 11:30 AM',
+                        '11:30 AM - 12:30 PM', '12:30 PM - 1:30 PM', '1:30 PM - 2:30 PM',
+                        '2:30 PM - 3:30 PM', '3:30 PM - 4:30 PM', '4:30 PM - 5:30 PM',
+                        '5:30 PM - 6:30 PM'
+                    ],
+                    image: 'images/New%20folder/IMG_1315.HEIC.jpeg'
+                },
+                special: {
+                    id: 'special',
+                    packageName: 'ONE FAMILY. ONE ESTATE. ONE SPECIAL EXPERIENCE.',
+                    subtitle: 'One Estate. One Black Tea. Three Unique Experiences.',
+                    operatingHours: '9:30 AM / 11:30 AM / 2:00 PM',
+                    sessionDuration: 'Approximately 1.5–2 hours',
+                    priceLkr: 1450,
+                    priceUsd: 4.75,
+                    regularPriceLkr: 1450,
+                    regularPriceUsd: 4.75,
+                    promoFreeActive: false,
+                    maxCapacity: 10,
+                    timeSlots: ['9:30 AM', '11:30 AM', '2:00 PM'],
+                    image: 'images/New%20folder/IMG_2345.JPG.jpeg'
+                }
             };
 
-        const displayPackageName = String(tourSettings.packageName || 'Gongfu-Style Black Tea Brewing Experience').replace(/^\s*0?1\.\s*/, '').trim() || 'Gongfu-Style Black Tea Brewing Experience';
-        const maxGuestsLimit = Math.max(1, Math.min(20, Number(tourSettings.maxCapacity) || 10));
+        const gongfuCfg = expCatalog.gongfu;
+        const specialCfg = expCatalog.special;
 
-        const pricePerGuestLkr = Number(tourSettings.priceLkr) || 1450;
-        const pricePerGuestUsd = Number(tourSettings.priceUsd) || 4.75;
-        const formattedPerGuest = activeCurr === 'USD' ? `$${pricePerGuestUsd.toFixed(2)} USD` : `Rs ${pricePerGuestLkr.toLocaleString()} LKR`;
-
-        const canonicalSlots = (window.TeaFactoryStore && typeof window.TeaFactoryStore.getCanonicalTourTimeSlots === 'function')
-            ? window.TeaFactoryStore.getCanonicalTourTimeSlots()
-            : ['9:30 AM', '11:30 AM', '2:00 PM'];
-        const slotMetaLabels = {
-            '9:30 AM': 'Morning Session',
-            '11:30 AM': 'Midday Session',
-            '2:00 PM': 'Afternoon Session'
-        };
-
-        // Default to first available date starting tomorrow (respecting One Group Per Day rule)
-        const tomorrow = new Date();
-        tomorrow.setDate(tomorrow.getDate() + 1);
-        const tomorrowStr = tomorrow.toISOString().split('T')[0];
-        const defaultTourDate = (window.TeaFactoryStore && typeof window.TeaFactoryStore.findFirstAvailableTourDate === 'function')
-            ? window.TeaFactoryStore.findFirstAvailableTourDate(tomorrowStr)
-            : tomorrowStr;
+        const fmtRegular = (cfg) => activeCurr === 'USD'
+            ? `$${Number(cfg.regularPriceUsd || cfg.priceUsd || 4.75).toFixed(2)} USD`
+            : `Rs ${Number(cfg.regularPriceLkr || cfg.priceLkr || 1450).toLocaleString()} LKR`;
+        const fmtRate = (cfg) => (cfg.promoFreeActive || (Number(cfg.priceUsd) === 0 && Number(cfg.priceLkr) === 0))
+            ? 'FREE ($0.00)'
+            : fmtRegular(cfg);
 
         const escTourHtml = (str) => String(str || '')
             .replace(/&/g, '&amp;')
@@ -2348,14 +2361,30 @@ const UIComponents = {
             .replace(/"/g, '&quot;')
             .replace(/'/g, '&#39;');
 
-        const galleryItems = (window.TeaFactoryStore && typeof window.TeaFactoryStore.getTourGallery === 'function')
-            ? window.TeaFactoryStore.getTourGallery(false)
+        const tomorrow = new Date();
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        const tomorrowStr = tomorrow.toISOString().split('T')[0];
+        const defaultTourDate = (store && typeof store.findFirstAvailableTourDate === 'function')
+            ? store.findFirstAvailableTourDate(tomorrowStr, 'gongfu')
+            : tomorrowStr;
+
+        const galleryItems = (store && typeof store.getTourGallery === 'function')
+            ? store.getTourGallery(false)
             : [];
         const catCounts = galleryItems.reduce((acc, it) => {
             const c = String(it?.category || 'mountain').toLowerCase();
             acc[c] = (acc[c] || 0) + 1;
             return acc;
         }, {});
+
+        const gongfuHighlights = [
+            'Guided Gongfu-style black tea brewing ceremony with clay/porcelain gaiwan vessels.',
+            'Step-by-step aroma, liquor colour, and multiple-infusion flavour exploration.',
+            'Brewing freshly rolled Uva Medium TRI 2025 single-estate black tea leaves.',
+            'Hourly private 1-hour slots available daily from 8:30 AM to 7:00 PM.',
+            'Ideal for travellers passing through Ella / Ettampitiya seeking an authentic tasting ritual.',
+            'Up to ' + gongfuCfg.maxCapacity + ' guests per private 1-hour session.'
+        ];
 
         const experienceBullets = [
             'A warm welcome from our family.',
@@ -2368,374 +2397,304 @@ const UIComponents = {
             'A special tea gift to remember your visit.'
         ];
 
-        const reservedDatesCount = (window.TeaFactoryStore && typeof window.TeaFactoryStore.getReservedTourDatesMap === 'function')
-            ? Object.keys(window.TeaFactoryStore.getReservedTourDatesMap() || {}).length
-            : 0;
-
         let html = `
             <!-- Page Hero Banner -->
             ${UIComponents.renderPageHeroBanner({
                 pretitle: "ROCK ONE WILD TEA • SRI LANKA",
                 title: "THE ART OF CEYLON BLACK TEA",
-                tagline: "One Estate. One Black Tea. Three Unique Experiences.",
+                tagline: "Simple Online Booking • Choose Your Tea Experience, Pick a Date & Reserve in Seconds.",
                 image: "images/Tour/web/IMG_6683.HEIC.webp",
-                badge: `${displayPackageName} • Maximum ${maxGuestsLimit} Guests • One Group Per Day`,
-                pillTag: displayPackageName,
-                sectionHeading: "Discover the taste, aroma and craftsmanship of handcrafted Ceylon Black Tea at Rock One Wild Tea, Sri Lanka.",
-                sectionSubheading: "Welcome to an intimate tea experience hosted by our family, where you can discover the story behind our small family tea estate, learn about our traditional tea-making process and enjoy our handcrafted premium Ceylon Black Tea in three unique ways."
+                badge: `01. Gongfu Brewing (8:30 AM – 7:00 PM • 1HR)  •  02. One Family Estate Experience`,
+                pillTag: "Two Tea Experiences",
+                sectionHeading: "One Estate. Handcrafted Ceylon Black Tea.",
+                sectionSubheading: "Select either our 1-Hour Gongfu-Style Black Tea Brewing Experience (8:30 AM – 7:00 PM) or our full One Family. One Estate. One Special Experience. journey below."
             })}
 
-            <div class="tour-experience-wrap">
-                <!-- 1. Overview Info Bar & Live Booking CTA -->
-                <div class="tour-overview-strip">
-                    <div class="tour-overview-col">
-                        <span class="tour-overview-eyebrow">Experience Package</span>
-                        <div class="tour-overview-val">${escTourHtml(displayPackageName)}</div>
+            <div class="tour-ux-shell">
+                <!-- 1. SIDE-BY-SIDE EXPERIENCE COMPARISON CARDS -->
+                <div class="tour-ux-section-head">
+                    <div>
+                        <span style="font-size: 0.72rem; color: #7a5a06; text-transform: uppercase; letter-spacing: 1.8px; font-weight: 800; display: block; margin-bottom: 0.2rem;">Step 1 &bull; Choose Your Experience</span>
+                        <h2 style="font-family: var(--font-serif); font-size: clamp(1.5rem, 2.8vw, 2rem); color: #111827; margin: 0;">Our Two Tea Experiences</h2>
                     </div>
-
-                    <div class="tour-overview-divider"></div>
-
-                    <div class="tour-overview-col">
-                        <span class="tour-overview-eyebrow">Maximum Group Size</span>
-                        <div class="tour-overview-val">${maxGuestsLimit} Guests</div>
-                    </div>
-
-                    <div class="tour-overview-divider"></div>
-
-                    <div class="tour-overview-col">
-                        <span class="tour-overview-eyebrow">Groups</span>
-                        <div class="tour-overview-val">One group per day</div>
-                    </div>
-
-                    <div class="tour-overview-divider"></div>
-
-                    <div class="tour-overview-col">
-                        <span class="tour-overview-eyebrow">Duration</span>
-                        <div class="tour-overview-val">${escTourHtml(tourSettings.sessionDuration || 'Approximately 1.5–2 hours')}</div>
-                    </div>
-
-                    <div class="tour-overview-divider"></div>
-
-                    <div class="tour-overview-col tour-overview-col-wide">
-                        <span class="tour-overview-eyebrow">Available Time Slots</span>
-                        <div class="tour-overview-val">9:30 AM / 11:30 AM / 2:00 PM</div>
-                    </div>
-
-                    <div class="tour-overview-action">
-                        <a href="#tour-booking" class="tour-strip-book-btn">
-                            <span class="tour-strip-book-title">Book Experience</span>
-                            <span class="tour-strip-book-fee">${formattedPerGuest} / guest</span>
-                        </a>
-                    </div>
+                    <a href="#tour-booking" style="font-size: 0.82rem; font-weight: 700; color: #855b05; text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem; background: #fdf8ec; border: 1px solid #e5d5ad; padding: 0.45rem 0.9rem; border-radius: 999px;">
+                        <span>Jump to Quick Booking</span>
+                        <span>&darr;</span>
+                    </a>
                 </div>
 
-                <!-- Jump Navigation -->
-                <nav class="tour-editorial-nav" aria-label="Tea Experience Sections">
-                    <a href="#tour-family-estate" class="tour-editorial-link">One Family &amp; Estate</a>
-                    <span class="tour-editorial-dot">&bull;</span>
-                    <a href="#tour-three-experiences" class="tour-editorial-link">Three Experiences</a>
-                    <span class="tour-editorial-dot">&bull;</span>
-                    <a href="#tour-what-you-experience" class="tour-editorial-link">What You Will Experience</a>
-                    <span class="tour-editorial-dot">&bull;</span>
-                    <a href="#tour-experience-details" class="tour-editorial-link">Experience Details</a>
-                    <span class="tour-editorial-dot">&bull;</span>
-                    <a href="#tour-booking" class="tour-editorial-link">Book Your Tea Experience</a>
-                    <span class="tour-editorial-dot">&bull;</span>
-                    <a href="#tour-gallery" class="tour-editorial-link">Estate Photography</a>
-                </nav>
-
-                <!-- 2. ONE FAMILY. ONE ESTATE. ONE SPECIAL EXPERIENCE. -->
-                <section id="tour-family-estate" class="tour-featured-attraction-card">
-                    <div class="tour-featured-attraction-media">
-                        <img src="images/New%20folder/IMG_2345.JPG.jpeg"
-                             onerror="this.onerror=null; this.src='images/Tour/web/IMG_3433.webp';"
-                             alt="Guests enjoying the Gongfu-Style Black Tea Brewing Experience at Rock One Wild Tea family estate in the Uva region of Sri Lanka"
-                             class="tour-featured-attraction-img" style="object-position: center 20%;" loading="eager">
-                    </div>
-                    <div class="tour-featured-attraction-content">
-                        <span class="tour-subheading-gold">${escTourHtml(displayPackageName)}</span>
-                        <h2 class="tour-heading-serif">
-                            ONE FAMILY. ONE ESTATE. ONE SPECIAL EXPERIENCE.
-                        </h2>
-                        <p class="tour-paragraph-lead">
-                            Rock One Wild Tea is a small family-run tea estate and tea factory in the Uva region of Sri Lanka.
-                        </p>
-                        <p class="tour-paragraph-lead" style="margin-top: 0.85rem;">
-                            Inspired by our family heritage, we have dedicated ourselves to nurturing our tea garden and producing handcrafted premium Ceylon Black Tea.
-                        </p>
-                        <p class="tour-paragraph-lead" style="margin-top: 0.85rem;">
-                            During your visit, we warmly invite you to discover our journey, our connection with nature and the craftsmanship behind every cup.
-                        </p>
-
-                        <div class="tour-attraction-cta-bar" style="margin-top: 1.5rem;">
-                            <a href="#tour-booking" class="btn btn-primary btn-tour-reserve">
-                                <span>Book Your Tea Experience</span>
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                            </a>
-                            <span class="tour-guarantee-pill">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                                Live Bookings Open &bull; One Group Per Day &bull; Max ${maxGuestsLimit} Guests
-                            </span>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- 3. ONE TEA. THREE EXPERIENCES. -->
-                <section id="tour-three-experiences" style="margin-bottom: 3.5rem;">
-                    <div style="text-align: center; max-width: 760px; margin: 0 auto 2rem auto;">
-                        <span style="font-size: 0.78rem; color: #7a5a06; text-transform: uppercase; letter-spacing: 2px; font-weight: 700; display: block; margin-bottom: 0.35rem;">
-                            ${escTourHtml(displayPackageName)}
-                        </span>
-                        <h2 style="font-family: var(--font-serif); font-size: clamp(1.75rem, 3vw, 2.25rem); color: #111827; margin: 0 0 0.65rem 0;">
-                            ONE TEA. THREE EXPERIENCES.
-                        </h2>
-                        <p style="font-size: 1rem; color: #4b5563; line-height: 1.65; margin: 0;">
-                            Experience our signature black tea in three different serving styles.
-                        </p>
-                    </div>
-
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.5rem;">
-                        <!-- 1. HOT TEA -->
-                        <div style="background: #ffffff; border: 1.5px solid #ebd9b8; border-top: 4px solid #b8860b; border-radius: 16px; padding: 1.85rem 1.6rem; box-shadow: 0 8px 24px rgba(0,0,0,0.04); display: flex; flex-direction: column; gap: 0.75rem;">
-                            <div style="display: flex; align-items: center; justify-content: space-between;">
-                                <span style="font-size: 0.75rem; font-weight: 800; letter-spacing: 1.5px; color: #855b05; background: #fdfbf7; border: 1px solid #ebd9b8; border-radius: 999px; padding: 0.22rem 0.75rem;">01</span>
-                                <span style="font-size: 1.5rem;">🍵</span>
-                            </div>
-                            <h3 style="font-family: var(--font-serif); font-size: 1.35rem; color: #111827; margin: 0;">
-                                1. HOT TEA
-                            </h3>
-                            <p style="font-size: 0.92rem; color: #374151; line-height: 1.7; margin: 0;">
-                                Enjoy freshly brewed Ceylon Black Tea served hot. Discover its natural aroma, smooth taste and delicate sweetness.
-                            </p>
-                        </div>
-
-                        <!-- 2. COLD TEA -->
-                        <div style="background: #ffffff; border: 1.5px solid #ebd9b8; border-top: 4px solid #166534; border-radius: 16px; padding: 1.85rem 1.6rem; box-shadow: 0 8px 24px rgba(0,0,0,0.04); display: flex; flex-direction: column; gap: 0.75rem;">
-                            <div style="display: flex; align-items: center; justify-content: space-between;">
-                                <span style="font-size: 0.75rem; font-weight: 800; letter-spacing: 1.5px; color: #166534; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 999px; padding: 0.22rem 0.75rem;">02</span>
-                                <span style="font-size: 1.5rem;">🥃</span>
-                            </div>
-                            <h3 style="font-family: var(--font-serif); font-size: 1.35rem; color: #111827; margin: 0;">
-                                2. COLD TEA
-                            </h3>
-                            <p style="font-size: 0.92rem; color: #374151; line-height: 1.7; margin: 0;">
-                                Experience our black tea after it has been brewed and gently chilled. Discover how cooling brings a different character to its flavour and aroma.
-                            </p>
-                        </div>
-
-                        <!-- 3. ICED TEA -->
-                        <div style="background: #ffffff; border: 1.5px solid #ebd9b8; border-top: 4px solid #0284c7; border-radius: 16px; padding: 1.85rem 1.6rem; box-shadow: 0 8px 24px rgba(0,0,0,0.04); display: flex; flex-direction: column; gap: 0.75rem;">
-                            <div style="display: flex; align-items: center; justify-content: space-between;">
-                                <span style="font-size: 0.75rem; font-weight: 800; letter-spacing: 1.5px; color: #0369a1; background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 999px; padding: 0.22rem 0.75rem;">03</span>
-                                <span style="font-size: 1.5rem;">🧊</span>
-                            </div>
-                            <h3 style="font-family: var(--font-serif); font-size: 1.35rem; color: #111827; margin: 0;">
-                                3. ICED TEA
-                            </h3>
-                            <p style="font-size: 0.92rem; color: #374151; line-height: 1.7; margin: 0;">
-                                Enjoy freshly brewed black tea served over ice. Experience a refreshing expression of our handcrafted Ceylon Black Tea.
-                            </p>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- 4. WHAT YOU WILL EXPERIENCE -->
-                <section id="tour-what-you-experience" style="margin-bottom: 3.5rem;">
-                    <div style="background: #ffffff; border: 1.5px solid #ebd9b8; border-radius: 18px; padding: clamp(1.5rem, 3vw, 2.5rem); box-shadow: 0 6px 24px rgba(0,0,0,0.04);">
-                        <div style="text-align: center; max-width: 720px; margin: 0 auto 2rem auto;">
-                            <span style="font-size: 0.78rem; color: #7a5a06; text-transform: uppercase; letter-spacing: 2px; font-weight: 700; display: block; margin-bottom: 0.35rem;">
-                                Curated Visit Highlights
-                            </span>
-                            <h2 style="font-family: var(--font-serif); font-size: clamp(1.7rem, 3vw, 2.15rem); color: #111827; margin: 0;">
-                                WHAT YOU WILL EXPERIENCE
-                            </h2>
-                        </div>
-
-                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 1rem;">
-                            ${experienceBullets.map((item, idx) => `
-                                <div style="display: flex; align-items: flex-start; gap: 0.75rem; background: #fbf9f5; border: 1px solid #efe4ce; border-radius: 12px; padding: 1rem 1.15rem;">
-                                    <span style="flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%; background: rgba(184, 134, 11, 0.14); border: 1px solid rgba(184, 134, 11, 0.45); color: #855b05; display: inline-flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 800;">${idx + 1}</span>
-                                    <span style="font-size: 0.92rem; color: #1f2937; font-weight: 500; line-height: 1.55;">${escTourHtml(item)}</span>
-                                </div>
-                            `).join('')}
-                        </div>
-                    </div>
-                </section>
-
-                <!-- 5. AN INTIMATE FAMILY EXPERIENCE & EXPERIENCE DETAILS -->
-                <section id="tour-experience-details" style="margin-bottom: 3.5rem;">
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; align-items: stretch;">
-                        <!-- AN INTIMATE FAMILY EXPERIENCE -->
-                        <div style="position: relative; overflow: hidden; background-color: #0b2216; background-image: linear-gradient(135deg, rgba(6, 20, 12, 0.78) 0%, rgba(11, 34, 22, 0.66) 52%, rgba(7, 22, 14, 0.84) 100%), url('images/Tour/web/IMG_7663.HEIC.webp'); background-size: cover; background-position: center center; border: 1.5px solid #d4af37; border-radius: 18px; padding: clamp(1.65rem, 3vw, 2.35rem); color: #ffffff; display: flex; flex-direction: column; justify-content: center; box-shadow: 0 12px 32px rgba(7, 22, 14, 0.18);">
-                            <span style="font-size: 0.74rem; color: #f3d57a; text-transform: uppercase; letter-spacing: 2px; font-weight: 700; display: block; margin-bottom: 0.45rem; text-shadow: 0 1px 4px rgba(0,0,0,0.45);">
-                                Our Hospitality Promise
-                            </span>
-                            <h2 style="font-family: var(--font-serif); font-size: clamp(1.55rem, 2.6vw, 1.95rem); color: #ffffff; margin: 0 0 1rem 0; line-height: 1.25; text-shadow: 0 2px 8px rgba(0,0,0,0.5);">
-                                AN INTIMATE FAMILY EXPERIENCE
-                            </h2>
-                            <p style="font-size: 0.98rem; color: #f1f5f9; line-height: 1.75; margin: 0 0 1rem 0; text-shadow: 0 1px 4px rgba(0,0,0,0.45);">
-                                We believe tea is more than a drink. It is a story of nature, dedication, craftsmanship and family heritage.
-                            </p>
-                            <p style="font-size: 0.98rem; color: #fef08a; line-height: 1.75; margin: 0; font-weight: 500; text-shadow: 0 1px 4px rgba(0,0,0,0.45);">
-                                Rather than hosting large tour groups, we welcome only one group per day, allowing us to give every guest a more personal and meaningful experience.
-                            </p>
-                        </div>
-
-                        <!-- EXPERIENCE DETAILS -->
-                        <div style="background: #ffffff; border: 1.5px solid #ebd9b8; border-radius: 18px; padding: clamp(1.65rem, 3vw, 2.35rem); box-shadow: 0 6px 24px rgba(0,0,0,0.04); display: flex; flex-direction: column; justify-content: space-between; gap: 1.15rem;">
-                            <div>
-                                <span style="font-size: 0.74rem; color: #7a5a06; text-transform: uppercase; letter-spacing: 2px; font-weight: 700; display: block; margin-bottom: 0.4rem;">
-                                    Planning Your Visit
-                                </span>
-                                <h2 style="font-family: var(--font-serif); font-size: clamp(1.55rem, 2.6vw, 1.95rem); color: #111827; margin: 0 0 1.1rem 0;">
-                                    EXPERIENCE DETAILS
-                                </h2>
-
-                                <ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.65rem; font-size: 0.94rem; color: #1f2937;">
-                                    <li style="display: flex; justify-content: space-between; gap: 0.75rem; border-bottom: 1px dashed #ebe3d3; padding-bottom: 0.5rem; flex-wrap: wrap;">
-                                        <span style="color: #4b5563;">Maximum Group Size:</span>
-                                        <strong style="color: #111827;">${maxGuestsLimit} Guests</strong>
-                                    </li>
-                                    <li style="display: flex; justify-content: space-between; gap: 0.75rem; border-bottom: 1px dashed #ebe3d3; padding-bottom: 0.5rem; flex-wrap: wrap;">
-                                        <span style="color: #4b5563;">Groups:</span>
-                                        <strong style="color: #15803d;">One group per day</strong>
-                                    </li>
-                                    <li style="display: flex; justify-content: space-between; gap: 0.75rem; border-bottom: 1px dashed #ebe3d3; padding-bottom: 0.5rem; flex-wrap: wrap;">
-                                        <span style="color: #4b5563;">Duration:</span>
-                                        <strong style="color: #111827;">${escTourHtml(tourSettings.sessionDuration || 'Approximately 1.5–2 hours')}</strong>
-                                    </li>
-                                    <li style="display: flex; justify-content: space-between; gap: 0.75rem; border-bottom: 1px dashed #ebe3d3; padding-bottom: 0.5rem; flex-wrap: wrap;">
-                                        <span style="color: #4b5563;">Advance Booking:</span>
-                                        <strong style="color: #111827;">Required</strong>
-                                    </li>
-                                    <li style="display: flex; justify-content: space-between; gap: 0.75rem; padding-bottom: 0.25rem; flex-wrap: wrap;">
-                                        <span style="color: #4b5563;">Available Time Slots:</span>
-                                        <strong style="color: #855b05;">9:30 AM / 11:30 AM / 2:00 PM</strong>
-                                    </li>
-                                </ul>
-                            </div>
-
-                            <div style="background: #fdfbf7; border: 1px solid #e6d5b2; border-left: 4px solid #b8860b; border-radius: 10px; padding: 0.85rem 1.05rem; font-size: 0.86rem; color: #374151; line-height: 1.55;">
-                                <strong style="color: #7a5a06;">One Slot Per Day Policy:</strong> Only one time slot can be reserved per day. Once a group confirms its booking, the remaining time slots will no longer be available.
+                <div class="tour-ux-compare-grid" id="tour-experiences-compare">
+                    <!-- 01. MAIN EXPERIENCE: GONGFU -->
+                    <article id="tour-gongfu-main" class="tour-ux-exp-card is-selected" data-exp-card="gongfu">
+                        <div class="tour-ux-exp-media">
+                            <img src="${escTourHtml(gongfuCfg.image)}"
+                                 onerror="if(!this.dataset.heicTried){this.dataset.heicTried='1';this.src='/api/tours/gongfu-image';}else{this.onerror=null;this.src='images/Tour/web/IMG_3433.webp';}"
+                                 alt="Guests enjoying the Gongfu-Style Black Tea Brewing Experience at Rock One Wild Tea sanctuary pavilion overlooking Uva mountain slopes"
+                                 loading="eager">
+                            <div class="tour-ux-exp-badges">
+                                <span style="background: #15803d; color: #ffffff; font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; padding: 0.26rem 0.72rem; border-radius: 999px; box-shadow: 0 2px 8px rgba(0,0,0,0.25);">01 &bull; Main Experience</span>
+                                ${gongfuCfg.promoFreeActive
+                                    ? `<span style="background: #dcfce7; border: 1.5px solid #22c55e; color: #166534; font-size: 0.72rem; font-weight: 800; padding: 0.24rem 0.72rem; border-radius: 999px; box-shadow: 0 2px 8px rgba(0,0,0,0.18);">🎁 FREE PROMO ($0.00)${gongfuCfg.promoEndDate ? ` &bull; Until ${escTourHtml(gongfuCfg.promoEndDate)}` : ''}</span>`
+                                    : `<span style="background: rgba(17,24,39,0.85); color: #f3d57a; font-size: 0.72rem; font-weight: 700; padding: 0.24rem 0.72rem; border-radius: 999px;">${fmtRate(gongfuCfg)} / guest</span>`}
                             </div>
                         </div>
-                    </div>
-                </section>
-
-                <!-- 6. LIVE BOOKING WIDGET: BOOK YOUR TEA EXPERIENCE -->
-                <section id="tour-booking" class="tour-booking-card">
-                    <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1.5rem; flex-wrap: wrap; margin-bottom: 1.75rem;">
-                        <div>
-                            <span style="display: inline-flex; align-items: center; gap: 0.45rem; color: #15803d; font-size: 0.82rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px;">
-                                <span>BOOK YOUR TEA EXPERIENCE</span>
-                                <span style="background: #dcfce7; color: #15803d; border: 1px solid #86efac; border-radius: 999px; padding: 0.14rem 0.65rem; font-size: 0.68rem; font-weight: 800; letter-spacing: 1px;">Bookings Now Open</span>
-                            </span>
-                            <h2 style="font-family: var(--font-serif); font-size: clamp(1.65rem, 3vw, 2.1rem); color: #111827; margin: 0.3rem 0 0.4rem 0;">
-                                ${escTourHtml(displayPackageName)}
-                            </h2>
-                            <p style="color: #4b5563; font-size: 0.95rem; margin: 0;">
-                                Join our family and discover the art of handcrafted Ceylon Black Tea. From our wild forest tea garden to your cup.
-                            </p>
-                        </div>
-                        <div style="background: #fdfbf7; border: 1.5px solid #d4af37; border-radius: 14px; padding: 1rem 1.6rem; text-align: right; box-shadow: 0 4px 16px rgba(184,134,11,0.08);">
-                            <span style="font-size: 0.72rem; color: #7a5a06; text-transform: uppercase; font-weight: 800; letter-spacing: 1px; display: block;">Experience Rate</span>
-                            <div style="font-size: 1.65rem; font-family: var(--font-serif); font-weight: 700; color: #855b05; line-height: 1.15; margin: 0.15rem 0;">
-                                ${formattedPerGuest}
-                            </div>
-                            <span style="font-size: 0.74rem; color: #6b7280;">Per guest &bull; Private 1-group-per-day access</span>
-                        </div>
-                    </div>
-
-                    <!-- Date & Party Controls -->
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1.25rem; margin-bottom: 1.5rem;">
-                        <!-- Choose Date -->
-                        <div style="background: #fbf9f5; border: 1.5px solid #e6d5b2; border-radius: 12px; padding: 1.15rem;">
-                            <label for="tour-date-picker" style="display: block; font-size: 0.74rem; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: #7a5a06; margin-bottom: 0.45rem;">
-                                1. Select Preferred Visit Date (Advance Booking)
-                            </label>
-                            <input type="date" id="tour-date-picker" class="form-input" min="${tomorrowStr}" value="${defaultTourDate}" style="font-size: 1rem; font-weight: 600; background: #ffffff; color: #111827; border: 1.5px solid #d4af37; padding: 0.65rem 0.85rem; width: 100%; border-radius: 8px; box-sizing: border-box;">
-                            <div id="tour-date-availability-banner" style="margin-top: 0.6rem; font-size: 0.78rem; line-height: 1.45; font-weight: 600; color: #15803d;">
-                                Checking date availability...
-                            </div>
-                            <div id="tour-reserved-dates-strip" style="display: none; margin-top: 0.5rem;"></div>
-                        </div>
-
-                        <!-- Group Size Stepper -->
-                        <div style="background: #fbf9f5; border: 1.5px solid #e6d5b2; border-radius: 12px; padding: 1.15rem; display: flex; flex-direction: column; justify-content: space-between;">
-                            <div>
-                                <label style="display: block; font-size: 0.74rem; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: #7a5a06; margin-bottom: 0.45rem;">
-                                    2. Number of Guests (Max ${maxGuestsLimit} Guests)
-                                </label>
-                                <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;">
-                                    <div style="display: inline-flex; align-items: center; border: 1.5px solid #d4af37; border-radius: 10px; overflow: hidden; background: #ffffff;">
-                                        <button type="button" id="tour-guest-minus-btn" style="width: 42px; height: 42px; border: none; background: #faf8f5; color: #855b05; font-size: 1.25rem; font-weight: 700; cursor: pointer;">&minus;</button>
-                                        <span id="tour-guest-display" style="min-width: 46px; text-align: center; font-size: 1.15rem; font-weight: 800; color: #111827;">1</span>
-                                        <button type="button" id="tour-guest-plus-btn" style="width: 42px; height: 42px; border: none; background: #faf8f5; color: #855b05; font-size: 1.25rem; font-weight: 700; cursor: pointer;">+</button>
-                                    </div>
-                                    <input type="hidden" id="tour-guest-count-input" value="1">
-                                    <div style="text-align: right;">
-                                        <div id="tour-stepper-total-chip" style="font-size: 1.25rem; font-family: var(--font-serif); font-weight: 700; color: #855b05;">${formattedPerGuest}</div>
-                                        <span style="font-size: 0.74rem; color: #6b7280;">Total for <span id="tour-guest-plural-wrap">1 guest<span id="tour-guest-plural"></span></span></span>
-                                    </div>
+                        <div class="tour-ux-exp-body">
+                            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.75rem;">
+                                <h3 style="font-family: var(--font-serif); font-size: 1.28rem; color: #111827; margin: 0; line-height: 1.28;">
+                                    ${escTourHtml(gongfuCfg.packageName)}
+                                </h3>
+                                <div style="text-align:right; flex-shrink:0;">
+                                    <div style="font-weight:800; font-size:1.05rem; color:${gongfuCfg.promoFreeActive ? '#15803d' : '#855b05'}; white-space:nowrap;">${gongfuCfg.promoFreeActive ? 'FREE ($0.00)' : fmtRate(gongfuCfg)}</div>
+                                    ${gongfuCfg.promoFreeActive ? `<s style="font-size:0.72rem; color:#9ca3af;">${fmtRegular(gongfuCfg)}</s>` : `<span style="font-size:0.7rem; color:#6b7280;">per guest</span>`}
                                 </div>
                             </div>
-                            <div style="margin-top: 0.6rem; font-size: 0.76rem; color: #4b5563;">
-                                Intimate private hosting &bull; Only one group per day.
+                            <p style="font-size: 0.88rem; color: #4b5563; line-height: 1.55; margin: 0;">
+                                Guided 1-hour multi-infusion Gongfu brewing ceremony exploring aroma, warm liquor clarity, and handcrafted TRI 2025 Ceylon Black Tea.
+                            </p>
+                            <div class="tour-ux-facts-row">
+                                <span class="tour-ux-fact-chip">🕒 ${escTourHtml(gongfuCfg.operatingHours)}</span>
+                                <span class="tour-ux-fact-chip">⏱️ ${escTourHtml(gongfuCfg.sessionDuration)} Slots</span>
+                                <span class="tour-ux-fact-chip">👥 Max ${Math.min(10, gongfuCfg.maxCapacity)} Guests</span>
+                                <span class="tour-ux-fact-chip">🍃 10 Daily Sessions</span>
                             </div>
-                        </div>
-                    </div>
-
-                    <!-- Time Slot Selector (3 Daily Slots: 9:30 AM / 11:30 AM / 2:00 PM) -->
-                    <div style="margin-bottom: 1.5rem;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem;">
-                            <span style="font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: #7a5a06;">
-                                3. Choose One Available Time Slot (${canonicalSlots.join(' / ')})
-                            </span>
-                            <span style="font-size: 0.75rem; color: #4b5563; font-weight: 600;">
-                                Only 1 slot can be booked per day ${reservedDatesCount > 0 ? `&bull; ${reservedDatesCount} upcoming date${reservedDatesCount === 1 ? '' : 's'} currently reserved` : ''}
-                            </span>
-                        </div>
-
-                        <input type="hidden" id="tour-selected-slot-input" value="${canonicalSlots[0]}">
-                        <div class="tour-slot-select-grid" id="tour-live-slots-grid" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));">
-                            ${canonicalSlots.map((slotTime, idx) => `
-                                <button type="button" class="tour-slot-option ${idx === 0 ? 'selected' : ''}" data-slot="${slotTime}" style="text-align: left; width: 100%; cursor: pointer;">
-                                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.2rem;">
-                                        <span class="tour-slot-time">${slotTime}</span>
-                                        <span class="tour-slot-status-pill" style="font-size: 0.66rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; padding: 0.14rem 0.55rem; border-radius: 999px; background: #dcfce7; color: #15803d; border: 1px solid #86efac;">Available</span>
-                                    </div>
-                                    <span class="tour-slot-title">${slotMetaLabels[slotTime] || 'Private Estate Session'}</span>
-                                    <span style="font-size: 0.74rem; color: #6b7280; display: block; margin-top: 0.2rem;">~1.5–2 hours &bull; Max ${maxGuestsLimit} guests</span>
+                            <div style="margin-top: auto; padding-top: 0.5rem; display:flex; align-items:center; justify-content:space-between; gap:0.75rem; flex-wrap:wrap;">
+                                <button type="button" class="btn btn-primary btn-select-tour-method" data-exp="gongfu" style="padding: 0.72rem 1.25rem; font-size: 0.88rem; width: 100%; justify-content: center; display: inline-flex; align-items: center; gap: 0.45rem;">
+                                    <span>${gongfuCfg.promoFreeActive ? 'Book Free Gongfu Session ($0.00)' : 'Select Gongfu Experience (1HR)'}</span>
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
                                 </button>
+                            </div>
+                        </div>
+                    </article>
+
+                    <!-- 02. SECOND EXPERIENCE: ONE FAMILY ESTATE -->
+                    <article id="tour-family-estate" class="tour-ux-exp-card" data-exp-card="special">
+                        <div class="tour-ux-exp-media">
+                            <img src="${escTourHtml(specialCfg.image)}"
+                                 onerror="this.onerror=null; this.src='images/Tour/web/IMG_3433.webp';"
+                                 alt="Guests enjoying ONE FAMILY. ONE ESTATE. ONE SPECIAL EXPERIENCE. at Rock One Wild Tea family estate"
+                                 style="object-position: center 22%;"
+                                 loading="lazy">
+                            <div class="tour-ux-exp-badges">
+                                <span style="background: #855b05; color: #ffffff; font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; padding: 0.26rem 0.72rem; border-radius: 999px; box-shadow: 0 2px 8px rgba(0,0,0,0.25);">02 &bull; Estate Family Tour</span>
+                                <span style="background: rgba(17,24,39,0.85); color: #f3d57a; font-size: 0.72rem; font-weight: 700; padding: 0.24rem 0.72rem; border-radius: 999px;">${fmtRate(specialCfg)} / guest</span>
+                            </div>
+                        </div>
+                        <div class="tour-ux-exp-body">
+                            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.75rem;">
+                                <h3 style="font-family: var(--font-serif); font-size: 1.28rem; color: #111827; margin: 0; line-height: 1.28;">
+                                    ${escTourHtml(specialCfg.packageName)}
+                                </h3>
+                                <div style="text-align:right; flex-shrink:0;">
+                                    <div style="font-weight:800; font-size:1.05rem; color:#855b05; white-space:nowrap;">${fmtRate(specialCfg)}</div>
+                                    <span style="font-size:0.7rem; color:#6b7280;">per guest</span>
+                                </div>
+                            </div>
+                            <p style="font-size: 0.88rem; color: #4b5563; line-height: 1.55; margin: 0;">
+                                Our intimate family-hosted garden walk, small-scale factory tour &amp; guided tasting of <strong>Hot Tea, Cold Tea &amp; Iced Tea</strong> + special gift.
+                            </p>
+                            <div class="tour-ux-facts-row">
+                                <span class="tour-ux-fact-chip">🕒 9:30 AM / 11:30 AM / 2:00 PM</span>
+                                <span class="tour-ux-fact-chip">⏱️ ${escTourHtml(specialCfg.sessionDuration)}</span>
+                                <span class="tour-ux-fact-chip">🏡 1 Group / Day</span>
+                                <span class="tour-ux-fact-chip">👥 Max ${Math.min(10, specialCfg.maxCapacity)} Guests</span>
+                            </div>
+                            <div style="margin-top: auto; padding-top: 0.5rem; display:flex; align-items:center; justify-content:space-between; gap:0.75rem; flex-wrap:wrap;">
+                                <button type="button" class="btn btn-outline btn-select-tour-method" data-exp="special" style="padding: 0.72rem 1.25rem; font-size: 0.88rem; width: 100%; justify-content: center; display: inline-flex; align-items: center; gap: 0.45rem; border-color: #855b05; color: #855b05; background: #fdfbf7;">
+                                    <span>Select Family Estate Experience</span>
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                                </button>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+
+                <!-- 2. UNIFIED BOOKING STUDIO -->
+                <section id="tour-booking" class="tour-ux-studio-card">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; border-bottom: 1px solid #f0e8d7; padding-bottom: 1rem; margin-bottom: 1.2rem;">
+                        <div>
+                            <div style="display: inline-flex; align-items: center; gap: 0.45rem; color: #15803d; font-size: 0.74rem; font-weight: 800; text-transform: uppercase; letter-spacing: 1.3px;">
+                                <span>Live Estate Booking</span>
+                                <span style="background: #dcfce7; color: #15803d; border: 1px solid #86efac; border-radius: 999px; padding: 0.12rem 0.55rem; font-size: 0.65rem;">Instant Confirmation</span>
+                            </div>
+                            <h2 id="tour-active-exp-heading" style="font-family: var(--font-serif); font-size: clamp(1.35rem, 2.5vw, 1.8rem); color: #111827; margin: 0.25rem 0 0 0;">
+                                ${escTourHtml(gongfuCfg.packageName)}
+                            </h2>
+                        </div>
+                        <div style="text-align: right; background: #fbf9f5; border: 1px solid #e5d5ad; border-radius: 12px; padding: 0.6rem 1rem;">
+                            <span style="font-size: 0.68rem; color: #7a5a06; text-transform: uppercase; font-weight: 800; letter-spacing: 0.8px; display: block;">Rate Per Guest</span>
+                            <div id="tour-rate-per-guest-display" style="font-size: 1.3rem; font-family: var(--font-serif); font-weight: 700; color: ${gongfuCfg.promoFreeActive ? '#15803d' : '#855b05'}; line-height: 1.15;">
+                                ${fmtRate(gongfuCfg)}
+                            </div>
+                            <span id="tour-rate-per-guest-meta" style="font-size: 0.7rem; color: #6b7280;">${escTourHtml(gongfuCfg.sessionDuration)} session</span>
+                        </div>
+                    </div>
+
+                    <!-- Steps 1, 2, 3 Clean Horizontal Controls -->
+                    <input type="hidden" id="tour-selected-experience-input" value="gongfu">
+                    <div class="tour-ux-controls-grid">
+                        <!-- Step 1: Experience Toggle -->
+                        <div class="tour-ux-control-box">
+                            <label style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.9px; color: #7a5a06;">
+                                1. Experience
+                            </label>
+                            <div class="tour-ux-exp-pills" id="tour-experience-selector-grid">
+                                <button type="button" class="tour-exp-method-card tour-ux-exp-pill selected" data-exp="gongfu">
+                                    <span style="font-size: 0.64rem; font-weight: 800; color: #15803d; text-transform: uppercase;">01 &bull; Main (1HR)</span>
+                                    <strong style="font-size: 0.82rem; color: #111827;">Gongfu Brewing</strong>
+                                    <span style="font-size: 0.7rem; color: ${gongfuCfg.promoFreeActive ? '#15803d' : '#855b05'}; font-weight: 700;">${gongfuCfg.promoFreeActive ? 'FREE ($0)' : fmtRate(gongfuCfg)}</span>
+                                </button>
+                                <button type="button" class="tour-exp-method-card tour-ux-exp-pill" data-exp="special">
+                                    <span style="font-size: 0.64rem; font-weight: 800; color: #855b05; text-transform: uppercase;">02 &bull; Private</span>
+                                    <strong style="font-size: 0.82rem; color: #111827;">One Family Tour</strong>
+                                    <span style="font-size: 0.7rem; color: #855b05; font-weight: 700;">${fmtRate(specialCfg)}</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Step 2: Date Picker -->
+                        <div class="tour-ux-control-box">
+                            <label for="tour-date-picker" style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.9px; color: #7a5a06;">
+                                2. Preferred Visit Date *
+                            </label>
+                            <input type="date" id="tour-date-picker" class="form-input" min="${tomorrowStr}" value="${defaultTourDate}" style="font-size: 0.95rem; font-weight: 700; background: #ffffff; color: #111827; border: 1.5px solid #d4af37; padding: 0.55rem 0.75rem; width: 100%; border-radius: 9px; box-sizing: border-box;">
+                            <div id="tour-date-availability-banner" style="font-size: 0.74rem; line-height: 1.35; font-weight: 600; color: #15803d;">
+                                Checking availability...
+                            </div>
+                            <div id="tour-reserved-dates-strip" style="display: none;"></div>
+                        </div>
+
+                        <!-- Step 3: Number of Guests (Max 10) -->
+                        <div class="tour-ux-control-box">
+                            <label for="tour-guest-select" style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.9px; color: #7a5a06;">
+                                3. Number of Guests (Max <span id="tour-max-guests-badge">${Math.min(10, gongfuCfg.maxCapacity || 10)}</span>)
+                            </label>
+                            <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                                <div style="display: inline-flex; align-items: center; border: 1.5px solid #d4af37; border-radius: 9px; overflow: hidden; background: #ffffff;">
+                                    <button type="button" id="tour-guest-minus-btn" aria-label="Decrease guests" style="width: 36px; height: 38px; border: none; background: #faf8f5; color: #855b05; font-size: 1.15rem; font-weight: 700; cursor: pointer;">&minus;</button>
+                                    <span id="tour-guest-display" style="min-width: 32px; text-align: center; font-size: 1rem; font-weight: 800; color: #111827;">1</span>
+                                    <button type="button" id="tour-guest-plus-btn" aria-label="Increase guests" style="width: 36px; height: 38px; border: none; background: #faf8f5; color: #855b05; font-size: 1.15rem; font-weight: 700; cursor: pointer;">+</button>
+                                </div>
+                                <select id="tour-guest-select" class="form-input" style="flex: 1; min-width: 105px; height: 38px; font-size: 0.85rem; font-weight: 700; border: 1.5px solid #d4af37; background: #ffffff; color: #111827; padding: 0 0.6rem; border-radius: 9px;">
+                                    ${Array.from({ length: Math.min(10, Math.max(1, Number(gongfuCfg.maxCapacity) || 10)) }, (_, i) => i + 1).map(n => `<option value="${n}">${n} Guest${n > 1 ? 's' : ''}</option>`).join('')}
+                                </select>
+                                <input type="hidden" id="tour-guest-count-input" value="1">
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.72rem; color: #4b5563;">
+                                <span>Subtotal (<span id="tour-guest-plural-wrap">1 guest</span>):</span>
+                                <strong id="tour-stepper-total-chip" style="color: #855b05; font-size: 0.82rem;">${fmtRate(gongfuCfg)}</strong>
+                            </div>
+                            <div id="tour-stepper-policy-note" style="display: none;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Step 4: Clean Time Slot Picker -->
+                    <div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.65rem;">
+                            <span id="tour-slot-heading-label" style="font-size: 0.76rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.9px; color: #7a5a06;">
+                                4. Choose an Available 1-Hour Slot (${escTourHtml(gongfuCfg.operatingHours)})
+                            </span>
+                            <span id="tour-slot-subhint" style="font-size: 0.74rem; color: #4b5563; font-weight: 600;">
+                                Cross-experience time conflicts protected automatically
+                            </span>
+                        </div>
+                        <input type="hidden" id="tour-selected-slot-input" value="${gongfuCfg.timeSlots[0] || '8:30 AM - 9:30 AM'}">
+                        <div class="tour-ux-slot-grid" id="tour-live-slots-grid"></div>
+                    </div>
+
+                    <div id="tour-reservation-feedback" style="display: none; margin-top: 0.9rem;"></div>
+
+                    <!-- Action Summary Footer -->
+                    <div class="tour-ux-summary-bar">
+                        <div>
+                            <span style="font-size: 0.7rem; text-transform: uppercase; color: #7a5a06; font-weight: 800; letter-spacing: 0.9px; display: block;">
+                                Your Reservation Summary
+                            </span>
+                            <div id="tour-summary-total-display" style="font-size: 1.65rem; font-family: var(--font-serif); font-weight: 700; color: #111827; line-height: 1.15;">
+                                ${fmtRate(gongfuCfg)}
+                            </div>
+                            <span id="tour-summary-subtext" style="font-size: 0.78rem; color: #4b5563;">
+                                1 Visitor &bull; Slot: ${gongfuCfg.timeSlots[0]} &bull; ${escTourHtml(gongfuCfg.packageName)}
+                            </span>
+                        </div>
+                        <div style="display: flex; gap: 0.65rem; align-items: center; flex-wrap: wrap;">
+                            <button type="button" id="tour-submit-reservation-btn" class="btn btn-primary" style="padding: 0.88rem 1.75rem; font-size: 0.95rem; font-weight: 700; box-shadow: 0 4px 18px rgba(184,134,11,0.26); display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+                                <span>Proceed to Tour Checkout (${fmtRate(gongfuCfg)})</span>
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                            </button>
+                            <a href="https://wa.me/${String((store && store.getTourSettings ? store.getTourSettings().whatsappHotline : '') || '94773209950').replace(/[^0-9]/g, '')}?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20would%20like%20to%20book%20a%20Tea%20Experience." target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="border-color: #16a34a; color: #16a34a; font-size: 0.82rem; padding: 0.84rem 1.1rem; display: inline-flex; align-items: center; gap: 0.35rem; background: #f0fdf4;">
+                                WhatsApp Help
+                            </a>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 3. CLEAN TABBED GUIDE: TASTING STYLES • HIGHLIGHTS • FAMILY HERITAGE & RULES -->
+                <section class="tour-ux-tabs-wrap" id="tour-story-tabs">
+                    <div class="tour-ux-tabs-nav" role="tablist">
+                        <button type="button" class="tour-ux-tab-btn active" data-tour-tab="styles">1. Three Tea Styles (Hot / Cold / Iced)</button>
+                        <button type="button" class="tour-ux-tab-btn" data-tour-tab="highlights">2. What You Will Experience</button>
+                        <button type="button" class="tour-ux-tab-btn" data-tour-tab="details">3. Family Story &amp; Visit Details</button>
+                    </div>
+
+                    <!-- Tab Panel 1: Three Serving Styles -->
+                    <div class="tour-ux-tab-panel" data-tour-panel="styles" style="display: block;">
+                        <p style="font-size: 0.92rem; color: #4b5563; margin: 0 0 1.15rem 0;">
+                            Experience our handcrafted Ceylon Black Tea in three distinct serving expressions during your visit:
+                        </p>
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)); gap: 1rem;">
+                            <div style="background: #fbf9f5; border: 1px solid #eadcc2; border-top: 3px solid #b8860b; border-radius: 14px; padding: 1.25rem;">
+                                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.45rem;">
+                                    <strong style="font-family:var(--font-serif); font-size:1.1rem; color:#111827;">1. HOT TEA</strong>
+                                    <span style="font-size:1.3rem;">🍵</span>
+                                </div>
+                                <p style="font-size:0.86rem; color:#374151; line-height:1.55; margin:0;">Freshly brewed Ceylon Black Tea served hot to highlight its natural aroma, smooth body, and delicate sweetness.</p>
+                            </div>
+                            <div style="background: #f6fbf8; border: 1px solid #cce7d4; border-top: 3px solid #166534; border-radius: 14px; padding: 1.25rem;">
+                                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.45rem;">
+                                    <strong style="font-family:var(--font-serif); font-size:1.1rem; color:#111827;">2. COLD TEA</strong>
+                                    <span style="font-size:1.3rem;">🥃</span>
+                                </div>
+                                <p style="font-size:0.86rem; color:#374151; line-height:1.55; margin:0;">Brewed warm and gently chilled, bringing out a crisp, mellow sweetness and nuanced floral character.</p>
+                            </div>
+                            <div style="background: #f4f9fd; border: 1px solid #cbe4f8; border-top: 3px solid #0284c7; border-radius: 14px; padding: 1.25rem;">
+                                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.45rem;">
+                                    <strong style="font-family:var(--font-serif); font-size:1.1rem; color:#111827;">3. ICED TEA</strong>
+                                    <span style="font-size:1.3rem;">🧊</span>
+                                </div>
+                                <p style="font-size:0.86rem; color:#374151; line-height:1.55; margin:0;">Freshly brewed Ceylon Black Tea poured over ice for a clean, uplifting, single-estate refreshment.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tab Panel 2: What You Will Experience -->
+                    <div class="tour-ux-tab-panel" data-tour-panel="highlights" style="display: none;">
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(255px, 1fr)); gap: 0.75rem;">
+                            ${experienceBullets.map((item, idx) => `
+                                <div style="display: flex; align-items: center; gap: 0.65rem; background: #fbf9f5; border: 1px solid #efe4ce; border-radius: 10px; padding: 0.75rem 0.95rem;">
+                                    <span style="flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%; background: #dcfce7; color: #15803d; display: inline-flex; align-items: center; justify-content: center; font-size: 0.72rem; font-weight: 800;">&#10003;</span>
+                                    <span style="font-size: 0.86rem; color: #1f2937; font-weight: 500; line-height: 1.4;">${escTourHtml(item)}</span>
+                                </div>
                             `).join('')}
                         </div>
                     </div>
 
-                    <!-- One-Slot-Per-Day Policy Notice + Primary Booking CTA -->
-                    <div id="tour-reservation-feedback" style="display: none; margin-bottom: 1rem;"></div>
-
-                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; flex-wrap: wrap; background: #fdfbf7; border: 1.5px solid #d4af37; border-radius: 14px; padding: 1.25rem 1.5rem;">
-                        <div>
-                            <span style="font-size: 0.75rem; text-transform: uppercase; color: #7a5a06; font-weight: 700; letter-spacing: 1px; display: block;">
-                                Selected Session Total
-                            </span>
-                            <div id="tour-summary-total-display" style="font-size: 1.75rem; font-family: var(--font-serif); font-weight: 700; color: #111827;">
-                                ${formattedPerGuest}
+                    <!-- Tab Panel 3: Family Story & Visit Rules -->
+                    <div class="tour-ux-tab-panel" data-tour-panel="details" style="display: none;">
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.25rem; align-items: stretch;">
+                            <div style="background-color: #0b2216; background-image: linear-gradient(135deg, rgba(6, 20, 12, 0.82), rgba(11, 34, 22, 0.74)), url('images/Tour/web/IMG_7663.HEIC.webp'); background-size: cover; background-position: center; border: 1px solid #d4af37; border-radius: 14px; padding: 1.5rem; color: #ffffff; display: flex; flex-direction: column; justify-content: center;">
+                                <span style="font-size: 0.7rem; color: #f3d57a; text-transform: uppercase; letter-spacing: 1.6px; font-weight: 700;">Our Hospitality Promise</span>
+                                <h3 style="font-family: var(--font-serif); font-size: 1.45rem; color: #ffffff; margin: 0.35rem 0 0.65rem 0;">An Intimate Family Experience</h3>
+                                <p style="font-size: 0.88rem; color: #e2e8f0; line-height: 1.6; margin: 0;">
+                                    Rather than hosting large crowded buses, our Uva family estate hosts small-batch private sessions. Booking Experience 02 reserves only <strong>one group per day</strong> and automatically protects overlapping Gongfu hours.
+                                </p>
                             </div>
-                            <span id="tour-summary-subtext" style="font-size: 0.8rem; color: #4b5563;">
-                                1 Visitor &bull; Slot: ${canonicalSlots[0]} &bull; All-inclusive experience
-                            </span>
-                        </div>
-
-                        <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
-                            <button type="button" id="tour-submit-reservation-btn" class="btn btn-primary" style="padding: 0.95rem 1.85rem; font-size: 0.98rem; font-weight: 700; box-shadow: 0 4px 20px rgba(184,134,11,0.28); display: inline-flex; align-items: center; gap: 0.55rem; cursor: pointer;">
-                                <span>Proceed to Tour Checkout (${formattedPerGuest})</span>
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                            </button>
-                            <a href="https://wa.me/94773209950?text=Hello%20Rock%20One%20Wild%20Tea%2C%20I%20would%20like%20to%20book%20the%20Gongfu-Style%20Black%20Tea%20Brewing%20Experience." target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="border-color: #16a34a; color: #16a34a; font-size: 0.84rem; padding: 0.9rem 1.25rem; display: inline-flex; align-items: center; gap: 0.4rem; background: #f0fdf4;">
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981z"/></svg>
-                                WhatsApp Desk
-                            </a>
+                            <ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.55rem; font-size: 0.86rem; color: #1f2937; background: #fbf9f5; border: 1px solid #ebe1cd; border-radius: 14px; padding: 1.25rem;">
+                                <li style="display:flex; justify-content:space-between; gap:0.5rem; border-bottom:1px dashed #e6dcc8; padding-bottom:0.45rem; flex-wrap:wrap;"><span>01. Gongfu Brewing (Main):</span><strong style="color:#15803d;">${escTourHtml(gongfuCfg.operatingHours)} (1HR Slots)</strong></li>
+                                <li style="display:flex; justify-content:space-between; gap:0.5rem; border-bottom:1px dashed #e6dcc8; padding-bottom:0.45rem; flex-wrap:wrap;"><span>02. Family Estate Tour:</span><strong style="color:#855b05;">9:30 AM / 11:30 AM / 2:00 PM</strong></li>
+                                <li style="display:flex; justify-content:space-between; gap:0.5rem; border-bottom:1px dashed #e6dcc8; padding-bottom:0.45rem; flex-wrap:wrap;"><span>Maximum Group Size:</span><strong>${Math.min(10, gongfuCfg.maxCapacity)} Guests</strong></li>
+                                <li style="display:flex; justify-content:space-between; gap:0.5rem; border-bottom:1px dashed #e6dcc8; padding-bottom:0.45rem; flex-wrap:wrap;"><span>Operating Days:</span><strong>${escTourHtml((store && store.getTourSettings ? store.getTourSettings().operatingDays : '') || 'Monday – Saturday')}</strong></li>
+                                <li style="display:flex; justify-content:space-between; gap:0.5rem; flex-wrap:wrap;"><span>Location &amp; Terroir:</span><strong>${escTourHtml((store && store.getTourSettings ? store.getTourSettings().locationSummary : '') || 'Ettampitiya • 29 km from Ella')}</strong></li>
+                            </ul>
                         </div>
                     </div>
                 </section>
@@ -2781,7 +2740,7 @@ const UIComponents = {
                     </div>
                 </section>
 
-                <!-- 8. SECTION: GUEST EXPERIENCE REVIEWS (AUTHENTIC GUEST FEEDBACK ONLY) -->
+                <!-- 8. SECTION: GUEST EXPERIENCE REVIEWS -->
                 <section id="tour-reviews" style="margin-bottom: 4rem;">
                     <div style="background: #ffffff; border: 1px solid #e8e4df; border-radius: 18px; padding: 2.25rem 2rem; box-shadow: 0 4px 20px rgba(0,0,0,0.03); margin-bottom: 1.5rem;">
                         <div style="display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; flex-wrap: wrap;">
@@ -2805,7 +2764,6 @@ const UIComponents = {
                         </div>
                     </div>
 
-                    <!-- Authentic Guest Reviews List Container (No Placeholder / Dummy Ratings) -->
                     <div id="tour-ratings-container"></div>
                 </section>
             </div>
@@ -2828,6 +2786,17 @@ const UIComponents = {
         }, 50);
 
         function initTourScreenInteractions() {
+            const expCards = document.querySelectorAll('.tour-exp-method-card');
+            const selectedExpInput = document.getElementById('tour-selected-experience-input');
+            const expHeading = document.getElementById('tour-active-exp-heading');
+            const rateDisplay = document.getElementById('tour-rate-per-guest-display');
+            const rateMeta = document.getElementById('tour-rate-per-guest-meta');
+            const maxGuestsBadge = document.getElementById('tour-max-guests-badge');
+            const stepperPolicyNote = document.getElementById('tour-stepper-policy-note');
+            const slotHeadingLabel = document.getElementById('tour-slot-heading-label');
+            const slotSubhint = document.getElementById('tour-slot-subhint');
+            const slotsGrid = document.getElementById('tour-live-slots-grid');
+
             const minusBtn = document.getElementById('tour-guest-minus-btn');
             const plusBtn = document.getElementById('tour-guest-plus-btn');
             const guestDisplay = document.getElementById('tour-guest-display');
@@ -2841,24 +2810,72 @@ const UIComponents = {
             const availBanner = document.getElementById('tour-date-availability-banner');
             const submitBtn = document.getElementById('tour-submit-reservation-btn');
             const feedbackBox = document.getElementById('tour-reservation-feedback');
-            const slotOptions = document.querySelectorAll('.tour-slot-option');
 
+            let activeExpType = 'gongfu';
             let currentGuests = 1;
-            let currentDateReserved = false;
+            let currentDateBlockedAll = false;
             let userChangedDate = false;
             const todayLkStr = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().split('T')[0];
+
+            const getActiveExpMeta = () => activeExpType === 'special' ? expCatalog.special : expCatalog.gongfu;
+
+            function syncExperienceHeaderUi() {
+                const meta = getActiveExpMeta();
+                const maxCap = Math.max(1, Number(meta.maxCapacity) || 10);
+                if (currentGuests > maxCap) currentGuests = maxCap;
+
+                const isFreeRate = Boolean(meta.promoFreeActive) || (Number(meta.priceUsd) === 0 && Number(meta.priceLkr) === 0);
+                expCards.forEach(c => {
+                    const isSel = c.getAttribute('data-exp') === activeExpType;
+                    c.classList.toggle('selected', isSel);
+                });
+                document.querySelectorAll('.tour-ux-exp-card').forEach(card => {
+                    const isSel = card.getAttribute('data-exp-card') === activeExpType;
+                    card.classList.toggle('is-selected', isSel);
+                });
+
+                if (selectedExpInput) selectedExpInput.value = activeExpType;
+                if (expHeading) expHeading.textContent = meta.packageName;
+                if (rateDisplay) {
+                    rateDisplay.textContent = fmtRate(meta);
+                    rateDisplay.style.color = isFreeRate ? '#15803d' : '#855b05';
+                }
+                if (rateMeta) rateMeta.textContent = activeExpType === 'special'
+                    ? `Per guest • ${meta.sessionDuration} • One group per day`
+                    : `Per guest • ${meta.sessionDuration} • ${meta.operatingHours}`;
+                if (maxGuestsBadge) maxGuestsBadge.textContent = String(maxCap);
+                if (stepperPolicyNote) stepperPolicyNote.innerHTML = activeExpType === 'special'
+                    ? 'Intimate family estate hosting &bull; Strictly one group per day (locks overlapping Gongfu hours).'
+                    : '1-Hour guided tasting &bull; Hours reserved by <strong>ONE FAMILY...</strong> are automatically blocked.';
+                if (slotHeadingLabel) slotHeadingLabel.textContent = activeExpType === 'special'
+                    ? '4. Choose One Available Time Slot (9:30 AM / 11:30 AM / 2:00 PM)'
+                    : `4. Choose an Available 1-Hour Slot (${meta.operatingHours})`;
+                if (slotSubhint) slotSubhint.textContent = activeExpType === 'special'
+                    ? 'Only 1 session per day across these 3 slots'
+                    : 'Hourly Gongfu sessions • Cross-experience conflicts protected';
+            }
 
             function renderReservedDatesStrip() {
                 const strip = document.getElementById('tour-reserved-dates-strip');
                 if (!strip) return;
-                const map = (window.TeaFactoryStore && typeof window.TeaFactoryStore.getReservedTourDatesMap === 'function')
-                    ? window.TeaFactoryStore.getReservedTourDatesMap()
+                const map = (store && typeof store.getReservedTourDatesMap === 'function')
+                    ? store.getReservedTourDatesMap()
                     : {};
-                const upcoming = Object.values(map || {})
-                    .filter(item => item && item.date && item.date >= todayLkStr)
-                    .sort((a, b) => String(a.date).localeCompare(String(b.date)))
-                    .slice(0, 6);
-                if (upcoming.length === 0) {
+                const upcomingEntries = [];
+                Object.values(map || {}).forEach(entry => {
+                    if (!entry || !entry.date || entry.date < todayLkStr) return;
+                    const list = Array.isArray(entry.bookings) && entry.bookings.length > 0 ? entry.bookings : [entry];
+                    list.forEach(item => {
+                        upcomingEntries.push({
+                            date: entry.date,
+                            timeSlot: item.timeSlot || entry.timeSlot,
+                            exp: store.resolveTourExperienceType ? store.resolveTourExperienceType(item.experienceType || item.packageName, item.timeSlot) : 'gongfu'
+                        });
+                    });
+                });
+                upcomingEntries.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+                const topEntries = upcomingEntries.slice(0, 6);
+                if (topEntries.length === 0) {
                     strip.style.display = 'none';
                     strip.innerHTML = '';
                     return;
@@ -2866,93 +2883,134 @@ const UIComponents = {
                 strip.style.display = 'block';
                 strip.innerHTML = `
                     <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: #991b1b; margin-bottom: 0.3rem;">
-                        Already Booked Dates (All 3 Slots Closed):
+                        Upcoming Active Bookings (Auto-Protected):
                     </div>
                     <div style="display: flex; flex-wrap: wrap; gap: 0.35rem;">
-                        ${upcoming.map(u => `
-                            <span style="font-size: 0.7rem; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; border-radius: 999px; padding: 0.14rem 0.55rem; font-weight: 600;">
-                                ${escTourHtml(u.date)} (${escTourHtml(u.timeSlot)})
+                        ${topEntries.map(u => `
+                            <span style="font-size: 0.68rem; background: ${u.exp === 'special' ? '#fee2e2' : '#fef3c7'}; color: ${u.exp === 'special' ? '#991b1b' : '#92400e'}; border: 1px solid ${u.exp === 'special' ? '#fca5a5' : '#fcd34d'}; border-radius: 999px; padding: 0.14rem 0.55rem; font-weight: 600;">
+                                ${escTourHtml(u.date)} • ${escTourHtml(u.timeSlot)} (${u.exp === 'special' ? 'Special Tour' : 'Gongfu'})
                             </span>
                         `).join('')}
                     </div>
                 `;
             }
 
-            function evaluateSelectedDateAvailability() {
+            function renderAndEvaluateSlots() {
+                const meta = getActiveExpMeta();
                 const chosenDate = datePicker ? datePicker.value : defaultTourDate;
                 const isPastOrEmpty = !chosenDate || chosenDate < todayLkStr;
-                const lockInfo = (!isPastOrEmpty && window.TeaFactoryStore && typeof window.TeaFactoryStore.getTourDateLockInfo === 'function')
-                    ? window.TeaFactoryStore.getTourDateLockInfo(chosenDate)
-                    : { isReserved: false };
 
-                currentDateReserved = isPastOrEmpty || Boolean(lockInfo && lockInfo.isReserved);
+                const avail = (!isPastOrEmpty && store && typeof store.getTourSlotAvailabilityForDate === 'function')
+                    ? store.getTourSlotAvailabilityForDate(chosenDate, activeExpType)
+                    : {
+                        date: chosenDate,
+                        experienceType: activeExpType,
+                        specialBooked: false,
+                        specialBookedSlot: null,
+                        slots: meta.timeSlots.map(s => ({ slot: s, available: !isPastOrEmpty })),
+                        hasAvailableSlots: !isPastOrEmpty
+                    };
 
+                currentDateBlockedAll = isPastOrEmpty || !avail.hasAvailableSlots;
+                const currentChosenSlot = selectedSlotInput ? selectedSlotInput.value : '';
+                const openSlots = (avail.slots || []).filter(s => s.available);
+                let effectiveSelectedSlot = currentChosenSlot;
+                if (!openSlots.some(s => s.slot === currentChosenSlot)) {
+                    effectiveSelectedSlot = openSlots[0] ? openSlots[0].slot : (meta.timeSlots[0] || '');
+                }
+                if (selectedSlotInput) selectedSlotInput.value = effectiveSelectedSlot;
+
+                const specialSlotLabels = {
+                    '9:30 AM': 'Morning Session (~1.5–2h)',
+                    '11:30 AM': 'Midday Session (~1.5–2h)',
+                    '2:00 PM': 'Afternoon Session (~1.5–2h)'
+                };
+
+                if (slotsGrid) {
+                    slotsGrid.innerHTML = (avail.slots || []).map(item => {
+                        const isAvail = Boolean(item.available) && !isPastOrEmpty;
+                        const isSel = isAvail && effectiveSelectedSlot === item.slot;
+                        const blockedBySpecial = item.blockedByExperience === 'special';
+                        let pillText = 'Available';
+                        let pillBg = '#dcfce7';
+                        let pillColor = '#15803d';
+                        let pillBorder = '#86efac';
+                        if (isPastOrEmpty) {
+                            pillText = 'Closed';
+                            pillBg = '#f1f5f9'; pillColor = '#64748b'; pillBorder = '#cbd5e1';
+                        } else if (!isAvail) {
+                            pillText = blockedBySpecial
+                                ? (activeExpType === 'special' ? 'Date Reserved' : 'Blocked (Special)')
+                                : 'Booked';
+                            pillBg = '#fee2e2'; pillColor = '#b91c1c'; pillBorder = '#fca5a5';
+                        }
+
+                        const subtitleText = activeExpType === 'special'
+                            ? (specialSlotLabels[item.slot] || 'Private Estate Session')
+                            : (isAvail ? `1-Hour Gongfu Session • Max ${meta.maxCapacity} guests` : (item.reason || 'Unavailable'));
+
+                        return `
+                            <button type="button"
+                                    class="tour-slot-option ${isSel ? 'selected' : ''}"
+                                    data-slot="${escTourHtml(item.slot)}"
+                                    ${!isAvail ? 'disabled aria-disabled="true"' : 'aria-disabled="false"'}
+                                    style="text-align: left; width: 100%; cursor: ${isAvail ? 'pointer' : 'not-allowed'}; opacity: ${isAvail ? '1' : '0.56'}; border-style: ${isAvail ? 'solid' : 'dashed'};">
+                                <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.4rem; margin-bottom: 0.25rem;">
+                                    <span class="tour-slot-time" style="font-size: ${activeExpType === 'gongfu' ? '0.92rem' : '1.05rem'};">${escTourHtml(item.slot)}</span>
+                                    <span class="tour-slot-status-pill" style="font-size: 0.62rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; padding: 0.14rem 0.5rem; border-radius: 999px; background: ${pillBg}; color: ${pillColor}; border: 1px solid ${pillBorder}; white-space: nowrap;">${pillText}</span>
+                                </div>
+                                <span style="font-size: 0.72rem; color: ${isAvail ? '#4b5563' : '#991b1b'}; display: block; line-height: 1.35;">${escTourHtml(subtitleText)}</span>
+                            </button>
+                        `;
+                    }).join('');
+
+                    slotsGrid.querySelectorAll('.tour-slot-option').forEach(opt => {
+                        opt.addEventListener('click', () => {
+                            if (opt.disabled) return;
+                            const slot = opt.getAttribute('data-slot');
+                            if (selectedSlotInput) selectedSlotInput.value = slot;
+                            slotsGrid.querySelectorAll('.tour-slot-option').forEach(s => s.classList.remove('selected'));
+                            opt.classList.add('selected');
+                            updatePricing();
+                        });
+                    });
+                }
+
+                const blockedCount = (avail.slots || []).filter(s => !s.available).length;
                 if (availBanner) {
                     if (!chosenDate) {
                         availBanner.style.color = '#92400e';
                         availBanner.textContent = 'Please select a preferred visit date to see slot availability.';
                     } else if (chosenDate < todayLkStr) {
                         availBanner.style.color = '#b91c1c';
-                        availBanner.innerHTML = `⛔ <strong>${escTourHtml(chosenDate)} has passed.</strong> Advance booking is required — please pick an upcoming date.`;
-                    } else if (lockInfo && lockInfo.isReserved) {
+                        availBanner.innerHTML = `⛔ <strong>${escTourHtml(chosenDate)} has passed.</strong> Please pick a future date.`;
+                    } else if (!avail.hasAvailableSlots) {
                         availBanner.style.color = '#b91c1c';
-                        availBanner.innerHTML = `⛔ <strong>${escTourHtml(chosenDate)} is already reserved</strong> (${escTourHtml(lockInfo.reservedSlot || 'Reserved')}). Only one group per day is welcomed; all 3 slots are closed for this date. Please choose another date.`;
+                        availBanner.innerHTML = activeExpType === 'special'
+                            ? `⛔ <strong>${escTourHtml(chosenDate)} is already reserved</strong> (${escTourHtml(avail.specialBookedSlot || 'Booked')}). 1 Group/Day limit reached — choose another date or try available Gongfu hours.`
+                            : `⛔ <strong>No open Gongfu slots remain on ${escTourHtml(chosenDate)}.</strong> Please select another date.`;
+                    } else if (avail.specialBooked && activeExpType === 'gongfu') {
+                        availBanner.style.color = '#92400e';
+                        availBanner.innerHTML = `✔ <strong>${openSlots.length} of ${avail.slots.length} Gongfu hours open on ${escTourHtml(chosenDate)}</strong> — ${blockedCount} overlapping window(s) blocked due to <em>ONE FAMILY...</em> reservation at ${escTourHtml(avail.specialBookedSlot)}.`;
+                    } else if (blockedCount > 0) {
+                        availBanner.style.color = '#15803d';
+                        availBanner.innerHTML = `✔ <strong>${openSlots.length} slot${openSlots.length === 1 ? '' : 's'} available on ${escTourHtml(chosenDate)}</strong> (${blockedCount} slot${blockedCount === 1 ? '' : 's'} already reserved / blocked).`;
                     } else {
                         availBanner.style.color = '#15803d';
-                        availBanner.innerHTML = `✔ <strong>${escTourHtml(chosenDate)} is Available</strong> — Pick one session (9:30 AM, 11:30 AM, or 2:00 PM).`;
+                        availBanner.innerHTML = `✔ <strong>${escTourHtml(chosenDate)} is Wide Open</strong> — All ${openSlots.length} time slots available.`;
                     }
                 }
 
-                slotOptions.forEach(opt => {
-                    const slotTime = opt.getAttribute('data-slot') || '';
-                    const pill = opt.querySelector('.tour-slot-status-pill');
-                    if (currentDateReserved) {
-                        const isBookedSlot = lockInfo.reservedSlot && lockInfo.reservedSlot.toUpperCase() === slotTime.toUpperCase();
-                        opt.classList.remove('selected');
-                        opt.disabled = true;
-                        opt.setAttribute('aria-disabled', 'true');
-                        opt.style.opacity = '0.55';
-                        opt.style.cursor = 'not-allowed';
-                        opt.style.borderStyle = 'dashed';
-                        if (pill) {
-                            pill.textContent = isBookedSlot ? 'Reserved' : 'Unavailable';
-                            pill.style.background = isBookedSlot ? '#fee2e2' : '#f1f5f9';
-                            pill.style.color = isBookedSlot ? '#b91c1c' : '#64748b';
-                            pill.style.borderColor = isBookedSlot ? '#fca5a5' : '#cbd5e1';
-                        }
-                    } else {
-                        opt.disabled = false;
-                        opt.setAttribute('aria-disabled', 'false');
-                        opt.style.opacity = '1';
-                        opt.style.cursor = 'pointer';
-                        opt.style.borderStyle = 'solid';
-                        if (selectedSlotInput && selectedSlotInput.value === slotTime) {
-                            opt.classList.add('selected');
-                        }
-                        if (pill) {
-                            pill.textContent = 'Available';
-                            pill.style.background = '#dcfce7';
-                            pill.style.color = '#15803d';
-                            pill.style.borderColor = '#86efac';
-                        }
-                    }
-                });
-
-                    if (feedbackBox) {
+                if (feedbackBox) {
                     if (chosenDate && chosenDate < todayLkStr) {
                         feedbackBox.style.display = 'block';
-                        feedbackBox.innerHTML = `
-                            <div style="background: #fef2f2; border: 1.5px solid #fca5a5; border-radius: 12px; padding: 0.9rem 1.15rem; font-size: 0.85rem; color: #991b1b; line-height: 1.5;">
-                                <strong>Past Date Selected:</strong> Please choose today or a future date for your estate visit.
-                            </div>
-                        `;
-                    } else if (currentDateReserved) {
+                        feedbackBox.innerHTML = `<div style="background: #fef2f2; border: 1.5px solid #fca5a5; border-radius: 12px; padding: 0.85rem 1.1rem; font-size: 0.84rem; color: #991b1b;"><strong>Past Date Selected:</strong> Please choose tomorrow or an upcoming date.</div>`;
+                    } else if (!avail.hasAvailableSlots && activeExpType === 'special') {
                         feedbackBox.style.display = 'block';
-                        feedbackBox.innerHTML = `
-                            <div style="background: #fef2f2; border: 1.5px solid #fca5a5; border-radius: 12px; padding: 0.9rem 1.15rem; font-size: 0.85rem; color: #991b1b; line-height: 1.5;">
-                                <strong>Date Fully Allocated (1 Group Per Day Policy):</strong> Only one time slot can be reserved per day. Once a group confirms its booking (${escTourHtml(lockInfo.reservedSlot || 'Booked')}), the remaining time slots are no longer available. Please choose an open date above.
-                            </div>
-                        `;
+                        feedbackBox.innerHTML = `<div style="background: #fef2f2; border: 1.5px solid #fca5a5; border-radius: 12px; padding: 0.85rem 1.1rem; font-size: 0.84rem; color: #991b1b;"><strong>${escTourHtml(specialCfg.packageName)} Fully Allocated on ${escTourHtml(chosenDate)}:</strong> Only one group per day is welcomed (${escTourHtml(avail.specialBookedSlot || 'Booked')}). Please pick another date or switch to <strong>Gongfu-Style Black Tea Brewing Experience</strong> for remaining open 1-hour slots.</div>`;
+                    } else if (avail.specialBooked && activeExpType === 'gongfu') {
+                        feedbackBox.style.display = 'block';
+                        feedbackBox.innerHTML = `<div style="background: #fffbeb; border: 1.5px solid #fcd34d; border-radius: 12px; padding: 0.85rem 1.1rem; font-size: 0.84rem; color: #92400e;"><strong>Schedule Conflict Protection Active:</strong> <em>ONE FAMILY. ONE ESTATE. ONE SPECIAL EXPERIENCE.</em> is reserved on ${escTourHtml(chosenDate)} at ${escTourHtml(avail.specialBookedSlot)}, so overlapping 1-hour Gongfu slots are locked automatically. Any open green slot above can still be booked.</div>`;
                     } else {
                         feedbackBox.style.display = 'none';
                         feedbackBox.innerHTML = '';
@@ -2962,67 +3020,125 @@ const UIComponents = {
             }
 
             function updatePricing() {
+                const meta = getActiveExpMeta();
+                const maxCap = Math.min(10, Math.max(1, Number(meta.maxCapacity) || 10));
+                if (currentGuests > maxCap) currentGuests = maxCap;
+                const guestSelectEl = document.getElementById('tour-guest-select');
+                if (guestSelectEl) {
+                    const desiredCount = guestSelectEl.options.length;
+                    if (desiredCount !== maxCap) {
+                        guestSelectEl.innerHTML = Array.from({ length: maxCap }, (_, i) => i + 1)
+                            .map(n => `<option value="${n}">${n} Guest${n > 1 ? 's' : ''}</option>`).join('');
+                    }
+                    guestSelectEl.value = String(currentGuests);
+                }
                 if (guestDisplay) guestDisplay.textContent = currentGuests;
                 if (guestCountInput) guestCountInput.value = currentGuests;
                 if (guestPluralWrap) {
                     guestPluralWrap.textContent = `${currentGuests} guest${currentGuests > 1 ? 's' : ''}`;
                 }
 
-                const totalLkr = currentGuests * pricePerGuestLkr;
-                const totalUsd = currentGuests * pricePerGuestUsd;
-
-                const formattedTotal = activeCurr === 'USD' 
-                    ? `$${totalUsd.toFixed(2)} USD` 
-                    : `Rs ${totalLkr.toLocaleString()} LKR`;
+                const isFree = Boolean(meta.promoFreeActive) || (Number(meta.priceUsd) === 0 && Number(meta.priceLkr) === 0);
+                const totalLkr = isFree ? 0 : currentGuests * (Number(meta.priceLkr) || 1450);
+                const totalUsd = isFree ? 0 : currentGuests * (Number(meta.priceUsd) || 4.75);
+                const formattedTotal = isFree
+                    ? 'FREE ($0.00 • Promo)'
+                    : (activeCurr === 'USD'
+                        ? `$${totalUsd.toFixed(2)} USD`
+                        : `Rs ${totalLkr.toLocaleString()} LKR`);
 
                 if (stepperTotalChip) stepperTotalChip.textContent = formattedTotal;
                 if (summaryTotal) summaryTotal.textContent = formattedTotal;
 
-                const currentSlot = selectedSlotInput ? selectedSlotInput.value : canonicalSlots[0];
+                const currentSlot = selectedSlotInput ? selectedSlotInput.value : meta.timeSlots[0];
                 if (summarySubtext) {
-                    summarySubtext.textContent = currentDateReserved
-                        ? `Selected date is already reserved — please pick another date`
-                        : `${currentGuests} Visitor${currentGuests > 1 ? 's' : ''} • Slot: ${currentSlot} • ${datePicker?.value || defaultTourDate} • Max ${maxGuestsLimit} Guests`;
+                    summarySubtext.textContent = currentDateBlockedAll
+                        ? `No open slots on selected date — pick another date or switch experience`
+                        : `${currentGuests} Visitor${currentGuests > 1 ? 's' : ''} • ${meta.packageName}${isFree ? ' • Complimentary Promo' : ''} • Slot: ${currentSlot} • ${datePicker?.value || defaultTourDate}`;
                 }
 
                 if (submitBtn) {
-                    submitBtn.disabled = currentDateReserved;
-                    submitBtn.style.opacity = currentDateReserved ? '0.5' : '1';
-                    submitBtn.style.cursor = currentDateReserved ? 'not-allowed' : 'pointer';
-                    submitBtn.innerHTML = currentDateReserved
-                        ? `<span>Select Another Open Date to Book</span>`
-                        : `<span>Book Your Tea Experience &bull; ${formattedTotal}</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>`;
+                    submitBtn.disabled = currentDateBlockedAll;
+                    submitBtn.style.opacity = currentDateBlockedAll ? '0.5' : '1';
+                    submitBtn.style.cursor = currentDateBlockedAll ? 'not-allowed' : 'pointer';
+                    submitBtn.innerHTML = currentDateBlockedAll
+                        ? `<span>Select Another Open Date / Experience</span>`
+                        : `<span>${isFree ? 'Confirm Free Promo Booking ($0.00)' : `Proceed to Tour Checkout &bull; ${formattedTotal}`}</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>`;
                 }
             }
+
+            const switchExperienceMethod = (nextExp) => {
+                activeExpType = nextExp === 'special' ? 'special' : 'gongfu';
+                syncExperienceHeaderUi();
+                renderAndEvaluateSlots();
+                updatePricing();
+            };
+
+            expCards.forEach(card => {
+                card.addEventListener('click', () => {
+                    switchExperienceMethod(card.getAttribute('data-exp'));
+                });
+            });
+
+            document.querySelectorAll('.tour-ux-exp-card').forEach(card => {
+                card.addEventListener('click', (e) => {
+                    if (e.target && e.target.closest('.btn-select-tour-method')) return;
+                    const exp = card.getAttribute('data-exp-card');
+                    if (exp) switchExperienceMethod(exp);
+                });
+            });
+
+            document.querySelectorAll('.tour-ux-tab-btn').forEach(tabBtn => {
+                tabBtn.addEventListener('click', () => {
+                    const targetKey = tabBtn.getAttribute('data-tour-tab');
+                    document.querySelectorAll('.tour-ux-tab-btn').forEach(b => b.classList.remove('active'));
+                    tabBtn.classList.add('active');
+                    document.querySelectorAll('.tour-ux-tab-panel').forEach(panel => {
+                        panel.style.display = panel.getAttribute('data-tour-panel') === targetKey ? 'block' : 'none';
+                    });
+                });
+            });
+
+            document.querySelectorAll('.btn-select-tour-method').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    switchExperienceMethod(btn.getAttribute('data-exp'));
+                    document.getElementById('tour-booking')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                });
+            });
 
             if (datePicker) {
                 datePicker.addEventListener('change', async () => {
                     userChangedDate = true;
-                    evaluateSelectedDateAvailability();
+                    renderAndEvaluateSlots();
                     updatePricing();
-                    // Also check live server availability for chosen date
                     if (window.TeaFactoryAPI && typeof window.TeaFactoryAPI.fetchTourAvailability === 'function') {
                         const avail = await window.TeaFactoryAPI.fetchTourAvailability(datePicker.value);
-                        if (avail && avail.reservedDates && window.TeaFactoryStore && window.TeaFactoryStore.state) {
-                            window.TeaFactoryStore.state.tourReservedDates = avail.reservedDates;
-                            evaluateSelectedDateAvailability();
+                        if (avail && store && store.state) {
+                            if (avail.reservedDates) store.state.tourReservedDates = avail.reservedDates;
+                            if (avail.dateSummaries) store.state.tourDateSummaries = avail.dateSummaries;
+                            renderAndEvaluateSlots();
                             updatePricing();
                         }
                     }
                 });
             }
 
-            // Initialize live date/slot availability immediately on load + sync fresh server map
-            evaluateSelectedDateAvailability();
+            syncExperienceHeaderUi();
+            renderAndEvaluateSlots();
             updatePricing();
             if (window.TeaFactoryAPI && typeof window.TeaFactoryAPI.fetchTourAvailability === 'function') {
                 window.TeaFactoryAPI.fetchTourAvailability(datePicker ? datePicker.value : defaultTourDate).then((avail) => {
-                    if (avail && avail.reservedDates && window.TeaFactoryStore && window.TeaFactoryStore.state) {
-                        window.TeaFactoryStore.state.tourReservedDates = avail.reservedDates;
-                        if (!userChangedDate && datePicker && avail.reservedDates[datePicker.value] && typeof window.TeaFactoryStore.findFirstAvailableTourDate === 'function') {
-                            datePicker.value = window.TeaFactoryStore.findFirstAvailableTourDate(tomorrowStr);
+                    if (avail && store && store.state) {
+                        if (avail.reservedDates) store.state.tourReservedDates = avail.reservedDates;
+                        if (avail.dateSummaries) store.state.tourDateSummaries = avail.dateSummaries;
+                        if (!userChangedDate && datePicker && typeof store.findFirstAvailableTourDate === 'function') {
+                            const chk = store.getTourSlotAvailabilityForDate(datePicker.value, activeExpType);
+                            if (!chk.hasAvailableSlots) {
+                                datePicker.value = store.findFirstAvailableTourDate(tomorrowStr, activeExpType);
+                            }
                         }
-                        evaluateSelectedDateAvailability();
+                        renderAndEvaluateSlots();
                         updatePricing();
                     }
                 }).catch(() => {});
@@ -3032,10 +3148,20 @@ const UIComponents = {
                 window.removeEventListener('tea_tour_availability_changed', window.__tourAvailSyncHandler);
             }
             window.__tourAvailSyncHandler = () => {
-                evaluateSelectedDateAvailability();
+                renderAndEvaluateSlots();
                 updatePricing();
             };
             window.addEventListener('tea_tour_availability_changed', window.__tourAvailSyncHandler);
+
+            const guestSelectEl = document.getElementById('tour-guest-select');
+            if (guestSelectEl) {
+                guestSelectEl.addEventListener('change', () => {
+                    const maxCap = Math.min(10, Math.max(1, Number(getActiveExpMeta().maxCapacity) || 10));
+                    const chosen = Math.min(maxCap, Math.max(1, parseInt(guestSelectEl.value, 10) || 1));
+                    currentGuests = chosen;
+                    updatePricing();
+                });
+            }
 
             if (minusBtn) {
                 minusBtn.addEventListener('click', (e) => {
@@ -3050,35 +3176,17 @@ const UIComponents = {
             if (plusBtn) {
                 plusBtn.addEventListener('click', (e) => {
                     e.preventDefault();
-                    if (currentGuests < maxGuestsLimit) {
+                    const maxCap = Math.min(10, Math.max(1, Number(getActiveExpMeta().maxCapacity) || 10));
+                    if (currentGuests < maxCap) {
                         currentGuests++;
                         updatePricing();
                     } else if (window.showToast) {
-                        window.showToast('Maximum Group Size', `Maximum group size is ${maxGuestsLimit} guests (one group per day).`, 'info');
+                        window.showToast('Maximum Group Size', `Maximum group size is ${maxCap} guests.`, 'info');
                     }
                 });
             }
 
-            // 2. Slot Option Selection
-            slotOptions.forEach(opt => {
-                opt.addEventListener('click', () => {
-                    const liveCheck = (window.TeaFactoryStore && typeof window.TeaFactoryStore.getTourDateLockInfo === 'function')
-                        ? window.TeaFactoryStore.getTourDateLockInfo(datePicker ? datePicker.value : defaultTourDate)
-                        : { isReserved: false };
-                    if (currentDateReserved || opt.disabled || (liveCheck && liveCheck.isReserved)) {
-                        evaluateSelectedDateAvailability();
-                        updatePricing();
-                        return;
-                    }
-                    slotOptions.forEach(s => s.classList.remove('selected'));
-                    opt.classList.add('selected');
-                    const slot = opt.getAttribute('data-slot');
-                    if (selectedSlotInput) selectedSlotInput.value = slot;
-                    updatePricing();
-                });
-            });
-
-            // 3. Gallery Filtering
+            // Gallery Filtering
             const filterBtns = document.querySelectorAll('.tour-gallery-filter-btn');
             const galleryCards = document.querySelectorAll('.tour-gallery-card');
 
@@ -3090,22 +3198,17 @@ const UIComponents = {
                     const filter = btn.getAttribute('data-filter');
                     galleryCards.forEach(card => {
                         const cat = card.getAttribute('data-category');
-                        if (filter === 'all' || cat === filter) {
-                            card.style.display = 'block';
-                        } else {
-                            card.style.display = 'none';
-                        }
+                        card.style.display = (filter === 'all' || cat === filter) ? 'block' : 'none';
                     });
                 });
             });
 
-            // 4. Lightbox Modal
+            // Lightbox Modal
             const lightbox = document.getElementById('tour-lightbox-modal');
             const lightboxImg = document.getElementById('tour-lightbox-img');
             const lightboxCaption = document.getElementById('tour-lightbox-caption');
             const lightboxClose = document.getElementById('tour-lightbox-close-btn');
 
-            // Move lightbox directly to document.body to guarantee root fixed positioning and stacking context
             if (lightbox && lightbox.parentElement !== document.body) {
                 document.body.appendChild(lightbox);
             }
@@ -3115,7 +3218,6 @@ const UIComponents = {
                     const src = card.getAttribute('data-img');
                     const title = card.getAttribute('data-title');
                     const desc = card.getAttribute('data-desc');
-
                     if (lightbox && lightboxImg) {
                         lightboxImg.src = src;
                         if (lightboxCaption) {
@@ -3135,7 +3237,6 @@ const UIComponents = {
                     document.body.style.overflow = '';
                 }
             };
-
             if (lightboxClose) lightboxClose.addEventListener('click', closeLightbox);
             if (lightbox) {
                 lightbox.addEventListener('click', (e) => {
@@ -3148,16 +3249,16 @@ const UIComponents = {
                 }
             });
 
-            // 5. Booking Form Submission (with live server One-Slot-Per-Day pre-check)
+            // Booking Form Submission (with live cross-experience conflict pre-check)
             if (submitBtn) {
                 submitBtn.addEventListener('click', async (e) => {
                     e.preventDefault();
-
+                    const meta = getActiveExpMeta();
                     const dateVal = datePicker ? datePicker.value : defaultTourDate;
-                    const slotVal = selectedSlotInput?.value || canonicalSlots[0];
+                    const slotVal = selectedSlotInput?.value || meta.timeSlots[0];
 
                     if (!dateVal || dateVal < todayLkStr) {
-                        evaluateSelectedDateAvailability();
+                        renderAndEvaluateSlots();
                         updatePricing();
                         if (window.showToast) {
                             window.showToast('Invalid Date', 'Please select a valid upcoming date to reserve your tour.', 'warning', 5000);
@@ -3168,25 +3269,26 @@ const UIComponents = {
                     const origBtnHtml = submitBtn.innerHTML;
                     submitBtn.disabled = true;
                     submitBtn.style.opacity = '0.7';
-                    submitBtn.innerHTML = '<span>Checking Date Availability...</span>';
+                    submitBtn.innerHTML = '<span>Checking Live Availability...</span>';
 
                     if (window.TeaFactoryAPI && typeof window.TeaFactoryAPI.fetchTourAvailability === 'function') {
                         try {
                             const liveAvail = await window.TeaFactoryAPI.fetchTourAvailability(dateVal);
-                            if (liveAvail && liveAvail.reservedDates && window.TeaFactoryStore && window.TeaFactoryStore.state) {
-                                window.TeaFactoryStore.state.tourReservedDates = liveAvail.reservedDates;
+                            if (liveAvail && store && store.state) {
+                                if (liveAvail.reservedDates) store.state.tourReservedDates = liveAvail.reservedDates;
+                                if (liveAvail.dateSummaries) store.state.tourDateSummaries = liveAvail.dateSummaries;
                             }
                         } catch (_) {}
                     }
 
-                    const lockCheck = (window.TeaFactoryStore && typeof window.TeaFactoryStore.getTourDateLockInfo === 'function')
-                        ? window.TeaFactoryStore.getTourDateLockInfo(dateVal)
-                        : { isReserved: false };
-                    if (lockCheck && lockCheck.isReserved) {
-                        evaluateSelectedDateAvailability();
+                    const conflict = (store && typeof store.checkTourBookingConflict === 'function')
+                        ? store.checkTourBookingConflict(dateVal, slotVal, activeExpType)
+                        : { isBlocked: false };
+                    if (conflict && conflict.isBlocked) {
+                        renderAndEvaluateSlots();
                         updatePricing();
                         if (window.showToast) {
-                            window.showToast('Date Already Reserved', `Only one time slot can be booked per day. ${dateVal} (${lockCheck.reservedSlot}) is already reserved — all 3 slots are closed for this date. Please choose another date.`, 'warning', 6500);
+                            window.showToast('Time Slot Unavailable', conflict.reason || 'This time slot conflicts with an existing booking. Please choose another available slot.', 'warning', 6500);
                         }
                         return;
                     }
@@ -3196,13 +3298,16 @@ const UIComponents = {
                     submitBtn.innerHTML = origBtnHtml;
 
                     const checkoutData = {
+                        experienceType: activeExpType,
                         date: dateVal,
                         timeSlot: slotVal,
                         guests: currentGuests,
-                        package: displayPackageName,
-                        image: 'images/Tour/web/tourist_plucking_experience.webp',
-                        price: pricePerGuestUsd,
-                        price_lkr: pricePerGuestLkr
+                        package: meta.packageName,
+                        duration: meta.sessionDuration,
+                        operatingHours: meta.operatingHours,
+                        image: meta.image || (activeExpType === 'special' ? 'images/New%20folder/IMG_2345.JPG.jpeg' : 'images/New%20folder/IMG_1315.HEIC.jpeg'),
+                        price: meta.priceUsd,
+                        price_lkr: meta.priceLkr
                     };
 
                     if (typeof window.openTourCheckout === 'function') {
@@ -3213,16 +3318,15 @@ const UIComponents = {
                 });
             }
 
-            // 6. Guest Ratings & Review Submission Handling
+            // Guest Ratings & Review Submission Handling
             function renderTourRatingsList() {
                 const container = document.getElementById('tour-ratings-container');
                 if (!container) return;
 
-                const allReviews = (window.TeaFactoryStore && typeof window.TeaFactoryStore.getReviews === 'function')
-                    ? window.TeaFactoryStore.getReviews()
+                const allReviews = (store && typeof store.getReviews === 'function')
+                    ? store.getReviews()
                     : [];
 
-                // Filter strictly for authentic guest-submitted tour reviews (exclude placeholder / seeded demo entries)
                 const blockedDemoAuthors = new Set(['sophia h.', 'lord julian sterling', 'elena rostova', 'kenji takahashi']);
                 const tourReviews = allReviews.filter(r => {
                     if (!r) return false;
@@ -3231,8 +3335,8 @@ const UIComponents = {
                     const type = String(r.experienceType || r.role || '').toLowerCase();
                     const comment = String(r.comment || r.content || '').toLowerCase();
                     const title = String(r.title || '').toLowerCase();
-                    return type.includes('tour') || type.includes('cupping') || 
-                           comment.includes('tour') || comment.includes('pluck') || 
+                    return type.includes('tour') || type.includes('cupping') ||
+                           comment.includes('tour') || comment.includes('pluck') ||
                            comment.includes('gongfu') || title.includes('tour') || r.tourSpecific === true;
                 });
 
@@ -3285,7 +3389,6 @@ const UIComponents = {
                     `;
                 }
 
-                // Bind click handlers to open review drawer
                 document.querySelectorAll('#tour-open-review-btn, .btn-rate-tour-now').forEach(btn => {
                     btn.addEventListener('click', (e) => {
                         e.preventDefault();
@@ -3300,21 +3403,6 @@ const UIComponents = {
 
             window.renderTourRatings = renderTourRatingsList;
             renderTourRatingsList();
-
-            // Initial date availability check & pricing calculation
-            evaluateSelectedDateAvailability();
-            updatePricing();
-
-            // Background refresh from server so slot locks are always live
-            if (window.TeaFactoryAPI && typeof window.TeaFactoryAPI.fetchTourAvailability === 'function') {
-                window.TeaFactoryAPI.fetchTourAvailability(datePicker ? datePicker.value : defaultTourDate).then((avail) => {
-                    if (avail && avail.reservedDates && window.TeaFactoryStore && window.TeaFactoryStore.state) {
-                        window.TeaFactoryStore.state.tourReservedDates = avail.reservedDates;
-                        evaluateSelectedDateAvailability();
-                        updatePricing();
-                    }
-                }).catch(() => {});
-            }
         }
     },
 
@@ -5380,470 +5468,748 @@ const UIComponents = {
             `;
         } else if (activeSubTab === 'tours') {
             const escSlot = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+            const tourCatalog = (window.TeaFactoryStore && typeof window.TeaFactoryStore.getTourExperienceCatalog === 'function')
+                ? window.TeaFactoryStore.getTourExperienceCatalog()
+                : {
+                    gongfu: {
+                        id: 'gongfu',
+                        packageName: tourSettings.gongfuPackageName || tourSettings.packageName || 'Gongfu-Style Black Tea Brewing Experience',
+                        subtitle: tourSettings.gongfuSubtitle || 'Artisan 1-hour Gongfu black tea brewing session hosted daily from 8:30 AM to 7:00 PM.',
+                        operatingHours: tourSettings.gongfuOperatingHours || '8:30 AM – 7:00 PM',
+                        sessionDuration: tourSettings.gongfuSessionDuration || '1 Hour Session',
+                        priceLkr: Number(tourSettings.gongfuPriceLkr || tourSettings.priceLkr) || 1450,
+                        priceUsd: Number(tourSettings.gongfuPriceUsd || tourSettings.priceUsd) || 4.75,
+                        maxCapacity: Number(tourSettings.gongfuMaxCapacity || tourSettings.maxCapacity) || 10
+                    },
+                    special: {
+                        id: 'special',
+                        packageName: tourSettings.specialPackageName || 'ONE FAMILY. ONE ESTATE. ONE SPECIAL EXPERIENCE.',
+                        subtitle: tourSettings.specialSubtitle || 'One Estate. One Black Tea. Three Unique Experiences — Hot Tea, Cold Tea & Iced Tea.',
+                        operatingHours: tourSettings.specialOperatingHours || '9:30 AM / 11:30 AM / 2:00 PM',
+                        sessionDuration: tourSettings.specialSessionDuration || 'Approximately 1.5–2 hours',
+                        priceLkr: Number(tourSettings.specialPriceLkr || tourSettings.priceLkr) || 1450,
+                        priceUsd: Number(tourSettings.specialPriceUsd || tourSettings.priceUsd) || 4.75,
+                        maxCapacity: Number(tourSettings.specialMaxCapacity || tourSettings.maxCapacity) || 10
+                    }
+                };
+            const resolveExp = (item) => (window.TeaFactoryStore && typeof window.TeaFactoryStore.resolveTourExperienceType === 'function')
+                ? window.TeaFactoryStore.resolveTourExperienceType(
+                    item && (item.experienceType || item.category || item.packageName || item.package_name || item.package || ''),
+                    item && (item.timeSlot || item.time_slot || '')
+                )
+                : ((/ONE FAMILY|ONE ESTATE|SPECIAL EXPERIENCE/i.test(String(item && (item.packageName || item.package_name || item.package || '')))) ? 'special' : 'gongfu');
+
             const activeTourBookings = tourBookings.filter(b =>
                 window.TeaFactoryStore && typeof window.TeaFactoryStore._isTourBookingActive === 'function'
                     ? window.TeaFactoryStore._isTourBookingActive(b)
                     : !['cancelled', 'canceled', 'rejected', 'slip rejected', 'declined', 'pending_card', 'awaiting card payment', 'card declined'].includes(String(b.status || '').toLowerCase())
             );
+            const gongfuBookings = tourBookings.filter(b => resolveExp(b) === 'gongfu');
+            const specialBookings = tourBookings.filter(b => resolveExp(b) === 'special');
+            const activeGongfuBookings = activeTourBookings.filter(b => resolveExp(b) === 'gongfu');
+            const activeSpecialBookings = activeTourBookings.filter(b => resolveExp(b) === 'special');
             const confirmedTours = activeTourBookings.filter(b => b.status === 'Paid & Confirmed' || b.status === 'confirmed' || b.status === 'Booked');
-            const arrivalTours = activeTourBookings.filter(b => b.paymentMethod === 'arrival' || b.status === 'Pending Verification' || b.status === 'deposit_pending');
+            const arrivalTours = activeTourBookings.filter(b => b.paymentMethod === 'arrival' || b.status === 'Pending Verification' || b.status === 'deposit_pending' || String(b.status || '').toLowerCase().includes('arrival'));
             const slipPendingTours = activeTourBookings.filter(b => b.slipImage && (b.status === 'Pending Verification' || b.status === 'Slip Submitted' || b.status === 'deposit_pending'));
             const totalTourRevenueUsd = activeTourBookings.reduce((sum, b) => sum + (Number(b.totalPrice || b.price || b.total_price) || 0), 0);
             const totalTourRevenueLkr = Math.round(totalTourRevenueUsd * 305);
-            const reservedDatesMap = (window.TeaFactoryStore && typeof window.TeaFactoryStore.getReservedTourDatesMap === 'function')
-                ? window.TeaFactoryStore.getReservedTourDatesMap()
-                : {};
-            const reservedDatesList = Object.values(reservedDatesMap || {}).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+
+            const todayLkAdmin = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().split('T')[0];
+            const nextUpcomingBooking = activeTourBookings.find(b => String(b.tourDate || b.tour_date || '') >= todayLkAdmin);
+            const defaultSchedDate = window._adminTourScheduleDate
+                || (nextUpcomingBooking && (nextUpcomingBooking.tourDate || nextUpcomingBooking.tour_date))
+                || new Date(Date.now() + 86400000).toISOString().split('T')[0];
+
+            const renderAdminDateScheduleHtml = (targetDate) => {
+                const gongfuResp = (window.TeaFactoryStore && typeof window.TeaFactoryStore.getTourSlotAvailabilityForDate === 'function')
+                    ? window.TeaFactoryStore.getTourSlotAvailabilityForDate(targetDate, 'gongfu')
+                    : { slots: [] };
+                const specialResp = (window.TeaFactoryStore && typeof window.TeaFactoryStore.getTourSlotAvailabilityForDate === 'function')
+                    ? window.TeaFactoryStore.getTourSlotAvailabilityForDate(targetDate, 'special')
+                    : { slots: [] };
+                const gongfuList = Array.isArray(gongfuResp && gongfuResp.slots) ? gongfuResp.slots : [];
+                const specialList = Array.isArray(specialResp && specialResp.slots) ? specialResp.slots : [];
+                const dayBookings = (window.TeaFactoryStore && typeof window.TeaFactoryStore.getActiveTourBookingsForDate === 'function')
+                    ? window.TeaFactoryStore.getActiveTourBookingsForDate(targetDate)
+                    : [];
+
+                return `
+                    <div class="tour-admin-matrix-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 1rem;">
+                        <div style="background: #fdfbf7; border: 1.5px solid #e6d5b2; border-radius: 10px; padding: 1rem; min-width: 0;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.65rem; flex-wrap: wrap;">
+                                <div>
+                                    <span style="font-size: 0.66rem; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: #855b05;">01 &bull; Main Experience (1HR)</span>
+                                    <div style="font-weight: 800; color: #111827; font-size: 0.92rem;">${escSlot(tourCatalog.gongfu.packageName)}</div>
+                                </div>
+                                <span style="font-size: 0.72rem; font-weight: 700; color: #15803d; background: #f0fdf4; border: 1px solid #bbf7d0; padding: 0.15rem 0.5rem; border-radius: 12px;">
+                                    ${gongfuList.filter(s => s.available).length}/${gongfuList.length || 10} Open
+                                </span>
+                            </div>
+                            <div class="tour-admin-gongfu-hours-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(145px, 100%), 1fr)); gap: 0.45rem;">
+                                ${gongfuList.map(s => {
+                                    const isSpecialBlocked = !s.available && String(s.blockedByExperience || '') === 'special';
+                                    const bg = s.available ? '#ffffff' : (isSpecialBlocked ? '#fffbeb' : '#fef2f2');
+                                    const bd = s.available ? '#86efac' : (isSpecialBlocked ? '#fcd34d' : '#fca5a5');
+                                    const tx = s.available ? '#166534' : (isSpecialBlocked ? '#92400e' : '#991b1b');
+                                    return `
+                                        <div style="background: ${bg}; border: 1px solid ${bd}; border-radius: 7px; padding: 0.45rem 0.55rem; font-size: 0.72rem;">
+                                            <div style="font-weight: 800; color: #111827;">${escSlot(s.slot)}</div>
+                                            <div style="font-weight: 700; color: ${tx}; margin-top: 2px;">${s.available ? '✓ Open (1HR)' : (isSpecialBlocked ? '⚠ Blocked by Exp. 02' : '✕ Booked')}</div>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+
+                        <div style="background: #f8faf9; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 1rem;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.65rem;">
+                                <div>
+                                    <span style="font-size: 0.66rem; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: #0f766e;">02 &bull; Estate Family Experience (1 Group/Day)</span>
+                                    <div style="font-weight: 800; color: #111827; font-size: 0.92rem;">${escSlot(tourCatalog.special.packageName)}</div>
+                                </div>
+                                <span style="font-size: 0.72rem; font-weight: 700; color: ${specialList.some(s => s.available) ? '#15803d' : '#991b1b'}; background: ${specialList.some(s => s.available) ? '#f0fdf4' : '#fef2f2'}; border: 1px solid ${specialList.some(s => s.available) ? '#bbf7d0' : '#fca5a5'}; padding: 0.15rem 0.5rem; border-radius: 12px;">
+                                    ${specialList.filter(s => s.available).length}/${specialList.length || 3} Open
+                                </span>
+                            </div>
+                            <div style="display: flex; flex-direction: column; gap: 0.55rem;">
+                                ${specialList.map(s => {
+                                    const isGongfuBlocked = !s.available && String(s.blockedByExperience || '') === 'gongfu';
+                                    const bg = s.available ? '#ffffff' : (isGongfuBlocked ? '#fffbeb' : '#fef2f2');
+                                    const bd = s.available ? '#86efac' : (isGongfuBlocked ? '#fcd34d' : '#fca5a5');
+                                    const tx = s.available ? '#166534' : (isGongfuBlocked ? '#92400e' : '#991b1b');
+                                    return `
+                                        <div style="background: ${bg}; border: 1px solid ${bd}; border-radius: 8px; padding: 0.6rem 0.75rem; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+                                            <div>
+                                                <div style="font-weight: 800; color: #111827; font-size: 0.84rem;">${escSlot(s.slot)} <span style="font-weight: 500; color: #6b7280; font-size: 0.72rem;">(~1.5–2 hrs)</span></div>
+                                                <div style="font-size: 0.72rem; font-weight: 700; color: ${tx}; margin-top: 2px;">${s.available ? '✓ Available — Booking closes all other 02 slots & overlapping 1HR Gongfu slots' : escSlot(s.reason || 'Unavailable')}</div>
+                                            </div>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                            <div style="margin-top: 0.75rem; padding-top: 0.65rem; border-top: 1px dashed #cbd5e1; font-size: 0.74rem; color: #374151;">
+                                <strong>Active Reservations on ${escSlot(targetDate)}:</strong>
+                                ${dayBookings.length === 0 ? '<span style="color:#15803d;"> None — Full day open.</span>' : dayBookings.map(b => {
+                                    const bId = b.id || b.bookingId || 'Active';
+                                    const bSlot = b.timeSlot || b.time_slot || '';
+                                    const bExp = resolveExp(b) === 'special' ? '02 One Family' : '01 Gongfu';
+                                    return `<span style="display:inline-flex;align-items:center;gap:0.35rem;background:#fff;border:1px solid #d4af37;border-radius:6px;padding:0.15rem 0.45rem;margin:0.2rem 0.25rem 0 0;"><strong>${escSlot(bExp)}</strong> @ ${escSlot(bSlot)} (${escSlot(b.customerName || b.guest_name || bId)})</span>`;
+                                }).join('')}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            };
+            window.UIComponents._renderAdminTourDateScheduleHtml = renderAdminDateScheduleHtml;
+
+            const upcomingReserved = activeTourBookings
+                .filter(b => (b.tourDate || b.tour_date))
+                .slice()
+                .sort((a, b) => String(a.tourDate || a.tour_date || '').localeCompare(String(b.tourDate || b.tour_date || '')));
+            const activeTourAdminView = ['schedule', 'pricing', 'slots'].includes(window._adminTourSubView) ? window._adminTourSubView : 'schedule';
 
             html += `
-                <!-- Tour Desk KPI Ribbon -->
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.75rem;">
-                    <div style="background: rgba(6, 20, 12, 0.75); border: 1px solid rgba(212,175,55,0.25); border-radius: 12px; padding: 1.15rem 1.25rem;">
-                        <div style="color: var(--color-gold); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1.5px; font-weight: 700; margin-bottom: 0.25rem;">Active Reservations</div>
-                        <div style="font-size: 1.85rem; font-weight: 700; color: #ffffff; font-family: var(--font-serif);">${activeTourBookings.length}</div>
-                        <div style="font-size: 0.75rem; color: #cbd5e1; margin-top: 0.2rem;">1 Group/Day Policy &bull; ${reservedDatesList.length} Locked Date${reservedDatesList.length === 1 ? '' : 's'}</div>
-                    </div>
-                    <div style="background: rgba(6, 20, 12, 0.75); border: 1px solid rgba(212,175,55,0.25); border-radius: 12px; padding: 1.15rem 1.25rem;">
-                        <div style="color: var(--color-gold); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1.5px; font-weight: 700; margin-bottom: 0.25rem;">Confirmed Passes</div>
-                        <div style="font-size: 1.85rem; font-weight: 700; color: #86efac; font-family: var(--font-serif);">${confirmedTours.length}</div>
-                        <div style="font-size: 0.75rem; color: #86efac; margin-top: 0.2rem;">Official VIP Passes Issued</div>
-                    </div>
-                    <div style="background: rgba(6, 20, 12, 0.75); border: 1px solid rgba(212,175,55,0.25); border-radius: 12px; padding: 1.15rem 1.25rem;">
-                        <div style="color: var(--color-gold); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1.5px; font-weight: 700; margin-bottom: 0.25rem;">Pay on Arrival / Pending</div>
-                        <div style="font-size: 1.85rem; font-weight: 700; color: var(--color-gold); font-family: var(--font-serif);">${arrivalTours.length}</div>
-                        <div style="font-size: 0.75rem; color: #fde047; margin-top: 0.2rem;">Settlement at Reception Desk</div>
-                    </div>
-                    <div style="background: rgba(6, 20, 12, 0.75); border: 1px solid rgba(212,175,55,0.25); border-radius: 12px; padding: 1.15rem 1.25rem;">
-                        <div style="color: var(--color-gold); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1.5px; font-weight: 700; margin-bottom: 0.25rem;">Tour Operations Revenue</div>
-                        <div style="font-size: 1.45rem; font-weight: 700; color: #ffffff; font-family: var(--font-serif);">Rs ${totalTourRevenueLkr.toLocaleString()}</div>
-                        <div style="font-size: 0.75rem; color: #86efac; margin-top: 0.2rem;">≈ $${totalTourRevenueUsd.toFixed(2)} USD Gross</div>
-                    </div>
-                </div>
-
-                <!-- 0a. One-Group-Per-Day Reserved Dates Lock Registry -->
-                <div class="panel-card" style="margin-bottom: 1.5rem; border-left: 4px solid #d4af37;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 0.9rem;">
-                        <div>
-                            <div style="font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1.4px; color: #855b05; font-weight: 800;">ONE GROUP PER DAY &bull; DAILY LOCK TRACKER</div>
-                            <h3 class="panel-title" style="margin: 0.15rem 0 0.2rem 0; font-size: 1.2rem;">Reserved Dates &amp; Time Slot Locks (9:30 AM / 11:30 AM / 2:00 PM)</h3>
-                            <p class="panel-desc" style="margin: 0; font-size: 0.8rem;">Only one booking can be held per date. Once a group confirms or reserves any of the 3 slots on a date, the remaining two slots automatically close for that date.</p>
-                        </div>
-                        <span class="box-badge status-available" style="font-size: 0.74rem;">${reservedDatesList.length} Reserved Date${reservedDatesList.length === 1 ? '' : 's'}</span>
-                    </div>
-                    ${reservedDatesList.length === 0 ? `
-                        <div style="background: #f0fdf4; border: 1px dashed #86efac; border-radius: 10px; padding: 1rem 1.25rem; font-size: 0.84rem; color: #166534;">
-                            All upcoming dates are currently open across all three daily sessions (<strong>9:30 AM</strong>, <strong>11:30 AM</strong>, and <strong>2:00 PM</strong>).
-                        </div>
-                    ` : `
-                        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0.75rem;">
-                            ${reservedDatesList.map(info => `
-                                <div style="background: #fbf9f5; border: 1.5px solid #e6d5b2; border-radius: 10px; padding: 0.85rem 1rem; display: flex; justify-content: space-between; align-items: center; gap: 0.65rem;">
-                                    <div>
-                                        <div style="font-weight: 800; color: #111827; font-size: 0.92rem; font-family: monospace;">📅 ${info.date}</div>
-                                        <div style="font-size: 0.78rem; color: #855b05; font-weight: 700; margin-top: 2px;">Locked Slot: ${info.timeSlot || '9:30 AM'} &bull; ${info.guestCount || 1} Guest${(info.guestCount || 1) > 1 ? 's' : ''}</div>
-                                        <div style="font-size: 0.7rem; color: #6b7280; margin-top: 2px;">Ref: ${info.bookingId || 'Active'} (${info.status || 'reserved'})</div>
-                                    </div>
-                                    ${info.bookingId ? `
-                                        <button type="button" class="btn-release-tour-date" data-id="${info.bookingId}" data-date="${info.date}" style="background: #fef2f2; border: 1px solid #fca5a5; color: #b91c1c; font-size: 0.7rem; font-weight: 700; padding: 0.38rem 0.65rem; border-radius: 6px; cursor: pointer; white-space: nowrap;" title="Cancel reservation and reopen all 3 slots for ${info.date}">
-                                            Release Date
-                                        </button>
-                                    ` : ''}
-                                </div>
-                            `).join('')}
-                        </div>
-                    `}
-                </div>
-
-                <!-- 0. Quick Link to Tea Experience Photos Manager -->
-                <div style="background: linear-gradient(135deg, #fdfbf7 0%, #f5efe2 100%); border: 1px solid #e6d5b2; border-radius: 12px; padding: 0.9rem 1.2rem; margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.85rem;">
+                <!-- Workspace Header & Direct Navigation -->
+                <div class="tour-admin-topbar">
                     <div>
-                        <div style="font-weight: 700; color: #855b05; font-size: 0.88rem;">Want to update Real Estate Photography (&ldquo;Estate Moments &amp; High-Mountain Terroir&rdquo;) photos?</div>
-                        <div style="font-size: 0.77rem; color: #4b5563;">Upload, replace, reorder, or edit Tea Experience gallery images directly in the dedicated photo manager.</div>
+                        <div style="font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 1.3px; color: #855b05; margin-bottom: 0.2rem;">
+                            Tea Estate Hospitality Desk &bull; Uva Medium
+                        </div>
+                        <div style="font-size: 1.15rem; font-weight: 700; color: #111827; font-family: var(--font-serif);">
+                            Tour Operations Workspace
+                        </div>
+                        <div style="font-size: 0.79rem; color: #4b5563;">
+                            Inspect daily slots, issue VIP Gate Passes, manage Gongfu free promotions &amp; rates, and configure booking windows.
+                        </div>
                     </div>
-                    <button type="button" class="btn btn-primary" onclick="window.switchAdminSubTab ? window.switchAdminSubTab('tourphotos') : null" style="font-size: 0.75rem; padding: 0.48rem 0.95rem;">
-                        Open Tea Experience Photos &rarr;
+                    <div style="display: flex; gap: 0.55rem; flex-wrap: wrap; align-items: center;">
+                        <button type="button" class="btn btn-outline" onclick="window.switchTab ? window.switchTab('tours') : null" style="font-size: 0.76rem; padding: 0.48rem 0.95rem; border-color: #b8860b; color: #855b05; background: #ffffff; font-weight: 700;">
+                            Preview Tea Experience &#8599;
+                        </button>
+                        <button type="button" class="btn btn-primary" onclick="window.switchAdminSubTab ? window.switchAdminSubTab('tourphotos') : null" style="font-size: 0.76rem; padding: 0.48rem 0.95rem;">
+                            Open Estate Photos &rarr;
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Crisp Light-Luxury KPI Summary Strip -->
+                <div class="tour-admin-kpi-grid">
+                    <div class="tour-admin-kpi-card">
+                        <div class="tour-admin-kpi-label">Active Reservations</div>
+                        <div class="tour-admin-kpi-value">${activeTourBookings.length}</div>
+                        <div class="tour-admin-kpi-sub">01 Gongfu: <strong>${activeGongfuBookings.length}</strong> &bull; 02 Family: <strong>${activeSpecialBookings.length}</strong></div>
+                    </div>
+                    <div class="tour-admin-kpi-card is-emerald">
+                        <div class="tour-admin-kpi-label">Confirmed Passes</div>
+                        <div class="tour-admin-kpi-value" style="color: #15803d;">${confirmedTours.length}</div>
+                        <div class="tour-admin-kpi-sub">Official Gate Passes Issued</div>
+                    </div>
+                    <div class="tour-admin-kpi-card is-amber">
+                        <div class="tour-admin-kpi-label">Arrival / Pending Verify</div>
+                        <div class="tour-admin-kpi-value" style="color: #b45309;">${arrivalTours.length}</div>
+                        <div class="tour-admin-kpi-sub">${slipPendingTours.length > 0 ? `${slipPendingTours.length} bank slip(s) awaiting review` : 'Reception & bank deposit verification'}</div>
+                    </div>
+                    <div class="tour-admin-kpi-card is-teal">
+                        <div class="tour-admin-kpi-label">Tour Gross Revenue</div>
+                        <div class="tour-admin-kpi-value" style="font-size: 1.45rem;">$${totalTourRevenueUsd.toFixed(2)}</div>
+                        <div class="tour-admin-kpi-sub">&approx; Rs ${totalTourRevenueLkr.toLocaleString()} LKR (${tourCatalog.gongfu.promoFreeActive ? 'Gongfu Free Promo On' : 'Standard Paid'})</div>
+                    </div>
+                </div>
+
+                <!-- 3-Task Workspace Sub-Navigation -->
+                <div class="tour-admin-subnav" id="admin-tour-subnav" role="tablist" aria-label="Tour Operations Sections">
+                    <button type="button" class="tour-admin-subtab-btn ${activeTourAdminView === 'schedule' ? 'active' : ''}" data-tour-admin-tab="schedule" role="tab" aria-selected="${activeTourAdminView === 'schedule' ? 'true' : 'false'}">
+                        <span>&#128197; Live Schedule &amp; Bookings</span>
+                        <span class="tour-admin-subtab-pill">${tourBookings.length}</span>
+                    </button>
+                    <button type="button" class="tour-admin-subtab-btn ${activeTourAdminView === 'pricing' ? 'active' : ''}" data-tour-admin-tab="pricing" role="tab" aria-selected="${activeTourAdminView === 'pricing' ? 'true' : 'false'}">
+                        <span>&#127873; Promotion &amp; Pricing</span>
+                        <span class="tour-admin-subtab-pill" style="${tourCatalog.gongfu.promoFreeActive ? 'background:#dcfce7;color:#15803d;' : ''}">${tourCatalog.gongfu.promoFreeActive ? 'FREE PROMO' : 'PAID'}</span>
+                    </button>
+                    <button type="button" class="tour-admin-subtab-btn ${activeTourAdminView === 'slots' ? 'active' : ''}" data-tour-admin-tab="slots" role="tab" aria-selected="${activeTourAdminView === 'slots' ? 'true' : 'false'}">
+                        <span>&#128339; Daily Time Slots</span>
+                        <span class="tour-admin-subtab-pill">${tourSlots.length}</span>
                     </button>
                 </div>
 
-                <!-- 1. Tour Experience & Operations Master Configuration Form -->
-                <div class="panel-card admin-form-card" style="margin-bottom: 2rem;">
-                    <div class="admin-card-header" style="border-bottom: 1px solid rgba(212,175,55,0.2); padding-bottom: 1rem; margin-bottom: 1.5rem;">
-                        <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem;">
+                <!-- TAB 1: Live Schedule Inspector & Patron Booking Manifest -->
+                <div class="tour-admin-subpanel" data-tour-admin-panel="schedule" style="display: ${activeTourAdminView === 'schedule' ? 'block' : 'none'};">
+                    <!-- 1a. Dual-Experience Conflict Matrix -->
+                    <div class="panel-card" style="margin-bottom: 1.5rem; border-left: 4px solid #d4af37;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.85rem; margin-bottom: 1rem;">
                             <div>
-                                <div style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; color: var(--color-gold); margin-bottom: 0.35rem;">
-                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg>
-                                    <span>ESTATE TOUR OPERATIONS &amp; PRICING CONFIGURATION</span>
+                                <div style="font-size: 0.68rem; text-transform: uppercase; letter-spacing: 1.3px; color: #855b05; font-weight: 800;">DUAL-EXPERIENCE CONFLICT MATRIX &bull; LIVE TRACKER</div>
+                                <h3 class="panel-title" style="margin: 0.15rem 0 0.2rem 0; font-size: 1.18rem;">Daily Estate Availability Inspector</h3>
+                                <p class="panel-desc" style="margin: 0; font-size: 0.8rem;">Experience 02 (1 group/day) automatically locks overlapping 1-hour Experience 01 Gongfu sessions and closes other 02 windows on that date.</p>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
+                                <label for="admin-tour-schedule-date" style="font-size: 0.72rem; font-weight: 700; color: #855b05; text-transform: uppercase;">Date:</label>
+                                <button type="button" class="tour-admin-quickdate-btn btn-admin-tour-quick-date" data-offset="0">Today</button>
+                                <button type="button" class="tour-admin-quickdate-btn btn-admin-tour-quick-date" data-offset="1">Tomorrow</button>
+                                <input type="date" id="admin-tour-schedule-date" class="form-input" value="${escSlot(defaultSchedDate)}" style="width: auto; font-size: 0.82rem; padding: 0.4rem 0.7rem;">
+                            </div>
+                        </div>
+                        <div id="admin-tour-daily-matrix">${renderAdminDateScheduleHtml(defaultSchedDate)}</div>
+
+                        <div style="margin-top: 1.15rem; padding-top: 1rem; border-top: 1px solid #ece5d5;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.65rem; flex-wrap: wrap; gap: 0.5rem;">
+                                <strong style="font-size: 0.84rem; color: #111827;">Active Scheduled Reservations (${upcomingReserved.length})</strong>
+                                <span style="font-size: 0.74rem; color: #6b7280;">Release any slot to immediately reopen availability on the storefront</span>
+                            </div>
+                            ${upcomingReserved.length === 0 ? `
+                                <div style="background: #f0fdf4; border: 1px dashed #86efac; border-radius: 10px; padding: 0.85rem 1rem; font-size: 0.82rem; color: #166534;">
+                                    No active tour reservations blocking upcoming dates — all Experience 01 (1HR) and Experience 02 (3 slots/day) windows are open.
                                 </div>
-                                <h3 class="panel-title" style="margin-bottom: 0.25rem; font-size: 1.35rem;">Tour Experience &amp; Rates Setup</h3>
-                                <p class="panel-desc" style="margin-bottom: 0; font-size: 0.82rem; color: var(--color-text-muted);">Configure package naming, dual-currency ticket prices, chauffeur transfer add-ons, BOC bank details, and visitor capacities across website Tour Booking and Checkout.</p>
-                            </div>
-                            <span class="box-badge status-available" style="font-size: 0.72rem;">Live Online Sync Active</span>
+                            ` : `
+                                <div class="tour-admin-reserved-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(265px, 100%), 1fr)); gap: 0.7rem;">
+                                    ${upcomingReserved.map(b => {
+                                        const bId = b.id || b.bookingId || 'Active';
+                                        const bDate = b.tourDate || b.tour_date || '';
+                                        const bSlot = b.timeSlot || b.time_slot || '';
+                                        const bGuests = b.guestCount || b.guests || b.guest_count || 1;
+                                        const bExp = resolveExp(b);
+                                        const bExpLabel = bExp === 'special' ? '02 • One Family Special (1 Group/Day Lock)' : '01 • Gongfu Brewing (1HR)';
+                                        return `
+                                            <div style="background: #fbf9f5; border: 1.5px solid ${bExp === 'special' ? '#d4af37' : '#cbd5e1'}; border-radius: 10px; padding: 0.8rem 0.95rem; display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+                                                <div>
+                                                    <div style="font-size: 0.68rem; font-weight: 800; color: ${bExp === 'special' ? '#0f766e' : '#855b05'}; text-transform: uppercase;">${bExpLabel}</div>
+                                                    <div style="font-weight: 800; color: #111827; font-size: 0.88rem; font-family: monospace; margin-top: 2px;">&#128197; ${escSlot(bDate)} &bull; ${escSlot(bSlot)}</div>
+                                                    <div style="font-size: 0.74rem; color: #374151; margin-top: 2px;">${escSlot(b.customerName || b.guest_name || 'Guest')} &bull; ${bGuests} Guest${bGuests > 1 ? 's' : ''}</div>
+                                                    <div style="font-size: 0.69rem; color: #6b7280; margin-top: 2px;">Ref: ${escSlot(bId)} (${escSlot(b.status || 'reserved')})</div>
+                                                </div>
+                                                <button type="button" class="btn-release-tour-date" data-id="${escSlot(bId)}" data-date="${escSlot(bDate)}" data-exp="${bExp}" style="background: #fef2f2; border: 1px solid #fca5a5; color: #b91c1c; font-size: 0.72rem; font-weight: 700; padding: 0.38rem 0.65rem; border-radius: 6px; cursor: pointer; white-space: nowrap;">
+                                                    Release Slot
+                                                </button>
+                                            </div>
+                                        `;
+                                    }).join('')}
+                                </div>
+                            `}
                         </div>
                     </div>
 
-                    <form id="admin-tour-settings-form" class="admin-form" style="display: flex; flex-direction: column; gap: 1.25rem;">
-                        <!-- Row 1: Package Title & Subtitle -->
-                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.25rem;">
-                            <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
-                                <label class="form-label" for="tour-cfg-pkg-name" style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--color-gold);">1. Tour Experience Package Name *</label>
-                                <input class="form-input" type="text" id="tour-cfg-pkg-name" value="${String(tourSettings.packageName || 'Gongfu-Style Black Tea Brewing Experience').replace(/^\s*0?1\.\s*/, '')}" required placeholder="e.g. Gongfu-Style Black Tea Brewing Experience">
-                                <span class="field-hint" style="font-size: 0.72rem; color: var(--color-text-muted);">Displayed on the Tour booking section, reservation drawer, and Gate Pass.</span>
-                            </div>
-                            <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
-                                <label class="form-label" for="tour-cfg-pkg-desc" style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--color-gold);">2. Experience Tagline / Description *</label>
-                                <input class="form-input" type="text" id="tour-cfg-pkg-desc" value="${tourSettings.packageSubtitle || 'Handcrafted Ceylon Black Tea from our wild forest garden in Sri Lanka’s Uva Medium Region.'}" required placeholder="Short summary of the tour experience">
-                                <span class="field-hint" style="font-size: 0.72rem; color: var(--color-text-muted);">Appears on the main tour overview card.</span>
-                            </div>
-                        </div>
-
-                        <!-- Row 2: Pricing & Chauffeur Transfer (Dual-Currency) -->
-                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1.25rem; background: rgba(0,0,0,0.25); border: 1px solid rgba(212,175,55,0.2); border-radius: 10px; padding: 1.25rem;">
-                            <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
-                                <label class="form-label" for="tour-cfg-price-lkr" style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #86efac;">3. Local Rate per Person (LKR) *</label>
-                                <input class="form-input" type="number" step="1" min="0" id="tour-cfg-price-lkr" value="${tourSettings.priceLkr || 1450}" required style="font-weight: 700; font-size: 1.05rem;">
-                                <span class="field-hint" style="font-size: 0.72rem; color: var(--color-text-muted);">Standard rate for Sri Lankan patrons (Default: 1,450 LKR).</span>
-                            </div>
-                            <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
-                                <label class="form-label" for="tour-cfg-price-usd" style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--color-gold);">4. Global Rate per Person (USD) *</label>
-                                <input class="form-input" type="number" step="0.01" min="0" id="tour-cfg-price-usd" value="${tourSettings.priceUsd || 4.75}" required style="font-weight: 700; font-size: 1.05rem;">
-                                <span class="field-hint" style="font-size: 0.72rem; color: var(--color-text-muted);">Standard rate for International visitors (Default: $4.75 USD).</span>
-                            </div>
-                            <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
-                                <label class="form-label" for="tour-cfg-transfer-usd" style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #60a5fa;">5. Chauffeur Transfer Fee (USD) *</label>
-                                <input class="form-input" type="number" step="0.01" min="0" id="tour-cfg-transfer-usd" value="${tourSettings.transportFeeUsd || 25.00}" required style="font-weight: 700;">
-                                <span class="field-hint" style="font-size: 0.72rem; color: var(--color-text-muted);">Round-trip transfer add-on (Default: $25.00 USD).</span>
-                            </div>
-                            <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
-                                <label class="form-label" for="tour-cfg-transfer-lkr" style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #86efac;">6. Chauffeur Transfer Fee (LKR) *</label>
-                                <input class="form-input" type="number" step="1" min="0" id="tour-cfg-transfer-lkr" value="${tourSettings.transportFeeLkr || 7625}" required style="font-weight: 700;">
-                                <span class="field-hint" style="font-size: 0.72rem; color: var(--color-text-muted);">Local transfer rate (Default: 7,625 LKR).</span>
-                            </div>
-                        </div>
-
-                        <!-- Row 3: Tour Information Bar (Operating Days, Access, Duration, Terroir & Location) -->
-                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1.25rem;">
-                            <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
-                                <label class="form-label" for="tour-cfg-operating-days" style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--color-gold);">7. Operating Days *</label>
-                                <input class="form-input" type="text" id="tour-cfg-operating-days" value="${tourSettings.operatingDays || 'Monday – Saturday'}" required placeholder="Monday – Saturday">
-                                <span class="field-hint" style="font-size: 0.7rem; color: var(--color-text-muted);">Shown on Tours Information Bar.</span>
-                            </div>
-                            <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
-                                <label class="form-label" for="tour-cfg-operating-hours" style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--color-gold);">8. Daily Schedule *</label>
-                                <input class="form-input" type="text" id="tour-cfg-operating-hours" value="${tourSettings.operatingHours || '9:00 AM – 5:00 PM'}" required>
-                            </div>
-                            <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
-                                <label class="form-label" for="tour-cfg-duration" style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--color-gold);">9. Duration *</label>
-                                <input class="form-input" type="text" id="tour-cfg-duration" value="${tourSettings.sessionDuration || 'Approximately 1.5–2 Hours'}" required placeholder="Approximately 1.5–2 Hours">
-                                <span class="field-hint" style="font-size: 0.7rem; color: var(--color-text-muted);">Shown on Tours Information Bar.</span>
-                            </div>
-                            <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
-                                <label class="form-label" for="tour-cfg-max-capacity" style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--color-gold);">10. Intimate Access (Max Guests) *</label>
-                                <input class="form-input" type="number" min="1" max="50" id="tour-cfg-max-capacity" value="${tourSettings.maxCapacity || 10}" required>
-                                <span class="field-hint" style="font-size: 0.7rem; color: var(--color-text-muted);">Displayed as "Maximum N Guests".</span>
-                            </div>
-                            <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
-                                <label class="form-label" for="tour-cfg-terroir" style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--color-gold);">11. Highland Terroir *</label>
-                                <input class="form-input" type="text" id="tour-cfg-terroir" value="${tourSettings.highlandTerroir || '1,240m Elevation'}" required placeholder="1,240m Elevation">
-                                <span class="field-hint" style="font-size: 0.7rem; color: var(--color-text-muted);">Shown on Tours Information Bar.</span>
-                            </div>
-                            <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
-                                <label class="form-label" for="tour-cfg-location" style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--color-gold);">12. Location *</label>
-                                <input class="form-input" type="text" id="tour-cfg-location" value="${tourSettings.locationSummary || 'Ettampitiya • 29 km (~45 min) from Ella'}" required placeholder="Ettampitiya • 29 km (~45 min) from Ella">
-                                <span class="field-hint" style="font-size: 0.7rem; color: var(--color-text-muted);">Shown on Tours Information Bar.</span>
-                            </div>
-                        </div>
-
-                        <!-- Row 4: Bank of Ceylon Details & WhatsApp Hotline -->
-                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1.25rem; background: rgba(0,0,0,0.25); border: 1px solid rgba(212,175,55,0.2); border-radius: 10px; padding: 1.25rem;">
-                            <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
-                                <label class="form-label" for="tour-cfg-boc-acc" style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--color-gold);">11. BOC Bank Account Number *</label>
-                                <input class="form-input font-mono" type="text" id="tour-cfg-boc-acc" value="${tourSettings.bocAccount || '94945708'}" required style="font-weight: 700;">
-                                <span class="field-hint" style="font-size: 0.72rem; color: var(--color-text-muted);">Copied by patrons during checkout.</span>
-                            </div>
-                            <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
-                                <label class="form-label" for="tour-cfg-boc-name" style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--color-gold);">12. Beneficiary Name *</label>
-                                <input class="form-input" type="text" id="tour-cfg-boc-name" value="${tourSettings.bocBeneficiary || 'P.G.P.B.S. Thilakarathna'}" required>
-                            </div>
-                            <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
-                                <label class="form-label" for="tour-cfg-boc-branch" style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--color-gold);">13. Branch Name *</label>
-                                <input class="form-input" type="text" id="tour-cfg-boc-branch" value="${tourSettings.bocBranch || 'Ettampitiya'}" required>
-                            </div>
-                            <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
-                                <label class="form-label" for="tour-cfg-whatsapp" style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #4ade80;">14. WhatsApp Concierge Hotline *</label>
-                                <input class="form-input font-mono" type="text" id="tour-cfg-whatsapp" value="${tourSettings.whatsappHotline || '+94 77 320 9950'}" required>
-                            </div>
-                        </div>
-
-                        <!-- Row 5: Payment Methods Availability & Submit -->
-                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-top: 0.5rem;">
-                            <div style="display: flex; gap: 1.25rem; align-items: center; flex-wrap: wrap; font-size: 0.85rem; color: #374151;">
-                                <label style="display: inline-flex; align-items: center; gap: 0.45rem; cursor: pointer;">
-                                    <input type="checkbox" id="tour-cfg-pay-arrival" ${tourSettings.payOnArrivalEnabled !== false ? 'checked' : ''}>
-                                    <span><strong>Pay on Arrival</strong> (Gate Pass)</span>
-                                </label>
-                                <label style="display: inline-flex; align-items: center; gap: 0.45rem; cursor: pointer;">
-                                    <input type="checkbox" id="tour-cfg-pay-bank" ${tourSettings.bankTransferEnabled !== false ? 'checked' : ''}>
-                                    <span><strong>BOC Bank Transfer</strong></span>
-                                </label>
-                                <label style="display: inline-flex; align-items: center; gap: 0.45rem; cursor: pointer;">
-                                    <input type="checkbox" id="tour-cfg-pay-slip" ${tourSettings.cashDepositEnabled !== false ? 'checked' : ''}>
-                                    <span><strong>Cash Deposit Slip</strong></span>
-                                </label>
-                            </div>
-
-                            <button type="submit" id="btn-save-tour-settings" class="btn btn-primary" style="padding: 0.85rem 2rem; font-size: 0.92rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.5rem;">
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
-                                <span>Save Tour Operations &amp; Pricing Configuration</span>
-                            </button>
-                        </div>
-                    </form>
-                </div>
-
-                <!-- 2. Tour Bookings & Gate Passes Manifest Table -->
-                <div class="panel-card" style="margin-bottom: 2rem;">
-                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 1rem;">
-                        <div>
-                            <div style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; color: var(--color-gold); margin-bottom: 0.35rem;">
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
-                                <span>PATRON RESERVATION MANIFEST</span>
-                            </div>
-                            <h3 class="panel-title" style="margin-bottom: 0.25rem; font-size: 1.35rem;">Tour Reservations &amp; Gate Passes Registry</h3>
-                            <p class="panel-desc" style="margin-bottom: 0; font-size: 0.82rem; color: var(--color-text-muted);">Live registry of tour bookings reserved online. Issue confirmed Gate Passes, verify attached bank deposit slips, and connect with patrons on WhatsApp.</p>
-                        </div>
-                        <div style="display: flex; gap: 0.5rem; align-items: center;">
-                            <span class="box-badge status-available" style="font-size: 0.75rem;">${tourBookings.length} Total Bookings</span>
-                        </div>
-                    </div>
-
-                    <!-- Search & Filter Controls -->
-                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.85rem; margin-bottom: 1.25rem; background: rgba(0,0,0,0.25); border: 1px solid rgba(212,175,55,0.15); border-radius: 10px; padding: 0.85rem 1rem;">
-                        <div style="display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap;" id="tour-manifest-filter-chips">
-                            <span style="font-size: 0.72rem; color: var(--color-gold); font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-right: 0.25rem;">Filter:</span>
-                            <button type="button" class="filter-chip tour-manifest-chip active" data-filter="all">All (${tourBookings.length})</button>
-                            <button type="button" class="filter-chip tour-manifest-chip" data-filter="confirmed">Confirmed (${confirmedTours.length})</button>
-                            <button type="button" class="filter-chip tour-manifest-chip" data-filter="arrival">Pay on Arrival (${arrivalTours.length})</button>
-                            <button type="button" class="filter-chip tour-manifest-chip" data-filter="slip_pending">Bank Slip Pending (${slipPendingTours.length})</button>
-                        </div>
-                        <div style="position: relative; min-width: 260px; flex: 1; max-width: 360px;">
-                            <input type="text" id="tour-manifest-search" class="form-input" placeholder="Search Guest Name, Ref ID, Email, Phone..." style="padding: 0.45rem 0.75rem 0.45rem 2rem; font-size: 0.82rem;">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-muted)" stroke-width="2" style="position: absolute; left: 0.65rem; top: 50%; transform: translateY(-50%);"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                        </div>
-                    </div>
-
-                    <!-- Manifest Table -->
-                    <div class="table-responsive">
-                        <table class="admin-table">
-                            <thead>
-                                <tr>
-                                    <th>Ref ID &amp; Date</th>
-                                    <th>Patron Profile</th>
-                                    <th>Scheduled Date &amp; Slot</th>
-                                    <th>Party &amp; Transport</th>
-                                    <th>Amount &amp; Method</th>
-                                    <th>Pass Status</th>
-                                    <th style="text-align: right;">Concierge Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody id="tour-manifest-tbody">
-                                ${window.UIComponents.renderTourManifestRows ? window.UIComponents.renderTourManifestRows(tourBookings) : ''}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <div class="admin-columns">
-                    <!-- Active Tour Slots Table Card -->
+                    <!-- 1b. Patron Reservation Manifest -->
                     <div class="panel-card" style="margin-bottom: 0;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 1rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.15rem; flex-wrap: wrap; gap: 1rem;">
                             <div>
-                                <h3 class="panel-title" style="margin-bottom: 0.25rem;">Factory Tour Schedule &amp; Slots Desk</h3>
-                                <p class="panel-desc" style="margin-bottom: 0;">Manage the 3 official daily time windows (9:30 AM, 11:30 AM &amp; 2:00 PM), visitor capacity limits (max ${tourSettings.maxCapacity || 10} guests), and One Group Per Day booking rules.</p>
+                                <div style="font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 1.3px; color: #855b05; margin-bottom: 0.25rem;">
+                                    PATRON RESERVATION MANIFEST
+                                </div>
+                                <h3 class="panel-title" style="margin-bottom: 0.2rem; font-size: 1.25rem;">Tour Reservations &amp; Gate Passes Registry</h3>
+                                <p class="panel-desc" style="margin-bottom: 0; font-size: 0.81rem;">Verify bank slips, confirm VIP Gate Passes, download official PDFs, or reach guests directly on WhatsApp.</p>
                             </div>
-                            <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-                                <span class="box-badge status-available" style="font-size: 0.75rem;">${tourSlots.length} Daily Window${tourSlots.length === 1 ? '' : 's'} &bull; ${activeTourBookings.length} Active Booking${activeTourBookings.length === 1 ? '' : 's'}</span>
+                            <span class="box-badge status-available" style="font-size: 0.75rem;">${tourBookings.length} Total Booking${tourBookings.length === 1 ? '' : 's'}</span>
+                        </div>
+
+                        <div class="tour-admin-filter-bar">
+                            <div style="display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap;" id="tour-manifest-filter-chips">
+                                <span style="font-size: 0.72rem; color: #855b05; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; margin-right: 0.2rem;">Filter:</span>
+                                <button type="button" class="filter-chip tour-manifest-chip active" data-filter="all">All (${tourBookings.length})</button>
+                                <button type="button" class="filter-chip tour-manifest-chip" data-filter="gongfu">01 Gongfu (${gongfuBookings.length})</button>
+                                <button type="button" class="filter-chip tour-manifest-chip" data-filter="special">02 One Family (${specialBookings.length})</button>
+                                <button type="button" class="filter-chip tour-manifest-chip" data-filter="confirmed">Confirmed (${confirmedTours.length})</button>
+                                <button type="button" class="filter-chip tour-manifest-chip" data-filter="arrival">Arrival (${arrivalTours.length})</button>
+                                <button type="button" class="filter-chip tour-manifest-chip" data-filter="slip_pending">Slip Pending (${slipPendingTours.length})</button>
+                            </div>
+                            <div style="position: relative; min-width: 240px; flex: 1; max-width: 340px;">
+                                <input type="text" id="tour-manifest-search" class="form-input" placeholder="Search name, ref ID, email, phone..." style="padding: 0.48rem 0.75rem 0.48rem 2.1rem; font-size: 0.82rem;">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2" style="position: absolute; left: 0.7rem; top: 50%; transform: translateY(-50%);"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                             </div>
                         </div>
-                        
+
                         <div class="table-responsive">
                             <table class="admin-table">
                                 <thead>
                                     <tr>
-                                        <th>ID</th>
-                                        <th>Time Slot</th>
-                                        <th>Experience Package</th>
-                                        <th>Capacity</th>
-                                        <th>Rate</th>
-                                        <th>Status</th>
-                                        <th>Booked Guest / Info</th>
-                                        <th>Actions</th>
+                                        <th>Ref ID &amp; Date</th>
+                                        <th>Patron Profile</th>
+                                        <th>Scheduled Date &amp; Slot</th>
+                                        <th>Party &amp; Transport</th>
+                                        <th>Amount &amp; Method</th>
+                                        <th>Pass Status</th>
+                                        <th style="text-align: right;">Actions</th>
                                     </tr>
                                 </thead>
-                                <tbody>
-                                    ${tourSlots.length === 0 ? `
-                                        <tr><td colspan="8" class="text-center" style="padding: 2.5rem; color: #6b7280;">No tour time slots configured. Add your first time slot on the right.</td></tr>
-                                    ` : tourSlots.map((slot, slotIdx) => {
-                                        const displayNum = String(slot.displayNumber || (slotIdx + 1)).padStart(2, '0');
-                                        const timeStr = slot.timeSlot || slot.time_slot || slot.time || '9:30 AM';
-                                        const pkgName = String(slot.package || slot.name || tourSettings.packageName || 'Gongfu-Style Black Tea Brewing Experience').replace(/^\s*0?1\.\s*/, '').trim();
-                                        const maxCap = Number(slot.max_capacity) || Number(tourSettings.maxCapacity) || 10;
-                                        const bookedSeats = (slot.booking && Number(slot.booking.guests)) || Number(slot.booked_seats) || 0;
-                                        const upcomingCnt = Number(slot.upcomingBookingsCount || 0);
-                                        const isBooked = Boolean(slot.booking) || slot.status === 'Booked' || upcomingCnt > 0;
-                                        const statusStr = isBooked ? 'Booked' : 'Available';
-                                        const priceUsd = Number(slot.price || tourSettings.priceUsd || 4.75);
-                                        const priceLkr = Number(slot.price_lkr) || Math.round(priceUsd * 305) || Number(tourSettings.priceLkr) || 1450;
-
-                                        return `
-                                        <tr>
-                                            <td class="font-mono" style="color: #855b05; font-weight: 800;">#${displayNum}</td>
-                                            <td>
-                                                <strong style="color: #111827; font-family: var(--font-serif); font-size: 1.02rem; white-space: nowrap;">${escSlot(timeStr)}</strong>
-                                                <small style="display: block; color: #6b7280; font-size: 0.72rem; margin-top: 2px;">${escSlot(tourSettings.sessionDuration || 'Approximately 1.5–2 hours')}</small>
-                                            </td>
-                                            <td>
-                                                <span style="font-size: 0.84rem; color: #855b05; font-weight: 700; display: block;">${escSlot(pkgName)}</span>
-                                                <small style="color: #4b5563; font-size: 0.72rem;">Uva Region &bull; 1 Group/Day</small>
-                                            </td>
-                                            <td>
-                                                <span style="font-size: 0.82rem; color: ${bookedSeats > 0 ? '#15803d' : '#374151'}; font-weight: 700; white-space: nowrap;">
-                                                    ${bookedSeats} / ${maxCap} Guests
-                                                </span>
-                                            </td>
-                                            <td>
-                                                <span style="font-size: 0.84rem; color: #111827; font-weight: 700; white-space: nowrap;">LKR ${priceLkr.toLocaleString()}</span>
-                                                <small style="display: block; color: #6b7280; font-size: 0.72rem;">($${priceUsd.toFixed(2)} USD)</small>
-                                            </td>
-                                            <td>
-                                                <span class="box-badge ${statusStr === 'Available' ? 'status-available' : 'status-booked'}" style="font-size: 0.68rem; white-space: nowrap;">
-                                                    ${isBooked && upcomingCnt > 0 ? `${upcomingCnt} Upcoming` : statusStr}
-                                                </span>
-                                            </td>
-                                            <td>
-                                                ${slot.booking ? `
-                                                    <div style="font-size: 0.82rem; color: #111827; font-weight: 700;">${escSlot(slot.booking.customerName || 'Estate Guest')}</div>
-                                                    <small style="color: #4b5563; display: block;">${slot.booking.guests || 1} Guest${(slot.booking.guests || 1) > 1 ? 's' : ''} &bull; Ref: ${escSlot(slot.booking.bookingId || 'Active')}</small>
-                                                    ${slot.booking.tourDate ? `<small style="color: #15803d; font-weight: 700; font-size: 0.72rem; display: block;">📅 ${escSlot(slot.booking.tourDate)}</small>` : ''}
-                                                    ${upcomingCnt > 1 ? `<small style="color: #855b05; font-weight: 700; font-size: 0.68rem;">+${upcomingCnt - 1} more upcoming date${upcomingCnt - 1 > 1 ? 's' : ''}</small>` : ''}
-                                                ` : `<span style="font-size: 0.76rem; color: #6b7280;">Open Across Available Dates</span>`}
-                                            </td>
-                                            <td>
-                                                <div style="display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap;">
-                                                    <button class="btn-edit-slot" 
-                                                            data-id="${slot.id}" 
-                                                            data-timeslot="${escSlot(timeStr)}" 
-                                                            data-package="${escSlot(pkgName)}" 
-                                                            data-capacity="${maxCap}"
-                                                            data-price-lkr="${priceLkr}"
-                                                            data-price-usd="${priceUsd.toFixed(2)}"
-                                                            data-status="${escSlot(statusStr)}" 
-                                                            style="background: #fdfbf7; border: 1px solid #d4af37; color: #855b05; font-weight: 700; padding: 0.35rem 0.6rem; font-size: 0.72rem; border-radius: 5px; cursor: pointer; display: inline-flex; align-items: center; gap: 0.25rem;" 
-                                                            title="Edit Time Slot">
-                                                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                                                        Edit
-                                                    </button>
-                                                    ${statusStr === 'Booked' ? `
-                                                        <button class="btn-reset-slot" data-id="${escSlot(String(slot.id))}" style="background: #f0fdf4; border: 1px solid #86efac; color: #15803d; padding: 0.35rem 0.6rem; font-size: 0.72rem; font-weight: 700; border-radius: 5px; cursor: pointer; display: inline-flex; align-items: center; gap: 0.25rem;" title="Reset manual slot status">
-                                                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
-                                                            Free
-                                                        </button>
-                                                    ` : ''}
-                                                    <button class="btn-delete-slot" data-id="${escSlot(String(slot.id))}" style="background: #fef2f2; border: 1px solid #fca5a5; color: #dc2626; padding: 0.35rem 0.55rem; font-size: 0.72rem; border-radius: 5px; cursor: pointer; display: inline-flex; align-items: center; gap: 0.25rem;" title="Delete Time Slot">
-                                                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                        `;
-                                    }).join('')}
+                                <tbody id="tour-manifest-tbody">
+                                    ${window.UIComponents.renderTourManifestRows ? window.UIComponents.renderTourManifestRows(tourBookings) : ''}
                                 </tbody>
                             </table>
                         </div>
                     </div>
-                    
-                    <!-- Add / Edit Tour Slot Form Card -->
+                </div>
+
+                <!-- TAB 2: Promotion, Rates, Chauffeur & Payment Settings -->
+                <div class="tour-admin-subpanel" data-tour-admin-panel="pricing" style="display: ${activeTourAdminView === 'pricing' ? 'block' : 'none'};">
                     <div class="panel-card admin-form-card" style="margin-bottom: 0;">
-                        <div class="admin-card-header" style="border-bottom: 1px solid rgba(212,175,55,0.2); padding-bottom: 1rem; margin-bottom: 1.5rem;">
-                            <div style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; color: var(--color-gold); margin-bottom: 0.35rem;">
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8h1a4 4 0 0 1 0 8h-1"></path><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"></path></svg>
-                                <span>FACTORY TOUR TIMELINE</span>
+                        <div class="admin-card-header" style="border-bottom: 1px solid #ece5d5; padding-bottom: 1rem; margin-bottom: 1.25rem;">
+                            <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem;">
+                                <div>
+                                    <div style="font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 1.3px; color: #855b05; margin-bottom: 0.25rem;">
+                                        EXPERIENCE PRICING, PROMOTIONS &amp; LOGISTICS
+                                    </div>
+                                    <h3 class="panel-title" style="margin-bottom: 0.2rem; font-size: 1.25rem;">Experience 01 &amp; 02 Setup &amp; Storefront Rates</h3>
+                                    <p class="panel-desc" style="margin-bottom: 0; font-size: 0.81rem;">Switch Gongfu complimentary promotions on or off, set post-promotion rates, update capacities (max 10), and manage BOC transfer &amp; chauffeur fees.</p>
+                                </div>
+                                <span class="box-badge status-available" style="font-size: 0.72rem;">Live Storefront Sync</span>
                             </div>
-                            <h3 class="panel-title" id="tour-slot-form-title" style="margin-bottom: 0.25rem; font-size: 1.35rem;">Add / Configure Tour Slot</h3>
-                            <p class="panel-desc" id="tour-slot-form-desc" style="margin-bottom: 0; font-size: 0.8rem; color: var(--color-text-muted);">Configure daily factory visit time windows and visitor capacity limits.</p>
                         </div>
-                        
-                        <form id="admin-add-slot-form" class="admin-form" style="display: flex; flex-direction: column; gap: 1.15rem;">
-                            <input type="hidden" id="slot-edit-id" value="">
-                            
-                            <!-- Quick-Select Standard Slot Time Pills -->
-                            <div>
-                                <label style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #855b05; display: block; margin-bottom: 0.4rem;">
-                                    Quick Select Standard Factory Slot
-                                </label>
-                                <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
-                                    <button type="button" class="quick-slot-pill" data-time="9:30 AM" style="background: #fdfbf7; border: 1px solid #d4af37; color: #855b05; font-size: 0.76rem; font-weight: 700; padding: 0.34rem 0.75rem; border-radius: 6px; cursor: pointer;">9:30 AM</button>
-                                    <button type="button" class="quick-slot-pill" data-time="11:30 AM" style="background: #fdfbf7; border: 1px solid #d4af37; color: #855b05; font-size: 0.76rem; font-weight: 700; padding: 0.34rem 0.75rem; border-radius: 6px; cursor: pointer;">11:30 AM</button>
-                                    <button type="button" class="quick-slot-pill" data-time="2:00 PM" style="background: #fdfbf7; border: 1px solid #d4af37; color: #855b05; font-size: 0.76rem; font-weight: 700; padding: 0.34rem 0.75rem; border-radius: 6px; cursor: pointer;">2:00 PM</button>
+
+                        <form id="admin-tour-settings-form" class="admin-form" style="display: flex; flex-direction: column; gap: 1.25rem;">
+                            <!-- Live Storefront Rate Preview Banner -->
+                            <div class="tour-admin-preview-banner" id="admin-tour-promo-preview">
+                                <div style="display: flex; align-items: center; gap: 0.75rem;">
+                                    <span style="font-size: 1.35rem;">${tourCatalog.gongfu.promoFreeActive ? '🎁' : '🍃'}</span>
+                                    <div>
+                                        <div style="font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: #855b05;">Current Live Storefront Display</div>
+                                        <div style="font-size: 0.86rem; color: #111827; font-weight: 600;">
+                                            01 Gongfu: <strong style="color: ${tourCatalog.gongfu.promoFreeActive ? '#15803d' : '#111827'};">${tourCatalog.gongfu.promoFreeActive ? `FREE ($0.00)${tourCatalog.gongfu.promoEndDate ? ' until ' + escSlot(tourCatalog.gongfu.promoEndDate) : ' — Limited-Time Promo'}` : `Rs ${Number(tourCatalog.gongfu.regularPriceLkr).toLocaleString()} / $${Number(tourCatalog.gongfu.regularPriceUsd).toFixed(2)} USD`}</strong>
+                                            &nbsp;&bull;&nbsp;
+                                            02 One Family: <strong>Rs ${Number(tourCatalog.special.priceLkr).toLocaleString()} / $${Number(tourCatalog.special.priceUsd).toFixed(2)} USD</strong>
+                                        </div>
+                                    </div>
                                 </div>
+                                <span style="font-size: 0.72rem; font-weight: 700; color: #4b5563;">Updates automatically when you save</span>
                             </div>
 
-                            <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
-                                <label class="form-label" for="slot-time-input" style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #855b05;">Time Slot *</label>
-                                <input class="form-input" type="text" id="slot-time-input" required placeholder="e.g. 9:30 AM, 11:30 AM, or 2:00 PM" value="9:30 AM">
-                                <span class="field-hint" style="font-size: 0.72rem; color: #6b7280; display: block;">Approximately 1.5–2 hours &bull; Only one group reserved per day across these 3 slots.</span>
-                            </div>
-                            
-                            <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
-                                <label class="form-label" for="slot-package-input" style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #855b05;">Experience Package *</label>
-                                <select class="form-input" id="slot-package-input" required>
-                                    <option value="${escSlot(String(tourSettings.packageName || 'Gongfu-Style Black Tea Brewing Experience').replace(/^\s*0?1\.\s*/, ''))}" selected>${escSlot(String(tourSettings.packageName || 'Gongfu-Style Black Tea Brewing Experience').replace(/^\s*0?1\.\s*/, ''))} (LKR ${(Number(tourSettings.priceLkr) || 1450).toLocaleString()})</option>
-                                    <option value="Private Estate Terroir Tour &amp; Masterclass">Private Estate Terroir Tour &amp; Masterclass (Custom)</option>
-                                    <option value="Highland Garden Walk &amp; Artisan Cupping">Highland Garden Walk &amp; Artisan Cupping (VIP)</option>
-                                </select>
-                            </div>
+                            <!-- Dual Experience Cards -->
+                            <div class="tour-admin-exp-grid">
+                                <!-- Experience 01: Gongfu -->
+                                <div class="tour-admin-exp-card">
+                                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                                        <span style="font-size: 0.74rem; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: #855b05;">01 &bull; Main Gongfu Ritual (1HR)</span>
+                                        <span id="admin-gongfu-promo-badge" class="box-badge ${tourCatalog.gongfu.promoFreeActive ? 'status-available' : ''}" style="font-size: 0.66rem; ${tourCatalog.gongfu.promoFreeActive ? 'background:#dcfce7; color:#15803d; border:1px solid #86efac;' : 'background:#f3f4f6; color:#374151;'}">
+                                            ${tourCatalog.gongfu.promoFreeActive ? '🎁 FREE PROMO LIVE ($0.00)' : '8:30 AM – 7:00 PM • PAID'}
+                                        </span>
+                                    </div>
+                                    <div class="form-group" style="display: flex; flex-direction: column; gap: 0.3rem; margin: 0;">
+                                        <label class="form-label" for="tour-cfg-gongfu-name" style="font-size: 0.72rem; font-weight: 700; color: #374151;">Experience Title *</label>
+                                        <input class="form-input" type="text" id="tour-cfg-gongfu-name" value="${escSlot(tourCatalog.gongfu.packageName)}" required>
+                                    </div>
+                                    <div class="form-group" style="display: flex; flex-direction: column; gap: 0.3rem; margin: 0;">
+                                        <label class="form-label" for="tour-cfg-gongfu-desc" style="font-size: 0.72rem; font-weight: 700; color: #374151;">Short Tagline *</label>
+                                        <input class="form-input" type="text" id="tour-cfg-gongfu-desc" value="${escSlot(tourCatalog.gongfu.subtitle)}" required>
+                                    </div>
+                                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                                        <div class="form-group" style="display: flex; flex-direction: column; gap: 0.3rem; margin: 0;">
+                                            <label class="form-label" for="tour-cfg-gongfu-hours" style="font-size: 0.71rem; font-weight: 700; color: #4b5563;">Daily Hours *</label>
+                                            <input class="form-input" type="text" id="tour-cfg-gongfu-hours" value="${escSlot(tourCatalog.gongfu.operatingHours)}" required>
+                                        </div>
+                                        <div class="form-group" style="display: flex; flex-direction: column; gap: 0.3rem; margin: 0;">
+                                            <label class="form-label" for="tour-cfg-gongfu-duration" style="font-size: 0.71rem; font-weight: 700; color: #4b5563;">Slot Duration *</label>
+                                            <input class="form-input" type="text" id="tour-cfg-gongfu-duration" value="${escSlot(tourCatalog.gongfu.sessionDuration)}" required>
+                                        </div>
+                                    </div>
+                                    <!-- Promotion Control Box -->
+                                    <div class="tour-admin-promo-box">
+                                        <label style="display: flex; align-items: center; gap: 0.55rem; cursor: pointer; font-size: 0.84rem; color: #166534; font-weight: 800;">
+                                            <input type="checkbox" id="tour-cfg-gongfu-promo-free" ${tourCatalog.gongfu.promoFreeEnabled ? 'checked' : ''} style="width: 17px; height: 17px; accent-color: #15803d;">
+                                            <span>🎁 Enable Complimentary Free Promotion ($0.00 / Rs 0)</span>
+                                        </label>
+                                        <div style="display: grid; grid-template-columns: 165px 1fr; gap: 0.65rem;">
+                                            <div class="form-group" style="display: flex; flex-direction: column; gap: 0.25rem; margin: 0;">
+                                                <label class="form-label" for="tour-cfg-gongfu-promo-end" style="font-size: 0.69rem; font-weight: 700; color: #374151;">Promo End Date</label>
+                                                <input class="form-input" type="date" id="tour-cfg-gongfu-promo-end" value="${escSlot(tourCatalog.gongfu.promoEndDate || '')}" style="font-size: 0.8rem;">
+                                            </div>
+                                            <div class="form-group" style="display: flex; flex-direction: column; gap: 0.25rem; margin: 0;">
+                                                <label class="form-label" for="tour-cfg-gongfu-promo-label" style="font-size: 0.69rem; font-weight: 700; color: #374151;">Promotion Badge Label</label>
+                                                <input class="form-input" type="text" id="tour-cfg-gongfu-promo-label" value="${escSlot(tourCatalog.gongfu.promoLabel || 'Limited-Time Opening Promotion — Free Entry')}" style="font-size: 0.8rem;" placeholder="e.g. Opening Free Promotion">
+                                            </div>
+                                        </div>
+                                        <span style="font-size: 0.72rem; color: #166534; line-height: 1.4;">Uncheck this box — or let the End Date pass — and the standard LKR/USD pricing below takes effect automatically.</span>
+                                    </div>
+                                    <div style="display: grid; grid-template-columns: 1fr 1fr 95px; gap: 0.7rem;">
+                                        <div class="form-group" style="display: flex; flex-direction: column; gap: 0.3rem; margin: 0;">
+                                            <label class="form-label" for="tour-cfg-gongfu-lkr" style="font-size: 0.7rem; font-weight: 700; color: #15803d;">Post-Promo LKR *</label>
+                                            <input class="form-input" type="number" step="1" min="0" id="tour-cfg-gongfu-lkr" value="${tourCatalog.gongfu.regularPriceLkr}" required style="font-weight: 700;">
+                                        </div>
+                                        <div class="form-group" style="display: flex; flex-direction: column; gap: 0.3rem; margin: 0;">
+                                            <label class="form-label" for="tour-cfg-gongfu-usd" style="font-size: 0.7rem; font-weight: 700; color: #855b05;">Post-Promo USD *</label>
+                                            <input class="form-input" type="number" step="0.01" min="0" id="tour-cfg-gongfu-usd" value="${Number(tourCatalog.gongfu.regularPriceUsd).toFixed(2)}" required style="font-weight: 700;">
+                                        </div>
+                                        <div class="form-group" style="display: flex; flex-direction: column; gap: 0.3rem; margin: 0;">
+                                            <label class="form-label" for="tour-cfg-gongfu-max" style="font-size: 0.7rem; font-weight: 700; color: #374151;">Max (1–10) *</label>
+                                            <input class="form-input" type="number" min="1" max="10" id="tour-cfg-gongfu-max" value="${Math.min(10, tourCatalog.gongfu.maxCapacity || 10)}" required>
+                                        </div>
+                                    </div>
+                                </div>
 
-                            <div style="display: grid; grid-template-columns: 1fr 130px 1.2fr; gap: 0.85rem; align-items: start;">
-                                <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
-                                    <label class="form-label" for="slot-capacity-input" style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #855b05;">Max Capacity (Guests)</label>
-                                    <input class="form-input" type="number" id="slot-capacity-input" min="1" max="50" value="${tourSettings.maxCapacity || 10}" required>
-                                    <span class="field-hint" style="font-size: 0.7rem; color: #6b7280;">Default: ${tourSettings.maxCapacity || 10} visitors</span>
-                                </div>
-                                <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
-                                    <label class="form-label" for="slot-currency" style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #855b05;">Currency *</label>
-                                    <select class="form-input" id="slot-currency" style="font-weight: 700; color: #855b05;">
-                                        <option value="LKR" selected>LKR (Rs)</option>
-                                        <option value="USD">USD ($)</option>
-                                    </select>
-                                </div>
-                                <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
-                                    <label class="form-label" id="slot-amount-label" for="slot-amount-input" style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #15803d;">Fee / Person *</label>
-                                    <input class="form-input" type="number" step="1" id="slot-amount-input" min="0" value="${Number(tourSettings.priceLkr) || 1450}" required style="font-weight:600;">
-                                    <div id="slot-counterpart-price" style="font-size: 0.7rem; color: #855b05; font-weight: 700; min-height: 1rem;">
-                                        ≈ $${Number(tourSettings.priceUsd || 4.75).toFixed(2)} USD
+                                <!-- Experience 02: One Family Special -->
+                                <div class="tour-admin-exp-card is-special">
+                                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+                                        <span style="font-size: 0.74rem; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: #0f766e;">02 &bull; One Family Special</span>
+                                        <span class="box-badge" style="font-size: 0.66rem; background: #ccfbf1; color: #0f766e; border: 1px solid #5eead4;">1 Group / Day Lock</span>
+                                    </div>
+                                    <div class="form-group" style="display: flex; flex-direction: column; gap: 0.3rem; margin: 0;">
+                                        <label class="form-label" for="tour-cfg-special-name" style="font-size: 0.72rem; font-weight: 700; color: #374151;">Experience Title *</label>
+                                        <input class="form-input" type="text" id="tour-cfg-special-name" value="${escSlot(tourCatalog.special.packageName)}" required>
+                                    </div>
+                                    <div class="form-group" style="display: flex; flex-direction: column; gap: 0.3rem; margin: 0;">
+                                        <label class="form-label" for="tour-cfg-special-desc" style="font-size: 0.72rem; font-weight: 700; color: #374151;">Short Tagline *</label>
+                                        <input class="form-input" type="text" id="tour-cfg-special-desc" value="${escSlot(tourCatalog.special.subtitle)}" required>
+                                    </div>
+                                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                                        <div class="form-group" style="display: flex; flex-direction: column; gap: 0.3rem; margin: 0;">
+                                            <label class="form-label" for="tour-cfg-special-hours" style="font-size: 0.71rem; font-weight: 700; color: #4b5563;">Daily Slots *</label>
+                                            <input class="form-input" type="text" id="tour-cfg-special-hours" value="${escSlot(tourCatalog.special.operatingHours)}" required>
+                                        </div>
+                                        <div class="form-group" style="display: flex; flex-direction: column; gap: 0.3rem; margin: 0;">
+                                            <label class="form-label" for="tour-cfg-special-duration" style="font-size: 0.71rem; font-weight: 700; color: #4b5563;">Duration *</label>
+                                            <input class="form-input" type="text" id="tour-cfg-special-duration" value="${escSlot(tourCatalog.special.sessionDuration)}" required>
+                                        </div>
+                                    </div>
+                                    <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 9px; padding: 0.75rem 0.9rem; font-size: 0.75rem; color: #374151; line-height: 1.5;">
+                                        <strong style="color: #0f766e;">Daily Lock Protection:</strong> Booking one of the 3 slots (9:30 AM / 11:30 AM / 2:00 PM) reserves the family's private session for that date and prevents double-booked overlapping Gongfu windows.
+                                    </div>
+                                    <div style="display: grid; grid-template-columns: 1fr 1fr 95px; gap: 0.7rem; margin-top: auto;">
+                                        <div class="form-group" style="display: flex; flex-direction: column; gap: 0.3rem; margin: 0;">
+                                            <label class="form-label" for="tour-cfg-special-lkr" style="font-size: 0.7rem; font-weight: 700; color: #15803d;">Rate / Guest (LKR) *</label>
+                                            <input class="form-input" type="number" step="1" min="0" id="tour-cfg-special-lkr" value="${tourCatalog.special.priceLkr}" required style="font-weight: 700;">
+                                        </div>
+                                        <div class="form-group" style="display: flex; flex-direction: column; gap: 0.3rem; margin: 0;">
+                                            <label class="form-label" for="tour-cfg-special-usd" style="font-size: 0.7rem; font-weight: 700; color: #0f766e;">Rate / Guest (USD) *</label>
+                                            <input class="form-input" type="number" step="0.01" min="0" id="tour-cfg-special-usd" value="${Number(tourCatalog.special.priceUsd).toFixed(2)}" required style="font-weight: 700;">
+                                        </div>
+                                        <div class="form-group" style="display: flex; flex-direction: column; gap: 0.3rem; margin: 0;">
+                                            <label class="form-label" for="tour-cfg-special-max" style="font-size: 0.7rem; font-weight: 700; color: #374151;">Max (1–10) *</label>
+                                            <input class="form-input" type="number" min="1" max="10" id="tour-cfg-special-max" value="${Math.min(10, tourCatalog.special.maxCapacity || 10)}" required>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
-                            <!-- Hidden dual currency inputs for tour slots -->
-                            <input type="hidden" id="slot-price-input" value="${Number(tourSettings.priceLkr) || 1450}">
-                            <input type="hidden" id="slot-price-usd" value="${Number(tourSettings.priceUsd || 4.75).toFixed(2)}">
 
-                            <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
-                                <label class="form-label" for="slot-status-input" style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #855b05;">Slot Availability Status *</label>
-                                <select class="form-input" id="slot-status-input" required>
-                                    <option value="Available" selected>Available (Open for booking)</option>
-                                    <option value="Booked">Booked (Reserved)</option>
-                                </select>
+                            <!-- Shared Transfer & Estate Information -->
+                            <div class="tour-admin-soft-section">
+                                <div style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.9px; color: #475569; margin-bottom: 0.8rem;">Chauffeur Add-On &amp; Estate Info</div>
+                                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
+                                    <div class="form-group" style="display: flex; flex-direction: column; gap: 0.3rem; margin: 0;">
+                                        <label class="form-label" for="tour-cfg-transfer-usd" style="font-size: 0.71rem; font-weight: 700; color: #1d4ed8;">Chauffeur Transfer (USD) *</label>
+                                        <input class="form-input" type="number" step="0.01" min="0" id="tour-cfg-transfer-usd" value="${tourSettings.transportFeeUsd || 25.00}" required style="font-weight: 700;">
+                                    </div>
+                                    <div class="form-group" style="display: flex; flex-direction: column; gap: 0.3rem; margin: 0;">
+                                        <label class="form-label" for="tour-cfg-transfer-lkr" style="font-size: 0.71rem; font-weight: 700; color: #15803d;">Chauffeur Transfer (LKR) *</label>
+                                        <input class="form-input" type="number" step="1" min="0" id="tour-cfg-transfer-lkr" value="${tourSettings.transportFeeLkr || 7625}" required style="font-weight: 700;">
+                                    </div>
+                                    <div class="form-group" style="display: flex; flex-direction: column; gap: 0.3rem; margin: 0;">
+                                        <label class="form-label" for="tour-cfg-operating-days" style="font-size: 0.71rem; font-weight: 700; color: #374151;">Operating Days *</label>
+                                        <input class="form-input" type="text" id="tour-cfg-operating-days" value="${escSlot(tourSettings.operatingDays || 'Monday – Sunday (Advance Booking Required)')}" required>
+                                    </div>
+                                    <div class="form-group" style="display: flex; flex-direction: column; gap: 0.3rem; margin: 0;">
+                                        <label class="form-label" for="tour-cfg-terroir" style="font-size: 0.71rem; font-weight: 700; color: #374151;">Highland Terroir *</label>
+                                        <input class="form-input" type="text" id="tour-cfg-terroir" value="${escSlot(tourSettings.highlandTerroir || 'Uva Medium Region (1,240m Elevation)')}" required>
+                                    </div>
+                                    <div class="form-group" style="display: flex; flex-direction: column; gap: 0.3rem; margin: 0;">
+                                        <label class="form-label" for="tour-cfg-location" style="font-size: 0.71rem; font-weight: 700; color: #374151;">Estate Location *</label>
+                                        <input class="form-input" type="text" id="tour-cfg-location" value="${escSlot(tourSettings.locationSummary || 'Ettampitiya • 29 km (~45 min) from Ella')}" required>
+                                    </div>
+                                </div>
                             </div>
-                            
-                            <div style="display: flex; gap: 0.75rem; align-items: center; margin-top: 0.5rem;">
-                                <button type="submit" id="btn-save-slot" class="btn btn-primary" style="flex: 1; padding: 0.85rem 1.5rem; font-size: 0.88rem; display: flex; align-items: center; justify-content: center; gap: 0.45rem;">
-                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
-                                    <span>Save Tour Slot</span>
-                                </button>
-                                <button type="button" id="btn-cancel-edit-slot" class="btn btn-outline" style="display: none; border-color: #cbd5e1; color: #374151; padding: 0.85rem 1.25rem; font-size: 0.85rem;">
-                                    Cancel
+
+                            <!-- Bank of Ceylon & Concierge Hotline -->
+                            <div class="tour-admin-soft-section">
+                                <div style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.9px; color: #475569; margin-bottom: 0.8rem;">Bank Settlement &amp; Concierge Hotline</div>
+                                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem;">
+                                    <div class="form-group" style="display: flex; flex-direction: column; gap: 0.3rem; margin: 0;">
+                                        <label class="form-label" for="tour-cfg-boc-acc" style="font-size: 0.71rem; font-weight: 700; color: #855b05;">BOC Account Number *</label>
+                                        <input class="form-input font-mono" type="text" id="tour-cfg-boc-acc" value="${escSlot(tourSettings.bocAccount || '94945708')}" required style="font-weight: 700;">
+                                    </div>
+                                    <div class="form-group" style="display: flex; flex-direction: column; gap: 0.3rem; margin: 0;">
+                                        <label class="form-label" for="tour-cfg-boc-name" style="font-size: 0.71rem; font-weight: 700; color: #374151;">Beneficiary Name *</label>
+                                        <input class="form-input" type="text" id="tour-cfg-boc-name" value="${escSlot(tourSettings.bocBeneficiary || 'P.G.P.B.S. Thilakarathna')}" required>
+                                    </div>
+                                    <div class="form-group" style="display: flex; flex-direction: column; gap: 0.3rem; margin: 0;">
+                                        <label class="form-label" for="tour-cfg-boc-branch" style="font-size: 0.71rem; font-weight: 700; color: #374151;">Branch Name *</label>
+                                        <input class="form-input" type="text" id="tour-cfg-boc-branch" value="${escSlot(tourSettings.bocBranch || 'Ettampitiya')}" required>
+                                    </div>
+                                    <div class="form-group" style="display: flex; flex-direction: column; gap: 0.3rem; margin: 0;">
+                                        <label class="form-label" for="tour-cfg-whatsapp" style="font-size: 0.71rem; font-weight: 700; color: #15803d;">WhatsApp Concierge Hotline *</label>
+                                        <input class="form-input font-mono" type="text" id="tour-cfg-whatsapp" value="${escSlot(tourSettings.whatsappHotline || '+94 77 320 9950')}" required>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Enabled Checkout Settlement Options & Save CTA -->
+                            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; padding-top: 0.35rem;">
+                                <div style="display: flex; gap: 1.25rem; align-items: center; flex-wrap: wrap; font-size: 0.85rem; color: #1f2937;">
+                                    <label style="display: inline-flex; align-items: center; gap: 0.45rem; cursor: pointer;">
+                                        <input type="checkbox" id="tour-cfg-pay-arrival" ${tourSettings.payOnArrivalEnabled !== false ? 'checked' : ''}>
+                                        <span><strong>Pay on Arrival</strong> (Gate Pass)</span>
+                                    </label>
+                                    <label style="display: inline-flex; align-items: center; gap: 0.45rem; cursor: pointer;">
+                                        <input type="checkbox" id="tour-cfg-pay-bank" ${tourSettings.bankTransferEnabled !== false ? 'checked' : ''}>
+                                        <span><strong>BOC Bank Transfer</strong></span>
+                                    </label>
+                                    <label style="display: inline-flex; align-items: center; gap: 0.45rem; cursor: pointer;">
+                                        <input type="checkbox" id="tour-cfg-pay-slip" ${tourSettings.cashDepositEnabled !== false ? 'checked' : ''}>
+                                        <span><strong>Cash Deposit Slip</strong></span>
+                                    </label>
+                                </div>
+
+                                <button type="submit" id="btn-save-tour-settings" class="btn btn-primary" style="padding: 0.85rem 2rem; font-size: 0.92rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.5rem;">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+                                    <span>Save Experience &amp; Promotion Settings</span>
                                 </button>
                             </div>
                         </form>
+                    </div>
+                </div>
+
+                <!-- TAB 3: Daily Time Slots Desk & Add/Edit Form -->
+                <div class="tour-admin-subpanel" data-tour-admin-panel="slots" style="display: ${activeTourAdminView === 'slots' ? 'block' : 'none'};">
+                    <div class="admin-columns">
+                        <!-- Active Tour Slots Table Card -->
+                        <div class="panel-card" style="margin-bottom: 0;">
+                            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.85rem;">
+                                <div>
+                                    <h3 class="panel-title" style="margin-bottom: 0.2rem;">Daily Time Slots Desk</h3>
+                                    <p class="panel-desc" style="margin-bottom: 0;">Experience 01 (hourly 8:30 AM – 7:00 PM) and Experience 02 (9:30 AM, 11:30 AM, 2:00 PM).</p>
+                                </div>
+                                <div style="display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap;">
+                                    <button type="button" class="filter-chip tour-slot-desk-chip active" data-slot-filter="all">All (${tourSlots.length})</button>
+                                    <button type="button" class="filter-chip tour-slot-desk-chip" data-slot-filter="gongfu">01 Gongfu</button>
+                                    <button type="button" class="filter-chip tour-slot-desk-chip" data-slot-filter="special">02 One Family</button>
+                                </div>
+                            </div>
+
+                            <div class="table-responsive">
+                                <table class="admin-table">
+                                    <thead>
+                                        <tr>
+                                            <th>ID</th>
+                                            <th>Time Slot</th>
+                                            <th>Experience Package</th>
+                                            <th>Capacity</th>
+                                            <th>Rate</th>
+                                            <th>Status</th>
+                                            <th>Booked Guest / Info</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="admin-tour-slots-tbody">
+                                        ${tourSlots.length === 0 ? `
+                                            <tr><td colspan="8" class="text-center" style="padding: 2.5rem; color: #6b7280;">No tour time slots configured. Add your first time slot on the right.</td></tr>
+                                        ` : tourSlots.map((slot, slotIdx) => {
+                                            const displayNum = String(slot.displayNumber || (slotIdx + 1)).padStart(2, '0');
+                                            const expType = resolveExp(slot);
+                                            const expCfg = tourCatalog[expType] || tourCatalog.gongfu;
+                                            const timeStr = slot.timeSlot || slot.time_slot || slot.time || (expType === 'special' ? '9:30 AM' : '8:30 AM - 9:30 AM');
+                                            const pkgName = String(slot.package || slot.name || expCfg.packageName).replace(/^\s*0?[12]\.\s*/, '').trim();
+                                            const maxCap = Number(slot.max_capacity) || Number(expCfg.maxCapacity) || 10;
+                                            const bookedSeats = (slot.booking && Number(slot.booking.guests)) || Number(slot.booked_seats) || 0;
+                                            const upcomingCnt = Number(slot.upcomingBookingsCount || 0);
+                                            const isBooked = Boolean(slot.booking) || slot.status === 'Booked' || upcomingCnt > 0;
+                                            const statusStr = isBooked ? 'Booked' : 'Available';
+                                            const priceUsd = (expType === 'gongfu' && expCfg.promoFreeActive) ? 0 : (slot.price !== undefined ? Number(slot.price) : Number(expCfg.priceUsd ?? 4.75));
+                                            const priceLkr = (expType === 'gongfu' && expCfg.promoFreeActive) ? 0 : (slot.price_lkr !== undefined ? Number(slot.price_lkr) : (Math.round(priceUsd * 305) || Number(expCfg.priceLkr ?? 1450)));
+
+                                            return `
+                                            <tr data-slot-exp="${expType}">
+                                                <td class="font-mono" style="color: #855b05; font-weight: 800;">#${displayNum}</td>
+                                                <td>
+                                                    <strong style="color: #111827; font-family: var(--font-serif); font-size: 0.98rem; white-space: nowrap;">${escSlot(timeStr)}</strong>
+                                                    <small style="display: block; color: #6b7280; font-size: 0.72rem; margin-top: 2px;">${escSlot(slot.sessionDuration || expCfg.sessionDuration || (expType === 'special' ? 'Approximately 1.5–2 hours' : '1 Hour Session'))}</small>
+                                                </td>
+                                                <td>
+                                                    <span style="display:inline-block;font-size:0.65rem;font-weight:800;text-transform:uppercase;padding:0.12rem 0.45rem;border-radius:10px;background:${expType === 'special' ? 'rgba(15,118,110,0.12)' : 'rgba(212,175,55,0.16)'};color:${expType === 'special' ? '#0f766e' : '#855b05'};margin-bottom:2px;">${expType === 'special' ? '02 • Estate Family' : '01 • Gongfu (1HR)'}</span>
+                                                    <span style="font-size: 0.82rem; color: #111827; font-weight: 700; display: block;">${escSlot(pkgName)}</span>
+                                                    <small style="color: #4b5563; font-size: 0.72rem;">${expType === 'special' ? '1 Group/Day Lock' : '8:30 AM–7:00 PM Window'}</small>
+                                                </td>
+                                                <td>
+                                                    <span style="font-size: 0.82rem; color: ${bookedSeats > 0 ? '#15803d' : '#374151'}; font-weight: 700; white-space: nowrap;">
+                                                        ${bookedSeats} / ${maxCap} Guests
+                                                    </span>
+                                                </td>
+                                                <td>
+                                                    ${priceUsd === 0 && priceLkr === 0
+                                                        ? `<span style="font-size: 0.76rem; color: #15803d; background: #dcfce7; border: 1px solid #86efac; border-radius: 999px; padding: 0.14rem 0.55rem; font-weight: 800; white-space: nowrap;">FREE PROMO ($0)</span>`
+                                                        : `<span style="font-size: 0.84rem; color: #111827; font-weight: 700; white-space: nowrap;">LKR ${priceLkr.toLocaleString()}</span><small style="display: block; color: #6b7280; font-size: 0.72rem;">($${priceUsd.toFixed(2)} USD)</small>`}
+                                                </td>
+                                                <td>
+                                                    <span class="box-badge ${statusStr === 'Available' ? 'status-available' : 'status-booked'}" style="font-size: 0.68rem; white-space: nowrap;">
+                                                        ${isBooked && upcomingCnt > 0 ? `${upcomingCnt} Upcoming` : statusStr}
+                                                    </span>
+                                                </td>
+                                                <td>
+                                                    ${slot.booking ? `
+                                                        <div style="font-size: 0.82rem; color: #111827; font-weight: 700;">${escSlot(slot.booking.customerName || 'Estate Guest')}</div>
+                                                        <small style="color: #4b5563; display: block;">${slot.booking.guests || 1} Guest${(slot.booking.guests || 1) > 1 ? 's' : ''} &bull; Ref: ${escSlot(slot.booking.bookingId || 'Active')}</small>
+                                                        ${slot.booking.tourDate ? `<small style="color: #15803d; font-weight: 700; font-size: 0.72rem; display: block;">&#128197; ${escSlot(slot.booking.tourDate)}</small>` : ''}
+                                                        ${upcomingCnt > 1 ? `<small style="color: #855b05; font-weight: 700; font-size: 0.68rem;">+${upcomingCnt - 1} more upcoming date${upcomingCnt - 1 > 1 ? 's' : ''}</small>` : ''}
+                                                    ` : `<span style="font-size: 0.76rem; color: #6b7280;">Open Across Available Dates</span>`}
+                                                </td>
+                                                <td>
+                                                    <div style="display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap;">
+                                                        <button class="btn-edit-slot" 
+                                                                data-id="${slot.id}" 
+                                                                data-timeslot="${escSlot(timeStr)}" 
+                                                                data-experience="${expType}"
+                                                                data-package="${escSlot(pkgName)}" 
+                                                                data-capacity="${maxCap}"
+                                                                data-price-lkr="${priceLkr}"
+                                                                data-price-usd="${priceUsd.toFixed(2)}"
+                                                                data-status="${escSlot(statusStr)}" 
+                                                                style="background: #fdfbf7; border: 1px solid #d4af37; color: #855b05; font-weight: 700; padding: 0.35rem 0.6rem; font-size: 0.72rem; border-radius: 5px; cursor: pointer; display: inline-flex; align-items: center; gap: 0.25rem;" 
+                                                                title="Edit Time Slot">
+                                                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                                                            Edit
+                                                        </button>
+                                                        ${statusStr === 'Booked' ? `
+                                                            <button class="btn-reset-slot" data-id="${escSlot(String(slot.id))}" style="background: #f0fdf4; border: 1px solid #86efac; color: #15803d; padding: 0.35rem 0.6rem; font-size: 0.72rem; font-weight: 700; border-radius: 5px; cursor: pointer; display: inline-flex; align-items: center; gap: 0.25rem;" title="Reset manual slot status">
+                                                                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+                                                                Free
+                                                            </button>
+                                                        ` : ''}
+                                                        <button class="btn-delete-slot" data-id="${escSlot(String(slot.id))}" style="background: #fef2f2; border: 1px solid #fca5a5; color: #dc2626; padding: 0.35rem 0.55rem; font-size: 0.72rem; border-radius: 5px; cursor: pointer; display: inline-flex; align-items: center; gap: 0.25rem;" title="Delete Time Slot">
+                                                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                            `;
+                                        }).join('')}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Add / Edit Tour Slot Form Card -->
+                        <div class="panel-card admin-form-card" style="margin-bottom: 0;">
+                            <div class="admin-card-header" style="border-bottom: 1px solid #ece5d5; padding-bottom: 1rem; margin-bottom: 1.35rem;">
+                                <div style="font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 1.3px; color: #855b05; margin-bottom: 0.25rem;">
+                                    FACTORY TOUR TIMELINE
+                                </div>
+                                <h3 class="panel-title" id="tour-slot-form-title" style="margin-bottom: 0.2rem; font-size: 1.25rem;">Add / Configure Tour Slot</h3>
+                                <p class="panel-desc" id="tour-slot-form-desc" style="margin-bottom: 0; font-size: 0.8rem;">Configure hourly Gongfu slots (8:30 AM – 7:00 PM) or One Family Special slots.</p>
+                            </div>
+
+                            <form id="admin-add-slot-form" class="admin-form" style="display: flex; flex-direction: column; gap: 1.1rem;">
+                                <input type="hidden" id="slot-edit-id" value="">
+
+                                <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
+                                    <label class="form-label" for="slot-experience-input" style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #855b05;">Experience Track *</label>
+                                    <select class="form-input" id="slot-experience-input" required>
+                                        <option value="gongfu" selected>01. Gongfu-Style Black Tea Brewing Experience (1HR &bull; 8:30 AM – 7:00 PM)</option>
+                                        <option value="special">02. ONE FAMILY. ONE ESTATE. ONE SPECIAL EXPERIENCE. (1.5–2h &bull; 1 Group/Day)</option>
+                                    </select>
+                                </div>
+
+                                <!-- Quick-Select Standard Slot Time Pills -->
+                                <div>
+                                    <label style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #855b05; display: block; margin-bottom: 0.4rem;">
+                                        Quick Select 01. Gongfu 1HR Slots (8:30 AM – 7:00 PM)
+                                    </label>
+                                    <div style="display: flex; gap: 0.35rem; flex-wrap: wrap; margin-bottom: 0.65rem;">
+                                        ${['8:30 AM - 9:30 AM','9:30 AM - 10:30 AM','10:30 AM - 11:30 AM','11:30 AM - 12:30 PM','12:30 PM - 1:30 PM','1:30 PM - 2:30 PM','2:30 PM - 3:30 PM','3:30 PM - 4:30 PM','4:30 PM - 5:30 PM','5:30 PM - 6:30 PM'].map(t =>
+                                            `<button type="button" class="quick-slot-pill" data-exp="gongfu" data-time="${t}" style="background: #fdfbf7; border: 1px solid #d4af37; color: #855b05; font-size: 0.7rem; font-weight: 700; padding: 0.28rem 0.55rem; border-radius: 6px; cursor: pointer;">${t}</button>`
+                                        ).join('')}
+                                    </div>
+                                    <label style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #0f766e; display: block; margin-bottom: 0.4rem;">
+                                        Quick Select 02. One Family Estate Slots (1 Group/Day)
+                                    </label>
+                                    <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
+                                        <button type="button" class="quick-slot-pill" data-exp="special" data-time="9:30 AM" style="background: #f0fdfa; border: 1px solid #14b8a6; color: #0f766e; font-size: 0.74rem; font-weight: 700; padding: 0.32rem 0.7rem; border-radius: 6px; cursor: pointer;">9:30 AM</button>
+                                        <button type="button" class="quick-slot-pill" data-exp="special" data-time="11:30 AM" style="background: #f0fdfa; border: 1px solid #14b8a6; color: #0f766e; font-size: 0.74rem; font-weight: 700; padding: 0.32rem 0.7rem; border-radius: 6px; cursor: pointer;">11:30 AM</button>
+                                        <button type="button" class="quick-slot-pill" data-exp="special" data-time="2:00 PM" style="background: #f0fdfa; border: 1px solid #14b8a6; color: #0f766e; font-size: 0.74rem; font-weight: 700; padding: 0.32rem 0.7rem; border-radius: 6px; cursor: pointer;">2:00 PM</button>
+                                    </div>
+                                </div>
+
+                                <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
+                                    <label class="form-label" for="slot-time-input" style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #855b05;">Time Slot *</label>
+                                    <input class="form-input" type="text" id="slot-time-input" required placeholder="e.g. 8:30 AM - 9:30 AM or 9:30 AM" value="8:30 AM - 9:30 AM">
+                                    <span class="field-hint" style="font-size: 0.72rem; color: #6b7280; display: block;">Gongfu slots run 1 hour (8:30 AM – 7:00 PM); One Family slots run ~1.5–2 hours (1 group/day).</span>
+                                </div>
+
+                                <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
+                                    <label class="form-label" for="slot-package-input" style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #855b05;">Experience Package *</label>
+                                    <select class="form-input" id="slot-package-input" required>
+                                        <option value="${escSlot(tourCatalog.gongfu.packageName)}" selected>01. ${escSlot(tourCatalog.gongfu.packageName)} (LKR ${tourCatalog.gongfu.priceLkr.toLocaleString()})</option>
+                                        <option value="${escSlot(tourCatalog.special.packageName)}">02. ${escSlot(tourCatalog.special.packageName)} (LKR ${tourCatalog.special.priceLkr.toLocaleString()})</option>
+                                    </select>
+                                </div>
+
+                                <div style="display: grid; grid-template-columns: 1fr 130px 1.2fr; gap: 0.85rem; align-items: start;">
+                                    <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
+                                        <label class="form-label" for="slot-capacity-input" style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #855b05;">Max Guests</label>
+                                        <input class="form-input" type="number" id="slot-capacity-input" min="1" max="10" value="${Math.min(10, tourSettings.maxCapacity || 10)}" required>
+                                        <span class="field-hint" style="font-size: 0.7rem; color: #6b7280;">Max 10 guests</span>
+                                    </div>
+                                    <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
+                                        <label class="form-label" for="slot-currency" style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #855b05;">Currency *</label>
+                                        <select class="form-input" id="slot-currency" style="font-weight: 700; color: #855b05;">
+                                            <option value="LKR" selected>LKR (Rs)</option>
+                                            <option value="USD">USD ($)</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
+                                        <label class="form-label" id="slot-amount-label" for="slot-amount-input" style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #15803d;">Fee / Person *</label>
+                                        <input class="form-input" type="number" step="1" id="slot-amount-input" min="0" value="${tourCatalog.gongfu.priceLkr !== undefined ? Number(tourCatalog.gongfu.priceLkr) : 1450}" required style="font-weight:600;">
+                                        <div id="slot-counterpart-price" style="font-size: 0.7rem; color: #855b05; font-weight: 700; min-height: 1rem;">
+                                            &approx; $${Number(tourCatalog.gongfu.priceUsd !== undefined ? tourCatalog.gongfu.priceUsd : 4.75).toFixed(2)} USD
+                                        </div>
+                                    </div>
+                                </div>
+                                <!-- Hidden dual currency inputs for tour slots -->
+                                <input type="hidden" id="slot-price-input" value="${Number(tourSettings.priceLkr) || 1450}">
+                                <input type="hidden" id="slot-price-usd" value="${Number(tourSettings.priceUsd || 4.75).toFixed(2)}">
+
+                                <div class="form-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
+                                    <label class="form-label" for="slot-status-input" style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #855b05;">Slot Availability Status *</label>
+                                    <select class="form-input" id="slot-status-input" required>
+                                        <option value="Available" selected>Available (Open for booking)</option>
+                                        <option value="Booked">Booked (Reserved)</option>
+                                    </select>
+                                </div>
+
+                                <div style="display: flex; gap: 0.75rem; align-items: center; margin-top: 0.5rem;">
+                                    <button type="submit" id="btn-save-slot" class="btn btn-primary" style="flex: 1; padding: 0.85rem 1.5rem; font-size: 0.88rem; display: flex; align-items: center; justify-content: center; gap: 0.45rem;">
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+                                        <span>Save Tour Slot</span>
+                                    </button>
+                                    <button type="button" id="btn-cancel-edit-slot" class="btn btn-outline" style="display: none; border-color: #cbd5e1; color: #374151; padding: 0.85rem 1.25rem; font-size: 0.85rem;">
+                                        Cancel
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
                     </div>
                 </div>
             `;
@@ -11740,10 +12106,10 @@ const UIComponents = {
         if (!bookingsList || bookingsList.length === 0) {
             return `
                 <tr>
-                    <td colspan="7" class="text-center" style="padding: 3rem 1.5rem; color: var(--color-text-muted);">
-                        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 0.5rem;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
-                        <div style="font-weight: 600; font-size: 0.95rem; color: var(--color-white); margin-bottom: 0.25rem;">No Tour Reservations Recorded</div>
-                        <div style="font-size: 0.8rem;">Patron bookings made through the website Tour Checkout will appear here automatically.</div>
+                    <td colspan="7" class="text-center" style="padding: 3rem 1.5rem; color: #6b7280;">
+                        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 0.5rem;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+                        <div style="font-weight: 700; font-size: 0.95rem; color: #111827; margin-bottom: 0.25rem;">No Tour Reservations Recorded</div>
+                        <div style="font-size: 0.8rem; color: #6b7280;">Patron bookings made through the website Tea Experience booking studio will appear here automatically.</div>
                     </td>
                 </tr>
             `;
@@ -11758,9 +12124,14 @@ const UIComponents = {
             const dateStr = b.tourDate || b.tour_date || 'Scheduled Arrival';
             const timeSlot = b.timeSlot || b.time_slot || '09:30 AM';
             const guests = b.guestCount || b.guests || b.guest_count || 1;
-            const total = Number(b.totalPrice || b.price || b.total_price) || (guests * 4.75);
+            const rawTotalVal = b.totalPrice !== undefined && b.totalPrice !== null ? b.totalPrice : (b.price !== undefined && b.price !== null ? b.price : b.total_price);
+            const total = (rawTotalVal !== undefined && rawTotalVal !== null && rawTotalVal !== '' && !isNaN(Number(rawTotalVal)))
+                ? Number(rawTotalVal)
+                : (guests * 4.75);
             const curr = b.currencyCode || b.currency_code || 'USD';
-            const totalFormatted = curr === 'LKR' ? `Rs ${Math.round(total * 305).toLocaleString()} LKR` : `$${total.toFixed(2)} USD`;
+            const totalFormatted = total === 0
+                ? 'FREE ($0.00)'
+                : (curr === 'LKR' ? `Rs ${Math.round(total * 305).toLocaleString()} LKR` : `$${total.toFixed(2)} USD`);
             const method = b.paymentMethod || b.payment_method || 'arrival';
             const status = b.status || 'deposit_pending';
             const isCancelled = ['cancelled', 'canceled', 'rejected', 'slip rejected'].includes(String(status).toLowerCase());
@@ -11768,41 +12139,51 @@ const UIComponents = {
             const isArrival = !isCancelled && (method === 'arrival' || status === 'Reserved • Pay on Arrival' || status === 'Confirmed (Pay on Arrival)');
             const isSlip = b.slipImage || method === 'bank' || method === 'slip';
 
-            const methodBadge = method === 'arrival' ? '<span class="box-badge" style="background:rgba(212,175,55,0.15); color:var(--color-gold); font-size:0.65rem;">🏡 Pay on Arrival</span>'
-                : (method === 'bank' ? '<span class="box-badge" style="background:rgba(59,130,246,0.15); color:#60a5fa; font-size:0.65rem;">🏛️ Bank BOC</span>'
-                : (method === 'slip' ? '<span class="box-badge" style="background:rgba(168,85,247,0.15); color:#c084fc; font-size:0.65rem;">📄 Cash Slip</span>'
-                : '<span class="box-badge" style="background:rgba(255,255,255,0.1); color:#fff; font-size:0.65rem;">Online Card</span>'));
+            const methodBadge = (method === 'complimentary' || method === 'free_promo') ? '<span class="box-badge" style="background:#dcfce7; color:#15803d; border:1px solid #86efac; font-size:0.65rem;">🎁 Free Promo</span>'
+                : (method === 'arrival' ? '<span class="box-badge" style="background:#fef3c7; color:#92400e; border:1px solid #fde68a; font-size:0.65rem;">🏡 Pay on Arrival</span>'
+                : (method === 'bank' ? '<span class="box-badge" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; font-size:0.65rem;">🏛️ Bank BOC</span>'
+                : (method === 'slip' ? '<span class="box-badge" style="background:#faf5ff; color:#7e22ce; border:1px solid #e9d5ff; font-size:0.65rem;">📄 Cash Slip</span>'
+                : '<span class="box-badge" style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; font-size:0.65rem;">💳 Online Card</span>')));
 
-            const statusBadge = isCancelled ? '<span class="box-badge" style="background:rgba(239,68,68,0.15); color:#fca5a5; border:1px solid rgba(239,68,68,0.35); font-size:0.65rem;">Cancelled &bull; Released</span>'
+            const statusBadge = isCancelled ? '<span class="box-badge" style="background:#fef2f2; color:#b91c1c; border:1px solid #fca5a5; font-size:0.65rem;">Cancelled &bull; Released</span>'
                 : (isConfirmed ? '<span class="box-badge status-available" style="font-size:0.65rem;">✓ Pass Issued</span>'
-                : (isArrival ? '<span class="box-badge" style="background:rgba(212,175,55,0.2); color:var(--color-gold); border:1px solid rgba(212,175,55,0.4); font-size:0.65rem;">Gate Pay Due</span>'
+                : (isArrival ? '<span class="box-badge" style="background:#fef3c7; color:#92400e; border:1px solid #fcd34d; font-size:0.65rem;">Gate Pay Due</span>'
                 : '<span class="box-badge status-pending" style="font-size:0.65rem;">Pending Verify</span>'));
 
+            const expType = (window.TeaFactoryStore && typeof window.TeaFactoryStore.resolveTourExperienceType === 'function')
+                ? window.TeaFactoryStore.resolveTourExperienceType(b.experienceType || b.packageName || b.package_name || '', timeSlot)
+                : ((/ONE FAMILY|ONE ESTATE|SPECIAL EXPERIENCE/i.test(String(b.packageName || b.package_name || ''))) ? 'special' : 'gongfu');
+            const expPackageName = b.packageName || b.package_name || (expType === 'special' ? 'ONE FAMILY. ONE ESTATE. ONE SPECIAL EXPERIENCE.' : 'Gongfu-Style Black Tea Brewing Experience');
+            const expBadge = expType === 'special'
+                ? '<span class="box-badge" style="background:#f0fdfa; color:#0f766e; border:1px solid #99f6e4; font-size:0.64rem; margin-bottom:2px;">02 &bull; One Family Special</span>'
+                : '<span class="box-badge" style="background:#fdfbf7; color:#855b05; border:1px solid #e6d5b2; font-size:0.64rem; margin-bottom:2px;">01 &bull; Gongfu (1HR)</span>';
+
             const cleanPhone = phone.replace(/[^0-9+]/g, '');
-            const waMsg = encodeURIComponent(`Hello ${name}, Greetings from Rock One Wild Tea Estate! We are confirming your private factory tour reservation (Ref: ${id}) on ${dateStr} at ${timeSlot} for ${guests} guest(s). Your Gate Pass is active.`);
+            const waMsg = encodeURIComponent(`Hello ${name}, Greetings from Rock One Wild Tea Estate! We are confirming your ${expPackageName} reservation (Ref: ${id}) on ${dateStr} at ${timeSlot} for ${guests} guest(s). Your Gate Pass is active.`);
 
             return `
-                <tr class="tour-manifest-row" data-id="${id}" data-status="${isConfirmed ? 'confirmed' : (isArrival ? 'arrival' : (isSlip ? 'slip_pending' : 'pending'))}" data-search="${(name + ' ' + id + ' ' + email + ' ' + phone + ' ' + country).toLowerCase()}">
+                <tr class="tour-manifest-row" data-id="${id}" data-experience="${expType}" data-status="${isConfirmed ? 'confirmed' : (isArrival ? 'arrival' : (isSlip ? 'slip_pending' : 'pending'))}" data-search="${(name + ' ' + id + ' ' + email + ' ' + phone + ' ' + country + ' ' + expPackageName + ' ' + timeSlot).toLowerCase()}">
                     <td>
-                        <strong class="font-mono text-gold" style="font-size:0.85rem;">${id}</strong>
-                        <small style="display:block; color:var(--color-text-muted); font-size:0.7rem;">${b.date || b.bookingDate || 'Recent'}</small>
+                        <strong class="font-mono" style="font-size:0.84rem; color:#855b05;">${id}</strong>
+                        <small style="display:block; color:#6b7280; font-size:0.71rem;">${b.date || b.bookingDate || 'Recent'}</small>
                     </td>
                     <td>
-                        <div style="font-weight:600; color:#fff; font-size:0.85rem;">${name}</div>
-                        <small style="color:var(--color-text-muted); display:block; font-size:0.72rem;">${email || 'No email'}</small>
-                        <small style="color:#cbd5e1; display:block; font-size:0.72rem;">${phone || 'No phone'} &bull; ${country}</small>
+                        <div style="font-weight:700; color:#111827; font-size:0.86rem;">${name}</div>
+                        <small style="color:#4b5563; display:block; font-size:0.72rem;">${email || 'No email'}</small>
+                        <small style="color:#6b7280; display:block; font-size:0.72rem;">${phone || 'No phone'} &bull; ${country}</small>
                     </td>
                     <td>
-                        <div style="font-weight:600; color:var(--color-gold); font-size:0.85rem;">${dateStr}</div>
-                        <small style="color:#86efac; font-weight:600; display:block; font-size:0.75rem;">${timeSlot}</small>
+                        <div style="margin-bottom:3px;">${expBadge}</div>
+                        <div style="font-weight:700; color:#111827; font-size:0.85rem;">${dateStr}</div>
+                        <small style="color:#15803d; font-weight:700; display:block; font-size:0.75rem;">${timeSlot}</small>
                     </td>
                     <td>
-                        <span style="font-size:0.82rem; color:#fff; font-weight:600;">${guests} Visitor${guests > 1 ? 's' : ''}</span>
-                        <small style="display:block; color:var(--color-text-muted); font-size:0.7rem;">${b.notes && b.notes.includes('Chauffeur') ? '🚗 Chauffeur' : '🚶 Independent'}</small>
+                        <span style="font-size:0.82rem; color:#111827; font-weight:700;">${guests} Visitor${guests > 1 ? 's' : ''}</span>
+                        <small style="display:block; color:#6b7280; font-size:0.71rem;">${b.notes && b.notes.includes('Chauffeur') ? '🚗 Chauffeur' : '🚶 Independent'}</small>
                     </td>
                     <td>
-                        <div style="font-weight:700; color:#fff; font-size:0.85rem;">${totalFormatted}</div>
-                        <div style="margin-top:0.2rem;">${methodBadge}</div>
+                        <div style="font-weight:700; color:#111827; font-size:0.85rem;">${totalFormatted}</div>
+                        <div style="margin-top:0.25rem;">${methodBadge}</div>
                     </td>
                     <td>
                         ${statusBadge}
@@ -11818,43 +12199,44 @@ const UIComponents = {
                                     tour_date: dateStr,
                                     time_slot: timeSlot,
                                     guest_count: guests,
-                                    package_name: b.packageName || b.package_name || 'Gongfu-Style Black Tea Brewing Experience',
+                                    experience_type: expType,
+                                    package_name: expPackageName,
                                     total_price: Number(b.totalUsd || b.total_price || b.totalAmount || 0),
                                     currency_code: b.currencyCode || b.currency_code || 'USD',
                                     payment_method: method,
                                     status: isConfirmed ? 'confirmed' : (isArrival ? 'arrival' : 'pending')
-                                }))}" style="background:rgba(212,175,55,0.14); border:1px solid rgba(212,175,55,0.45); color:#ffd875; padding:0.35rem 0.6rem; font-size:0.7rem; border-radius:4px; cursor:pointer; font-weight:600; display:inline-flex; align-items:center; gap:0.25rem;" title="Download Official Gate Pass PDF">
+                                }))}" style="background:#fdfbf7; border:1px solid #d4af37; color:#855b05; padding:0.35rem 0.6rem; font-size:0.71rem; border-radius:5px; cursor:pointer; font-weight:700; display:inline-flex; align-items:center; gap:0.25rem;" title="Download Official Gate Pass PDF">
                                     <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
                                     Pass PDF
                                 </button>
                             ` : ''}
                             ${!isConfirmed && !isCancelled ? `
-                                <button class="btn-confirm-tour-booking" data-id="${id}" style="background:rgba(46,125,50,0.25); border:1px solid rgba(46,125,50,0.5); color:#86efac; padding:0.35rem 0.6rem; font-size:0.7rem; border-radius:4px; cursor:pointer; font-weight:600; display:inline-flex; align-items:center; gap:0.25rem;" title="Confirm payment and dispatch Gate Pass">
+                                <button class="btn-confirm-tour-booking" data-id="${id}" style="background:#f0fdf4; border:1px solid #86efac; color:#15803d; padding:0.35rem 0.6rem; font-size:0.71rem; border-radius:5px; cursor:pointer; font-weight:700; display:inline-flex; align-items:center; gap:0.25rem;" title="Confirm payment and dispatch Gate Pass">
                                     <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
                                     Confirm Pass
                                 </button>
                             ` : (!isCancelled ? `
-                                <button class="btn-resend-tour-gatepass" data-id="${id}" style="background:rgba(212,175,55,0.12); border:1px solid rgba(212,175,55,0.35); color:var(--color-gold); padding:0.35rem 0.6rem; font-size:0.7rem; border-radius:4px; cursor:pointer; display:inline-flex; align-items:center; gap:0.25rem;" title="Resend Gate Pass Email">
+                                <button class="btn-resend-tour-gatepass" data-id="${id}" style="background:#faf8f5; border:1px solid #cbd5e1; color:#374151; padding:0.35rem 0.6rem; font-size:0.71rem; font-weight:600; border-radius:5px; cursor:pointer; display:inline-flex; align-items:center; gap:0.25rem;" title="Resend Gate Pass Email">
                                     <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
                                     Resend Pass
                                 </button>
                             ` : '')}
                             ${!isCancelled ? `
-                                <button class="btn-release-tour-date" data-id="${id}" data-date="${dateStr}" style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.35); color:#fca5a5; padding:0.35rem 0.6rem; font-size:0.7rem; border-radius:4px; cursor:pointer; font-weight:600;" title="Cancel reservation and free date for other groups">
+                                <button class="btn-release-tour-date" data-id="${id}" data-date="${dateStr}" style="background:#fef2f2; border:1px solid #fca5a5; color:#b91c1c; padding:0.35rem 0.6rem; font-size:0.71rem; border-radius:5px; cursor:pointer; font-weight:700;" title="Cancel reservation and free date for other groups">
                                     Release Date
                                 </button>
                             ` : ''}
                             ${cleanPhone ? `
-                                <a href="https://wa.me/${cleanPhone}?text=${waMsg}" target="_blank" rel="noopener noreferrer" style="background:rgba(37,211,102,0.15); border:1px solid rgba(37,211,102,0.35); color:#4ade80; padding:0.35rem 0.6rem; font-size:0.7rem; border-radius:4px; text-decoration:none; display:inline-flex; align-items:center; gap:0.25rem;" title="Message on WhatsApp">
+                                <a href="https://wa.me/${cleanPhone}?text=${waMsg}" target="_blank" rel="noopener noreferrer" style="background:#f0fdf4; border:1px solid #86efac; color:#15803d; padding:0.35rem 0.6rem; font-size:0.71rem; font-weight:700; border-radius:5px; text-decoration:none; display:inline-flex; align-items:center; gap:0.25rem;" title="Message on WhatsApp">
                                     💬 WhatsApp
                                 </a>
                             ` : ''}
                             ${b.slipImage ? `
-                                <button class="btn-view-tour-slip" data-src="${b.slipImage}" style="background:rgba(59,130,246,0.15); border:1px solid rgba(59,130,246,0.35); color:#60a5fa; padding:0.35rem 0.6rem; font-size:0.7rem; border-radius:4px; cursor:pointer; display:inline-flex; align-items:center; gap:0.25rem;" onclick="window.open('${b.slipImage}')" title="View attached bank deposit slip">
+                                <button class="btn-view-tour-slip" data-src="${b.slipImage}" style="background:#eff6ff; border:1px solid #bfdbfe; color:#1d4ed8; padding:0.35rem 0.6rem; font-size:0.71rem; font-weight:700; border-radius:5px; cursor:pointer; display:inline-flex; align-items:center; gap:0.25rem;" onclick="window.open('${b.slipImage}')" title="View attached bank deposit slip">
                                     📄 Slip
                                 </button>
                             ` : ''}
-                            <button class="btn-delete-tour-booking" data-id="${id}" style="background:transparent; border:1px solid rgba(255,94,94,0.3); color:#ff5e5e; padding:0.35rem 0.6rem; font-size:0.7rem; border-radius:4px; cursor:pointer; display:inline-flex; align-items:center; gap:0.25rem;" title="Cancel / Remove Booking">
+                            <button class="btn-delete-tour-booking" data-id="${id}" style="background:#ffffff; border:1px solid #fca5a5; color:#dc2626; padding:0.35rem 0.55rem; font-size:0.71rem; border-radius:5px; cursor:pointer; display:inline-flex; align-items:center; gap:0.25rem;" title="Cancel / Remove Booking">
                                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
                             </button>
                         </div>

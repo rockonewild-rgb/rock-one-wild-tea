@@ -218,21 +218,26 @@
     const pctText = document.getElementById('preloader-pct');
     const bgImg = document.getElementById('preloader-bg-img');
 
-    let currentProgress = 10;
+    let isRepeatSession = false;
+    try {
+        isRepeatSession = sessionStorage.getItem('tea_preloader_seen') === '1';
+        sessionStorage.setItem('tea_preloader_seen', '1');
+    } catch (_) {}
+
+    let currentProgress = isRepeatSession ? 65 : 15;
     let isDismissed = false;
-    let windowLoaded = false;
+    let windowLoaded = document.readyState !== 'loading';
     let bgImageReady = !bgImg || (bgImg.complete && bgImg.naturalWidth > 0);
     if (bgImg && !bgImageReady) {
         bgImg.addEventListener('load', () => { bgImageReady = true; }, { once: true });
         bgImg.addEventListener('error', () => { bgImageReady = true; }, { once: true });
     }
-    setTimeout(() => { bgImageReady = true; }, 950);
+    setTimeout(() => { bgImageReady = true; }, isRepeatSession ? 180 : 480);
 
     const statusMessages = [
         { threshold: 10, text: "Unveiling our wild forest tea garden in Uva Medium..." },
-        { threshold: 35, text: "Harvesting handcrafted single-estate Ceylon leaves..." },
-        { threshold: 65, text: "Crafted from elite TRI 2025 cultivar by our family..." },
-        { threshold: 88, text: "From our wild forest tea garden to your cup..." },
+        { threshold: 40, text: "Harvesting handcrafted single-estate Ceylon leaves..." },
+        { threshold: 75, text: "From our wild forest tea garden to your cup..." },
         { threshold: 100, text: "Welcome to Rock One Wild Tea." }
     ];
 
@@ -248,25 +253,24 @@
                 setTimeout(() => {
                     statusText.textContent = currentMsg.text;
                     statusText.style.opacity = '1';
-                }, 120);
+                }, 80);
             }
         }
     }
 
     renderProgress(currentProgress);
 
-    // Smooth progress increments ensuring the hero background finishes painting before fade-out
-    const intervalMs = 45;
+    // Brisk, non-blocking progress cadence so first paint settles quickly without waiting
+    const intervalMs = isRepeatSession ? 20 : 28;
+    const stepBelowCap = isRepeatSession ? 25 : 14;
     const progressTimer = setInterval(() => {
         if (isDismissed) return;
         if (currentProgress < 88) {
-            renderProgress(currentProgress + 7);
+            renderProgress(currentProgress + stepBelowCap);
         } else if (currentProgress < 100) {
             if (bgImageReady && (windowLoaded || document.readyState !== 'loading')) {
-                renderProgress(currentProgress + 6);
-                if (currentProgress >= 100) {
-                    finishAndFadeOut();
-                }
+                renderProgress(100);
+                finishAndFadeOut();
             }
         }
     }, intervalMs);
@@ -284,8 +288,8 @@
                 if (preloader.parentNode) {
                     preloader.style.display = 'none';
                 }
-            }, 460);
-        }, 80);
+            }, isRepeatSession ? 220 : 320);
+        }, 30);
     }
 
     function dismissImmediately() {
@@ -298,7 +302,7 @@
             if (preloader.parentNode) {
                 preloader.style.display = 'none';
             }
-        }, 320);
+        }, 220);
     }
 
     if (document.readyState !== 'loading') {
@@ -323,7 +327,7 @@
     // Absolute fallback safety timeout
     setTimeout(() => {
         if (!isDismissed) finishAndFadeOut();
-    }, 1150);
+    }, isRepeatSession ? 240 : 650);
 })();
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -485,8 +489,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Load content for tab
         renderTabContent(tabId);
-        if (tabId === 'catalog' && window.TeaFactoryStore && typeof window.TeaFactoryStore.syncProductsFast === 'function') {
-            window.TeaFactoryStore.syncProductsFast();
+        if (window.TeaFactoryStore) {
+            if (tabId === 'catalog' && typeof window.TeaFactoryStore.syncProductsFast === 'function') {
+                window.TeaFactoryStore.syncProductsFast();
+            } else if (tabId === 'gallery' && typeof window.TeaFactoryStore.syncGallery === 'function') {
+                window.TeaFactoryStore.syncGallery();
+            } else if (tabId === 'tours' && typeof window.TeaFactoryStore.syncTourGallery === 'function') {
+                window.TeaFactoryStore.syncTourGallery();
+            } else if ((tabId === 'admin' || tabId === 'order' || tabId === 'reserve') && typeof window.TeaFactoryStore.syncOperationalData === 'function') {
+                window.TeaFactoryStore.syncOperationalData();
+            }
         }
 
         // Ensure page stays at the top after dynamic DOM rendering
@@ -798,6 +810,12 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
+    window.addEventListener('rockone:authchange', () => {
+        if (window.TeaFactoryStore && window.TeaFactoryStore.isCustomerLoggedIn && window.TeaFactoryStore.isCustomerLoggedIn()) {
+            window.TeaFactoryStore.syncOperationalData && window.TeaFactoryStore.syncOperationalData();
+        }
+    });
+
     function renderTabContent(tabId) {
         switch (tabId) {
             case 'home':
@@ -1043,6 +1061,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 document.documentElement.scrollTop = 0;
 
                 renderTabContent('admin');
+                if (window.TeaFactoryStore && typeof window.TeaFactoryStore.syncOperationalData === 'function') {
+                    window.TeaFactoryStore.syncOperationalData();
+                }
 
                 requestAnimationFrame(() => {
                     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
@@ -3923,26 +3944,62 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         
         } else if (type === 'tour') {
-            const rawSlot = (data && data.timeSlot) || '9:30 AM';
-            const timeSlot = (window.TeaFactoryStore && typeof window.TeaFactoryStore._normalizeTourSlotTime === 'function')
-                ? window.TeaFactoryStore._normalizeTourSlotTime(rawSlot)
+            const tourCfg = (window.TeaFactoryStore && typeof window.TeaFactoryStore.getTourSettings === 'function')
+                ? window.TeaFactoryStore.getTourSettings()
+                : null;
+            const tourCatalog = (window.TeaFactoryStore && typeof window.TeaFactoryStore.getTourExperienceCatalog === 'function')
+                ? window.TeaFactoryStore.getTourExperienceCatalog()
+                : {
+                    gongfu: {
+                        id: 'gongfu',
+                        packageName: 'Gongfu-Style Black Tea Brewing Experience',
+                        sessionDuration: '1 Hour Session',
+                        operatingHours: '8:30 AM – 7:00 PM',
+                        priceLkr: Number(tourCfg && (tourCfg.gongfuPriceLkr || tourCfg.priceLkr)) || 1450,
+                        priceUsd: Number(tourCfg && (tourCfg.gongfuPriceUsd || tourCfg.priceUsd)) || 4.75,
+                        maxCapacity: Number(tourCfg && (tourCfg.gongfuMaxCapacity || tourCfg.maxCapacity)) || 10,
+                        image: 'images/New%20folder/IMG_1315.HEIC.jpeg'
+                    },
+                    special: {
+                        id: 'special',
+                        packageName: 'ONE FAMILY. ONE ESTATE. ONE SPECIAL EXPERIENCE.',
+                        sessionDuration: 'Approximately 1.5–2 hours',
+                        operatingHours: '9:30 AM / 11:30 AM / 2:00 PM',
+                        priceLkr: Number(tourCfg && (tourCfg.specialPriceLkr || tourCfg.priceLkr)) || 1450,
+                        priceUsd: Number(tourCfg && (tourCfg.specialPriceUsd || tourCfg.priceUsd)) || 4.75,
+                        maxCapacity: Number(tourCfg && tourCfg.specialMaxCapacity) || 10,
+                        image: 'images/New%20folder/IMG_2345.JPG.jpeg'
+                    }
+                };
+            let activeExpType = (window.TeaFactoryStore && typeof window.TeaFactoryStore.resolveTourExperienceType === 'function')
+                ? window.TeaFactoryStore.resolveTourExperienceType(
+                    (data && (data.experienceType || data.experience_type || data.package || data.packageName || data.package_name)) || '',
+                    (data && data.timeSlot) || ''
+                )
+                : ((data && (data.experienceType === 'special' || /ONE FAMILY|ONE ESTATE|SPECIAL EXPERIENCE/i.test(String(data.package || data.packageName || '')))) ? 'special' : 'gongfu');
+            let activeExpCfg = tourCatalog[activeExpType] || tourCatalog.gongfu;
+
+            const rawSlot = (data && data.timeSlot) || (activeExpType === 'special' ? '9:30 AM' : '8:30 AM - 9:30 AM');
+            let timeSlot = (window.TeaFactoryStore && typeof window.TeaFactoryStore._normalizeTourSlotTime === 'function')
+                ? window.TeaFactoryStore._normalizeTourSlotTime(rawSlot, activeExpType)
                 : rawSlot;
             selectedTourSlipBase64 = '';
 
             const tourMinDate = new Date(Date.now() + 86400000).toISOString().split('T')[0];
             const requestedDate = (data && (data.date || data.tourDate)) || '';
             const initialDate = requestedDate || (window.TeaFactoryStore && typeof window.TeaFactoryStore.findFirstAvailableTourDate === 'function'
-                ? window.TeaFactoryStore.findFirstAvailableTourDate(tourMinDate)
+                ? window.TeaFactoryStore.findFirstAvailableTourDate(tourMinDate, activeExpType)
                 : tourMinDate);
 
             // Get selected package details
-            const tourCfg = (window.TeaFactoryStore && typeof window.TeaFactoryStore.getTourSettings === 'function')
-                ? window.TeaFactoryStore.getTourSettings()
-                : null;
             const selectedPkgCard = document.querySelector('.package-card.selected');
-            const pkgName = String((data && data.package) || (tourCfg && tourCfg.packageName) || (selectedPkgCard ? selectedPkgCard.getAttribute('data-package') : 'Gongfu-Style Black Tea Brewing Experience')).replace(/^\s*0?1\.\s*/, '');
-            const lkrPerGuest = Number(data && (data.price_lkr !== undefined ? data.price_lkr : data.unitPriceLkr)) || (tourCfg ? Number(tourCfg.priceLkr) : 1450) || (selectedPkgCard ? (parseFloat(selectedPkgCard.getAttribute('data-price-lkr')) || 1450) : 1450);
-            const baseUsdPerGuest = Number(data && (data.price !== undefined ? data.price : data.unitPriceUsd)) || (tourCfg ? Number(tourCfg.priceUsd) : (lkrPerGuest / 305)) || (selectedPkgCard ? parseFloat(selectedPkgCard.getAttribute('data-price')) : (lkrPerGuest / 305)) || (lkrPerGuest / 305);
+            let pkgName = String((data && data.package) || activeExpCfg.packageName || (selectedPkgCard ? selectedPkgCard.getAttribute('data-package') : 'Gongfu-Style Black Tea Brewing Experience')).replace(/^\s*0?[12]\.\s*/, '');
+            let lkrPerGuest = (data && data.price_lkr !== undefined)
+                ? Number(data.price_lkr)
+                : ((data && data.unitPriceLkr !== undefined) ? Number(data.unitPriceLkr) : (activeExpCfg.priceLkr !== undefined ? Number(activeExpCfg.priceLkr) : 1450));
+            let baseUsdPerGuest = (data && data.price !== undefined)
+                ? Number(data.price)
+                : ((data && data.unitPriceUsd !== undefined) ? Number(data.unitPriceUsd) : (activeExpCfg.priceUsd !== undefined ? Number(activeExpCfg.priceUsd) : (lkrPerGuest > 0 ? lkrPerGuest / 305 : 0)));
 
             const selectedCountry = window.lastSelectedCheckoutCountry || (data && data.country) || 'Sri Lanka';
             const isSriLanka = selectedCountry === 'Sri Lanka';
@@ -3958,11 +4015,15 @@ document.addEventListener('DOMContentLoaded', () => {
             let discountedTourSubtotalUSD = tourSubtotalUSD;
             let tourGrandTotalUSD = discountedTourSubtotalUSD + transportFeeUSD;
 
-            let formattedPerGuest = window.formatAmountInCurrency ? window.formatAmountInCurrency(baseUsdPerGuest, currInfo) : `$${baseUsdPerGuest.toFixed(2)}`;
-            let formattedTourTotal = window.formatAmountInCurrency ? window.formatAmountInCurrency(tourGrandTotalUSD, currInfo) : `$${tourGrandTotalUSD.toFixed(2)}`;
+            let formattedPerGuest = baseUsdPerGuest <= 0
+                ? 'FREE ($0.00)'
+                : (window.formatAmountInCurrency ? window.formatAmountInCurrency(baseUsdPerGuest, currInfo) : `$${baseUsdPerGuest.toFixed(2)}`);
+            let formattedTourTotal = tourGrandTotalUSD <= 0
+                ? 'FREE ($0.00)'
+                : (window.formatAmountInCurrency ? window.formatAmountInCurrency(tourGrandTotalUSD, currInfo) : `$${tourGrandTotalUSD.toFixed(2)}`);
             let tourGrandTotalLKR = Math.round(tourGrandTotalUSD * 305);
 
-            drawerTitle.innerHTML = `<div style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;"><span>Tour Reservation: ${pkgName}</span><span style="font-size:0.68rem; font-weight:700; color:#15803d; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:20px; padding:0.2rem 0.65rem; display:inline-flex; align-items:center; gap:0.3rem;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg> 256-Bit SSL Encrypted</span></div>`;
+            drawerTitle.innerHTML = `<div style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;"><span id="tour-drawer-title-text">Tour Reservation: ${pkgName}</span><span style="font-size:0.68rem; font-weight:700; color:#15803d; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:20px; padding:0.2rem 0.65rem; display:inline-flex; align-items:center; gap:0.3rem;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg> 256-Bit SSL Encrypted</span></div>`;
 
             const signedUser = window.TeaFactoryStore && window.TeaFactoryStore.getCurrentUser ? window.TeaFactoryStore.getCurrentUser() : null;
             let defaultFirstName = '';
@@ -4138,24 +4199,39 @@ document.addEventListener('DOMContentLoaded', () => {
                                     <div class="checkout-step-header">
                                         <div class="checkout-step-title">
                                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-                                            <span>3. Tour Schedule &amp; Arrival Slot</span>
+                                            <span>3. Experience Method &amp; Arrival Slot</span>
+                                        </div>
+                                    </div>
+
+                                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 0.75rem; margin-bottom: 0.75rem;">
+                                        <div class="form-group" style="margin-bottom: 0;">
+                                            <label class="form-label" for="tour-experience-select" style="font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: #b8860b;">Selected Tea Experience Method *</label>
+                                            <select class="form-input" id="tour-experience-select" style="font-size: 0.85rem; padding: 0.65rem 0.85rem; font-weight: 600; border-color: #d4af37;">
+                                                <option value="gongfu" ${activeExpType === 'gongfu' ? 'selected' : ''}>01. ${esc(tourCatalog.gongfu.packageName)} (8:30 AM – 7:00 PM &bull; 1HR Slots)</option>
+                                                <option value="special" ${activeExpType === 'special' ? 'selected' : ''}>02. ${esc(tourCatalog.special.packageName)} (9:30 AM / 11:30 AM / 2:00 PM &bull; 1 Group/Day)</option>
+                                            </select>
+                                        </div>
+                                        <div class="form-group" style="margin-bottom: 0;">
+                                            <label class="form-label" for="tour-guest-count-select" style="font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: #b8860b;">Number of Guests (Max <span id="tour-form-max-guests">${Math.min(10, Number(activeExpCfg.maxCapacity) || 10)}</span>) *</label>
+                                            <select class="form-input" id="tour-guest-count-select" style="font-size: 0.85rem; padding: 0.65rem 0.85rem; font-weight: 700; border-color: #d4af37;">
+                                                ${Array.from({ length: Math.min(10, Math.max(1, Number(activeExpCfg.maxCapacity) || 10)) }, (_, i) => i + 1).map(n => `<option value="${n}" ${n === tourGuests ? 'selected' : ''}>${n} Guest${n > 1 ? 's' : ''}</option>`).join('')}
+                                            </select>
                                         </div>
                                     </div>
 
                                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
                                         <div class="form-group" style="margin-bottom: 0;">
-                                            <label class="form-label" for="tour-date-input" style="font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: #b8860b;">Visit Date (1 Group/Day) *</label>
+                                            <label class="form-label" id="tour-date-label" for="tour-date-input" style="font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: #b8860b;">${activeExpType === 'special' ? 'Visit Date (1 Group/Day) *' : 'Preferred Visit Date *'}</label>
                                             <input class="form-input" type="date" id="tour-date-input" min="${tourMinDate}" value="${initialDate}" required style="font-size: 0.85rem; padding: 0.65rem 0.85rem;">
                                         </div>
                                         <div class="form-group" style="margin-bottom: 0;">
-                                            <label class="form-label" for="tour-time-slot" style="font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: #b8860b;">Time Slot (9:30 AM / 11:30 AM / 2:00 PM) *</label>
+                                            <label class="form-label" id="tour-slot-label" for="tour-time-slot" style="font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: #b8860b;">${activeExpType === 'special' ? 'Session Slot (1.5–2h) *' : '1-Hour Session Slot (8:30 AM–7:00 PM) *'}</label>
                                             <select class="form-input" id="tour-time-slot" style="font-size: 0.85rem; padding: 0.65rem 0.85rem;">
-                                                <option value="9:30 AM" ${timeSlot === '9:30 AM' ? 'selected' : ''}>9:30 AM &bull; Morning Session</option>
-                                                <option value="11:30 AM" ${timeSlot === '11:30 AM' ? 'selected' : ''}>11:30 AM &bull; Midday Session</option>
-                                                <option value="2:00 PM" ${timeSlot === '2:00 PM' ? 'selected' : ''}>2:00 PM &bull; Afternoon Session</option>
+                                                <option value="${esc(timeSlot)}" selected>${esc(timeSlot)}</option>
                                             </select>
                                         </div>
                                     </div>
+                                    <div id="tour-drawer-slot-summary" style="margin-bottom: 0.65rem; font-size: 0.75rem; color: #4b5563; background: #faf8f5; border: 1px solid #e5e7eb; border-radius: 8px; padding: 0.5rem 0.75rem;">Checking live session availability...</div>
                                     <div id="tour-drawer-date-lock-notice" style="display: none; margin-bottom: 0.75rem; background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b; border-radius: 8px; padding: 0.6rem 0.85rem; font-size: 0.78rem; font-weight: 600;"></div>
 
                                     <div class="form-group" style="margin-bottom: 0;">
@@ -4192,7 +4268,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                             <div style="flex: 1;">
                                                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
                                                     <strong style="color: #111827; font-size: 0.9rem;">Concierge Chauffeur Transfer (Roundtrip)</strong>
-                                                    <span style="color: #855b05; font-size: 0.82rem; font-weight: 700;">+ ${window.formatAmountInCurrency ? window.formatAmountInCurrency(25, currInfo) : '$25.00 USD'}</span>
+                                                    <span style="color: #855b05; font-size: 0.82rem; font-weight: 700;">+ ${window.formatAmountInCurrency ? window.formatAmountInCurrency(Number(tourCfg?.transportFeeUsd) || 25, currInfo) : '$25.00 USD'}</span>
                                                 </div>
                                                 <p style="font-size: 0.74rem; color: #4b5563; line-height: 1.45; margin: 0;">
                                                     Private hotel pick-up &amp; drop-off from Ella, Bandarawela, Haputale, Badulla, or Nuwara Eliya in a comfortable climate-controlled vehicle.
@@ -4245,11 +4321,11 @@ document.addEventListener('DOMContentLoaded', () => {
                                                 </div>
                                                 <div class="checkout-accordion-item" data-accordion="guidelines">
                                                     <button type="button" class="checkout-accordion-header" aria-expanded="false">
-                                                        <span class="checkout-accordion-title">Experience Details &amp; One Slot Per Day Policy</span>
+                                                        <span class="checkout-accordion-title">Two-Experience Schedule &amp; Protection Policy</span>
                                                         <span class="checkout-accordion-icon">+</span>
                                                     </button>
                                                     <div class="checkout-accordion-body" style="display: none;">
-                                                        <p>&bull; <strong>Maximum Group Size:</strong> 10 Guests<br>&bull; <strong>Groups:</strong> One group per day (Approximately 1.5–2 hours)<br>&bull; <strong>Time Slots:</strong> 9:30 AM / 11:30 AM / 2:00 PM<br>&bull; <strong>Policy:</strong> Only one time slot can be reserved per day. Once a group confirms its booking, the remaining time slots will no longer be available.</p>
+                                                        <p>&bull; <strong>01. Gongfu-Style Black Tea Brewing Experience:</strong> Daily 8:30 AM – 7:00 PM in 1-hour private slots (Max ${tourCatalog.gongfu.maxCapacity || 10} guests).<br>&bull; <strong>02. ONE FAMILY. ONE ESTATE. ONE SPECIAL EXPERIENCE.:</strong> 9:30 AM, 11:30 AM, or 2:00 PM (~1.5–2 hours, Max ${tourCatalog.special.maxCapacity || 10} guests), strictly one group per day.<br>&bull; <strong>Conflict Protection:</strong> Reserving Experience 02 closes the other Experience 02 slots and blocks overlapping 1-hour Gongfu windows on that date.</p>
                                                     </div>
                                                 </div>
                                             </div>
@@ -4298,23 +4374,41 @@ document.addEventListener('DOMContentLoaded', () => {
                                     <!-- Mandatory Terms & Conditions Consent Gate (Header above payment options & Continue to Payment) -->
                                     ${window.TeaFactoryLegalConsent ? window.TeaFactoryLegalConsent.renderConsentBlock({ prefix: 'tour', dark: false }) : ''}
 
+                                    <!-- Panel 0: Complimentary Promotion ($0.00 Due) -->
+                                    <div id="tour-pay-panel-complimentary" class="pay-panel" style="display: ${tourGrandTotalUSD <= 0 ? 'block' : 'none'}; margin-bottom: 0.75rem;">
+                                        <div style="background: #f0fdf4; border: 1.5px solid #22c55e; border-radius: 10px; padding: 1.25rem; text-align: center;">
+                                            <div style="font-size: 1.75rem; margin-bottom: 0.35rem;">🎁</div>
+                                            <h4 style="color: #15803d; font-size: 1.05rem; margin-bottom: 0.35rem; font-weight: 800;">Complimentary Promotion Active — No Payment Required</h4>
+                                            <p style="font-size: 0.82rem; color: #374151; line-height: 1.5; margin: 0 0 0.75rem 0;">
+                                                Your <strong>Gongfu-Style Black Tea Brewing Experience</strong> reservation is <strong>100% Free</strong> during our limited-time promotion. Click below to confirm your slot and receive your official Gate Pass immediately.
+                                            </p>
+                                            <div style="background: #ffffff; border: 1px solid #bbf7d0; border-radius: 8px; padding: 0.55rem 1rem; display: inline-flex; align-items: center; gap: 0.6rem;">
+                                                <span style="font-size: 0.76rem; color: #4b5563;">Promotional Total Due:</span>
+                                                <strong style="font-size: 1.2rem; color: #15803d; font-family: monospace;">$0.00 USD / Rs 0 LKR</strong>
+                                            </div>
+                                        </div>
+                                    </div>
+
                                     <!-- Payment Method Selector Grid -->
-                                    <div class="payment-method-selector-grid">
+                                    <div class="payment-method-selector-grid" id="tour-payment-method-grid" style="${tourGrandTotalUSD <= 0 ? 'display: none;' : ''}">
+                                        ${(!tourCfg || tourCfg.payOnArrivalEnabled !== false) ? `
                                         <button type="button" class="pay-tab payment-method-card-btn active" data-method="arrival">
                                             <span style="font-size: 1.35rem; line-height: 1;">🏡</span>
                                             <span class="pay-card-title">Pay on Arrival</span>
                                             <span class="pay-card-badge" style="background: #dcfce7; color: #15803d;">ESTATE GATE</span>
-                                        </button>
-                                        <button type="button" class="pay-tab payment-method-card-btn" data-method="bank">
+                                        </button>` : ''}
+                                        ${(!tourCfg || tourCfg.bankTransferEnabled !== false) ? `
+                                        <button type="button" class="pay-tab payment-method-card-btn ${(tourCfg && tourCfg.payOnArrivalEnabled === false) ? 'active' : ''}" data-method="bank">
                                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#b8860b" stroke-width="2"><path d="M3 21h18"></path><path d="M3 10h18"></path><path d="M5 6l7-3 7 3"></path><path d="M4 10v11"></path><path d="M20 10v11"></path><path d="M8 14v3"></path><path d="M12 14v3"></path><path d="M16 14v3"></path></svg>
                                             <span class="pay-card-title">Bank Transfer</span>
                                             <span class="pay-card-badge" style="background: #fef3c7; color: #92400e;">BOC LIVE</span>
-                                        </button>
-                                        <button type="button" class="pay-tab payment-method-card-btn" data-method="slip">
+                                        </button>` : ''}
+                                        ${(!tourCfg || tourCfg.cashDepositEnabled !== false) ? `
+                                        <button type="button" class="pay-tab payment-method-card-btn ${(tourCfg && tourCfg.payOnArrivalEnabled === false && tourCfg.bankTransferEnabled === false) ? 'active' : ''}" data-method="slip">
                                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#b8860b" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
                                             <span class="pay-card-title">Cash Deposit</span>
                                             <span class="pay-card-badge" style="background: #fef3c7; color: #92400e;">BRANCH SLIP</span>
-                                        </button>
+                                        </button>` : ''}
                                         <button type="button" class="pay-tab payment-method-card-btn" data-method="paypal">
                                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
                                                 <path fill-rule="evenodd" clip-rule="evenodd" d="M7.076 21.337H2.47a.641.641 0 0 1-.633-.74L4.944 3.72a.78.78 0 0 1 .77-.643h7.14c3.04 0 5.25.707 6.42 2.054 1.157 1.332 1.34 3.23.542 5.645-.034.103-.073.208-.117.313-.884 2.658-2.825 4.14-5.772 4.407l-.234.015h-2.15a.91.91 0 0 0-.9.774l-.994 4.887a.641.641 0 0 1-.613.519zm7.14-15.76h-5.9a.28.28 0 0 0-.276.23L5.352 20.337h2.72l.9-4.428a1.41 1.41 0 0 1 1.385-1.129h2.15c2.475-.224 4.123-1.464 4.887-3.76.037-.09.07-.179.1-.27.674-2.04.53-3.567-.432-4.673-.956-1.098-2.766-1.517-5.046-1.517z" fill="#003087"/>
@@ -4323,7 +4417,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                             <span class="pay-card-title"><strong style="color: #003087;">Pay</strong><strong style="color: #0079c1;">Pal</strong></span>
                                             <span class="pay-card-badge" style="background: #fef3c7; color: #92400e; font-weight: 700;">COMING SOON</span>
                                         </button>
-                                        <button type="button" class="pay-tab payment-method-card-btn" data-method="card">
+                                        <button type="button" class="pay-tab payment-method-card-btn ${(tourCfg && tourCfg.payOnArrivalEnabled === false && tourCfg.bankTransferEnabled === false && tourCfg.cashDepositEnabled === false) ? 'active' : ''}" data-method="card">
                                             ${window.TeaFactoryPaycorp && typeof window.TeaFactoryPaycorp.renderCardLogosHtml === 'function'
                                                 ? window.TeaFactoryPaycorp.renderCardLogosHtml({ compact: true, includeAll: false })
                                                 : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>'
@@ -4352,15 +4446,15 @@ document.addEventListener('DOMContentLoaded', () => {
                                     <div id="tour-pay-panel-bank" class="pay-panel" style="display: none;">
                                         <div class="bank-details-block" style="background: #faf8f5; border: 1.5px solid #d4af37; border-radius: 10px; padding: 1.15rem;">
                                             <div class="bank-detail-row"><span style="color: #4b5563;">Bank Name:</span><strong style="color: #111827;">Bank of Ceylon</strong></div>
-                                            <div class="bank-detail-row"><span style="color: #4b5563;">Account Name:</span><strong style="color: #b8860b;">Rock one wild tea</strong></div>
+                                            <div class="bank-detail-row"><span style="color: #4b5563;">Account Name:</span><strong style="color: #b8860b;">${esc(tourCfg?.bocBeneficiary || 'Rock one wild tea')}</strong></div>
                                             <div class="bank-detail-row" style="display: flex; justify-content: space-between; align-items: center;">
                                                 <span style="color: #4b5563;">Account Number:</span>
                                                 <div style="display: flex; align-items: center; gap: 0.5rem;">
-                                                    <strong style="color: #111827; font-family: monospace; font-size: 1.05rem; letter-spacing: 1px;">94945708</strong>
+                                                    <strong style="color: #111827; font-family: monospace; font-size: 1.05rem; letter-spacing: 1px;">${esc(tourCfg?.bocAccount || '94945708')}</strong>
                                                     <button type="button" id="tour-copy-acc-btn" style="background: #f5f0e6; border: 1px solid #b8860b; color: #855b05; font-size: 0.72rem; padding: 0.2rem 0.55rem; border-radius: 4px; cursor: pointer; font-weight: 600;">Copy</button>
                                                 </div>
                                             </div>
-                                            <div class="bank-detail-row"><span style="color: #4b5563;">Branch:</span><strong style="color: #111827;">Ettampitiya branch</strong></div>
+                                            <div class="bank-detail-row"><span style="color: #4b5563;">Branch:</span><strong style="color: #111827;">${esc(tourCfg?.bocBranch || 'Ettampitiya')}</strong></div>
                                             <div class="bank-detail-row" style="border-top: 1px dashed #d1c7b7; padding-top: 0.6rem; margin-top: 0.5rem;">
                                                 <span style="color: #111827; font-weight: 600;">Total Amount Due:</span>
                                                 <strong id="tour-bank-amount-display" style="color: #b8860b; font-size: 1.15rem;">${isSriLanka ? 'Rs ' + tourGrandTotalLKR.toLocaleString() + ' LKR' : formattedTourTotal}</strong>
@@ -4382,9 +4476,9 @@ document.addEventListener('DOMContentLoaded', () => {
                                     <div id="tour-pay-panel-slip" class="pay-panel" style="display: none;">
                                         <div class="bank-details-block" style="background: #faf8f5; border: 1.5px solid #d4af37; border-radius: 10px; padding: 1.15rem;">
                                             <div class="bank-detail-row"><span style="color: #4b5563;">Bank Name:</span><strong style="color: #111827;">Bank of Ceylon</strong></div>
-                                            <div class="bank-detail-row"><span style="color: #4b5563;">Account Name:</span><strong style="color: #b8860b;">Rock one wild tea</strong></div>
-                                            <div class="bank-detail-row"><span style="color: #4b5563;">Account Number:</span><strong style="color: #111827; font-family: monospace; font-size: 1.05rem; letter-spacing: 1px;">94945708</strong></div>
-                                            <div class="bank-detail-row"><span style="color: #4b5563;">Branch:</span><strong style="color: #111827;">Ettampitiya branch</strong></div>
+                                            <div class="bank-detail-row"><span style="color: #4b5563;">Account Name:</span><strong style="color: #b8860b;">${esc(tourCfg?.bocBeneficiary || 'Rock one wild tea')}</strong></div>
+                                            <div class="bank-detail-row"><span style="color: #4b5563;">Account Number:</span><strong style="color: #111827; font-family: monospace; font-size: 1.05rem; letter-spacing: 1px;">${esc(tourCfg?.bocAccount || '94945708')}</strong></div>
+                                            <div class="bank-detail-row"><span style="color: #4b5563;">Branch:</span><strong style="color: #111827;">${esc(tourCfg?.bocBranch || 'Ettampitiya')}</strong></div>
                                             <div class="bank-detail-row" style="border-top: 1px dashed #d1c7b7; padding-top: 0.6rem; margin-top: 0.5rem;">
                                                 <span style="color: #111827; font-weight: 600;">Exact Deposit Amount:</span>
                                                 <strong id="tour-deposit-amount-display" style="color: #b8860b; font-size: 1.15rem;">${isSriLanka ? 'Rs ' + tourGrandTotalLKR.toLocaleString() + ' LKR' : formattedTourTotal}</strong>
@@ -4477,9 +4571,9 @@ document.addEventListener('DOMContentLoaded', () => {
                             <!-- LARGE LUXURY PHOTO SHOWCASE -->
                             <div class="checkout-large-product-showcase">
                                 <div class="checkout-large-photo-box" style="padding: 0; background: #111827; overflow: hidden;">
-                                    <img src="${(data && data.image) || 'images/Tour/web/tourist_plucking_experience.webp'}" 
-                                         onerror="this.onerror=null; this.src='images/Tour/tourist_plucking_experience.jpg';" 
-                                         alt="Rock One Wild Tea Estate Experience - Authentic Ceylon Tea Plucking &amp; Factory Tour" 
+                                    <img src="${(data && data.image) || activeExpCfg.image || 'images/New%20folder/IMG_1315.HEIC.jpeg'}" 
+                                         onerror="if(!this.dataset.heicTried && this.src.includes('IMG_1315')){this.dataset.heicTried='1';this.src='/api/tours/gongfu-image';}else{this.onerror=null;this.src='images/Tour/web/IMG_3433.webp';}" 
+                                         alt="Rock One Wild Tea Estate Experience - Authentic Ceylon Tea Experience" 
                                          class="checkout-large-photo-img" 
                                          id="tour-large-photo-img" 
                                          style="object-fit: cover; width: 100%; height: 100%; display: block;" 
@@ -4492,10 +4586,10 @@ document.addEventListener('DOMContentLoaded', () => {
                                 </div>
 
                                 <div class="checkout-large-product-details">
-                                    <h3 class="checkout-large-title">${pkgName}</h3>
+                                    <h3 class="checkout-large-title" id="tour-sidebar-pkg-title">${pkgName}</h3>
                                     <div class="checkout-large-chips">
-                                        <span class="checkout-chip">🍃 Gongfu Ceremony</span>
-                                        <span class="checkout-chip">⏱️ ~1.5–2 Hours</span>
+                                        <span class="checkout-chip" id="tour-sidebar-exp-chip">${activeExpType === 'special' ? '🏡 Family Estate Tour' : '🍃 Gongfu Brewing (1HR)'}</span>
+                                        <span class="checkout-chip" id="tour-sidebar-duration-chip">⏱️ ${activeExpCfg.sessionDuration || (activeExpType === 'special' ? 'Approximately 1.5–2 hours' : '1 Hour Session')}</span>
                                         <span class="checkout-chip" id="tour-sidebar-slot-chip">🕒 ${timeSlot}</span>
                                     </div>
 
@@ -4581,17 +4675,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
             // Render Success Screen for Tour Reservation
             const renderTourConfirmationSuccess = (booking, paymentMethod) => {
+                const isComplimentary = paymentMethod === 'complimentary' || paymentMethod === 'free_promo';
                 const isArrival = paymentMethod === 'arrival';
                 const isPayPal = paymentMethod === 'paypal';
                 const isCard = paymentMethod === 'card';
 
                 drawerFormContainer.innerHTML = `
                     <div class="cart-success-view" style="text-align: center; padding: 2.25rem 1rem;">
-                        <div style="width: 76px; height: 76px; border-radius: 50%; background: ${isArrival ? 'rgba(37,211,102,0.15)' : (isCard ? 'rgba(37,99,235,0.15)' : 'rgba(212,175,55,0.12)')}; border: 2px solid ${isArrival ? '#25d366' : (isCard ? '#2563eb' : 'var(--color-gold)')}; display: flex; align-items: center; justify-content: center; margin: 0 auto 1.15rem auto; color: ${isArrival ? '#25d366' : (isCard ? '#2563eb' : 'var(--color-gold)')};">
+                        <div style="width: 76px; height: 76px; border-radius: 50%; background: ${(isArrival || isComplimentary) ? 'rgba(37,211,102,0.15)' : (isCard ? 'rgba(37,99,235,0.15)' : 'rgba(212,175,55,0.12)')}; border: 2px solid ${(isArrival || isComplimentary) ? '#25d366' : (isCard ? '#2563eb' : 'var(--color-gold)')}; display: flex; align-items: center; justify-content: center; margin: 0 auto 1.15rem auto; color: ${(isArrival || isComplimentary) ? '#25d366' : (isCard ? '#2563eb' : 'var(--color-gold)')};">
                             <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
                         </div>
-                        <span class="season-badge" style="background: ${isArrival ? 'rgba(37,211,102,0.2)' : (isCard ? 'rgba(37,99,235,0.15)' : 'rgba(212,175,55,0.15)')}; color: ${isArrival ? '#4ade80' : (isCard ? '#38bdf8' : 'var(--color-gold)')}; font-size: 0.72rem; padding: 0.25rem 0.75rem; border-radius: 20px; text-transform: uppercase; letter-spacing: 1px;">
-                            ${isArrival ? 'Reserved &bull; Pay on Arrival at Gate' : (isCard ? `Paid &bull; Direct Card Settlement (${booking.cardBrand || 'Card'} •••• ${booking.cardLast4 || '4242'})` : (isPayPal ? 'Paid &bull; Instant Gate Pass Release' : 'Reservation Registered &bull; Slip Attached'))}
+                        <span class="season-badge" style="background: ${(isArrival || isComplimentary) ? 'rgba(37,211,102,0.2)' : (isCard ? 'rgba(37,99,235,0.15)' : 'rgba(212,175,55,0.15)')}; color: ${(isArrival || isComplimentary) ? '#4ade80' : (isCard ? '#38bdf8' : 'var(--color-gold)')}; font-size: 0.72rem; padding: 0.25rem 0.75rem; border-radius: 20px; text-transform: uppercase; letter-spacing: 1px;">
+                            ${isComplimentary ? 'Confirmed &bull; Free Promotion Gate Pass Issued' : (isArrival ? 'Reserved &bull; Pay on Arrival at Gate' : (isCard ? `Paid &bull; Direct Card Settlement (${booking.cardBrand || 'Card'} •••• ${booking.cardLast4 || '4242'})` : (isPayPal ? 'Paid &bull; Instant Gate Pass Release' : 'Reservation Registered &bull; Slip Attached')))}
                         </span>
                         <h3 style="font-family: var(--font-serif); font-size: 1.5rem; color: #ffffff; margin: 0.75rem 0 0.25rem 0;">Private Tour Reserved</h3>
                         <p style="font-size: 0.85rem; color: var(--color-text-muted); margin-bottom: 1.5rem;">
@@ -4621,8 +4716,8 @@ document.addEventListener('DOMContentLoaded', () => {
                             </div>
                             <div style="display: flex; justify-content: space-between;">
                                 <span style="font-size: 0.8rem; color: var(--color-text-muted);">Payment Mode</span>
-                                <span style="color: ${isArrival ? '#4ade80' : (isCard ? '#38bdf8' : 'var(--color-gold)')}; font-size: 0.85rem; font-weight: 700;">
-                                    ${isArrival ? 'Pay on Arrival at Estate Gate' : (isCard ? `Credit / Debit Card` : (isPayPal ? 'PayPal Express' : 'Bank of Ceylon Deposit'))}
+                                <span style="color: ${(isArrival || isComplimentary) ? '#4ade80' : (isCard ? '#38bdf8' : 'var(--color-gold)')}; font-size: 0.85rem; font-weight: 700;">
+                                    ${isComplimentary ? 'Complimentary Promotion (Free Entry)' : (isArrival ? 'Pay on Arrival at Estate Gate' : (isCard ? `Credit / Debit Card` : (isPayPal ? 'PayPal Express' : 'Bank of Ceylon Deposit')))}
                                 </span>
                             </div>
                         </div>
@@ -4782,7 +4877,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const cur = window.getCountryCurrency ? window.getCountryCurrency(country) : (isLK ? { code: 'LKR', symbol: 'Rs ', rate: 305, decimals: 0 } : { code: 'USD', symbol: '$', rate: 1.0, decimals: 2 });
 
                 const selectedTrans = drawerFormContainer.querySelector('input[name="tour-transport-option"]:checked')?.value || 'self';
-                transportFeeUSD = selectedTrans === 'chauffeur' ? 25.0 : 0.0;
+                transportFeeUSD = selectedTrans === 'chauffeur' ? (Number(tourCfg?.transportFeeUsd) || 25.0) : 0.0;
 
                 tourSubtotalUSD = baseUsdPerGuest * tourGuests;
                 discountUSD = 0;
@@ -4791,16 +4886,21 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 discountedTourSubtotalUSD = Math.max(0, tourSubtotalUSD - discountUSD);
                 tourGrandTotalUSD = discountedTourSubtotalUSD + transportFeeUSD;
+                const isComplimentaryTotal = tourGrandTotalUSD <= 0;
 
-                formattedPerGuest = window.formatAmountInCurrency ? window.formatAmountInCurrency(baseUsdPerGuest, cur) : `$${baseUsdPerGuest.toFixed(2)}`;
+                formattedPerGuest = baseUsdPerGuest <= 0
+                    ? 'FREE ($0.00)'
+                    : (window.formatAmountInCurrency ? window.formatAmountInCurrency(baseUsdPerGuest, cur) : `$${baseUsdPerGuest.toFixed(2)}`);
                 const formattedDiscount = discountUSD > 0 ? (window.formatAmountInCurrency ? window.formatAmountInCurrency(discountUSD, cur) : `$${discountUSD.toFixed(2)}`) : '';
                 const formattedTransport = transportFeeUSD > 0 ? (window.formatAmountInCurrency ? window.formatAmountInCurrency(transportFeeUSD, cur) : `+$25.00`) : 'Complimentary';
-                formattedTourTotal = window.formatAmountInCurrency ? window.formatAmountInCurrency(tourGrandTotalUSD, cur) : `$${tourGrandTotalUSD.toFixed(2)}`;
+                formattedTourTotal = isComplimentaryTotal
+                    ? 'FREE ($0.00)'
+                    : (window.formatAmountInCurrency ? window.formatAmountInCurrency(tourGrandTotalUSD, cur) : `$${tourGrandTotalUSD.toFixed(2)}`);
                 tourGrandTotalLKR = Math.round(tourGrandTotalUSD * 305);
 
                 const unitPriceEl = document.getElementById('tour-sidebar-unit-price');
-                if (unitPriceEl && window.formatAmountInCurrency) {
-                    unitPriceEl.textContent = `${formattedPerGuest} / visitor`;
+                if (unitPriceEl) {
+                    unitPriceEl.textContent = baseUsdPerGuest <= 0 ? '🎁 Promotional Offer • FREE / visitor' : `${formattedPerGuest} / visitor`;
                 }
                 const largeBadgeGuestsEl = document.getElementById('tour-large-badge-guests');
                 if (largeBadgeGuestsEl) largeBadgeGuestsEl.textContent = `Guests: ${tourGuests}`;
@@ -4808,6 +4908,18 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (linePriceEl) linePriceEl.textContent = formattedTourTotal;
                 const stepperValEl = document.getElementById('tour-sidebar-qty-val');
                 if (stepperValEl) stepperValEl.textContent = tourGuests;
+                const guestFormSelect = document.getElementById('tour-guest-count-select');
+                if (guestFormSelect) {
+                    const maxCap = Math.min(10, Math.max(1, Number(activeExpCfg.maxCapacity) || 10));
+                    if (tourGuests > maxCap) tourGuests = maxCap;
+                    if (guestFormSelect.options.length !== maxCap) {
+                        guestFormSelect.innerHTML = Array.from({ length: maxCap }, (_, i) => i + 1)
+                            .map(n => `<option value="${n}">${n} Guest${n > 1 ? 's' : ''}</option>`).join('');
+                    }
+                    guestFormSelect.value = String(tourGuests);
+                    const maxBadgeForm = document.getElementById('tour-form-max-guests');
+                    if (maxBadgeForm) maxBadgeForm.textContent = String(maxCap);
+                }
 
                 const guestCountEl = document.getElementById('tour-breakdown-guest-count');
                 if (guestCountEl) guestCountEl.textContent = tourGuests;
@@ -4860,7 +4972,37 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (depositAmountDisplay) depositAmountDisplay.textContent = isLK ? 'Rs ' + tourGrandTotalLKR.toLocaleString() + ' LKR' : formattedTourTotal;
 
                 const submitOrderBtn = document.getElementById('tour-submit-order-btn-text');
-                if (submitOrderBtn) submitOrderBtn.innerHTML = `Confirm &amp; Reserve Tour &bull; ${formattedTourTotal}`;
+                if (submitOrderBtn) {
+                    submitOrderBtn.innerHTML = isComplimentaryTotal
+                        ? 'Confirm Free Gate Pass &bull; $0.00'
+                        : `Confirm &amp; Reserve Tour &bull; ${formattedTourTotal}`;
+                }
+
+                // Toggle Complimentary Free Promo vs Paid Methods inside Step 2
+                const compPanel = document.getElementById('tour-pay-panel-complimentary');
+                const payGridEl = document.getElementById('tour-payment-method-grid');
+                const tourSubmitWrap = document.getElementById('tour-submit-btn-wrap');
+                const paidPanels = {
+                    arrival: document.getElementById('tour-pay-panel-arrival'),
+                    bank: document.getElementById('tour-pay-panel-bank'),
+                    slip: document.getElementById('tour-pay-panel-slip'),
+                    paypal: document.getElementById('tour-pay-panel-paypal'),
+                    card: document.getElementById('tour-pay-panel-card')
+                };
+                if (isComplimentaryTotal) {
+                    if (compPanel) compPanel.style.display = 'block';
+                    if (payGridEl) payGridEl.style.display = 'none';
+                    Object.values(paidPanels).forEach(p => { if (p) p.style.display = 'none'; });
+                    if (tourSubmitWrap) tourSubmitWrap.style.display = 'block';
+                } else {
+                    if (compPanel) compPanel.style.display = 'none';
+                    if (payGridEl) payGridEl.style.display = '';
+                    const activeTabMethod = document.querySelector('#tour-payment-step-card .pay-tab.active')?.getAttribute('data-method') || currentTourPayMethod || 'arrival';
+                    Object.keys(paidPanels).forEach(k => {
+                        if (paidPanels[k]) paidPanels[k].style.display = k === activeTabMethod ? 'block' : 'none';
+                    });
+                    if (tourSubmitWrap) tourSubmitWrap.style.display = activeTabMethod === 'card' ? 'none' : 'block';
+                }
 
                 if (window.TeaFactoryPaycorp && typeof window.TeaFactoryPaycorp.updateCardPanelDisplay === 'function') {
                     window.TeaFactoryPaycorp.updateCardPanelDisplay('tour', {
@@ -4873,9 +5015,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 const actionBtnText = document.getElementById('tour-action-btn-text');
                 if (actionBtnText) {
-                    actionBtnText.innerHTML = currentCheckoutStage === 1 
-                        ? `Proceed to Payment &bull; ${formattedTourTotal}` 
-                        : `Confirm &amp; Reserve &bull; ${formattedTourTotal}`;
+                    actionBtnText.innerHTML = isComplimentaryTotal
+                        ? (currentCheckoutStage === 1 ? 'Proceed to Confirm Free Pass &bull; $0.00' : 'Confirm Free Gate Pass &bull; $0.00')
+                        : (currentCheckoutStage === 1 
+                            ? `Proceed to Payment &bull; ${formattedTourTotal}` 
+                            : `Confirm &amp; Reserve &bull; ${formattedTourTotal}`);
                 }
             };
 
@@ -4894,7 +5038,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     const cardBtn = document.getElementById('tour-pay-card-btn');
                     const mainSubmitBtn = document.getElementById('tour-submit-order-btn');
                     const isCardActive = document.querySelector('#tour-payment-step-card .pay-tab.active')?.getAttribute('data-method') === 'card';
-                    if (isCardActive && cardBtn) {
+                    if (tourGrandTotalUSD > 0 && isCardActive && cardBtn) {
                         cardBtn.click();
                     } else if (mainSubmitBtn) {
                         mainSubmitBtn.click();
@@ -4902,7 +5046,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             });
 
-            // Guest Count Stepper
+            // Guest Count Stepper & Step 1 Guest Select Sync (Max 10 Guests)
+            document.getElementById('tour-guest-count-select')?.addEventListener('change', (e) => {
+                const maxCap = Math.min(10, Math.max(1, Number(activeExpCfg.maxCapacity) || 10));
+                const nextQty = Math.min(maxCap, Math.max(1, parseInt(e.target.value, 10) || 1));
+                tourGuests = nextQty;
+                updateTourPricing();
+            });
             document.getElementById('tour-sidebar-qty-minus')?.addEventListener('click', () => {
                 if (tourGuests > 1) {
                     tourGuests--;
@@ -4910,11 +5060,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             });
             document.getElementById('tour-sidebar-qty-plus')?.addEventListener('click', () => {
-                if (tourGuests < 10) {
+                const maxCap = Math.min(10, Math.max(1, Number(activeExpCfg.maxCapacity) || 10));
+                if (tourGuests < maxCap) {
                     tourGuests++;
                     updateTourPricing();
                 } else if (window.showToast) {
-                    window.showToast('Maximum Group Limit', 'Single tour slots are limited to 10 visitors to ensure personal artisan attention.', 'info');
+                    window.showToast('Maximum Group Limit', `Single tour slots are limited to ${maxCap} visitors to ensure personal artisan attention.`, 'info');
                 }
             });
 
@@ -4972,21 +5123,84 @@ document.addEventListener('DOMContentLoaded', () => {
                 });
             });
 
-            // Time Slot & Date lock sync (1 Group Per Day Policy — blocks all 3 slots once a day is reserved)
+            // Time Slot & Date lock sync (Cross-Experience Overlap & 1 Group/Day Policy for Experience 02)
             const tourTodayLk = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().split('T')[0];
             const validateDrawerTourDateLock = () => {
                 const dateEl = document.getElementById('tour-date-input');
                 const slotEl = document.getElementById('tour-time-slot');
+                const expSelectEl = document.getElementById('tour-experience-select');
+                const summaryEl = document.getElementById('tour-drawer-slot-summary');
                 const noticeEl = document.getElementById('tour-drawer-date-lock-notice');
                 const gotoPayBtn = document.getElementById('tour-goto-payment-btn');
                 const masterSummaryBtn = document.getElementById('tour-summary-submit-btn');
                 const paymentTabBtn = document.getElementById('tour-tab-payment');
+
+                if (expSelectEl && expSelectEl.value) {
+                    activeExpType = expSelectEl.value === 'special' ? 'special' : 'gongfu';
+                }
                 const chosenDate = String((dateEl ? dateEl.value : initialDate) || '').trim();
                 const isPast = Boolean(chosenDate && chosenDate < tourTodayLk);
-                const lockInfo = (!isPast && chosenDate && window.TeaFactoryStore && typeof window.TeaFactoryStore.getTourDateLockInfo === 'function')
-                    ? window.TeaFactoryStore.getTourDateLockInfo(chosenDate)
-                    : { isReserved: false };
-                const isLocked = !chosenDate || isPast || Boolean(lockInfo && lockInfo.isReserved);
+
+                const slotAvailObj = (!isPast && chosenDate && window.TeaFactoryStore && typeof window.TeaFactoryStore.getTourSlotAvailabilityForDate === 'function')
+                    ? window.TeaFactoryStore.getTourSlotAvailabilityForDate(chosenDate, activeExpType)
+                    : { slots: [] };
+                const slotList = Array.isArray(slotAvailObj && slotAvailObj.slots) ? slotAvailObj.slots : [];
+
+                if (slotEl) {
+                    const prevValue = slotEl.value || timeSlot;
+                    const normalizedPrev = (window.TeaFactoryStore && typeof window.TeaFactoryStore._normalizeTourSlotTime === 'function')
+                        ? window.TeaFactoryStore._normalizeTourSlotTime(prevValue, activeExpType)
+                        : prevValue;
+                    if (slotList.length > 0) {
+                        slotEl.innerHTML = slotList.map(item => {
+                            const label = item.available
+                                ? `${item.slot} (${activeExpType === 'special' ? '1.5–2h' : '1 Hour'})`
+                                : `${item.slot} — ${item.reason || 'Unavailable'}`;
+                            return `<option value="${esc(item.slot)}" ${!item.available ? 'disabled' : ''}>${esc(label)}</option>`;
+                        }).join('');
+                        const prevItem = slotList.find(s => s.slot === normalizedPrev);
+                        const firstOpen = slotList.find(s => s.available);
+                        if (prevItem && prevItem.available) {
+                            slotEl.value = prevItem.slot;
+                        } else if (firstOpen) {
+                            slotEl.value = firstOpen.slot;
+                        } else {
+                            slotEl.value = slotList[0].slot;
+                        }
+                        timeSlot = slotEl.value;
+                        const chip = document.getElementById('tour-sidebar-slot-chip');
+                        if (chip) chip.textContent = `🕒 ${timeSlot}`;
+                    }
+                }
+
+                const openCount = slotList.filter(s => s.available).length;
+                const selectedSlotItem = slotList.find(s => s.slot === (slotEl ? slotEl.value : timeSlot));
+                const specialBlockedAll = activeExpType === 'special' && chosenDate && !isPast && slotList.length > 0 && openCount === 0;
+                const specialHasAny = slotList.some(s => String(s.blockedByExperience || '') === 'special' || String(s.reason || '').toLowerCase().includes('one family'));
+                const conflictCheck = (!isPast && chosenDate && slotEl && window.TeaFactoryStore && typeof window.TeaFactoryStore.checkTourBookingConflict === 'function')
+                    ? window.TeaFactoryStore.checkTourBookingConflict(chosenDate, slotEl.value, activeExpType)
+                    : { isBlocked: false };
+
+                const allSlotsUnavailable = Boolean(chosenDate && !isPast && slotList.length > 0 && openCount === 0);
+                const selectedSlotConflict = Boolean(selectedSlotItem && !selectedSlotItem.available) || Boolean(conflictCheck && conflictCheck.isBlocked);
+                const isLocked = !chosenDate || isPast || allSlotsUnavailable || selectedSlotConflict;
+
+                if (summaryEl) {
+                    if (!chosenDate || isPast) {
+                        summaryEl.style.display = 'none';
+                    } else if (activeExpType === 'gongfu') {
+                        summaryEl.style.display = 'block';
+                        summaryEl.innerHTML = openCount > 0
+                            ? `<span style="color:#15803d;font-weight:700;">✓ ${openCount} of ${slotList.length} 1-Hour Gongfu slots available</span> on <strong>${chosenDate}</strong>.${specialHasAny ? ' Overlapping slots reserved for <em>One Family</em> tour are automatically locked.' : ''}`
+                            : `<span style="color:#b91c1c;font-weight:700;">⛔ All 1-Hour Gongfu slots are booked on ${chosenDate}.</span>`;
+                    } else {
+                        summaryEl.style.display = 'block';
+                        summaryEl.innerHTML = openCount > 0
+                            ? `<span style="color:#15803d;font-weight:700;">✓ ${openCount} of ${slotList.length} Special Estate slots open</span> on <strong>${chosenDate}</strong> (Booking 1 slot locks all 3 Special slots &amp; overlapping Gongfu hours).`
+                            : `<span style="color:#b91c1c;font-weight:700;">⛔ No Special Estate slots available on ${chosenDate}.</span>`;
+                    }
+                }
+
                 if (noticeEl) {
                     if (!chosenDate) {
                         noticeEl.style.display = 'block';
@@ -4994,31 +5208,20 @@ document.addEventListener('DOMContentLoaded', () => {
                     } else if (isPast) {
                         noticeEl.style.display = 'block';
                         noticeEl.innerHTML = `⛔ <strong>${chosenDate} has passed.</strong> Advance booking is required — please select a future date.`;
-                    } else if (lockInfo && lockInfo.isReserved) {
+                    } else if (specialBlockedAll) {
+                        const firstReason = (slotList.find(s => !s.available) || {}).reason || 'Reserved for another booking';
                         noticeEl.style.display = 'block';
-                        noticeEl.innerHTML = `⛔ <strong>${chosenDate} is already reserved</strong> (${lockInfo.reservedSlot || 'Reserved'}). Only one time slot can be booked per day — all 3 slots are closed. Please choose another date.`;
+                        noticeEl.innerHTML = `⛔ <strong>${chosenDate} is unavailable for Experience 02:</strong> ${esc(firstReason)}. Choose another date or select <em>01. Gongfu-Style Brewing</em> for open 1-hour windows.`;
+                    } else if (allSlotsUnavailable || selectedSlotConflict) {
+                        noticeEl.style.display = 'block';
+                        noticeEl.innerHTML = `⛔ <strong>Slot Unavailable:</strong> ${esc((conflictCheck && conflictCheck.reason) || (selectedSlotItem && selectedSlotItem.reason) || 'This time window conflicts with an existing estate booking.')}`;
                     } else {
                         noticeEl.style.display = 'none';
                         noticeEl.innerHTML = '';
                     }
                 }
                 if (slotEl) {
-                    slotEl.disabled = isLocked;
-                    const baseLabels = {
-                        '9:30 AM': '9:30 AM • Morning Session',
-                        '11:30 AM': '11:30 AM • Midday Session',
-                        '2:00 PM': '2:00 PM • Afternoon Session'
-                    };
-                    Array.from(slotEl.options || []).forEach(opt => {
-                        const val = opt.value;
-                        const defText = baseLabels[val] || val;
-                        if (lockInfo && lockInfo.isReserved) {
-                            const isBookedSlot = lockInfo.reservedSlot && lockInfo.reservedSlot.toUpperCase() === val.toUpperCase();
-                            opt.textContent = isBookedSlot ? `${val} • Reserved` : `${val} • Unavailable (1 Slot/Day Taken)`;
-                        } else {
-                            opt.textContent = defText;
-                        }
-                    });
+                    slotEl.disabled = !chosenDate || isPast || allSlotsUnavailable;
                 }
                 if (gotoPayBtn) {
                     gotoPayBtn.disabled = isLocked;
@@ -5027,7 +5230,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 if (paymentTabBtn) {
                     paymentTabBtn.style.opacity = isLocked ? '0.55' : '1';
-                    paymentTabBtn.title = isLocked ? 'Choose an available date first' : 'Proceed to payment options';
+                    paymentTabBtn.title = isLocked ? 'Choose an available date and time slot first' : 'Proceed to payment options';
                 }
                 if (masterSummaryBtn && currentCheckoutStage === 1) {
                     masterSummaryBtn.disabled = isLocked;
@@ -5037,12 +5240,46 @@ document.addEventListener('DOMContentLoaded', () => {
                 return !isLocked;
             };
 
+            const applyExperienceSelection = (nextExpType) => {
+                activeExpType = nextExpType === 'special' ? 'special' : 'gongfu';
+                activeExpCfg = tourCatalog[activeExpType] || tourCatalog.gongfu;
+                pkgName = String(activeExpCfg.packageName || 'Gongfu-Style Black Tea Brewing Experience').replace(/^\s*0?[12]\.\s*/, '');
+                lkrPerGuest = activeExpCfg.priceLkr !== undefined ? Number(activeExpCfg.priceLkr) : 1450;
+                baseUsdPerGuest = activeExpCfg.priceUsd !== undefined ? Number(activeExpCfg.priceUsd) : (lkrPerGuest > 0 ? Number((lkrPerGuest / 305).toFixed(2)) : 0);
+
+                const titleEl = document.getElementById('tour-drawer-title-text');
+                if (titleEl) titleEl.textContent = `Tour Reservation: ${pkgName}`;
+                const pkgTitleEl = document.getElementById('tour-sidebar-pkg-title');
+                if (pkgTitleEl) pkgTitleEl.textContent = pkgName;
+                const photoEl = document.getElementById('tour-large-photo-img');
+                if (photoEl && activeExpCfg.image) {
+                    delete photoEl.dataset.heicTried;
+                    photoEl.src = activeExpCfg.image;
+                }
+                const expChip = document.getElementById('tour-sidebar-exp-chip');
+                if (expChip) expChip.textContent = activeExpType === 'special' ? '🏡 Family Estate Tour' : '🍃 Gongfu Brewing (1HR)';
+                const durChip = document.getElementById('tour-sidebar-duration-chip');
+                if (durChip) durChip.textContent = `⏱️ ${activeExpCfg.sessionDuration || (activeExpType === 'special' ? 'Approximately 1.5–2 hours' : '1 Hour Session')}`;
+                const dateLabel = document.getElementById('tour-date-label');
+                if (dateLabel) dateLabel.textContent = activeExpType === 'special' ? 'Visit Date (1 Group/Day) *' : 'Preferred Visit Date *';
+                const slotLabel = document.getElementById('tour-slot-label');
+                if (slotLabel) slotLabel.textContent = activeExpType === 'special' ? 'Session Slot (1.5–2h) *' : '1-Hour Session Slot (8:30 AM–7:00 PM) *';
+
+                updateTourPricing();
+                validateDrawerTourDateLock();
+            };
+
+            document.getElementById('tour-experience-select')?.addEventListener('change', (e) => {
+                applyExperienceSelection(e.target.value);
+            });
+
             document.getElementById('tour-date-input')?.addEventListener('change', async (e) => {
                 validateDrawerTourDateLock();
                 if (window.TeaFactoryAPI && typeof window.TeaFactoryAPI.fetchTourAvailability === 'function') {
                     const avail = await window.TeaFactoryAPI.fetchTourAvailability(e.target.value);
-                    if (avail && avail.reservedDates && window.TeaFactoryStore && window.TeaFactoryStore.state) {
-                        window.TeaFactoryStore.state.tourReservedDates = avail.reservedDates;
+                    if (avail && window.TeaFactoryStore && window.TeaFactoryStore.state) {
+                        if (avail.reservedDates) window.TeaFactoryStore.state.tourReservedDates = avail.reservedDates;
+                        if (avail.dateSummaries) window.TeaFactoryStore.state.tourDateSummaries = avail.dateSummaries;
                         validateDrawerTourDateLock();
                     }
                 }
@@ -5050,20 +5287,24 @@ document.addEventListener('DOMContentLoaded', () => {
             validateDrawerTourDateLock();
             if (window.TeaFactoryAPI && typeof window.TeaFactoryAPI.fetchTourAvailability === 'function') {
                 window.TeaFactoryAPI.fetchTourAvailability(initialDate).then((avail) => {
-                    if (avail && avail.reservedDates && window.TeaFactoryStore && window.TeaFactoryStore.state) {
-                        window.TeaFactoryStore.state.tourReservedDates = avail.reservedDates;
+                    if (avail && window.TeaFactoryStore && window.TeaFactoryStore.state) {
+                        if (avail.reservedDates) window.TeaFactoryStore.state.tourReservedDates = avail.reservedDates;
+                        if (avail.dateSummaries) window.TeaFactoryStore.state.tourDateSummaries = avail.dateSummaries;
                         validateDrawerTourDateLock();
                     }
                 }).catch(() => {});
             }
 
             document.getElementById('tour-time-slot')?.addEventListener('change', (e) => {
+                timeSlot = e.target.value;
                 const chip = document.getElementById('tour-sidebar-slot-chip');
                 if (chip) chip.textContent = `🕒 ${e.target.value}`;
+                validateDrawerTourDateLock();
             });
 
             // Payment Methods Tabs
-            let currentTourPayMethod = 'arrival';
+            let currentTourPayMethod = drawerFormContainer.querySelector('#tour-payment-step-card .pay-tab.active')?.getAttribute('data-method') || 'arrival';
+            updateTourPricing();
             drawerFormContainer.querySelectorAll('#tour-payment-step-card .pay-tab').forEach(tab => {
                 tab.addEventListener('click', () => {
                     drawerFormContainer.querySelectorAll('#tour-payment-step-card .pay-tab').forEach(t => t.classList.remove('active'));
@@ -5219,15 +5460,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (window.TeaFactoryAPI && typeof window.TeaFactoryAPI.fetchTourAvailability === 'function') {
                     try {
                         const liveAvail = await window.TeaFactoryAPI.fetchTourAvailability(dateVal);
-                        if (liveAvail && liveAvail.reservedDates && window.TeaFactoryStore && window.TeaFactoryStore.state) {
-                            window.TeaFactoryStore.state.tourReservedDates = liveAvail.reservedDates;
+                        if (liveAvail && window.TeaFactoryStore && window.TeaFactoryStore.state) {
+                            if (liveAvail.reservedDates) window.TeaFactoryStore.state.tourReservedDates = liveAvail.reservedDates;
+                            if (liveAvail.dateSummaries) window.TeaFactoryStore.state.tourDateSummaries = liveAvail.dateSummaries;
                         }
                     } catch (_) {}
                 }
 
                 if (!validateDrawerTourDateLock()) {
                     setTourCheckoutStage(1);
-                    if (window.showToast) window.showToast('Date Already Reserved', 'Only one time slot can be reserved per day. Please choose another date.', 'warning', 6000);
+                    if (window.showToast) window.showToast('Time Slot Unavailable', 'The selected time slot conflicts with an existing estate booking. Please select an open slot or date.', 'warning', 6000);
                     return;
                 }
 
@@ -5236,16 +5478,19 @@ document.addEventListener('DOMContentLoaded', () => {
                     : { valid: true, termsAccepted: true, termsVersion: '2026-12-17', termsAcceptedAt: new Date().toISOString() };
                 if (!consentCheck.valid) return;
 
-                if (currentTourPayMethod === 'paypal') {
+                const isFreePromoCheckout = tourGrandTotalUSD <= 0;
+                const effectivePayMethod = isFreePromoCheckout ? 'complimentary' : currentTourPayMethod;
+
+                if (!isFreePromoCheckout && currentTourPayMethod === 'paypal') {
                     if (window.showToast) window.showToast('Coming Soon', 'PayPal online payments are coming soon. Please choose Credit / Card, Bank Transfer, Cash Deposit, or Pay on Arrival.', 'info');
                     return;
                 }
 
                 const customerName = `${fName} ${lName}`.trim();
-                const tourCombinedNotes = `Country: ${country} | Transport: ${transportFeeUSD > 0 ? 'Concierge Chauffeur Transfer' : 'Independent Arrival'}${activeTourPromo ? ` | Promo: ${activeTourPromo.code} (${activeTourPromo.percent}% off)` : ''}${notes ? ` | Notes: ${notes}` : ''}`;
+                const tourCombinedNotes = `Country: ${country} | Transport: ${transportFeeUSD > 0 ? 'Concierge Chauffeur Transfer' : 'Independent Arrival'}${isFreePromoCheckout ? ' | Promotion: Complimentary Free Entry' : ''}${activeTourPromo ? ` | Promo: ${activeTourPromo.code} (${activeTourPromo.percent}% off)` : ''}${notes ? ` | Notes: ${notes}` : ''}`;
 
-                // Live Commercial Bank PLC / Paycorp Credit & Debit Card Settlement
-                if (currentTourPayMethod === 'card') {
+                // Live Commercial Bank PLC / Paycorp Credit & Debit Card Settlement (only when total > 0)
+                if (!isFreePromoCheckout && currentTourPayMethod === 'card') {
                     if (!window.TeaFactoryPaycorp) {
                         if (window.showToast) window.showToast('Gateway Loading', 'Commercial Bank gateway is still loading. Please retry in a moment.', 'warning');
                         return;
@@ -5282,6 +5527,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             customer_email: email,
                             customer_phone: phone,
                             package_name: pkgName,
+                            experience_type: activeExpType,
                             subtotal_usd: tourSubtotalUSD,
                             discount_usd: discountUSD,
                             total_usd: tourGrandTotalUSD,
@@ -5307,6 +5553,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                     tourDate: dateVal,
                                     timeSlot: slotVal,
                                     guests: tourGuests,
+                                    experienceType: activeExpType,
                                     packageName: pkgName,
                                     formattedPrice: formattedTourTotal,
                                     price: tourGrandTotalUSD,
@@ -5358,7 +5605,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     return;
                 }
 
-                if ((currentTourPayMethod === 'bank' || currentTourPayMethod === 'slip') && !selectedTourSlipBase64) {
+                if (!isFreePromoCheckout && (currentTourPayMethod === 'bank' || currentTourPayMethod === 'slip') && !selectedTourSlipBase64) {
                     if (window.showToast) window.showToast('Deposit Slip Required', 'Please attach your bank transfer receipt or cash deposit slip image to authorize your booking.', 'warning');
                     return;
                 }
@@ -5380,11 +5627,12 @@ document.addEventListener('DOMContentLoaded', () => {
                     guest_count: tourGuests,
                     notes: tourCombinedNotes,
                     package_name: pkgName,
+                    experience_type: activeExpType,
                     currency_code: currInfo.code,
                     total_price: tourGrandTotalUSD,
-                    total_in_currency: tourGrandTotalUSD,
-                    payment_method: currentTourPayMethod,
-                    slip_image: selectedTourSlipBase64 || null,
+                    total_in_currency: isSriLanka ? tourGrandTotalLKR : tourGrandTotalUSD,
+                    payment_method: effectivePayMethod,
+                    slip_image: isFreePromoCheckout ? null : (selectedTourSlipBase64 || null),
                     termsAccepted: consentCheck.termsAccepted,
                     termsVersion: consentCheck.termsVersion,
                     termsAcceptedAt: consentCheck.termsAcceptedAt
@@ -5400,14 +5648,15 @@ document.addEventListener('DOMContentLoaded', () => {
                         body: JSON.stringify(bookingPayload)
                     });
                     const json = await res.json().catch(() => ({}));
-                    if (res.status === 409 || json.code === 'DATE_ALREADY_BOOKED') {
-                        if (window.TeaFactoryStore && window.TeaFactoryStore.state) {
-                            if (!window.TeaFactoryStore.state.tourReservedDates) window.TeaFactoryStore.state.tourReservedDates = {};
-                            window.TeaFactoryStore.state.tourReservedDates[dateVal] = {
-                                date: dateVal,
-                                timeSlot: json.reservedSlot || slotVal,
-                                status: 'reserved'
-                            };
+                    if (res.status === 409 || json.code === 'DATE_ALREADY_BOOKED' || json.code === 'SLOT_CONFLICT') {
+                        if (window.TeaFactoryAPI && typeof window.TeaFactoryAPI.fetchTourAvailability === 'function') {
+                            try {
+                                const freshAvail = await window.TeaFactoryAPI.fetchTourAvailability(dateVal);
+                                if (freshAvail && window.TeaFactoryStore && window.TeaFactoryStore.state) {
+                                    if (freshAvail.reservedDates) window.TeaFactoryStore.state.tourReservedDates = freshAvail.reservedDates;
+                                    if (freshAvail.dateSummaries) window.TeaFactoryStore.state.tourDateSummaries = freshAvail.dateSummaries;
+                                }
+                            } catch (_) {}
                         }
                         if (submitBtn) {
                             submitBtn.disabled = false;
@@ -5416,7 +5665,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         }
                         setTourCheckoutStage(1);
                         validateDrawerTourDateLock();
-                        if (window.showToast) window.showToast('Date Already Reserved', json.error || 'Only one time slot can be booked per day. Please choose another date.', 'error', 7000);
+                        if (window.showToast) window.showToast('Time Slot Unavailable', json.error || 'Selected time slot is unavailable due to an overlapping reservation.', 'error', 7000);
                         return;
                     }
                     if (!res.ok) {
@@ -5433,7 +5682,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     console.warn('Tour API post fallback:', err);
                 }
 
-                // Save into TeaFactoryStore (also updates tourReservedDates lock map immediately)
+                // Save into TeaFactoryStore (also updates bookings & cross-experience date lock summaries immediately)
                 if (window.TeaFactoryStore && window.TeaFactoryStore.saveTourBooking) {
                     window.TeaFactoryStore.saveTourBooking({
                         id: bookingRef,
@@ -5444,13 +5693,14 @@ document.addEventListener('DOMContentLoaded', () => {
                         tourDate: dateVal,
                         timeSlot: slotVal,
                         guests: tourGuests,
+                        experienceType: activeExpType,
                         packageName: pkgName,
                         formattedPrice: formattedTourTotal,
                         price: tourGrandTotalUSD,
                         priceLkr: tourGrandTotalLKR,
-                        paymentMethod: currentTourPayMethod,
-                        status: currentTourPayMethod === 'arrival' ? 'Confirmed (Pay on Arrival)' : (selectedTourSlipBase64 ? 'Slip Submitted' : 'Pending'),
-                        slipImage: selectedTourSlipBase64,
+                        paymentMethod: effectivePayMethod,
+                        status: isFreePromoCheckout ? 'Paid & Confirmed' : (effectivePayMethod === 'arrival' ? 'Confirmed (Pay on Arrival)' : (selectedTourSlipBase64 ? 'Slip Submitted' : 'Pending')),
+                        slipImage: isFreePromoCheckout ? '' : selectedTourSlipBase64,
                         bookingDate: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
                     });
                 }
@@ -5472,7 +5722,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     formattedPrice: formattedTourTotal
                 };
 
-                renderTourConfirmationSuccess(finalBooking, currentTourPayMethod);
+                renderTourConfirmationSuccess(finalBooking, effectivePayMethod);
                 if (window.showToast) window.showToast('Tour Reserved!', `Gate Pass ${bookingRef} has been issued.`, 'success');
             };
 
@@ -15186,6 +15436,74 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
 
+        // Tour Operations Workspace Sub-Tabs ('schedule' | 'pricing' | 'slots')
+        document.querySelectorAll('.tour-admin-subtab-btn').forEach(tabBtn => {
+            tabBtn.addEventListener('click', () => {
+                const targetPanel = tabBtn.getAttribute('data-tour-admin-tab') || 'schedule';
+                window._adminTourSubView = targetPanel;
+                document.querySelectorAll('.tour-admin-subtab-btn').forEach(b => {
+                    const isMatch = b === tabBtn;
+                    b.classList.toggle('active', isMatch);
+                    b.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+                });
+                document.querySelectorAll('.tour-admin-subpanel').forEach(panel => {
+                    panel.style.display = panel.getAttribute('data-tour-admin-panel') === targetPanel ? 'block' : 'none';
+                });
+            });
+        });
+
+        // Today / Tomorrow Quick Date Buttons for Conflict Matrix
+        document.querySelectorAll('.btn-admin-tour-quick-date').forEach(qBtn => {
+            qBtn.addEventListener('click', () => {
+                const offsetDays = parseInt(qBtn.getAttribute('data-offset') || '0', 10) || 0;
+                const targetIso = new Date(Date.now() + (5.5 * 3600 * 1000) + (offsetDays * 86400000)).toISOString().split('T')[0];
+                const dateIn = document.getElementById('admin-tour-schedule-date');
+                if (dateIn) {
+                    dateIn.value = targetIso;
+                    dateIn.dispatchEvent(new Event('change'));
+                }
+            });
+        });
+
+        // Slots Desk Experience Filter Chips (All / 01 Gongfu / 02 One Family)
+        document.querySelectorAll('.tour-slot-desk-chip').forEach(chip => {
+            chip.addEventListener('click', () => {
+                const filter = chip.getAttribute('data-slot-filter') || 'all';
+                document.querySelectorAll('.tour-slot-desk-chip').forEach(c => c.classList.remove('active'));
+                chip.classList.add('active');
+                document.querySelectorAll('#admin-tour-slots-tbody tr[data-slot-exp]').forEach(row => {
+                    const exp = row.getAttribute('data-slot-exp');
+                    row.style.display = (filter === 'all' || exp === filter) ? '' : 'none';
+                });
+            });
+        });
+
+        // Live Schedule Conflict Inspector date picker (independent of addSlotForm)
+        const adminSchedDateIn = document.getElementById('admin-tour-schedule-date');
+        if (adminSchedDateIn) {
+            adminSchedDateIn.addEventListener('change', async (e) => {
+                const picked = String(e.target.value || '').trim();
+                if (!picked) return;
+                window._adminTourScheduleDate = picked;
+                const matrixEl = document.getElementById('admin-tour-daily-matrix');
+                if (matrixEl && window.UIComponents && typeof window.UIComponents._renderAdminTourDateScheduleHtml === 'function') {
+                    matrixEl.innerHTML = window.UIComponents._renderAdminTourDateScheduleHtml(picked);
+                }
+                if (window.TeaFactoryAPI && typeof window.TeaFactoryAPI.fetchTourAvailability === 'function') {
+                    try {
+                        const avail = await window.TeaFactoryAPI.fetchTourAvailability(picked);
+                        if (avail && window.TeaFactoryStore && window.TeaFactoryStore.state) {
+                            if (avail.reservedDates) window.TeaFactoryStore.state.tourReservedDates = avail.reservedDates;
+                            if (avail.dateSummaries) window.TeaFactoryStore.state.tourDateSummaries = avail.dateSummaries;
+                            if (matrixEl && window.UIComponents && typeof window.UIComponents._renderAdminTourDateScheduleHtml === 'function') {
+                                matrixEl.innerHTML = window.UIComponents._renderAdminTourDateScheduleHtml(picked);
+                            }
+                        }
+                    } catch (_) {}
+                }
+            });
+        }
+
         // Add / Edit Tour Time Slot Form Handler
         const addSlotForm = document.getElementById('admin-add-slot-form');
         if (addSlotForm) {
@@ -15233,18 +15551,53 @@ document.addEventListener('DOMContentLoaded', () => {
                 syncSlotPricing();
             });
 
+            const slotExpInput = document.getElementById('slot-experience-input');
+            const slotPkgInput = document.getElementById('slot-package-input');
+
+            const applySlotExpDefaults = (exp) => {
+                const cat = window.TeaFactoryStore && typeof window.TeaFactoryStore.getTourExperienceCatalog === 'function'
+                    ? window.TeaFactoryStore.getTourExperienceCatalog()
+                    : null;
+                if (cat && cat[exp]) {
+                    if (slotPkgInput) slotPkgInput.value = cat[exp].packageName || '';
+                    const capIn = document.getElementById('slot-capacity-input');
+                    if (capIn) capIn.value = String(cat[exp].maxCapacity || 10);
+                    if (slotAmountInput && slotCurrency) {
+                        slotAmountInput.value = slotCurrency.value === 'USD'
+                            ? Number(cat[exp].priceUsd ?? 0).toFixed(2)
+                            : String(Math.round(Number(cat[exp].priceLkr ?? 0)));
+                        syncSlotPricing();
+                    }
+                }
+            };
+
+            slotExpInput?.addEventListener('change', () => {
+                const exp = slotExpInput.value === 'special' ? 'special' : 'gongfu';
+                applySlotExpDefaults(exp);
+                const tIn = document.getElementById('slot-time-input');
+                if (tIn) {
+                    const cur = tIn.value.trim();
+                    if (exp === 'special' && cur.includes('-')) tIn.value = '9:30 AM';
+                    if (exp === 'gongfu' && !cur.includes('-')) tIn.value = '8:30 AM - 9:30 AM';
+                }
+            });
+
             addSlotForm.addEventListener('submit', (e) => {
                 e.preventDefault();
                 const editId = document.getElementById('slot-edit-id').value;
+                const experienceType = slotExpInput?.value === 'special' ? 'special' : 'gongfu';
                 const timeSlot = document.getElementById('slot-time-input').value.trim();
-                const packageType = document.getElementById('slot-package-input').value;
+                const packageType = slotPkgInput ? slotPkgInput.value : '';
                 const status = document.getElementById('slot-status-input').value;
                 const capacity = parseInt(document.getElementById('slot-capacity-input')?.value) || 10;
-                const priceLkr = parseFloat(document.getElementById('slot-price-input')?.value) || 1450;
-                const priceUsd = parseFloat(document.getElementById('slot-price-usd')?.value) || (priceLkr / 305);
+                const rawPriceLkr = parseFloat(document.getElementById('slot-price-input')?.value);
+                const rawPriceUsd = parseFloat(document.getElementById('slot-price-usd')?.value);
+                const priceLkr = (!isNaN(rawPriceLkr) && rawPriceLkr >= 0) ? rawPriceLkr : 1450;
+                const priceUsd = (!isNaN(rawPriceUsd) && rawPriceUsd >= 0) ? rawPriceUsd : Number((priceLkr / 305).toFixed(2));
 
                 if (editId) {
                     window.TeaFactoryStore.updateTourSlot(editId, {
+                        experienceType,
                         timeSlot,
                         package: packageType,
                         max_capacity: capacity,
@@ -15255,6 +15608,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     showToast("Tour Slot Updated", `Slot #${editId} (${timeSlot}) updated to ${packageType}.`, "success");
                 } else {
                     window.TeaFactoryStore.addTourSlot({
+                        experienceType,
                         timeSlot,
                         package: packageType,
                         max_capacity: capacity,
@@ -15276,12 +15630,22 @@ document.addEventListener('DOMContentLoaded', () => {
                 renderTabContent('admin');
             });
 
-            // Quick select standard factory time slot pills
+            // Quick select standard factory time slot pills (Gongfu 1HR & One Family Special)
             document.querySelectorAll('.quick-slot-pill').forEach(pill => {
                 pill.addEventListener('click', () => {
                     const t = pill.getAttribute('data-time');
+                    const exp = pill.getAttribute('data-exp');
                     const timeInput = document.getElementById('slot-time-input');
                     if (timeInput && t) timeInput.value = t;
+                    if (exp && slotExpInput) {
+                        slotExpInput.value = exp;
+                        const cat = window.TeaFactoryStore && typeof window.TeaFactoryStore.getTourExperienceCatalog === 'function'
+                            ? window.TeaFactoryStore.getTourExperienceCatalog()
+                            : null;
+                        if (slotPkgInput && cat && cat[exp]) {
+                            slotPkgInput.value = cat[exp].packageName || '';
+                        }
+                    }
                 });
             });
         }
@@ -15291,6 +15655,7 @@ document.addEventListener('DOMContentLoaded', () => {
         editSlotBtns.forEach(btn => {
             btn.addEventListener('click', () => {
                 const id = btn.getAttribute('data-id');
+                const expType = btn.getAttribute('data-experience') || 'gongfu';
                 const timeSlot = btn.getAttribute('data-timeslot');
                 const packageType = btn.getAttribute('data-package');
                 const status = btn.getAttribute('data-status');
@@ -15299,6 +15664,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const priceUsd = btn.getAttribute('data-price-usd') || (parseFloat(priceLkr) / 305).toFixed(2);
 
                 const editIdInput = document.getElementById('slot-edit-id');
+                const expInput = document.getElementById('slot-experience-input');
                 const timeInput = document.getElementById('slot-time-input');
                 const packageInput = document.getElementById('slot-package-input');
                 const statusInput = document.getElementById('slot-status-input');
@@ -15311,8 +15677,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 const cancelBtn = document.getElementById('btn-cancel-edit-slot');
 
                 if (editIdInput) editIdInput.value = id;
+                if (expInput) expInput.value = expType;
                 if (timeInput) timeInput.value = timeSlot;
-                if (packageInput) packageInput.value = packageType;
+                if (packageInput && packageType) packageInput.value = packageType;
                 if (statusInput) statusInput.value = status;
                 if (capacityInput) capacityInput.value = capacity;
                 const sCurr = document.getElementById('slot-currency');
@@ -15325,7 +15692,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (sCounterpart) sCounterpart.innerText = `≈ $${parseFloat(priceUsd).toFixed(2)} USD`;
                 if (titleEl) titleEl.innerText = `Edit Tour Slot #${String(id).padStart(2, '0')}`;
                 if (descEl) descEl.innerText = `Update schedule and package specifications for Slot #${id}.`;
-                if (saveBtn) saveBtn.innerText = 'Update Tour Slot';
+                const saveSpan = saveBtn && saveBtn.querySelector('span');
+                if (saveSpan) saveSpan.innerText = 'Update Tour Slot';
+                else if (saveBtn) saveBtn.innerText = 'Update Tour Slot';
                 if (cancelBtn) cancelBtn.style.display = 'inline-block';
 
                 document.getElementById('admin-add-slot-form')?.scrollIntoView({ behavior: 'smooth' });
@@ -15351,7 +15720,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 const descEl = document.getElementById('tour-slot-form-desc');
                 if (descEl) descEl.innerText = 'Configure daily factory visit time windows and visitor capacity limits.';
                 const saveBtn = document.getElementById('btn-save-slot');
-                if (saveBtn) saveBtn.innerText = 'Save Tour Slot';
+                const saveSpan = saveBtn && saveBtn.querySelector('span');
+                if (saveSpan) saveSpan.innerText = 'Save Tour Slot';
+                else if (saveBtn) saveBtn.innerText = 'Save Tour Slot';
                 cancelEditSlotBtn.style.display = 'none';
             });
         }
@@ -15396,53 +15767,100 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
 
-        // ─── Tour Operations & Pricing Configuration Form Handler ─────────────
+        // ─── Tour Operations & Pricing Configuration Form Handler (2 Experiences) ──
         const tourSettingsForm = document.getElementById('admin-tour-settings-form');
         if (tourSettingsForm) {
-            const pLkrIn = document.getElementById('tour-cfg-price-lkr');
-            const pUsdIn = document.getElementById('tour-cfg-price-usd');
+            const gLkrIn = document.getElementById('tour-cfg-gongfu-lkr');
+            const gUsdIn = document.getElementById('tour-cfg-gongfu-usd');
+            const sLkrIn = document.getElementById('tour-cfg-special-lkr');
+            const sUsdIn = document.getElementById('tour-cfg-special-usd');
             const tUsdIn = document.getElementById('tour-cfg-transfer-usd');
             const tLkrIn = document.getElementById('tour-cfg-transfer-lkr');
 
-            // Live rate sync
-            pLkrIn?.addEventListener('input', () => {
-                const val = parseFloat(pLkrIn.value);
-                if (!isNaN(val) && val >= 0 && pUsdIn) {
-                    pUsdIn.value = (val / 305).toFixed(2);
+            const wireRatePair = (lkrEl, usdEl) => {
+                lkrEl?.addEventListener('input', () => {
+                    const val = parseFloat(lkrEl.value);
+                    if (!isNaN(val) && val >= 0 && usdEl) usdEl.value = (val / 305).toFixed(2);
+                });
+                usdEl?.addEventListener('input', () => {
+                    const val = parseFloat(usdEl.value);
+                    if (!isNaN(val) && val >= 0 && lkrEl) lkrEl.value = Math.round(val * 305);
+                });
+            };
+            wireRatePair(gLkrIn, gUsdIn);
+            wireRatePair(sLkrIn, sUsdIn);
+            wireRatePair(tLkrIn, tUsdIn);
+
+            const gPromoCheckIn = document.getElementById('tour-cfg-gongfu-promo-free');
+            const gPromoEndIn = document.getElementById('tour-cfg-gongfu-promo-end');
+            const syncPromoPill = () => {
+                const pill = document.getElementById('admin-gongfu-promo-badge');
+                const previewBanner = document.getElementById('admin-tour-promo-preview');
+                const enabled = Boolean(gPromoCheckIn && gPromoCheckIn.checked);
+                const endStr = String(gPromoEndIn?.value || '').trim();
+                const todayLk = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().split('T')[0];
+                const isLive = enabled && (!endStr || todayLk <= endStr);
+                if (pill) {
+                    pill.textContent = isLive ? '🎁 FREE PROMO LIVE ($0.00)' : '8:30 AM – 7:00 PM • PAID';
+                    pill.style.background = isLive ? '#dcfce7' : '#f3f4f6';
+                    pill.style.color = isLive ? '#15803d' : '#374151';
+                    pill.style.border = isLive ? '1px solid #86efac' : '';
                 }
-            });
-            pUsdIn?.addEventListener('input', () => {
-                const val = parseFloat(pUsdIn.value);
-                if (!isNaN(val) && val >= 0 && pLkrIn) {
-                    pLkrIn.value = Math.round(val * 305);
+                if (previewBanner) {
+                    const gLkrVal = Math.max(0, Math.round(parseFloat(gLkrIn?.value) || 0));
+                    const gUsdVal = Math.max(0, parseFloat(gUsdIn?.value) || 0);
+                    const sLkrVal = Math.max(0, Math.round(parseFloat(sLkrIn?.value) || 0));
+                    const sUsdVal = Math.max(0, parseFloat(sUsdIn?.value) || 0);
+                    const gSummary = isLive
+                        ? `FREE ($0.00)${endStr ? ` until ${endStr}` : ' — Limited-Time Promo'}`
+                        : `Rs ${gLkrVal.toLocaleString()} / $${gUsdVal.toFixed(2)} USD`;
+                    previewBanner.innerHTML = `
+                        <div style="display: flex; align-items: center; gap: 0.75rem;">
+                            <span style="font-size: 1.35rem;">${isLive ? '🎁' : '🍃'}</span>
+                            <div>
+                                <div style="font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: #855b05;">Current Live Storefront Display</div>
+                                <div style="font-size: 0.86rem; color: #111827; font-weight: 600;">
+                                    01 Gongfu: <strong style="color: ${isLive ? '#15803d' : '#111827'};">${gSummary}</strong>
+                                    &nbsp;&bull;&nbsp;
+                                    02 One Family: <strong>Rs ${sLkrVal.toLocaleString()} / $${sUsdVal.toFixed(2)} USD</strong>
+                                </div>
+                            </div>
+                        </div>
+                        <span style="font-size: 0.72rem; font-weight: 700; color: #4b5563;">Unsaved preview — click Save below to publish</span>
+                    `;
                 }
-            });
-            tUsdIn?.addEventListener('input', () => {
-                const val = parseFloat(tUsdIn.value);
-                if (!isNaN(val) && val >= 0 && tLkrIn) {
-                    tLkrIn.value = Math.round(val * 305);
-                }
-            });
-            tLkrIn?.addEventListener('input', () => {
-                const val = parseFloat(tLkrIn.value);
-                if (!isNaN(val) && val >= 0 && tUsdIn) {
-                    tUsdIn.value = (val / 305).toFixed(2);
-                }
-            });
+            };
+            gPromoCheckIn?.addEventListener('change', syncPromoPill);
+            gPromoEndIn?.addEventListener('change', syncPromoPill);
+            [gLkrIn, gUsdIn, sLkrIn, sUsdIn].forEach(el => el?.addEventListener('input', syncPromoPill));
 
             tourSettingsForm.addEventListener('submit', (e) => {
                 e.preventDefault();
-                const pkgName = String(document.getElementById('tour-cfg-pkg-name')?.value.trim() || 'Gongfu-Style Black Tea Brewing Experience').replace(/^\s*0?1\.\s*/, '').trim() || 'Gongfu-Style Black Tea Brewing Experience';
-                const pkgDesc = document.getElementById('tour-cfg-pkg-desc')?.value.trim() || 'One Estate. One Black Tea. Three Unique Experiences.';
-                const priceLkr = parseFloat(pLkrIn?.value) || 1450;
-                const priceUsd = parseFloat(pUsdIn?.value) || (priceLkr / 305);
+                const gongfuName = String(document.getElementById('tour-cfg-gongfu-name')?.value.trim() || 'Gongfu-Style Black Tea Brewing Experience').replace(/^\s*0?1\.\s*/, '').trim() || 'Gongfu-Style Black Tea Brewing Experience';
+                const gongfuDesc = document.getElementById('tour-cfg-gongfu-desc')?.value.trim() || 'Artisan 1-hour Gongfu black tea brewing session hosted daily from 8:30 AM to 7:00 PM.';
+                const gongfuHours = document.getElementById('tour-cfg-gongfu-hours')?.value.trim() || '8:30 AM – 7:00 PM';
+                const gongfuDuration = document.getElementById('tour-cfg-gongfu-duration')?.value.trim() || '1 Hour Session';
+                const rawGongfuLkr = parseFloat(gLkrIn?.value);
+                const rawGongfuUsd = parseFloat(gUsdIn?.value);
+                const gongfuLkr = (!isNaN(rawGongfuLkr) && rawGongfuLkr >= 0) ? rawGongfuLkr : 1450;
+                const gongfuUsd = (!isNaN(rawGongfuUsd) && rawGongfuUsd >= 0) ? rawGongfuUsd : Number((gongfuLkr / 305).toFixed(2));
+                const gongfuPromoFreeEnabled = Boolean(document.getElementById('tour-cfg-gongfu-promo-free')?.checked);
+                const gongfuPromoEndDate = document.getElementById('tour-cfg-gongfu-promo-end')?.value.trim() || '';
+                const gongfuPromoLabel = document.getElementById('tour-cfg-gongfu-promo-label')?.value.trim() || 'Limited-Time Opening Promotion — Free Entry';
+                const gongfuMax = Math.min(10, Math.max(1, parseInt(document.getElementById('tour-cfg-gongfu-max')?.value) || 10));
+
+                const specialName = String(document.getElementById('tour-cfg-special-name')?.value.trim() || 'ONE FAMILY. ONE ESTATE. ONE SPECIAL EXPERIENCE.').replace(/^\s*0?2\.\s*/, '').trim() || 'ONE FAMILY. ONE ESTATE. ONE SPECIAL EXPERIENCE.';
+                const specialDesc = document.getElementById('tour-cfg-special-desc')?.value.trim() || 'One Estate. One Black Tea. Three Unique Experiences — Hot Tea, Cold Tea & Iced Tea.';
+                const specialHours = document.getElementById('tour-cfg-special-hours')?.value.trim() || '9:30 AM / 11:30 AM / 2:00 PM';
+                const specialDuration = document.getElementById('tour-cfg-special-duration')?.value.trim() || 'Approximately 1.5–2 hours';
+                const specialLkr = parseFloat(sLkrIn?.value) || 1450;
+                const specialUsd = parseFloat(sUsdIn?.value) || (specialLkr / 305);
+                const specialMax = Math.min(10, Math.max(1, parseInt(document.getElementById('tour-cfg-special-max')?.value) || 10));
+
                 const transferUsd = parseFloat(tUsdIn?.value) || 25.0;
                 const transferLkr = parseFloat(tLkrIn?.value) || 7625;
-                const opDays = document.getElementById('tour-cfg-operating-days')?.value.trim() || 'Monday – Saturday (Advance Booking Required)';
-                const opHours = document.getElementById('tour-cfg-operating-hours')?.value.trim() || '9:30 AM / 11:30 AM / 2:00 PM';
-                const duration = document.getElementById('tour-cfg-duration')?.value.trim() || 'Approximately 1.5–2 hours';
-                const maxCap = parseInt(document.getElementById('tour-cfg-max-capacity')?.value) || 10;
-                const highlandTerroir = document.getElementById('tour-cfg-terroir')?.value.trim() || 'Uva Region, Sri Lanka';
+                const opDays = document.getElementById('tour-cfg-operating-days')?.value.trim() || 'Monday – Sunday (Advance Booking Required)';
+                const highlandTerroir = document.getElementById('tour-cfg-terroir')?.value.trim() || 'Uva Medium Region (1,240m Elevation)';
                 const locationSummary = document.getElementById('tour-cfg-location')?.value.trim() || 'Ettampitiya • 29 km (~45 min) from Ella';
                 const bocAcc = document.getElementById('tour-cfg-boc-acc')?.value.trim() || '94945708';
                 const bocName = document.getElementById('tour-cfg-boc-name')?.value.trim() || 'P.G.P.B.S. Thilakarathna';
@@ -15454,16 +15872,34 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 if (window.TeaFactoryStore && window.TeaFactoryStore.updateTourSettings) {
                     window.TeaFactoryStore.updateTourSettings({
-                        packageName: pkgName,
-                        packageSubtitle: pkgDesc,
-                        priceLkr: priceLkr,
-                        priceUsd: priceUsd,
+                        packageName: gongfuName,
+                        packageSubtitle: gongfuDesc,
+                        priceLkr: gongfuLkr,
+                        priceUsd: gongfuUsd,
+                        operatingHours: gongfuHours,
+                        sessionDuration: gongfuDuration,
+                        maxCapacity: gongfuMax,
+                        gongfuPackageName: gongfuName,
+                        gongfuSubtitle: gongfuDesc,
+                        gongfuOperatingHours: gongfuHours,
+                        gongfuSessionDuration: gongfuDuration,
+                        gongfuDuration: gongfuDuration,
+                        gongfuPriceLkr: gongfuLkr,
+                        gongfuPriceUsd: gongfuUsd,
+                        gongfuPromoFreeEnabled: gongfuPromoFreeEnabled,
+                        gongfuPromoEndDate: gongfuPromoEndDate,
+                        gongfuPromoLabel: gongfuPromoLabel,
+                        gongfuMaxCapacity: gongfuMax,
+                        specialPackageName: specialName,
+                        specialSubtitle: specialDesc,
+                        specialOperatingHours: specialHours,
+                        specialDuration: specialDuration,
+                        specialPriceLkr: specialLkr,
+                        specialPriceUsd: specialUsd,
+                        specialMaxCapacity: specialMax,
                         transportFeeUsd: transferUsd,
                         transportFeeLkr: transferLkr,
                         operatingDays: opDays,
-                        operatingHours: opHours,
-                        sessionDuration: duration,
-                        maxCapacity: maxCap,
                         maxCapacityVersion: 2,
                         highlandTerroir: highlandTerroir,
                         locationSummary: locationSummary,
@@ -15477,7 +15913,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     });
                 }
 
-                showToast("Tour Configuration Saved", "Tour Information Bar, experience rates, transport fees, and settlement settings updated live.", "success");
+                showToast("Tour Configuration Saved", "Both Experience 01 (Gongfu 1HR) & Experience 02 (One Family Special), transport fees, and settlement settings updated live.", "success");
                 renderTabContent('admin');
             });
         }
@@ -15494,8 +15930,12 @@ document.addEventListener('DOMContentLoaded', () => {
             rows.forEach(row => {
                 const searchStr = row.getAttribute('data-search') || '';
                 const statusStr = row.getAttribute('data-status') || '';
+                const expStr = row.getAttribute('data-experience') || '';
                 const matchesSearch = !query || searchStr.includes(query);
-                const matchesFilter = activeFilter === 'all' || statusStr === activeFilter;
+                const matchesFilter = activeFilter === 'all'
+                    || (activeFilter === 'gongfu' && expStr === 'gongfu')
+                    || (activeFilter === 'special' && expStr === 'special')
+                    || statusStr === activeFilter;
                 row.style.display = (matchesSearch && matchesFilter) ? '' : 'none';
             });
         };
@@ -15611,23 +16051,26 @@ document.addEventListener('DOMContentLoaded', () => {
             btn.addEventListener('click', () => {
                 const id = btn.getAttribute('data-id');
                 const dateStr = btn.getAttribute('data-date') || 'this date';
+                const expType = btn.getAttribute('data-exp') || 'gongfu';
                 if (!id) return;
 
                 showDeleteConfirmModal({
-                    title: 'Release Reserved Tour Date',
-                    subtitle: 'One Group Per Day Lock',
+                    title: 'Release Reserved Tour Slot',
+                    subtitle: expType === 'special' ? '02 One Family Experience Lock' : '01 Gongfu 1HR Slot Lock',
                     itemName: `${dateStr} (${id})`,
-                    message: `Cancel booking ${id} and reopen all 3 daily time slots (9:30 AM, 11:30 AM & 2:00 PM) on ${dateStr}?`,
-                    confirmText: 'Release Date',
+                    message: expType === 'special'
+                        ? `Cancel Experience 02 booking ${id} and reopen all 3 Special slots (9:30 AM, 11:30 AM & 2:00 PM) plus overlapping 1HR Gongfu slots on ${dateStr}?`
+                        : `Cancel Gongfu 1HR booking ${id} on ${dateStr} and reopen that window across both experiences?`,
+                    confirmText: 'Release Slot',
                     onConfirm: async () => {
                         try {
                             if (window.TeaFactoryStore && typeof window.TeaFactoryStore.cancelTourBooking === 'function') {
                                 await window.TeaFactoryStore.cancelTourBooking(id, 'Released by Admin');
                             }
-                            showToast('Date Released', `All 3 daily slots (9:30 AM, 11:30 AM, 2:00 PM) are now open on ${dateStr}.`, 'success');
+                            showToast('Slot Released', `Reservation ${id} on ${dateStr} cancelled and slot availability reopened.`, 'success');
                             renderTabContent('admin');
                         } catch (err) {
-                            showToast('Error', err.message || 'Could not release date.', 'error');
+                            showToast('Error', err.message || 'Could not release slot.', 'error');
                         }
                     }
                 });
@@ -17857,6 +18300,28 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
             return { primaryText, primaryTarget, secondaryText, secondaryTarget };
         }
 
+        const hydrateHeroSlideBg = (slideEl, prefetchNext = false, allSlides = null) => {
+            if (!slideEl) return;
+            const pendingSrc = slideEl.getAttribute('data-hero-bg');
+            if (pendingSrc) {
+                slideEl.style.backgroundImage = `url('${pendingSrc}')`;
+                slideEl.removeAttribute('data-hero-bg');
+            }
+            if (prefetchNext && allSlides && allSlides.length > 1) {
+                const idx = Array.prototype.indexOf.call(allSlides, slideEl);
+                if (idx >= 0) {
+                    const nextEl = allSlides[(idx + 1) % allSlides.length];
+                    const nextSrc = nextEl ? nextEl.getAttribute('data-hero-bg') : '';
+                    if (nextSrc && !nextEl.dataset.prefetched) {
+                        nextEl.dataset.prefetched = '1';
+                        const imgPre = new Image();
+                        imgPre.decoding = 'async';
+                        imgPre.src = nextSrc;
+                    }
+                }
+            }
+        };
+
         // Dynamically build slides from store hero slides (or fallback to gallery)
         if (slidesWrapper && storeHeroSlides.length > 0) {
             const flagshipProd = (window.TeaFactoryStore && window.TeaFactoryStore.getProducts) ? window.TeaFactoryStore.getProducts()[0] : null;
@@ -17866,27 +18331,31 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
             const liveDonationCause = (flagshipProd && flagshipProd.donationCause) ? flagshipProd.donationCause : 'Cancer Hospital, Sri Lanka';
             const liveDonationPctLabel = `${parseFloat(Number(liveDonationPct).toFixed(2))}%`;
             const activeStoreSlides = storeHeroSlides.filter(s => !(s && s.id === 'slide_09' && liveDonationPct <= 0));
+            const slidesSig = JSON.stringify(activeStoreSlides.map(s => [s.id, s.image, s.title, s.tagline, s.ctaPrimaryText, s.ctaPrimaryTarget, s.ctaSecondaryText, s.ctaSecondaryTarget])) + `|${liveDonationPctLabel}|${liveDonationCause}`;
 
-            slidesWrapper.innerHTML = activeStoreSlides.map((slideObj, idx) => {
-                const isActive = idx === currentHeroIndex || (idx === 0 && currentHeroIndex >= activeStoreSlides.length);
-                const isHeritage = slideObj.isHeritage || idx === 0 || slideObj.id === 'slide_01';
-                const isDonationSlide = slideObj.id === 'slide_09';
-                const heritageClass = isHeritage ? ' hero-slide-heritage' : '';
-                const subtitle = slideObj.subtitle || (isHeritage ? 'ROCK ONE WILD TEA • A Family-Owned Ceylon Tea Estate' : 'Handcrafted Ceylon Tea Experience');
-                const title = slideObj.title || (isHeritage ? '<span class="hero-title-top">From Our Wild Forest</span><span class="hero-title-bottom">Tea Garden</span>' : 'Handcrafted Ceylon<br><span>Tea Experience</span>');
-                const titleClass = isHeritage ? 'hero-title hero-title-heritage' : 'hero-title';
-                const dynamicTagline = isDonationSlide && liveDonationPct > 0
-                    ? `${liveDonationPctLabel} of Every Sale Donated to ${liveDonationCause}`
-                    : slideObj.tagline;
-                const taglineHtml = dynamicTagline ? `<div class="hero-tagline-italic">${dynamicTagline}</div>` : (isHeritage ? `<div class="hero-tagline-italic">Our Family Story</div>` : '');
-                const { primaryText, primaryTarget, secondaryText, secondaryTarget } = resolveHeroSlideCtas(slideObj, idx, isHeritage);
-                const rawImg = slideObj.image || 'images/hero_slide_1.jpg';
-                const imgSrc = rawImg.startsWith('data:')
-                    ? rawImg
-                    : encodeURI(rawImg.includes('?v=') ? rawImg : `${rawImg}?v=3.99.5`).replace(/'/g, '%27');
+            if (slidesWrapper.dataset.slidesSig !== slidesSig || slidesWrapper.querySelectorAll('.hero-slide').length === 0) {
+                slidesWrapper.dataset.slidesSig = slidesSig;
+                slidesWrapper.innerHTML = activeStoreSlides.map((slideObj, idx) => {
+                    const isActive = idx === currentHeroIndex || (idx === 0 && currentHeroIndex >= activeStoreSlides.length);
+                    const isHeritage = slideObj.isHeritage || idx === 0 || slideObj.id === 'slide_01';
+                    const isDonationSlide = slideObj.id === 'slide_09';
+                    const heritageClass = isHeritage ? ' hero-slide-heritage' : '';
+                    const subtitle = slideObj.subtitle || (isHeritage ? 'ROCK ONE WILD TEA • A Family-Owned Ceylon Tea Estate' : 'Handcrafted Ceylon Tea Experience');
+                    const title = slideObj.title || (isHeritage ? '<span class="hero-title-top">From Our Wild Forest</span><span class="hero-title-bottom">Tea Garden</span>' : 'Handcrafted Ceylon<br><span>Tea Experience</span>');
+                    const titleClass = isHeritage ? 'hero-title hero-title-heritage' : 'hero-title';
+                    const dynamicTagline = isDonationSlide && liveDonationPct > 0
+                        ? `${liveDonationPctLabel} of Every Sale Donated to ${liveDonationCause}`
+                        : slideObj.tagline;
+                    const taglineHtml = dynamicTagline ? `<div class="hero-tagline-italic">${dynamicTagline}</div>` : (isHeritage ? `<div class="hero-tagline-italic">Our Family Story</div>` : '');
+                    const { primaryText, primaryTarget, secondaryText, secondaryTarget } = resolveHeroSlideCtas(slideObj, idx, isHeritage);
+                    const rawImg = slideObj.image || 'images/hero_slide_1.jpg';
+                    const imgSrc = rawImg.startsWith('data:')
+                        ? rawImg
+                        : encodeURI(rawImg.includes('?v=') ? rawImg : `${rawImg}?v=3.99.5`).replace(/'/g, '%27');
+                    const bgAttr = isActive ? `style="background-image: url('${imgSrc}');"` : `data-hero-bg="${imgSrc}"`;
 
-                return `
-                    <div class="hero-slide${isActive ? ' active' : ''}${heritageClass}" style="background-image: url('${imgSrc}');">
+                    return `
+                    <div class="hero-slide${isActive ? ' active' : ''}${heritageClass}" ${bgAttr}>
                         <div class="hero-slide-overlay"></div>
                         <div class="hero-slide-content">
                             <h1 class="${titleClass}">${title}</h1>
@@ -17902,15 +18371,20 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                         </div>
                     </div>
                 `;
-            }).join('');
+                }).join('');
+            }
         } else if (slidesWrapper && galleryImages && galleryImages.length > 0) {
-            slidesWrapper.innerHTML = galleryImages.map((imgObj, idx) => {
-                const meta = getHeroSlideMetadata(imgObj, idx);
-                const isActive = idx === currentHeroIndex || (idx === 0 && currentHeroIndex >= galleryImages.length);
-                const rawGalleryImg = imgObj.src || 'images/hero_slide_1.jpg';
-                const galleryImgSrc = rawGalleryImg.startsWith('data:') ? rawGalleryImg : (rawGalleryImg.includes('?v=') ? rawGalleryImg : `${rawGalleryImg}?v=3.63.0`);
-                return `
-                    <div class="hero-slide${isActive ? ' active' : ''}" style="background-image: url('${galleryImgSrc}');">
+            const gallerySig = 'gal:' + JSON.stringify(galleryImages.map(g => g && g.src));
+            if (slidesWrapper.dataset.slidesSig !== gallerySig || slidesWrapper.querySelectorAll('.hero-slide').length === 0) {
+                slidesWrapper.dataset.slidesSig = gallerySig;
+                slidesWrapper.innerHTML = galleryImages.map((imgObj, idx) => {
+                    const meta = getHeroSlideMetadata(imgObj, idx);
+                    const isActive = idx === currentHeroIndex || (idx === 0 && currentHeroIndex >= galleryImages.length);
+                    const rawGalleryImg = imgObj.src || 'images/hero_slide_1.jpg';
+                    const galleryImgSrc = rawGalleryImg.startsWith('data:') ? rawGalleryImg : (rawGalleryImg.includes('?v=') ? rawGalleryImg : `${rawGalleryImg}?v=3.63.0`);
+                    const bgAttr = isActive ? `style="background-image: url('${galleryImgSrc}');"` : `data-hero-bg="${galleryImgSrc}"`;
+                    return `
+                    <div class="hero-slide${isActive ? ' active' : ''}" ${bgAttr}>
                         <div class="hero-slide-overlay"></div>
                         <div class="hero-slide-content">
                             <h1 class="hero-title">${meta.title || 'Artisanal Wild Tea'}</h1>
@@ -17925,7 +18399,8 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
                         </div>
                     </div>
                 `;
-            }).join('');
+                }).join('');
+            }
         }
 
         // Ensure bottom floating stats wrap is always present in hero container
@@ -17990,6 +18465,7 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
             dots.forEach(d => d.classList.remove('active'));
 
             currentHeroIndex = (idx + slides.length) % slides.length;
+            hydrateHeroSlideBg(slides[currentHeroIndex], true, slides);
             slides[currentHeroIndex].classList.add('active');
 
             const maxDots = Math.min(slides.length, 8);

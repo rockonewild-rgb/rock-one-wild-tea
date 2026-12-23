@@ -1,4 +1,6 @@
 const express = require('express');
+const fs = require('fs');
+const path = require('path');
 const router = express.Router();
 const { db } = require('../db/database');
 const { isTursoAvailable, queryTurso, executeTurso, batchTurso } = require('../db/turso');
@@ -9,35 +11,95 @@ const {
     sendTourConfirmationEmails,
     buildTourGatePassPdfBuffer
 } = require('../services/email');
-const { getSriLankaTodayIso, isValidTourIsoDate, withTourDateLock } = require('../services/tourDateLock');
+const {
+    TOUR_EXPERIENCE_GONGFU,
+    TOUR_EXPERIENCE_SPECIAL,
+    GONGFU_PACKAGE_NAME,
+    SPECIAL_PACKAGE_NAME,
+    GONGFU_TOUR_SLOTS,
+    SPECIAL_TOUR_SLOTS,
+    getSriLankaTodayIso,
+    isValidTourIsoDate,
+    isTourBookingActive,
+    resolveTourExperienceType,
+    normalizeTourSlotLabel,
+    checkTourBookingConflict,
+    buildDateAvailabilitySummary,
+    withTourDateLock
+} = require('../services/tourDateLock');
 const { ensureUatCleanupApplied } = require('../services/uatCleanup');
 
-const CANONICAL_TOUR_SLOTS = ['9:30 AM', '11:30 AM', '2:00 PM'];
-const INACTIVE_TOUR_STATUSES = new Set(['cancelled', 'canceled', 'rejected', 'slip rejected', 'declined', 'pending_card', 'card declined']);
+const CANONICAL_TOUR_SLOTS = SPECIAL_TOUR_SLOTS;
 
-function normalizeTourSlotLabel(raw) {
-    const clean = String(raw || '').trim().toUpperCase().replace(/^0/, '');
-    if (clean.startsWith('9:30')) return '9:30 AM';
-    if (clean.startsWith('11:30')) return '11:30 AM';
-    if (clean.startsWith('2:00') || clean.startsWith('14:00')) return '2:00 PM';
-    return String(raw || '').trim() || '9:30 AM';
-}
+let cachedGongfuJpeg = null;
 
-function isTourBookingActive(row) {
-    if (!row) return false;
-    const st = String(row.status || '').trim().toLowerCase();
-    return !INACTIVE_TOUR_STATUSES.has(st);
-}
+/**
+ * GET /api/tours/gongfu-image
+ * Serves images/New folder/IMG_1315.HEIC as browser-ready JPEG (and caches IMG_1315.HEIC.jpeg locally when writable).
+ */
+router.get('/gongfu-image', async (req, res) => {
+    try {
+        const folderDir = path.join(__dirname, '..', '..', 'images', 'New folder');
+        const cachedStaticJpg = path.join(folderDir, 'IMG_1315.HEIC.jpeg');
+        const sourceHeic = path.join(folderDir, 'IMG_1315.HEIC');
+
+        if (fs.existsSync(cachedStaticJpg)) {
+            res.setHeader('Content-Type', 'image/jpeg');
+            res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
+            return res.sendFile(cachedStaticJpg);
+        }
+
+        if (cachedGongfuJpeg) {
+            res.setHeader('Content-Type', 'image/jpeg');
+            res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
+            return res.send(cachedGongfuJpeg);
+        }
+
+        if (!fs.existsSync(sourceHeic)) {
+            const fallbackWebp = path.join(__dirname, '..', '..', 'images', 'Tour', 'web', 'IMG_3433.webp');
+            if (fs.existsSync(fallbackWebp)) {
+                res.setHeader('Content-Type', 'image/webp');
+                return res.sendFile(fallbackWebp);
+            }
+            return res.status(404).json({ success: false, error: 'Gongfu experience photo not found.' });
+        }
+
+        const convert = require('heic-convert');
+        const inputBuffer = await fs.promises.readFile(sourceHeic);
+        const outputBuffer = await convert({
+            buffer: inputBuffer,
+            format: 'JPEG',
+            quality: 0.92
+        });
+        cachedGongfuJpeg = Buffer.from(outputBuffer);
+
+        try {
+            await fs.promises.writeFile(cachedStaticJpg, cachedGongfuJpeg);
+        } catch (_) {}
+
+        res.setHeader('Content-Type', 'image/jpeg');
+        res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
+        return res.send(cachedGongfuJpeg);
+    } catch (err) {
+        console.warn('⚠️ Gongfu HEIC image conversion fallback:', err.message);
+        const fallbackWebp = path.join(__dirname, '..', '..', 'images', 'Tour', 'web', 'IMG_3433.webp');
+        if (fs.existsSync(fallbackWebp)) {
+            res.setHeader('Content-Type', 'image/webp');
+            return res.sendFile(fallbackWebp);
+        }
+        return res.status(500).json({ success: false, error: 'Failed to serve Gongfu experience image.' });
+    }
+});
 
 async function fetchAllTourBookingsForAvailability() {
     if (isTursoAvailable()) {
         try {
-            const rows = await queryTurso('SELECT id, tour_date, time_slot, guest_count, status, guest_name, created_at FROM tour_bookings ORDER BY created_at DESC');
+            const rows = await queryTurso('SELECT id, tour_date, time_slot, package_name, guest_count, status, guest_name, created_at FROM tour_bookings ORDER BY created_at DESC');
             if (Array.isArray(rows)) return rows;
         } catch (_) {}
     }
     try {
-        return db.prepare('SELECT id, tour_date, time_slot, guest_count, status, guest_name, created_at FROM tour_bookings ORDER BY created_at DESC').all() || [];
+        return db.prepare('SELECT id, tour_date, time_slot, package_name, guest_count, status, guest_name, created_at FROM tour_bookings ORDER BY created_at DESC').all() || [];
     } catch (_) {
         return [];
     }
@@ -45,20 +107,34 @@ async function fetchAllTourBookingsForAvailability() {
 
 function buildReservedDatesMap(rows) {
     const reservedDates = {};
+    const byDateBookings = {};
     (rows || []).forEach(r => {
         if (!r || !r.tour_date || !isTourBookingActive(r)) return;
         const dateKey = String(r.tour_date).trim();
-        if (!reservedDates[dateKey]) {
+        const expType = resolveTourExperienceType(r.package_name || r.experience_type, r.time_slot);
+        const normSlot = normalizeTourSlotLabel(r.time_slot, expType);
+        const item = {
+            date: dateKey,
+            experienceType: expType,
+            packageName: r.package_name || (expType === TOUR_EXPERIENCE_SPECIAL ? SPECIAL_PACKAGE_NAME : GONGFU_PACKAGE_NAME),
+            timeSlot: normSlot,
+            bookingId: r.id,
+            status: r.status || 'deposit_pending',
+            guestCount: Number(r.guest_count) || 1
+        };
+        if (!byDateBookings[dateKey]) byDateBookings[dateKey] = [];
+        byDateBookings[dateKey].push(item);
+
+        if (!reservedDates[dateKey] || expType === TOUR_EXPERIENCE_SPECIAL) {
             reservedDates[dateKey] = {
-                date: dateKey,
-                timeSlot: normalizeTourSlotLabel(r.time_slot),
-                bookingId: r.id,
-                status: r.status || 'deposit_pending',
-                guestCount: Number(r.guest_count) || 1
+                ...item,
+                bookings: byDateBookings[dateKey]
             };
+        } else {
+            reservedDates[dateKey].bookings = byDateBookings[dateKey];
         }
     });
-    return reservedDates;
+    return { reservedDates, byDateBookings };
 }
 
 /**
@@ -66,6 +142,7 @@ function buildReservedDatesMap(rows) {
  * Retrieves persisted tour operations & pricing configuration
  */
 router.get('/settings', async (req, res) => {
+    setTourNoCacheHeaders(res);
     try {
         let settingsRow = null;
         if (isTursoAvailable()) {
@@ -133,9 +210,26 @@ router.post('/settings', async (req, res) => {
 });
 
 const DEFAULT_CANONICAL_TOUR_SLOTS = [
-    { id: 'tour-01', tour_date: 'Daily', time_slot: '9:30 AM', name: 'Gongfu-Style Black Tea Brewing Experience', category: 'gongfu_experience', max_capacity: 10, booked_seats: 0, price_usd: 4.75 },
-    { id: 'tour-02', tour_date: 'Daily', time_slot: '11:30 AM', name: 'Gongfu-Style Black Tea Brewing Experience', category: 'gongfu_experience', max_capacity: 10, booked_seats: 0, price_usd: 4.75 },
-    { id: 'tour-03', tour_date: 'Daily', time_slot: '2:00 PM', name: 'Gongfu-Style Black Tea Brewing Experience', category: 'gongfu_experience', max_capacity: 10, booked_seats: 0, price_usd: 4.75 }
+    ...GONGFU_TOUR_SLOTS.map((timeSlot, idx) => ({
+        id: `gongfu-${String(idx + 1).padStart(2, '0')}`,
+        tour_date: 'Daily',
+        time_slot: timeSlot,
+        name: GONGFU_PACKAGE_NAME,
+        category: 'gongfu_experience',
+        max_capacity: 10,
+        booked_seats: 0,
+        price_usd: 4.75
+    })),
+    ...SPECIAL_TOUR_SLOTS.map((timeSlot, idx) => ({
+        id: `special-${String(idx + 1).padStart(2, '0')}`,
+        tour_date: 'Daily',
+        time_slot: timeSlot,
+        name: SPECIAL_PACKAGE_NAME,
+        category: 'special_experience',
+        max_capacity: 10,
+        booked_seats: 0,
+        price_usd: 4.75
+    }))
 ];
 
 function isLegacySampleSlotList(rows) {
@@ -144,7 +238,8 @@ function isLegacySampleSlotList(rows) {
     const hasLegacyTime = rows.some(s => legacyTimes.has(String(s.time_slot || '').trim()));
     const hasLegacyTour4 = rows.some(s => String(s.id || '') === 'tour-04');
     const allDefaultOldPrice = rows.every(s => ['tour-01', 'tour-02', 'tour-03', 'tour-04'].includes(String(s.id || '')) && Number(s.price_usd) === 65);
-    return hasLegacyTime || hasLegacyTour4 || allDefaultOldPrice;
+    const isOldSingleExperience3Slots = rows.length <= 3 && rows.every(s => ['tour-01', 'tour-02', 'tour-03'].includes(String(s.id || ''))) && !rows.some(s => String(s.id || '').startsWith('gongfu-'));
+    return hasLegacyTime || hasLegacyTour4 || allDefaultOldPrice || isOldSingleExperience3Slots;
 }
 
 async function fetchOrRepairTourSlots(dateFilter = '') {
@@ -203,9 +298,12 @@ async function fetchOrRepairTourSlots(dateFilter = '') {
 
     return rows.map(s => {
         const cap = Number(s.max_capacity) === 8 || Number(s.max_capacity) === 12 ? 10 : (Number(s.max_capacity) || 10);
-        const slotTime = normalizeTourSlotLabel(s.time_slot || '9:30 AM');
+        const expType = resolveTourExperienceType(s.category || s.name, s.time_slot);
+        const slotTime = normalizeTourSlotLabel(s.time_slot || (expType === TOUR_EXPERIENCE_SPECIAL ? '9:30 AM' : '8:30 AM - 9:30 AM'), expType);
         return {
             ...s,
+            category: s.category || (expType === TOUR_EXPERIENCE_SPECIAL ? 'special_experience' : 'gongfu_experience'),
+            experience_type: expType,
             time_slot: slotTime,
             max_capacity: cap,
             booked_seats: Number(s.booked_seats) || 0,
@@ -241,8 +339,10 @@ router.post('/slots', async (req, res) => {
     try {
         const body = req.body || {};
         const slotId = String(body.id || ('tour-' + Date.now().toString(36))).trim();
-        const timeSlot = normalizeTourSlotLabel(body.time_slot || body.timeSlot || '9:30 AM');
-        const pkgName = String(body.name || body.package || 'Gongfu-Style Black Tea Brewing Experience').replace(/^\s*0?1\.\s*/, '').trim();
+        const pkgName = String(body.name || body.package || GONGFU_PACKAGE_NAME).replace(/^\s*0?[12]\.\s*/, '').trim();
+        const expType = resolveTourExperienceType(body.experienceType || body.experience_type || body.category || pkgName, body.time_slot || body.timeSlot);
+        const category = body.category || (expType === TOUR_EXPERIENCE_SPECIAL ? 'special_experience' : 'gongfu_experience');
+        const timeSlot = normalizeTourSlotLabel(body.time_slot || body.timeSlot || (expType === TOUR_EXPERIENCE_SPECIAL ? '9:30 AM' : GONGFU_TOUR_SLOTS[0]), expType);
         const maxCap = Math.max(1, Math.min(50, parseInt(body.max_capacity, 10) || 10));
         const bookedSeats = Math.max(0, parseInt(body.booked_seats, 10) || 0);
         const priceUsd = Number(body.price_usd ?? body.price ?? 4.75) || 4.75;
@@ -251,19 +351,19 @@ router.post('/slots', async (req, res) => {
         if (isTursoAvailable()) {
             await executeTurso(`
                 INSERT OR REPLACE INTO tour_slots (id, tour_date, time_slot, name, category, max_capacity, booked_seats, price_usd, is_active)
-                VALUES (?, ?, ?, ?, 'gongfu_experience', ?, ?, ?, 1)
-            `, [slotId, tourDate, timeSlot, pkgName, maxCap, bookedSeats, priceUsd]);
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+            `, [slotId, tourDate, timeSlot, pkgName, category, maxCap, bookedSeats, priceUsd]);
         }
         try {
             db.prepare(`
                 INSERT OR REPLACE INTO tour_slots (id, tour_date, time_slot, name, category, max_capacity, booked_seats, price_usd, is_active)
-                VALUES (?, ?, ?, ?, 'gongfu_experience', ?, ?, ?, 1)
-            `).run(slotId, tourDate, timeSlot, pkgName, maxCap, bookedSeats, priceUsd);
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+            `).run(slotId, tourDate, timeSlot, pkgName, category, maxCap, bookedSeats, priceUsd);
         } catch (_) {}
 
         return res.json({
             success: true,
-            data: { id: slotId, tour_date: tourDate, time_slot: timeSlot, name: pkgName, max_capacity: maxCap, booked_seats: bookedSeats, price_usd: priceUsd, is_active: 1 }
+            data: { id: slotId, tour_date: tourDate, time_slot: timeSlot, name: pkgName, category, experience_type: expType, max_capacity: maxCap, booked_seats: bookedSeats, price_usd: priceUsd, is_active: 1 }
         });
     } catch (err) {
         return res.status(500).json({ success: false, error: err.message });
@@ -278,19 +378,23 @@ router.put('/slots/:id', async (req, res) => {
     try {
         const slotId = String(req.params.id || '').trim();
         const body = req.body || {};
-        const timeSlot = body.time_slot || body.timeSlot ? normalizeTourSlotLabel(body.time_slot || body.timeSlot) : undefined;
-        const pkgName = body.name || body.package ? String(body.name || body.package).replace(/^\s*0?1\.\s*/, '').trim() : undefined;
+        const rows = await fetchOrRepairTourSlots('');
+        const cur = rows.find(r => String(r.id) === slotId) || { id: slotId, tour_date: 'Daily', time_slot: GONGFU_TOUR_SLOTS[0], name: GONGFU_PACKAGE_NAME, category: 'gongfu_experience', max_capacity: 10, booked_seats: 0, price_usd: 4.75 };
+        const pkgName = body.name || body.package ? String(body.name || body.package).replace(/^\s*0?[12]\.\s*/, '').trim() : cur.name;
+        const expType = resolveTourExperienceType(body.experienceType || body.experience_type || body.category || pkgName || cur.category, body.time_slot || body.timeSlot || cur.time_slot);
+        const category = body.category || (expType === TOUR_EXPERIENCE_SPECIAL ? 'special_experience' : 'gongfu_experience');
+        const timeSlot = body.time_slot || body.timeSlot ? normalizeTourSlotLabel(body.time_slot || body.timeSlot, expType) : cur.time_slot;
         const maxCap = body.max_capacity !== undefined ? Math.max(1, Math.min(50, parseInt(body.max_capacity, 10) || 10)) : undefined;
         const bookedSeats = body.booked_seats !== undefined ? Math.max(0, parseInt(body.booked_seats, 10) || 0) : undefined;
         const priceUsd = body.price_usd !== undefined || body.price !== undefined ? Number(body.price_usd ?? body.price) : undefined;
 
-        const rows = await fetchOrRepairTourSlots('');
-        const cur = rows.find(r => String(r.id) === slotId) || { id: slotId, tour_date: 'Daily', time_slot: '9:30 AM', name: 'Gongfu-Style Black Tea Brewing Experience', max_capacity: 10, booked_seats: 0, price_usd: 4.75 };
         const merged = {
             id: slotId,
             tour_date: String(body.tour_date || cur.tour_date || 'Daily'),
             time_slot: timeSlot || cur.time_slot,
             name: pkgName || cur.name,
+            category,
+            experience_type: expType,
             max_capacity: maxCap !== undefined ? maxCap : cur.max_capacity,
             booked_seats: bookedSeats !== undefined ? bookedSeats : cur.booked_seats,
             price_usd: priceUsd !== undefined && !isNaN(priceUsd) ? priceUsd : cur.price_usd
@@ -299,14 +403,14 @@ router.put('/slots/:id', async (req, res) => {
         if (isTursoAvailable()) {
             await executeTurso(`
                 INSERT OR REPLACE INTO tour_slots (id, tour_date, time_slot, name, category, max_capacity, booked_seats, price_usd, is_active)
-                VALUES (?, ?, ?, ?, 'gongfu_experience', ?, ?, ?, 1)
-            `, [merged.id, merged.tour_date, merged.time_slot, merged.name, merged.max_capacity, merged.booked_seats, merged.price_usd]);
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+            `, [merged.id, merged.tour_date, merged.time_slot, merged.name, merged.category, merged.max_capacity, merged.booked_seats, merged.price_usd]);
         }
         try {
             db.prepare(`
                 INSERT OR REPLACE INTO tour_slots (id, tour_date, time_slot, name, category, max_capacity, booked_seats, price_usd, is_active)
-                VALUES (?, ?, ?, ?, 'gongfu_experience', ?, ?, ?, 1)
-            `).run(merged.id, merged.tour_date, merged.time_slot, merged.name, merged.max_capacity, merged.booked_seats, merged.price_usd);
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+            `).run(merged.id, merged.tour_date, merged.time_slot, merged.name, merged.category, merged.max_capacity, merged.booked_seats, merged.price_usd);
         } catch (_) {}
 
         return res.json({ success: true, data: merged });
@@ -339,25 +443,52 @@ router.delete('/slots/:id', async (req, res) => {
  * Returns reserved dates under the One Group Per Day policy and per-slot availability.
  */
 router.get('/availability', async (req, res) => {
+    setTourNoCacheHeaders(res);
     try {
         await ensureUatCleanupApplied();
         const rows = await fetchAllTourBookingsForAvailability();
-        const reservedDates = buildReservedDatesMap(rows);
+        const { reservedDates, byDateBookings } = buildReservedDatesMap(rows);
         const queryDate = req.query && req.query.date ? String(req.query.date).trim() : '';
-        const reservedInfo = queryDate ? (reservedDates[queryDate] || null) : null;
+
+        const dateSummaries = {};
+        Object.keys(byDateBookings).forEach(dKey => {
+            dateSummaries[dKey] = buildDateAvailabilitySummary(rows, dKey);
+        });
+        const selectedSummary = queryDate ? buildDateAvailabilitySummary(rows, queryDate) : null;
 
         res.json({
             success: true,
             maxGroupSize: 10,
             oneGroupPerDay: true,
-            slots: CANONICAL_TOUR_SLOTS,
+            experiences: [
+                {
+                    id: TOUR_EXPERIENCE_GONGFU,
+                    order: 1,
+                    name: GONGFU_PACKAGE_NAME,
+                    operatingHours: '8:30 AM – 7:00 PM',
+                    duration: '1 Hour',
+                    slots: GONGFU_TOUR_SLOTS
+                },
+                {
+                    id: TOUR_EXPERIENCE_SPECIAL,
+                    order: 2,
+                    name: SPECIAL_PACKAGE_NAME,
+                    operatingHours: '9:30 AM / 11:30 AM / 2:00 PM',
+                    duration: 'Approximately 1.5–2 hours',
+                    oneGroupPerDay: true,
+                    slots: SPECIAL_TOUR_SLOTS
+                }
+            ],
+            slots: SPECIAL_TOUR_SLOTS,
+            gongfuSlots: GONGFU_TOUR_SLOTS,
+            specialSlots: SPECIAL_TOUR_SLOTS,
             reservedDates,
-            selectedDate: queryDate ? {
-                date: queryDate,
-                isDateReserved: Boolean(reservedInfo),
-                reservedSlot: reservedInfo ? reservedInfo.timeSlot : null,
-                status: reservedInfo ? reservedInfo.status : null,
-                availableSlots: reservedInfo ? [] : [...CANONICAL_TOUR_SLOTS]
+            dateSummaries,
+            selectedDate: selectedSummary ? {
+                ...selectedSummary,
+                isDateReserved: selectedSummary.specialBooked,
+                reservedSlot: selectedSummary.specialBookedSlot,
+                availableSlots: selectedSummary.specialSlots.filter(s => s.available).map(s => s.slot)
             } : null
         });
     } catch (err) {
@@ -367,8 +498,8 @@ router.get('/availability', async (req, res) => {
 
 /**
  * POST /api/tours/book
- * Creates a tour booking with deposit and notifies rockonewild@gmail.com.
- * Enforces: 1..10 guests & strictly ONE booking/time-slot per date.
+ * Creates a tour booking for Experience 01 (Gongfu 1HR) or Experience 02 (One Family Special)
+ * Enforces cross-experience conflict blocking + 1-group/day for Experience 02, and notifies rockonewild@gmail.com + guest.
  */
 router.post('/book', async (req, res) => {
     try {
@@ -377,7 +508,8 @@ router.post('/book', async (req, res) => {
             tour_slot_id, tour_date, time_slot,
             guest_name, guest_email, guest_phone,
             guest_count = 1, notes = '', slip_image = '',
-            package_name = '', total_price = 0,
+            package_name = '', experience_type = '', experienceType = '',
+            total_price = 0,
             currency_code = 'USD', total_in_currency = 0,
             payment_method = 'bank'
         } = req.body;
@@ -406,64 +538,89 @@ router.post('/book', async (req, res) => {
             });
         }
 
-        const normalizedSlot = normalizeTourSlotLabel(time_slot);
-        if (!CANONICAL_TOUR_SLOTS.includes(normalizedSlot)) {
+        const resolvedExpType = resolveTourExperienceType(experience_type || experienceType || package_name, time_slot);
+        const normalizedSlot = normalizeTourSlotLabel(time_slot, resolvedExpType);
+
+        if (resolvedExpType === TOUR_EXPERIENCE_SPECIAL) {
+            if (!SPECIAL_TOUR_SLOTS.includes(normalizedSlot)) {
+                return res.status(400).json({
+                    success: false,
+                    code: 'INVALID_TIME_SLOT',
+                    error: 'Invalid time slot for ONE FAMILY. ONE ESTATE. ONE SPECIAL EXPERIENCE. Only 9:30 AM, 11:30 AM, or 2:00 PM can be reserved.'
+                });
+            }
+        } else if (!GONGFU_TOUR_SLOTS.includes(normalizedSlot) && !normalizedSlot.includes(' - ')) {
             return res.status(400).json({
                 success: false,
                 code: 'INVALID_TIME_SLOT',
-                error: 'Invalid time slot. Only 9:30 AM, 11:30 AM, or 2:00 PM can be reserved (one time slot per day).'
+                error: 'Invalid time slot for Gongfu-Style Black Tea Brewing Experience (8:30 AM – 7:00 PM, 1-hour slots).'
             });
         }
 
+        const cleanPkgName = String(
+            package_name || (resolvedExpType === TOUR_EXPERIENCE_SPECIAL ? SPECIAL_PACKAGE_NAME : GONGFU_PACKAGE_NAME)
+        ).replace(/^\s*0?[12]\.\s*/, '').trim();
+
+        const rawTotalUsd = total_price !== undefined && total_price !== null && total_price !== '' && !isNaN(Number(total_price))
+            ? Math.max(0, Number(total_price))
+            : (count * 4.75);
+        const rawTotalInCurr = total_in_currency !== undefined && total_in_currency !== null && total_in_currency !== '' && !isNaN(Number(total_in_currency))
+            ? Math.max(0, Number(total_in_currency))
+            : (currency_code === 'LKR' ? count * 1450 : rawTotalUsd);
+
         const count = Math.max(1, Math.min(10, Number(guest_count) || 1));
         const bookingId = customId || ('TB-' + Date.now().toString(36).toUpperCase());
-        const isCard = payment_method === 'card';
-        const initialStatus = isCard ? 'confirmed' : 'deposit_pending';
+        const payMethodClean = String(payment_method || 'bank').trim().toLowerCase();
+        const isCard = payMethodClean === 'card';
+        const isComplimentary = (payMethodClean === 'complimentary' || payMethodClean === 'free_promo') && rawTotalUsd === 0;
+        const initialStatus = (isCard || isComplimentary) ? 'confirmed' : 'deposit_pending';
 
         const bookingRecord = {
             id: bookingId,
             tour_slot_id: tour_slot_id || null,
             tour_date: cleanDate,
             time_slot: normalizedSlot,
+            experience_type: resolvedExpType,
             guest_name,
             guest_email,
             guest_phone: guest_phone || '',
             guest_count: count,
             notes: notes || '',
             slip_image: slip_image || '',
-            package_name: String(package_name || 'Gongfu-Style Black Tea Brewing Experience').replace(/^\s*0?1\.\s*/, '').trim(),
-            total_price: Number(total_price) || (count * 4.75),
+            package_name: cleanPkgName,
+            total_price: rawTotalUsd,
             currency_code: currency_code || 'USD',
-            total_in_currency: Number(total_in_currency) || (currency_code === 'LKR' ? count * 1450 : (count * 4.75)),
-            payment_method: payment_method || 'bank',
+            total_in_currency: rawTotalInCurr,
+            payment_method: isComplimentary ? 'complimentary' : (payment_method || 'bank'),
             status: initialStatus
         };
 
         const lockOutcome = await withTourDateLock(cleanDate, async () => {
-            // Enforce One Group Per Day rule: only one time slot can be reserved per calendar day
             const allRows = await fetchAllTourBookingsForAvailability();
             let sqliteRows = [];
             try {
-                sqliteRows = db.prepare('SELECT id, tour_date, time_slot, status FROM tour_bookings WHERE tour_date = ?').all(cleanDate) || [];
+                sqliteRows = db.prepare('SELECT id, tour_date, time_slot, package_name, guest_count, status FROM tour_bookings WHERE tour_date = ?').all(cleanDate) || [];
             } catch (_) {}
 
             const combinedRows = [...(Array.isArray(allRows) ? allRows : []), ...sqliteRows];
-            const conflict = combinedRows.find(r =>
-                r &&
-                String(r.tour_date || '').trim() === cleanDate &&
-                String(r.id || '') !== String(bookingId) &&
-                isTourBookingActive(r)
-            );
+            const conflict = checkTourBookingConflict({
+                existingRows: combinedRows,
+                targetDate: cleanDate,
+                targetSlot: normalizedSlot,
+                targetExperienceType: resolvedExpType,
+                targetPackageName: cleanPkgName,
+                excludeBookingId: bookingId
+            });
             if (conflict) {
-                const bookedSlot = normalizeTourSlotLabel(conflict.time_slot);
                 return {
                     status: 409,
                     body: {
                         success: false,
-                        code: 'DATE_ALREADY_BOOKED',
-                        error: `This date (${cleanDate}) already has a reserved session at ${bookedSlot}. Only one time slot can be booked per day; the remaining time slots are unavailable. Please select another date.`,
-                        reservedDate: cleanDate,
-                        reservedSlot: bookedSlot
+                        code: conflict.code,
+                        error: conflict.error,
+                        reservedDate: conflict.reservedDate,
+                        reservedSlot: conflict.reservedSlot,
+                        conflictExperience: conflict.conflictExperience
                     }
                 };
             }
@@ -482,26 +639,38 @@ router.post('/book', async (req, res) => {
                     return { status: 503, body: { success: false, error: 'Could not save tour booking to Turso cloud database.' } };
                 }
 
-                // Multi-instance atomic race check across serverless workers
+                // Multi-instance atomic race verification across serverless workers
                 try {
                     const verifyRows = await queryTurso(
-                        'SELECT id, time_slot, status, created_at FROM tour_bookings WHERE tour_date = ? ORDER BY created_at ASC, id ASC',
+                        'SELECT id, tour_date, time_slot, package_name, status, created_at FROM tour_bookings WHERE tour_date = ? ORDER BY created_at ASC, id ASC',
                         [cleanDate]
                     );
-                    const activeForDate = (Array.isArray(verifyRows) ? verifyRows : []).filter(isTourBookingActive);
-                    if (activeForDate.length > 1 && String(activeForDate[0].id) !== String(bookingId)) {
-                        await executeTurso('DELETE FROM tour_bookings WHERE id = ?', [bookingId]);
-                        const winnerSlot = normalizeTourSlotLabel(activeForDate[0].time_slot);
-                        return {
-                            status: 409,
-                            body: {
-                                success: false,
-                                code: 'DATE_ALREADY_BOOKED',
-                                error: `This date (${cleanDate}) was just reserved for ${winnerSlot}. Only one time slot can be booked per day. Please choose another date.`,
-                                reservedDate: cleanDate,
-                                reservedSlot: winnerSlot
-                            }
-                        };
+                    const olderRows = (Array.isArray(verifyRows) ? verifyRows : []).filter(r => r && String(r.id) !== String(bookingId));
+                    const raceConflict = checkTourBookingConflict({
+                        existingRows: olderRows,
+                        targetDate: cleanDate,
+                        targetSlot: normalizedSlot,
+                        targetExperienceType: resolvedExpType,
+                        targetPackageName: cleanPkgName,
+                        excludeBookingId: bookingId
+                    });
+                    if (raceConflict) {
+                        const mine = (verifyRows || []).find(r => String(r.id) === String(bookingId));
+                        const blocker = (verifyRows || []).find(r => String(r.id) === String(raceConflict.bookingId));
+                        if (mine && blocker && String(blocker.created_at || '') <= String(mine.created_at || '')) {
+                            await executeTurso('DELETE FROM tour_bookings WHERE id = ?', [bookingId]);
+                            return {
+                                status: 409,
+                                body: {
+                                    success: false,
+                                    code: raceConflict.code,
+                                    error: raceConflict.error,
+                                    reservedDate: raceConflict.reservedDate,
+                                    reservedSlot: raceConflict.reservedSlot,
+                                    conflictExperience: raceConflict.conflictExperience
+                                }
+                            };
+                        }
                     }
                 } catch (_) {}
 
@@ -533,12 +702,12 @@ router.post('/book', async (req, res) => {
             return res.status(lockOutcome.status).json(lockOutcome.body);
         }
 
-        // Dispatch Step 1 (Admin + Customer Tour Booking Placed) + if instantly paid with card, Step 2 (Gate Pass)
+        // Dispatch Step 1 (Admin + Customer Tour Booking Placed) + if instantly paid with card or complimentary promo, Step 2 (Gate Pass)
         let emailStatus = { admin: null, customerStep1: null, customerStep2: null };
         try {
             emailStatus.admin = await sendTourDepositReceivedAdminAlert(bookingRecord);
             emailStatus.customerStep1 = await sendTourPlacedCustomerEmail(bookingRecord);
-            if (isCard) {
+            if (isCard || isComplimentary) {
                 emailStatus.customerStep2 = await sendTourGatePassEmail(bookingRecord);
             }
         } catch (mailErr) {
@@ -629,21 +798,25 @@ router.post('/bookings/:id/confirm', async (req, res) => {
             };
         }
 
-        // Enforce One Group Per Day rule if confirming a dated booking
+        // Enforce cross-experience overlap & One Group Per Day rules when confirming
         const bookingDateStr = booking && booking.tour_date ? String(booking.tour_date).trim() : '';
         if (isValidTourIsoDate(bookingDateStr)) {
             const availRows = await fetchAllTourBookingsForAvailability();
-            const otherActive = availRows.find(r =>
-                r &&
-                String(r.tour_date || '').trim() === bookingDateStr &&
-                String(r.id || '') !== String(bookingId) &&
-                isTourBookingActive(r)
-            );
-            if (otherActive) {
+            const confirmExpType = resolveTourExperienceType(booking.package_name || booking.experience_type, booking.time_slot);
+            const confirmSlot = normalizeTourSlotLabel(booking.time_slot, confirmExpType);
+            const conflict = checkTourBookingConflict({
+                existingRows: availRows,
+                targetDate: bookingDateStr,
+                targetSlot: confirmSlot,
+                targetExperienceType: confirmExpType,
+                targetPackageName: booking.package_name || '',
+                excludeBookingId: bookingId
+            });
+            if (conflict) {
                 return res.status(409).json({
                     success: false,
-                    code: 'DATE_ALREADY_BOOKED',
-                    error: `Cannot confirm ${bookingId}: ${bookingDateStr} already has another active booking (${otherActive.id} at ${normalizeTourSlotLabel(otherActive.time_slot)}).`
+                    code: conflict.code,
+                    error: `Cannot confirm ${bookingId}: ${conflict.error}`
                 });
             }
         }

@@ -2,6 +2,12 @@ const fs = require('fs');
 const path = require('path');
 const { Resend } = require('resend');
 const nodemailer = require('nodemailer');
+const {
+    TOUR_EXPERIENCE_SPECIAL,
+    GONGFU_PACKAGE_NAME,
+    SPECIAL_PACKAGE_NAME,
+    resolveTourExperienceType
+} = require('./tourDateLock');
 
 let _cachedPdfKit = null;
 async function getPDFDocumentClass() {
@@ -642,26 +648,40 @@ function resolveTourPaymentSummary(booking) {
     const guestCount = Math.max(1, Number(booking.guest_count || booking.guests || 1));
     const currCode = String(booking.settled_currency || booking.currency_code || booking.currencyCode || 'USD').toUpperCase();
     const settledAmt = Number(booking.settled_amount || 0);
+    const hasExplicitUsd = booking.total_price !== undefined && booking.total_price !== null && booking.total_price !== '';
+    const hasExplicitTotalPriceAlt = booking.totalPrice !== undefined && booking.totalPrice !== null && booking.totalPrice !== '';
+    const explicitUsd = hasExplicitUsd ? Number(booking.total_price) : (hasExplicitTotalPriceAlt ? Number(booking.totalPrice) : null);
     const totalInCurr = Number(booking.total_in_currency || 0);
-    const rawUsd = Number(
-        booking.total_price || booking.totalPrice || booking.deposit_paid || booking.depositPaid ||
-        (currCode === 'USD' && settledAmt > 0 ? settledAmt : (currCode === 'LKR' && totalInCurr > 0 ? (totalInCurr / 305) : (guestCount * 4.754)))
-    );
+    const isComplimentary = methodStr === 'complimentary' || methodStr === 'free_promo' || (explicitUsd !== null && !isNaN(explicitUsd) && explicitUsd === 0 && settledAmt === 0 && totalInCurr === 0);
+
+    const rawUsd = isComplimentary
+        ? 0
+        : Number(
+            (explicitUsd !== null && !isNaN(explicitUsd) ? explicitUsd : null) ??
+            (booking.deposit_paid || booking.depositPaid ||
+            (currCode === 'USD' && settledAmt > 0 ? settledAmt : (currCode === 'LKR' && totalInCurr > 0 ? (totalInCurr / 305) : (guestCount * 4.754))))
+        );
     const lkrPerGuest = 1450;
-    const rawLkr = (currCode === 'LKR' && (settledAmt > 0 || totalInCurr > 0))
-        ? Math.round(settledAmt > 0 ? settledAmt : totalInCurr)
-        : (rawUsd > 0 ? Math.round(rawUsd * 305) : Math.round(guestCount * lkrPerGuest));
-    const amountDisplay = currCode === 'LKR'
-        ? `LKR ${rawLkr.toLocaleString()} ($${rawUsd.toFixed(2)} USD)`
-        : `$${rawUsd.toFixed(2)} USD (approx. LKR ${rawLkr.toLocaleString()})`;
+    const rawLkr = isComplimentary
+        ? 0
+        : ((currCode === 'LKR' && (settledAmt > 0 || totalInCurr > 0))
+            ? Math.round(settledAmt > 0 ? settledAmt : totalInCurr)
+            : (rawUsd > 0 ? Math.round(rawUsd * 305) : Math.round(guestCount * lkrPerGuest)));
+    const amountDisplay = isComplimentary
+        ? 'FREE PROMOTION ($0.00 USD / LKR 0)'
+        : (currCode === 'LKR'
+            ? `LKR ${rawLkr.toLocaleString()} ($${rawUsd.toFixed(2)} USD)`
+            : `$${rawUsd.toFixed(2)} USD (approx. LKR ${rawLkr.toLocaleString()})`);
 
     const isArrival = methodStr === 'arrival' || methodStr === 'pay_on_arrival' || methodStr === 'cash';
     const isCard = methodStr === 'card' || methodStr.includes('card') || methodStr.includes('commercial bank') || methodStr.includes('paycorp');
     const isPayPal = methodStr.includes('paypal');
-    const isConfirmed = statusStr === 'confirmed' || statusStr === 'paid & confirmed' || statusStr === 'paid' || statusStr === 'authorized' || isCard || isPayPal;
+    const isConfirmed = isComplimentary || statusStr === 'confirmed' || statusStr === 'paid & confirmed' || statusStr === 'paid' || statusStr === 'authorized' || isCard || isPayPal;
 
     let methodLabel = 'Bank Deposit / Wire Transfer';
-    if (isCard) {
+    if (isComplimentary) {
+        methodLabel = 'Complimentary Promotion (Free Entry)';
+    } else if (isCard) {
         methodLabel = (rawMethod && methodStr !== 'card') ? rawMethod : 'Commercial Bank Gateway (Visa / Mastercard)';
     } else if (isPayPal) {
         methodLabel = 'PayPal Express Checkout';
@@ -672,7 +692,11 @@ function resolveTourPaymentSummary(booking) {
     let clearanceLabel = 'PENDING DEPOSIT VERIFICATION';
     let clearanceColor = '#b45309';
     let clearanceBg = '#fef3c7';
-    if (isConfirmed) {
+    if (isComplimentary) {
+        clearanceLabel = 'CONFIRMED • FREE PROMOTION';
+        clearanceColor = '#15803d';
+        clearanceBg = '#dcfce7';
+    } else if (isConfirmed) {
         clearanceLabel = 'AUTHORIZED & CONFIRMED';
         clearanceColor = '#15803d';
         clearanceBg = '#dcfce7';
@@ -692,6 +716,7 @@ function resolveTourPaymentSummary(booking) {
         clearanceColor,
         clearanceBg,
         isConfirmed,
+        isComplimentary,
         isCard,
         isPayPal,
         isArrival
@@ -716,8 +741,17 @@ function buildTourGatePassPdfBuffer(booking) {
             const guestEmail = String(booking.guest_email || booking.email || '—');
             const guestPhone = String(booking.guest_phone || booking.phone || '—');
             const tourDate = String(booking.tour_date || booking.tourDate || 'Selected Date');
-            const timeSlot = String(booking.time_slot || booking.timeSlot || '9:30 AM');
-            const packageName = String(booking.package_name || booking.packageName || 'Gongfu-Style Black Tea Brewing Experience');
+            const timeSlot = String(booking.time_slot || booking.timeSlot || '8:30 AM - 9:30 AM');
+            const expType = resolveTourExperienceType(booking.experience_type || booking.package_name || booking.packageName, timeSlot);
+            const packageName = String(booking.package_name || booking.packageName || (expType === TOUR_EXPERIENCE_SPECIAL ? SPECIAL_PACKAGE_NAME : GONGFU_PACKAGE_NAME));
+            const isSpecialExp = expType === TOUR_EXPERIENCE_SPECIAL;
+            const durationText = isSpecialExp ? 'Approx. 1.5–2 Hours' : '1 Hour Session';
+            const headerTagline = isSpecialExp
+                ? 'PRIVATE ONE-GROUP-PER-DAY ACCESS  •  HANDCRAFTED CEYLON BLACK TEA'
+                : 'GONGFU BREWING EXPERIENCE  •  1 HOUR PRIVATE TEA TASTING SESSION';
+            const partyMetaText = isSpecialExp
+                ? `${guestCount} ${guestCount === 1 ? 'Guest' : 'Guests'} (Max 10 • One Group/Day)`
+                : `${guestCount} ${guestCount === 1 ? 'Guest' : 'Guests'} (Max 10 • 1-Hour Slot)`;
             const issuedStr = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
             const notesStr = String(booking.notes || booking.special_requests || '').trim();
 
@@ -768,7 +802,7 @@ function buildTourGatePassPdfBuffer(booking) {
             doc.fill('#ffffff').font('Times-Bold').fontSize(22)
                 .text('Official Estate Tour Gate Pass', 116, 54);
             doc.fill('#86efac').font('Helvetica-Bold').fontSize(9)
-                .text('PRIVATE ONE-GROUP-PER-DAY ACCESS  •  HANDCRAFTED CEYLON BLACK TEA', 116, 84);
+                .text(headerTagline, 116, 84);
             doc.fill('#cbd5e1').font('Helvetica').fontSize(8)
                 .text('Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka  •  Tel: +94 76 789 7817', 116, 102);
 
@@ -800,8 +834,8 @@ function buildTourGatePassPdfBuffer(booking) {
                 ['Telephone', guestPhone],
                 ['Experience', packageName],
                 ['Reserved Date', tourDate],
-                ['Time Slot', `${timeSlot} (Approx. 1.5–2 Hours)`],
-                ['Party Size', `${guestCount} ${guestCount === 1 ? 'Guest' : 'Guests'} (Max 10 • Private Group)`],
+                ['Time Slot', `${timeSlot} (${durationText})`],
+                ['Party Size', partyMetaText],
                 ['Payment Method', methodLabel],
                 ['Fee / Deposit', amountDisplay]
             ];
@@ -1482,8 +1516,10 @@ async function sendTourDepositReceivedAdminAlert(booking) {
     const guestPhone = booking.guest_phone || booking.phone || '';
     const cleanPhone = guestPhone.replace(/[^0-9+]/g, '');
     const tourDate = booking.tour_date || booking.tourDate || 'Selected Date';
-    const timeSlot = booking.time_slot || booking.timeSlot || '9:30 AM';
-    const packageName = booking.package_name || booking.packageName || 'Gongfu-Style Black Tea Brewing Experience';
+    const timeSlot = booking.time_slot || booking.timeSlot || '8:30 AM - 9:30 AM';
+    const expType = resolveTourExperienceType(booking.experience_type || booking.package_name || booking.packageName, timeSlot);
+    const packageName = booking.package_name || booking.packageName || (expType === TOUR_EXPERIENCE_SPECIAL ? SPECIAL_PACKAGE_NAME : GONGFU_PACKAGE_NAME);
+    const expDurationLabel = expType === TOUR_EXPERIENCE_SPECIAL ? 'Approximately 1.5–2 hours (One group per day)' : '1 Hour (8:30 AM – 7:00 PM schedule)';
     const notes = booking.notes || booking.dietaryNotes || '';
     const slipImage = booking.slip_image || booking.slipImage || '';
     const validationNote = String(booking.validation_note || '').trim();
@@ -1588,6 +1624,10 @@ async function sendTourDepositReceivedAdminAlert(booking) {
                                 <td style="padding: 7px 0; color: #86efac; font-weight: bold;">${escHtml(timeSlot)}</td>
                             </tr>
                             <tr>
+                                <td style="padding: 7px 0; color: #9ca3af;"><strong>Session Format:</strong></td>
+                                <td style="padding: 7px 0; color: #e5e7eb;">${escHtml(expDurationLabel)}</td>
+                            </tr>
+                            <tr>
                                 <td style="padding: 7px 0; color: #9ca3af;"><strong>Party Size:</strong></td>
                                 <td style="padding: 7px 0; color: #ffffff; font-weight: bold;">${guestCount} ${guestCount === 1 ? 'Guest' : 'Guests'}</td>
                             </tr>
@@ -1690,12 +1730,11 @@ async function sendTourPlacedCustomerEmail(booking) {
     const safeId = escHtml(booking.id);
     const safeGuestName = escHtml(guestName);
     const tourDate = booking.tour_date || booking.tourDate || 'Selected Date';
-    const timeSlot = booking.time_slot || booking.timeSlot || '9:30 AM';
-    const guestCount = Number(booking.guest_count || booking.guests || 1);
-    const packageName = booking.package_name || booking.packageName || 'Gongfu-Style Black Tea Brewing Experience';
-    const usdAmount = Number(booking.total_price || booking.totalPrice || booking.deposit_paid || booking.depositPaid || (guestCount * 4.754)).toFixed(2);
-    const lkrAmount = (guestCount * 1450).toLocaleString();
-    const formattedAmount = `LKR ${lkrAmount} (approx. $${usdAmount} USD)`;
+    const timeSlot = booking.time_slot || booking.timeSlot || '8:30 AM - 9:30 AM';
+    const expType = resolveTourExperienceType(booking.experience_type || booking.package_name || booking.packageName, timeSlot);
+    const packageName = booking.package_name || booking.packageName || (expType === TOUR_EXPERIENCE_SPECIAL ? SPECIAL_PACKAGE_NAME : GONGFU_PACKAGE_NAME);
+    const expDurationLabel = expType === TOUR_EXPERIENCE_SPECIAL ? 'Approximately 1.5–2 hours (1 Group/Day)' : '1 Hour Session (8:30 AM – 7:00 PM)';
+    const { guestCount, amountDisplay: formattedAmount, methodLabel } = resolveTourPaymentSummary(booking);
     const methodStr = String(booking.payment_method || booking.paymentMethod || '').toLowerCase();
     const isArrival = methodStr === 'arrival' || methodStr === 'pay_on_arrival' || methodStr === 'cash';
     const isCardOrPaid = methodStr === 'card' || methodStr === 'paypal' || String(booking.status || '').toLowerCase() === 'confirmed';
@@ -1747,9 +1786,11 @@ async function sendTourPlacedCustomerEmail(booking) {
                     <h3 style="color: #d4af37; font-size: 13px; margin-top: 0; text-transform: uppercase; letter-spacing: 1.5px; border-bottom: 1px solid rgba(212,175,55,0.2); padding-bottom: 8px;">Requested Tour Details</h3>
                     <table style="width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px;">
                         <tr><td style="padding: 6px 0; color: #9ca3af; width: 38%;"><strong>Experience:</strong></td><td style="padding: 6px 0; color: #ffd875; font-weight: bold;">${escHtml(packageName)}</td></tr>
+                        <tr><td style="padding: 6px 0; color: #9ca3af;"><strong>Session Format:</strong></td><td style="padding: 6px 0; color: #e5e7eb;">${escHtml(expDurationLabel)}</td></tr>
                         <tr><td style="padding: 6px 0; color: #9ca3af;"><strong>Tour Date:</strong></td><td style="padding: 6px 0; color: #ffffff; font-weight: bold;">${escHtml(tourDate)}</td></tr>
                         <tr><td style="padding: 6px 0; color: #9ca3af;"><strong>Time Slot:</strong></td><td style="padding: 6px 0; color: #86efac; font-weight: bold;">${escHtml(timeSlot)}</td></tr>
                         <tr><td style="padding: 6px 0; color: #9ca3af;"><strong>Party Size:</strong></td><td style="padding: 6px 0; color: #ffffff;">${guestCount} ${guestCount === 1 ? 'Guest' : 'Guests'}</td></tr>
+                        <tr><td style="padding: 6px 0; color: #9ca3af;"><strong>Payment Mode:</strong></td><td style="padding: 6px 0; color: #ffffff;">${escHtml(methodLabel)}</td></tr>
                         <tr><td style="padding: 6px 0; color: #9ca3af;"><strong>Total Payable:</strong></td><td style="padding: 6px 0; color: #ffd875; font-weight: bold;">${escHtml(formattedAmount)}</td></tr>
                     </table>
                     ${pdfAttached ? '<div style="margin-top: 12px; padding: 10px 12px; background: rgba(134, 239, 172, 0.12); border: 1px solid rgba(134, 239, 172, 0.35); border-radius: 6px; color: #86efac; font-size: 12.5px;">&#128206; <strong>Attached Document:</strong> Official-Gate-Pass-' + safeId + '.pdf</div>' : ''}
@@ -1805,9 +1846,11 @@ async function sendTourGatePassEmail(booking) {
     const guestName = booking.guest_name || booking.name || booking.customerName || 'Valued Guest';
     const guestEmail = booking.guest_email || booking.email || '';
     const tourDate = booking.tour_date || booking.tourDate || 'Selected Date';
-    const timeSlot = booking.time_slot || booking.timeSlot || '9:30 AM';
+    const timeSlot = booking.time_slot || booking.timeSlot || '8:30 AM - 9:30 AM';
     const guestCount = Number(booking.guest_count || booking.guests || 1);
-    const packageName = booking.package_name || booking.packageName || 'Gongfu-Style Black Tea Brewing Experience';
+    const expType = resolveTourExperienceType(booking.experience_type || booking.package_name || booking.packageName, timeSlot);
+    const packageName = booking.package_name || booking.packageName || (expType === TOUR_EXPERIENCE_SPECIAL ? SPECIAL_PACKAGE_NAME : GONGFU_PACKAGE_NAME);
+    const expDurationLabel = expType === TOUR_EXPERIENCE_SPECIAL ? 'Approximately 1.5–2 hours (One Group Per Day)' : '1 Hour Session (8:30 AM – 7:00 PM)';
     const confirmedDateStr = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
     const { clearanceLabel, amountDisplay, methodLabel } = resolveTourPaymentSummary(booking);
 
@@ -1879,6 +1922,10 @@ async function sendTourGatePassEmail(booking) {
                         <tr>
                             <td style="padding: 6px 0; color: #9ca3af;"><strong>Time Slot:</strong></td>
                             <td style="padding: 6px 0; color: #86efac; font-weight: bold; font-size: 15px;">${escHtml(timeSlot)}</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 6px 0; color: #9ca3af;"><strong>Session Format:</strong></td>
+                            <td style="padding: 6px 0; color: #e5e7eb;">${escHtml(expDurationLabel)}</td>
                         </tr>
                         <tr>
                             <td style="padding: 6px 0; color: #9ca3af;"><strong>Party Size:</strong></td>
