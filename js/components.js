@@ -8626,6 +8626,8 @@ const UIComponents = {
                 </div>
             </div>
 
+            ${this.renderCeylonTeaHistorySection('compact')}
+
             <!-- Why Rock One Wild Tea Is Different Section -->
             <div class="why-different-card" style="margin-bottom: 4.5rem; background: #ffffff; border: 1.5px solid #ebd9b8; border-radius: 20px; padding: 3rem 2.25rem; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);">
                 <div style="text-align: center; max-width: 860px; margin: 0 auto 3rem auto;">
@@ -8826,6 +8828,411 @@ const UIComponents = {
         `;
     },
 
+    renderCeylonTeaHistorySection(mode = 'full') {
+        if (!window.openHistoryLightbox) {
+            window.openHistoryLightbox = function(el) {
+                if (!el) return;
+                const src = el.getAttribute('data-src') || el.querySelector('img')?.src || '';
+                const title = el.getAttribute('data-title') || 'Ceylon Tea Archive';
+                const caption = el.getAttribute('data-caption') || '';
+                if (!src) return;
+
+                const prev = document.getElementById('ceylon-history-lightbox');
+                if (prev) prev.remove();
+
+                const overlay = document.createElement('div');
+                overlay.id = 'ceylon-history-lightbox';
+                overlay.setAttribute('role', 'dialog');
+                overlay.setAttribute('aria-modal', 'true');
+                overlay.style.cssText = 'position:fixed; inset:0; z-index:100001; background:rgba(6,16,10,0.93); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); display:flex; flex-direction:column; align-items:center; justify-content:center; padding:1.25rem;';
+                overlay.innerHTML = `
+                    <div style="width:100%; max-width:900px; display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:0.85rem; color:#ffffff;">
+                        <div>
+                            <div style="font-size:0.7rem; font-weight:800; letter-spacing:1.6px; text-transform:uppercase; color:#f3d57a;">Sri Lankan Tea Heritage Archive</div>
+                            <div id="hist-lb-title" style="font-family:var(--font-serif); font-size:1.25rem; font-weight:700; color:#ffffff;"></div>
+                        </div>
+                        <button type="button" id="hist-lb-close" aria-label="Close Archive Photo" style="width:38px; height:38px; border-radius:50%; border:1px solid rgba(212,175,55,0.5); background:rgba(255,255,255,0.08); color:#ffffff; font-size:1.4rem; cursor:pointer; display:flex; align-items:center; justify-content:center;">&times;</button>
+                    </div>
+                    <div style="max-width:900px; max-height:74vh; background:#0d1a12; border:1.5px solid rgba(212,175,55,0.45); border-radius:14px; overflow:hidden; display:flex; align-items:center; justify-content:center;">
+                        <img id="hist-lb-img" alt="" style="max-width:100%; max-height:74vh; width:auto; height:auto; object-fit:contain; display:block;">
+                    </div>
+                    <p id="hist-lb-caption" style="max-width:760px; text-align:center; color:#d1d5db; font-size:0.88rem; line-height:1.55; margin:0.85rem 0 0 0;"></p>
+                `;
+                document.body.appendChild(overlay);
+                overlay.querySelector('#hist-lb-title').textContent = title;
+                const imgEl = overlay.querySelector('#hist-lb-img');
+                imgEl.src = src;
+                imgEl.alt = title;
+                overlay.querySelector('#hist-lb-caption').textContent = caption;
+                document.body.style.overflow = 'hidden';
+
+                const closeFn = () => {
+                    document.removeEventListener('keydown', onKey);
+                    overlay.remove();
+                    document.body.style.overflow = '';
+                };
+                const onKey = (e) => { if (e.key === 'Escape') closeFn(); };
+                document.addEventListener('keydown', onKey);
+                overlay.querySelector('#hist-lb-close').addEventListener('click', closeFn);
+                overlay.addEventListener('click', (e) => { if (e.target === overlay) closeFn(); });
+            };
+        }
+
+        if (!window.navigateToCeylonTeaHistory) {
+            window.navigateToCeylonTeaHistory = function() {
+                if (typeof window.appSwitchTab === 'function') {
+                    window.appSwitchTab('about');
+                } else {
+                    document.getElementById('nav-about')?.click();
+                }
+                setTimeout(() => {
+                    const target = document.getElementById('ceylon-tea-history-section');
+                    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }, 140);
+            };
+        }
+
+        if (mode === 'compact') {
+            return `
+                <section class="ceylon-history-compact-shell" aria-label="Our Heritage: The Story of Ceylon Tea">
+                    <div class="ceylon-history-header" style="margin-bottom: 1.75rem;">
+                        <span class="ceylon-history-eyebrow">Our Heritage &bull; Since 1867</span>
+                        <h3 class="home-section-title" style="font-size: clamp(1.6rem, 2.8vw, 2.15rem); color: #111827; margin: 0 0 0.5rem 0;">
+                            The Story of Ceylon Tea
+                        </h3>
+                        <p style="color: #4b5563; font-size: 0.94rem; line-height: 1.68; margin: 0;">
+                            From James Taylor&rsquo;s first 1867 tea fields at Loolecondera to Sri Lanka&rsquo;s seven renowned tea-growing regions — discover how our family continues Ceylon&rsquo;s small-batch tea legacy in Uva.
+                        </p>
+                    </div>
+
+                    <div class="ceylon-history-compact-grid">
+                        <article class="ceylon-history-photo-card" onclick="window.openHistoryLightbox(this)" data-src="images/tea-history-web/james-taylor-portrait.webp" data-title="James Taylor, Esq. (1867 Pioneer)" data-caption="Scottish planter James Taylor established Sri Lanka's first commercial tea plantation at Loolecondera Estate in 1867, sparking the global Ceylon Tea legacy.">
+                            <div class="ceylon-history-photo-media" style="aspect-ratio: 16/10;">
+                                <img src="images/tea-history-web/james-taylor-portrait.webp" alt="James Taylor pioneer of Ceylon Tea in 1867" style="object-position: center 18%;" loading="lazy" decoding="async">
+                                <span class="ceylon-history-year-tag">1867 &bull; Origins</span>
+                                <span class="ceylon-history-zoom-pill">🔍 View</span>
+                            </div>
+                            <div class="ceylon-history-photo-caption">
+                                <strong>A Legacy That Began in Sri Lanka</strong>
+                                <span>After coffee blight struck in 1869, James Taylor&rsquo;s pioneering Loolecondera plantation transformed Ceylon into the world&rsquo;s celebrated tea island.</span>
+                            </div>
+                        </article>
+
+                        <article class="ceylon-history-photo-card" onclick="window.openHistoryLightbox(this)" data-src="images/tea-history-web/loolecondera-field-07-1867.webp" data-title="Field No. 07 &bull; Loolecondera Estate (1867)" data-caption="Memorial stone marking the remaining 5 acres of James Taylor's original 19 acres of Assam-seed tea planted at Loolecondera Estate in 1867.">
+                            <div class="ceylon-history-photo-media" style="aspect-ratio: 16/10;">
+                                <img src="images/tea-history-web/loolecondera-field-07-1867.webp" alt="Loolecondera Field No 07 historic monument 1867" loading="lazy" decoding="async">
+                                <span class="ceylon-history-year-tag">7 Regions &bull; Uva Terroir</span>
+                                <span class="ceylon-history-zoom-pill">🔍 View</span>
+                            </div>
+                            <div class="ceylon-history-photo-caption">
+                                <strong>The Unique Character of Ceylon Tea</strong>
+                                <span>Nuwara Eliya, Uva, Dimbula, Uda Pussellawa, Kandy, Ruhuna &amp; Sabaragamuwa — led by Uva&rsquo;s aromatic seasonal winds.</span>
+                            </div>
+                        </article>
+
+                        <article class="ceylon-history-photo-card" onclick="window.openHistoryLightbox(this)" data-src="images/tea-history-web/historic-ceylon-factory-weighing.webp" data-title="Our Family Connection to Ceylon Heritage" data-caption="Traditional Ceylon tea craftsmanship passed across generations and restored at Rock One Wild Tea's two-acre Uva family garden.">
+                            <div class="ceylon-history-photo-media" style="aspect-ratio: 16/10;">
+                                <img src="images/tea-history-web/historic-ceylon-factory-weighing.webp" alt="Historic Ceylon tea factory harvest and basket weighing" loading="lazy" decoding="async">
+                                <span class="ceylon-history-year-tag">Our Story &bull; Uva</span>
+                                <span class="ceylon-history-zoom-pill">🔍 View</span>
+                            </div>
+                            <div class="ceylon-history-photo-caption">
+                                <strong>Preserving Tradition in Small Batches</strong>
+                                <span>Restored on land inherited from our grandfather during COVID-19 — hand-plucked, crafted, tasted &amp; packed by our family.</span>
+                            </div>
+                        </article>
+                    </div>
+
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; border-top: 1px dashed #dfcfa9; padding-top: 1.1rem;">
+                        <span style="font-size: 0.84rem; font-style: italic; color: #7a5a06; font-weight: 600;">
+                            &ldquo;From our wild forest tea garden to your cup.&rdquo; &bull; Rock One Wild Tea (Pvt) Ltd, Uva
+                        </span>
+                        <button type="button" class="btn btn-primary" onclick="window.navigateToCeylonTeaHistory()" style="padding: 0.65rem 1.35rem; font-size: 0.84rem; font-weight: 700;">
+                            Read Full Ceylon Tea History &amp; Archive &rarr;
+                        </button>
+                    </div>
+                </section>
+            `;
+        }
+
+        const ceylonRegions = [
+            {
+                name: 'Uva',
+                tier: 'Mid-High Elevation (900–1,500m) • Our Home Region',
+                highlight: true,
+                note: 'Renowned globally for its July–September dry Cachan mountain winds that concentrate a crisp, sweet, wintergreen-and-honey aromatic brightness.'
+            },
+            {
+                name: 'Nuwara Eliya',
+                tier: 'High Grown (1,800m+)',
+                note: 'Called the "Champagne of Ceylon Tea" — cool alpine mists yield a pale golden liquor with a delicate floral fragrance.'
+            },
+            {
+                name: 'Dimbula',
+                tier: 'High Grown (1,100–1,600m)',
+                note: 'Western central slopes bathed in crisp monsoon breezes, prized for golden-orange infusions with bright, refreshing balance.'
+            },
+            {
+                name: 'Uda Pussellawa',
+                tier: 'High Grown (950–1,600m)',
+                note: 'Bordering Nuwara Eliya on the eastern side, producing medium-bodied teas with a rosy copper hue and brisk tangy lift.'
+            },
+            {
+                name: 'Kandy',
+                tier: 'Mid Grown (600–1,200m) • Historic Birthplace',
+                note: 'Home to Loolecondera Estate where James Taylor pioneered Ceylon Tea in 1867; yields rich, coppery, full-bodied brisk cups.'
+            },
+            {
+                name: 'Ruhuna',
+                tier: 'Low Grown (0–600m)',
+                note: 'Warm southern tropical soils produce deep, jet-black leaf grades with bold strength and rich dark liquor.'
+            },
+            {
+                name: 'Sabaragamuwa',
+                tier: 'Low Grown (0–600m)',
+                note: 'Lush foothill valleys producing long, dark leafy teas with a deep burgundy cup and smooth sweet-malt aroma.'
+            }
+        ];
+
+        const archivePhotos = [
+            {
+                src: 'images/tea-history-web/ceylon-plantation-hillside-harvest.webp',
+                year: '1880s',
+                title: 'First Highland Tea Terraces',
+                caption: 'Early planted tea rows carpeting Sri Lanka’s misty central slopes after transitioning from coffee blight.',
+                objPos: 'center center'
+            },
+            {
+                src: 'images/tea-history-web/historic-ceylon-factory-weighing.webp',
+                year: 'c. 1890',
+                title: 'Historic Timber Estate Factory',
+                caption: 'Woven harvest baskets lined up outside a pioneering highland timber tea factory for green-leaf inspection.',
+                objPos: 'center 30%'
+            },
+            {
+                src: 'images/tea-history-web/misty-highland-leaf-sorting.webp',
+                year: '1900s',
+                title: 'Mist-Clad Leaf Sorting & Weighing',
+                caption: 'Teams gathering amid towering highland shade trees to inspect and sort freshly hand-plucked tea shoots.',
+                objPos: 'center center'
+            },
+            {
+                src: 'images/tea-history-web/upcountry-estate-plucking-ceylon.webp',
+                year: 'Up-Country Craft',
+                title: 'Up-Country Estate Pluckers',
+                caption: 'Archival Ceylon postcard capturing traditional hand-plucking along steep mountain tea gardens.',
+                objPos: 'center center'
+            }
+        ];
+
+        return `
+            <section id="ceylon-tea-history-section" class="ceylon-history-shell" aria-label="Our Heritage: The Story of Ceylon Tea">
+                <!-- Section Header -->
+                <div class="ceylon-history-header">
+                    <span class="ceylon-history-eyebrow">OUR HERITAGE &bull; SINCE 1867</span>
+                    <h2 style="font-family: var(--font-serif); font-size: clamp(1.85rem, 3.2vw, 2.5rem); color: #111827; margin: 0 0 0.5rem 0; line-height: 1.2;">
+                        The Story of Ceylon Tea
+                    </h2>
+                    <p style="font-size: 1rem; color: #4b5563; line-height: 1.7; margin: 0;">
+                        How an island crisis gave birth to one of the world&rsquo;s finest single-origin teas — and how our family preserves that living legacy in Uva, Sri Lanka.
+                    </p>
+                </div>
+
+                <!-- 1. A Legacy That Began in Sri Lanka -->
+                <div class="ceylon-history-split">
+                    <div class="ceylon-history-story-card">
+                        <span style="font-size: 0.72rem; font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase; color: #855b05; display: block; margin-bottom: 0.35rem;">
+                            Chapter 01 &bull; Historical Roots
+                        </span>
+                        <h3 style="font-family: var(--font-serif); font-size: 1.65rem; color: #111827; margin: 0 0 1rem 0; line-height: 1.28;">
+                            A Legacy That Began in Sri Lanka
+                        </h3>
+                        <p style="font-size: 0.94rem; line-height: 1.78; color: #374151; margin: 0 0 0.9rem 0;">
+                            The story of Ceylon Tea began in <strong>1867</strong>, when Scottish planter <strong>James Taylor</strong> cleared 19 acres of forest slope and established Sri Lanka&rsquo;s first commercial tea plantation at <strong>Loolecondera Estate</strong> in Deltota, near Kandy.
+                        </p>
+                        <p style="font-size: 0.94rem; line-height: 1.78; color: #374151; margin: 0 0 0.9rem 0;">
+                            At that time, Ceylon was celebrated internationally for its thriving coffee estates. However, following the devastating outbreak of coffee leaf rust disease (<em>Hemileia vastatrix</em>) in <strong>1869</strong>, tea gradually rose to become the island&rsquo;s defining plantation craft — with Taylor pioneering local verandah hand-rolling, opening the island&rsquo;s first tea factory in <strong>1872</strong>, and dispatching the first 23-lb commercial shipment to London in <strong>1873</strong>.
+                        </p>
+                        <p style="font-size: 0.94rem; line-height: 1.78; color: #374151; margin: 0;">
+                            Over the decades, Sri Lanka earned an unmatched global reputation for exceptional pure teas — known for their distinctive flavours, layered aromas, and authentic regional character. Today, <strong>Ceylon Tea</strong> stands celebrated across the world as one of nature&rsquo;s finest infusions.
+                        </p>
+
+                        <div class="ceylon-history-fact-strip">
+                            <div class="ceylon-history-fact-pill">
+                                <strong>1867</strong>
+                                <span>First 19 commercial tea acres planted at Loolecondera</span>
+                            </div>
+                            <div class="ceylon-history-fact-pill">
+                                <strong>1869–1873</strong>
+                                <span>Coffee blight transition to first factory &amp; London export</span>
+                            </div>
+                            <div class="ceylon-history-fact-pill">
+                                <strong>7 Regions</strong>
+                                <span>Distinct climate, elevation &amp; monsoon terroirs</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Primary Pioneer Photography Duet -->
+                    <div class="ceylon-history-duet-photos">
+                        <div class="ceylon-history-photo-card" onclick="window.openHistoryLightbox(this)" data-src="images/tea-history-web/james-taylor-portrait.webp" data-title="James Taylor, Esq. — Father of Ceylon Tea" data-caption="James Taylor (1835–1892), the Scottish pioneer who planted Sri Lanka's first commercial tea field at Loolecondera Estate in 1867 and crafted the island's earliest black tea.">
+                            <div class="ceylon-history-photo-media" style="aspect-ratio: 3/4;">
+                                <img src="images/tea-history-web/james-taylor-portrait.webp" alt="Portrait of James Taylor Esq, pioneer of Ceylon Tea" style="object-position: center top;" loading="lazy" decoding="async">
+                                <span class="ceylon-history-year-tag">1867 Pioneer</span>
+                                <span class="ceylon-history-zoom-pill">🔍 Enlarge</span>
+                            </div>
+                            <div class="ceylon-history-photo-caption">
+                                <strong>James Taylor, Esq.</strong>
+                                <span>Father of the Ceylon Tea Industry</span>
+                            </div>
+                        </div>
+
+                        <div style="display: flex; flex-direction: column; gap: 1rem;">
+                            <div class="ceylon-history-photo-card" style="flex: 1;" onclick="window.openHistoryLightbox(this)" data-src="images/tea-history-web/loolecondera-field-07-1867.webp" data-title="Field No. 07 • Loolecondera Estate (1867)" data-caption="The historic stone marker standing in Field No. 07 — the surviving 5 acres of James Taylor's original 19 acres of Assam-seed tea planted in 1867.">
+                                <div class="ceylon-history-photo-media" style="aspect-ratio: 4/3;">
+                                    <img src="images/tea-history-web/loolecondera-field-07-1867.webp" alt="Historic stone marker at Field No 07 Loolecondera planted 1867" loading="lazy" decoding="async">
+                                    <span class="ceylon-history-year-tag">Field No. 07</span>
+                                    <span class="ceylon-history-zoom-pill">🔍 Enlarge</span>
+                                </div>
+                                <div class="ceylon-history-photo-caption">
+                                    <strong>First Commercial Tea Field (1867)</strong>
+                                    <span>Loolecondera Estate monument marking the surviving 5 of 19 original Assam-seed acres.</span>
+                                </div>
+                            </div>
+
+                            <div class="ceylon-history-photo-card" onclick="window.openHistoryLightbox(this)" data-src="images/tea-history-web/ceylon-tea-pluckers-archival.webp" data-title="Tea Pluckers of Historic Ceylon" data-caption="Traditional two-leaves-and-a-bud hand-plucking across Sri Lanka's mountain slopes — a skill preserved by hand at Rock One Wild Tea today.">
+                                <div class="ceylon-history-photo-media" style="height: 150px;">
+                                    <img src="images/tea-history-web/ceylon-tea-pluckers-archival.webp" alt="Archival photograph of Ceylon tea pluckers carrying woven baskets" style="object-position: center 22%;" loading="lazy" decoding="async">
+                                    <span class="ceylon-history-year-tag">Heritage Craft</span>
+                                    <span class="ceylon-history-zoom-pill">🔍 Enlarge</span>
+                                </div>
+                                <div class="ceylon-history-photo-caption">
+                                    <strong>Ceylon Tea Pluckers</strong>
+                                    <span>Generational stewardship of tender highland shoots.</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Historic Ceylon Archive Photo Gallery Strip -->
+                <div style="margin-bottom: 0.9rem; display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0.5rem;">
+                    <h4 style="font-family: var(--font-serif); font-size: 1.25rem; color: #111827; margin: 0;">
+                        Historical Estate Archive Photographs
+                    </h4>
+                    <span style="font-size: 0.78rem; color: #6b7280;">Click any archival photograph to inspect in full screen</span>
+                </div>
+                <div class="ceylon-history-archive-grid">
+                    ${archivePhotos.map(ph => `
+                        <div class="ceylon-history-photo-card" onclick="window.openHistoryLightbox(this)" data-src="${ph.src}" data-title="${ph.title}" data-caption="${ph.caption}">
+                            <div class="ceylon-history-photo-media" style="aspect-ratio: 4/3;">
+                                <img src="${ph.src}" alt="${ph.title}" style="object-position: ${ph.objPos};" loading="lazy" decoding="async">
+                                <span class="ceylon-history-year-tag">${ph.year}</span>
+                                <span class="ceylon-history-zoom-pill">🔍 View</span>
+                            </div>
+                            <div class="ceylon-history-photo-caption">
+                                <strong>${ph.title}</strong>
+                                <span>${ph.caption}</span>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+
+                <!-- 2. The Unique Character of Ceylon Tea (7 Regions + Uva Seasonal Character) -->
+                <div class="ceylon-history-regions-wrap">
+                    <div style="max-width: 820px;">
+                        <span style="font-size: 0.72rem; font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase; color: #855b05; display: block; margin-bottom: 0.35rem;">
+                            Chapter 02 &bull; Seven Agro-Climatic Terroirs
+                        </span>
+                        <h3 style="font-family: var(--font-serif); font-size: 1.65rem; color: #111827; margin: 0 0 0.75rem 0;">
+                            The Unique Character of Ceylon Tea
+                        </h3>
+                        <p style="font-size: 0.94rem; line-height: 1.75; color: #374151; margin: 0;">
+                            Sri Lanka&rsquo;s diverse geography, climate, altitude and seasonal weather conditions create distinctive tea-growing regions. From the cool misty mountains to the warmer central highlands and lush southern valleys, each of Sri Lanka&rsquo;s <strong>seven major tea-growing regions</strong> produces tea with its own unmistakable character:
+                        </p>
+                    </div>
+
+                    <div class="ceylon-history-regions-grid">
+                        ${ceylonRegions.map(reg => `
+                            <div class="ceylon-region-card ${reg.highlight ? 'is-uva-highlight' : ''}">
+                                <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                                    <strong style="font-family: var(--font-serif); font-size: 1.08rem; color: ${reg.highlight ? '#15803d' : '#111827'};">${reg.name}</strong>
+                                    ${reg.highlight ? '<span style="font-size: 0.65rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; background: #dcfce7; color: #15803d; border: 1px solid #86efac; padding: 0.14rem 0.55rem; border-radius: 999px;">Rock One Estate</span>' : ''}
+                                </div>
+                                <span style="font-size: 0.72rem; font-weight: 700; color: #855b05;">${reg.tier}</span>
+                                <p style="font-size: 0.82rem; line-height: 1.55; color: #4b5563; margin: 0;">${reg.note}</p>
+                            </div>
+                        `).join('')}
+                    </div>
+
+                    <div class="ceylon-history-uva-spotlight">
+                        <strong style="display: block; font-size: 0.92rem; color: #15803d; margin-bottom: 0.25rem;">
+                            ✨ Why the Uva Region Is Celebrated Worldwide
+                        </strong>
+                        <p style="font-size: 0.88rem; line-height: 1.68; color: #1f2937; margin: 0;">
+                            Among all regions, <strong>Uva</strong> is particularly famous for its distinctive seasonal tea character and delicate aromatic qualities. Each year between <strong>July and September</strong>, dry Cachan winds sweep over the eastern slopes, concentrating bright, crisp, wintergreen-and-honey aromatics prized by master tasters around the globe.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 3 & 4. Our Connection to This Heritage & Preserving Tradition -->
+                <div class="ceylon-history-connection-grid">
+                    <div class="panel-card" style="margin-bottom: 0; padding: 1.85rem; border-top: 3px solid #15803d !important;">
+                        <span style="font-size: 0.72rem; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: #15803d !important; display: block; margin-bottom: 0.35rem;">
+                            Chapter 03 &bull; Our Family Roots
+                        </span>
+                        <h3 style="font-family: var(--font-serif); font-size: 1.45rem; margin: 0 0 0.85rem 0;">
+                            Our Connection to This Heritage
+                        </h3>
+                        <p style="font-size: 0.91rem; line-height: 1.75; margin: 0 0 0.75rem 0;">
+                            At <strong>Rock One Wild Tea</strong>, our story is a small part of this remarkable Ceylon tea heritage. Our family tea garden is located in the <strong>Uva region of Sri Lanka</strong>, surrounded by natural forest and beautiful mountain landscapes.
+                        </p>
+                        <p style="font-size: 0.91rem; line-height: 1.75; margin: 0 0 0.75rem 0;">
+                            Our tea-growing journey began with the land inherited from our grandfather. During the challenging period of <strong>COVID-19</strong>, my wife and I decided to restore and develop this family tea garden with our own hands.
+                        </p>
+                        <p style="font-size: 0.91rem; line-height: 1.75; margin: 0;">
+                            After years of caring for the tea plants, we began producing our own handcrafted Ceylon black tea. Today, we personally take part in every stage of our tea journey — from plucking fresh leaves to processing, tasting and packaging.
+                        </p>
+                    </div>
+
+                    <div class="panel-card" style="margin-bottom: 0; padding: 1.85rem; border-top: 3px solid #b8860b !important;">
+                        <span style="font-size: 0.72rem; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: #855b05 !important; display: block; margin-bottom: 0.35rem;">
+                            Chapter 04 &bull; Living Craftsmanship
+                        </span>
+                        <h3 style="font-family: var(--font-serif); font-size: 1.45rem; margin: 0 0 0.85rem 0;">
+                            Preserving Tradition, Creating Our Own Story
+                        </h3>
+                        <p style="font-size: 0.91rem; line-height: 1.75; margin: 0 0 0.75rem 0;">
+                            We believe that exceptional tea begins with respect for nature, patience and craftsmanship.
+                        </p>
+                        <p style="font-size: 0.91rem; line-height: 1.75; margin: 0 0 0.75rem 0;">
+                            Rather than mass production, we focus on small batches, carefully selected tea leaves and traditional processing techniques.
+                        </p>
+                        <p style="font-size: 0.91rem; line-height: 1.75; margin: 0 0 1rem 0;">
+                            Our intention is simple: to share the authentic taste and character of our little corner of Uva with tea lovers around the world.
+                        </p>
+                        <div style="border-radius: 12px; overflow: hidden; border: 1px solid #e5dccb; aspect-ratio: 16/9;">
+                            <img src="images/1 (1).jpeg" alt="Rock One Wild Tea family garden in Uva, Sri Lanka" style="width: 100%; height: 100%; object-fit: cover; display: block;" loading="lazy" decoding="async">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Closing Heritage Banner -->
+                <div class="ceylon-history-dark-banner">
+                    <p class="ceylon-history-motto" style="font-family: var(--font-serif); font-style: italic; font-size: clamp(1.15rem, 2.2vw, 1.45rem); margin: 0 0 0.6rem 0;">
+                        &ldquo;From our wild forest tea garden to your cup.&rdquo;
+                    </p>
+                    <h4 style="font-family: var(--font-serif); font-size: 1.2rem; margin: 0 0 0.25rem 0; letter-spacing: 0.8px;">
+                        Rock One Wild Tea (Pvt) Ltd &bull; Uva, Sri Lanka
+                    </h4>
+                    <div class="ceylon-history-signoff-meta" style="font-size: 0.78rem; font-weight: 800; letter-spacing: 2px; text-transform: uppercase;">
+                        HANDCRAFTED PREMIUM CEYLON TEA
+                    </div>
+                </div>
+            </section>
+        `;
+    },
+
     // ── Dedicated About Us & Estate Terroir Page ──
     renderAboutUsPage(containerId) {
         const container = document.getElementById(containerId);
@@ -8904,6 +9311,9 @@ const UIComponents = {
 
                 <!-- Below Family Tea Garden Story: Sri Lanka Tea Board Lion Logo -->
                 ${renderCeylonLionLogoMark('about-strip', 'A Symbol of Authentic Ceylon Tea Quality', 'Sri Lanka Tea Board • Handcrafted in Ettampitiya, Uva Medium Region')}
+
+                <!-- Comprehensive Story of Ceylon Tea & Sri Lankan Tea History Archive -->
+                ${this.renderCeylonTeaHistorySection('full')}
 
                 <!-- 3. Why Rock One Wild Tea Is Different (13 Core Distinction Pillars) -->
                 <div style="margin-bottom: 4.5rem; background: #ffffff; border: 1.5px solid #ebd9b8; border-radius: 20px; padding: 3rem 2.25rem; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);">
