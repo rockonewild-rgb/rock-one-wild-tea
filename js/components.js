@@ -8601,12 +8601,12 @@ const UIComponents = {
                         <video
                             id="heritage-story-video"
                             class="heritage-story-video"
-                            autoplay
                             muted
                             loop
                             playsinline
                             controls
-                            preload="metadata"
+                            preload="none"
+                            poster="images/hero_slide_1.jpg"
                             aria-label="Rock One Wild Tea Artisanal Tea Preparation Video"
                         >
                             <source src="images/tea-preparation.mp4" type="video/mp4">

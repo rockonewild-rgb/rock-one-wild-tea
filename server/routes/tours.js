@@ -28,6 +28,12 @@ const {
     withTourDateLock
 } = require('../services/tourDateLock');
 const { ensureUatCleanupApplied } = require('../services/uatCleanup');
+const {
+    toMediaProxyUrl,
+    rehydrateMediaValue,
+    setPrivateNoStoreHeaders,
+    setPublicCacheHeaders
+} = require('../services/mediaStore');
 
 const CANONICAL_TOUR_SLOTS = SPECIAL_TOUR_SLOTS;
 
@@ -142,7 +148,7 @@ function buildReservedDatesMap(rows) {
  * Retrieves persisted tour operations & pricing configuration
  */
 router.get('/settings', async (req, res) => {
-    setTourNoCacheHeaders(res);
+    setPublicCacheHeaders(req, res, 120, 600);
     try {
         let settingsRow = null;
         if (isTursoAvailable()) {
@@ -1215,18 +1221,17 @@ const DEFAULT_TOUR_GALLERY_ITEMS = [
 ];
 
 function setTourNoCacheHeaders(res) {
-    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-    res.setHeader('Pragma', 'no-cache');
-    res.setHeader('Expires', '0');
-    res.setHeader('Surrogate-Control', 'no-store');
+    return setPrivateNoStoreHeaders(res);
 }
 
-function formatTourGalleryRow(r) {
+function formatTourGalleryRow(r, dehydrate = false) {
     if (!r) return null;
+    const rawSrc = r.src || 'images/Tour/web/IMG_6683.HEIC.webp';
+    const srcOut = dehydrate ? toMediaProxyUrl('tour_gallery', r.id, 'primary', rawSrc) : rawSrc;
     return {
         id: String(r.id),
         sort_order: Number(r.sort_order ?? 0),
-        src: r.src || 'images/Tour/web/IMG_6683.HEIC.webp',
+        src: srcOut,
         category: String(r.category || 'mountain').toLowerCase(),
         tag: r.tag || 'Mountain Landscape',
         title: r.title || 'Estate Moment',
@@ -1315,25 +1320,26 @@ async function ensureTourGallerySeeded() {
     }
 }
 
-async function fetchOrderedTourGallery() {
+async function fetchOrderedTourGallery(dehydrate = false) {
     await ensureTourGallerySeeded();
     if (isTursoAvailable()) {
         const rows = await queryTurso('SELECT * FROM tour_gallery_images ORDER BY sort_order ASC, created_at ASC');
         if (Array.isArray(rows)) {
-            return { rows: rows.map(formatTourGalleryRow), source: 'turso' };
+            return { rows: rows.map(r => formatTourGalleryRow(r, dehydrate)), source: 'turso' };
         }
     }
     const rows = db.prepare('SELECT * FROM tour_gallery_images ORDER BY sort_order ASC, created_at ASC').all();
-    return { rows: rows.map(formatTourGalleryRow), source: 'sqlite' };
+    return { rows: rows.map(r => formatTourGalleryRow(r, dehydrate)), source: 'sqlite' };
 }
 
 /**
  * GET /api/tours/gallery
  */
 router.get('/gallery', async (req, res) => {
-    setTourNoCacheHeaders(res);
+    setPublicCacheHeaders(req, res, 120, 600);
     try {
-        const { rows, source } = await fetchOrderedTourGallery();
+        const includeRaw = req.query && req.query.include_raw === '1';
+        const { rows, source } = await fetchOrderedTourGallery(!includeRaw);
         return res.json({ success: true, count: rows.length, data: rows, source });
     } catch (err) {
         return res.status(500).json({ success: false, error: err.message });
@@ -1354,13 +1360,16 @@ router.post('/gallery', async (req, res) => {
             return res.status(400).json({ success: false, error: 'Photo source and title are required.' });
         }
 
-        const { rows: existing } = await fetchOrderedTourGallery();
+        const { rows: existing } = await fetchOrderedTourGallery(false);
         const maxOrder = existing.reduce((mx, item) => Math.max(mx, Number(item.sort_order ?? 0)), 0);
         const now = new Date().toISOString();
+        const photoId = raw.id ? String(raw.id).trim() : ('tp_' + Date.now());
+        const existingItem = existing.find(p => String(p.id) === photoId);
+        const resolvedSrc = rehydrateMediaValue(src, existingItem ? [existingItem.src] : [], existingItem ? existingItem.src : '');
         const item = {
-            id: raw.id ? String(raw.id).trim() : ('tp_' + Date.now()),
+            id: photoId,
             sort_order: raw.sort_order !== undefined ? Number(raw.sort_order) : (maxOrder + 1),
-            src,
+            src: resolvedSrc,
             category: String(raw.category || 'mountain').trim().toLowerCase(),
             tag: String(raw.tag || 'Estate Moment').trim(),
             title,
@@ -1387,8 +1396,8 @@ router.post('/gallery', async (req, res) => {
             console.warn('⚠️ [SQLite] Tour gallery insert notice:', e.message);
         }
 
-        const { rows } = await fetchOrderedTourGallery();
-        return res.status(201).json({ success: true, item: formatTourGalleryRow(item), count: rows.length, data: rows });
+        const { rows } = await fetchOrderedTourGallery(true);
+        return res.status(201).json({ success: true, item: formatTourGalleryRow(item, true), count: rows.length, data: rows });
     } catch (err) {
         return res.status(500).json({ success: false, error: err.message });
     }
@@ -1401,23 +1410,30 @@ router.put('/gallery/sync', async (req, res) => {
     setTourNoCacheHeaders(res);
     try {
         await ensureTourGallerySeeded();
+        const { rows: existingSyncRows } = await fetchOrderedTourGallery(false);
+        const existingById = new Map(existingSyncRows.map(p => [String(p.id), p.src]));
         const items = Array.isArray(req.body?.items) ? req.body.items : [];
         const now = new Date().toISOString();
 
         const normalized = items
             .filter(it => it && it.src && (it.title || it.caption))
-            .map((it, idx) => ({
-                id: String(it.id || `tp_${Date.now()}_${idx}`).trim(),
-                sort_order: idx + 1,
-                src: String(it.src).trim(),
-                category: String(it.category || 'mountain').trim().toLowerCase(),
-                tag: String(it.tag || 'Estate Moment').trim(),
-                title: String(it.title || it.caption || 'Estate Moment').trim(),
-                description: String(it.desc !== undefined ? it.desc : (it.description || '')).trim(),
-                enabled: it.enabled === false ? 0 : 1,
-                created_at: it.created_at || now,
-                updated_at: now
-            }));
+            .map((it, idx) => {
+                const pid = String(it.id || `tp_${Date.now()}_${idx}`).trim();
+                const prevSrc = existingById.get(pid) || '';
+                const resolvedSrc = rehydrateMediaValue(String(it.src).trim(), prevSrc ? [prevSrc] : [], prevSrc);
+                return {
+                    id: pid,
+                    sort_order: idx + 1,
+                    src: resolvedSrc,
+                    category: String(it.category || 'mountain').trim().toLowerCase(),
+                    tag: String(it.tag || 'Estate Moment').trim(),
+                    title: String(it.title || it.caption || 'Estate Moment').trim(),
+                    description: String(it.desc !== undefined ? it.desc : (it.description || '')).trim(),
+                    enabled: it.enabled === false ? 0 : 1,
+                    created_at: it.created_at || now,
+                    updated_at: now
+                };
+            });
 
         if (isTursoAvailable()) {
             const stmts = [
@@ -1446,7 +1462,7 @@ router.put('/gallery/sync', async (req, res) => {
             console.warn('⚠️ [SQLite] Tour gallery sync notice:', e.message);
         }
 
-        const { rows } = await fetchOrderedTourGallery();
+        const { rows } = await fetchOrderedTourGallery(true);
         return res.json({ success: true, count: rows.length, data: rows });
     } catch (err) {
         return res.status(500).json({ success: false, error: err.message });
@@ -1466,15 +1482,17 @@ router.put('/gallery/:id', async (req, res) => {
             return res.status(400).json({ success: false, error: 'Photo id and payload are required.' });
         }
 
-        const { rows: existingList } = await fetchOrderedTourGallery();
+        const { rows: existingList } = await fetchOrderedTourGallery(false);
         const idx = existingList.findIndex(p => String(p.id) === photoId);
         const cur = idx !== -1 ? existingList[idx] : {};
         const now = new Date().toISOString();
+        const incomingSrc = String(raw.src || cur.src || '').trim();
+        const resolvedSrc = rehydrateMediaValue(incomingSrc, cur.src ? [cur.src] : [], cur.src || '');
 
         const merged = {
             id: photoId,
             sort_order: raw.sort_order !== undefined ? Number(raw.sort_order) : (cur.sort_order !== undefined ? Number(cur.sort_order) : existingList.length + 1),
-            src: String(raw.src || cur.src || '').trim(),
+            src: resolvedSrc,
             category: String(raw.category || cur.category || 'mountain').trim().toLowerCase(),
             tag: String(raw.tag !== undefined ? raw.tag : (cur.tag || 'Estate Moment')).trim(),
             title: String(raw.title !== undefined ? raw.title : (cur.title || 'Estate Moment')).trim(),
@@ -1505,8 +1523,8 @@ router.put('/gallery/:id', async (req, res) => {
             console.warn('⚠️ [SQLite] Tour gallery update notice:', e.message);
         }
 
-        const { rows } = await fetchOrderedTourGallery();
-        return res.json({ success: true, item: formatTourGalleryRow(merged), count: rows.length, data: rows });
+        const { rows } = await fetchOrderedTourGallery(true);
+        return res.json({ success: true, item: formatTourGalleryRow(merged, true), count: rows.length, data: rows });
     } catch (err) {
         return res.status(500).json({ success: false, error: err.message });
     }
@@ -1537,7 +1555,7 @@ router.delete('/gallery/:id', async (req, res) => {
             console.warn('⚠️ [SQLite] Tour gallery delete notice:', e.message);
         }
 
-        const { rows } = await fetchOrderedTourGallery();
+        const { rows } = await fetchOrderedTourGallery(true);
         return res.json({ success: true, count: rows.length, data: rows });
     } catch (err) {
         return res.status(500).json({ success: false, error: err.message });

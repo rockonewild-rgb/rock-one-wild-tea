@@ -18298,12 +18298,32 @@ Sanctuary: Gannilawaththa, Wellawela, Ettampitiya 90140, Sri Lanka
 
         video.addEventListener('volumechange', syncSoundButton);
 
-        // Start muted autoplay smoothly across desktop and mobile browsers
+        // Defer downloading/playing the 20MB video until scrolled into view (protects mobile & initial load speed)
         video.muted = true;
         syncSoundButton();
-        const playPromise = video.play();
-        if (playPromise && typeof playPromise.catch === 'function') {
-            playPromise.catch(() => {});
+        const saveData = Boolean(navigator.connection && navigator.connection.saveData);
+        if (window.__heritageVideoObserver) {
+            try { window.__heritageVideoObserver.disconnect(); } catch (_) {}
+            window.__heritageVideoObserver = null;
+        }
+        if (!saveData && typeof IntersectionObserver !== 'undefined') {
+            window.__heritageVideoObserver = new IntersectionObserver((entries) => {
+                entries.forEach((entry) => {
+                    if (entry.isIntersecting) {
+                        if (video.preload === 'none') video.preload = 'metadata';
+                        const p = video.play();
+                        if (p && typeof p.catch === 'function') p.catch(() => {});
+                    } else if (!video.paused) {
+                        try { video.pause(); } catch (_) {}
+                    }
+                });
+            }, { rootMargin: '250px 0px', threshold: 0.05 });
+            window.__heritageVideoObserver.observe(video);
+        } else if (!saveData) {
+            const playPromise = video.play();
+            if (playPromise && typeof playPromise.catch === 'function') {
+                playPromise.catch(() => {});
+            }
         }
     }
 

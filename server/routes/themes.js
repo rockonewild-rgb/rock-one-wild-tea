@@ -2,13 +2,12 @@ const express = require('express');
 const router = express.Router();
 const { db } = require('../db/database');
 const { isTursoAvailable, queryTurso, executeTurso } = require('../db/turso');
+const { setPrivateNoStoreHeaders, setPublicCacheHeaders } = require('../services/mediaStore');
 
 const THEME_SETTINGS_KEY = 'seasonal_theme_config';
 
 function setNoCache(res) {
-    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-    res.setHeader('Pragma', 'no-cache');
-    res.setHeader('Expires', '0');
+    return setPrivateNoStoreHeaders(res);
 }
 
 async function ensureSiteSettingsTable() {
@@ -61,7 +60,7 @@ function normalizeThemePayload(raw = {}) {
  * Retrieves global active seasonal theme, banner, greeting & ambient effect config
  */
 router.get('/', async (req, res) => {
-    setNoCache(res);
+    setPublicCacheHeaders(req, res, 60, 300);
     try {
         await ensureSiteSettingsTable();
         let row = null;

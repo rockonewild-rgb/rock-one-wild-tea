@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const router = express.Router();
 const { db } = require('../db/database');
 const { isTursoAvailable, queryTurso, executeTurso } = require('../db/turso');
+const { setPublicCacheHeaders } = require('../services/mediaStore');
 
 const DEFAULT_GOOGLE_PLACE_ID = 'ChIJu8y8EwBj5DoRv6N-RywIPUU';
 const DEFAULT_GOOGLE_MAPS_URI = 'https://maps.google.com/?cid=4989152948467442623';
@@ -414,6 +415,7 @@ async function fetchAndSyncGooglePlaces(forceRefresh = false) {
  * Returns Google Business Profile rating & synced reviews (auto-refreshes cache every 10 minutes or on ?refresh=1).
  */
 router.get('/google', async (req, res) => {
+    setPublicCacheHeaders(req, res, 120, 600);
     try {
         const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
         const data = await fetchAndSyncGooglePlaces(forceRefresh);
@@ -442,6 +444,7 @@ router.post('/google/sync', async (req, res) => {
  * Authoritative primary database is Turso Cloud.
  */
 router.get('/', async (req, res) => {
+    setPublicCacheHeaders(req, res, 120, 600);
     try {
         let reviews = [];
         let fetched = false;

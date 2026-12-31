@@ -2,25 +2,36 @@ const express = require('express');
 const router = express.Router();
 const { db } = require('../db/database');
 const { isTursoAvailable, queryTurso, executeTurso } = require('../db/turso');
+const { toMediaProxyUrl, setPublicCacheHeaders } = require('../services/mediaStore');
+
+function dehydrateAnnouncement(row, req) {
+    if (!row || (req && req.query && req.query.include_raw === '1')) return row;
+    return {
+        ...row,
+        image: toMediaProxyUrl('announcements', row.id, 'primary', row.image)
+    };
+}
 
 /**
  * GET /api/announcements
  * Fetch active announcements (Turso Primary)
  */
 router.get('/', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    setPublicCacheHeaders(req, res, 120, 600);
     try {
         // 1. Turso Cloud (Primary)
         if (isTursoAvailable()) {
             const tursoRows = await queryTurso('SELECT * FROM announcements WHERE is_active = 1 ORDER BY created_at DESC');
             if (Array.isArray(tursoRows)) {
-                return res.json({ success: true, count: tursoRows.length, data: tursoRows, source: 'turso' });
+                const data = tursoRows.map(r => dehydrateAnnouncement(r, req));
+                return res.json({ success: true, count: data.length, data, source: 'turso' });
             }
         }
 
         // 2. SQLite Fallback
         const rows = db.prepare('SELECT * FROM announcements WHERE is_active = 1 ORDER BY created_at DESC').all();
-        res.json({ success: true, count: rows.length, data: rows, source: 'sqlite' });
+        const data = rows.map(r => dehydrateAnnouncement(r, req));
+        res.json({ success: true, count: data.length, data, source: 'sqlite' });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
     }

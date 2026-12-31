@@ -26362,6 +26362,26 @@ body,
     }
 }
 
+/* ─── Mobile & Desktop Rendering Performance Optimizations ──────────────── */
+.why-different-card,
+.ceylon-history-compact-shell,
+.ceylon-history-shell,
+#home-testimonials-container,
+#home-gallery-showcase-container,
+#home-location-container,
+.app-footer {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 560px;
+}
+
+@media (hover: none), (max-width: 768px) {
+    #custom-cursor-dot,
+    #custom-cursor-ring,
+    .glass-ambient-container {
+        display: none !important;
+    }
+}
+
 
 
 

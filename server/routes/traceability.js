@@ -4,6 +4,7 @@ const router = express.Router();
 const { db } = require('../db/database');
 const { isTursoAvailable, queryTurso, executeTurso, batchTurso } = require('../db/turso');
 const { getEstateTraceabilityDefaults } = require('./traceability_defaults');
+const { toMediaProxyUrl, setPublicCacheHeaders } = require('../services/mediaStore');
 
 function sanitizeBatchSlug(val) {
     return String(val || '')
@@ -51,7 +52,7 @@ async function fetchProductLookupMap() {
             name: p.name,
             category: p.category || 'Black Tea',
             price_usd: Number(p.price_usd || 0),
-            image: p.image || 'images/Product.jpeg',
+            image: toMediaProxyUrl('products', p.id, 'primary', p.image || 'images/Product.jpeg'),
             weight: bg.weight || '50g Pack'
         };
     });
@@ -226,6 +227,7 @@ function resolveTraceabilityTargetUrl(req, batchNumber) {
  * List all batches (optional ?product_id=... & ?active_only=true)
  */
 router.get('/', async (req, res) => {
+    setPublicCacheHeaders(req, res, 120, 600);
     try {
         const { product_id, active_only } = req.query;
         let list = await listAllBatches();

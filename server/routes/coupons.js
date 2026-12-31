@@ -2,11 +2,10 @@ const express = require('express');
 const router = express.Router();
 const { db } = require('../db/database');
 const { isTursoAvailable, queryTurso, executeTurso } = require('../db/turso');
+const { setPrivateNoStoreHeaders, setPublicCacheHeaders } = require('../services/mediaStore');
 
 function setNoCacheHeaders(res) {
-    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-    res.setHeader('Pragma', 'no-cache');
-    res.setHeader('Expires', '0');
+    return setPrivateNoStoreHeaders(res);
 }
 
 /**
@@ -14,7 +13,7 @@ function setNoCacheHeaders(res) {
  * Fetch all coupons/vouchers
  */
 router.get('/', async (req, res) => {
-    setNoCacheHeaders(res);
+    setPublicCacheHeaders(req, res, 120, 600);
     try {
         if (isTursoAvailable()) {
             const tursoRows = await queryTurso('SELECT * FROM coupons ORDER BY created_at DESC');

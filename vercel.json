@@ -1,5 +1,10 @@
 {
   "version": 2,
+  "functions": {
+    "api/index.js": {
+      "excludeFiles": "{data/**,docs/**,tools/**,scripts/**,New folder/**,images/tea history/**,images/tea-history-web/**,images/products/**,images/hero_*,images/1 (*,images/Tour/*.HEIC,images/Tour/*.MP4,images/Tour/*.mp4,images/Tour/*.jpeg,images/Tour/*.PNG,files/**}"
+    }
+  },
   "rewrites": [
     {
       "source": "/api/(.*)",
@@ -24,19 +29,11 @@
   ],
   "headers": [
     {
-      "source": "/api/(.*)",
+      "source": "/api/media/(.*)",
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "no-store, no-cache, must-revalidate, proxy-revalidate"
-        },
-        {
-          "key": "Pragma",
-          "value": "no-cache"
-        },
-        {
-          "key": "Expires",
-          "value": "0"
+          "value": "public, max-age=31536000, s-maxage=31536000, immutable"
         }
       ]
     },
@@ -72,7 +69,7 @@
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "no-store, no-cache, must-revalidate, max-age=0"
+          "value": "public, max-age=0, must-revalidate"
         }
       ]
     },
@@ -81,7 +78,16 @@
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "no-store, no-cache, must-revalidate, max-age=0"
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/files/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, stale-while-revalidate=604800"
         }
       ]
     },

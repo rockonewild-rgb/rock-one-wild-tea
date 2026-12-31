@@ -2,6 +2,12 @@ const express = require('express');
 const router = express.Router();
 const { db } = require('../db/database');
 const { isTursoAvailable, queryTurso, executeTurso, batchTurso } = require('../db/turso');
+const {
+    toMediaProxyUrl,
+    rehydrateMediaValue,
+    setPrivateNoStoreHeaders,
+    setPublicCacheHeaders
+} = require('../services/mediaStore');
 
 const DEFAULT_GALLERY_IMAGES = [
     { id: "g_est_01", src: "images/1 (1).jpeg", caption: "Wild Arbor Tea Garden Nestled Under Large Rock Formation in Ettampitiya", tag: "Estate & Harvest" },
@@ -36,18 +42,17 @@ const DEFAULT_GALLERY_IMAGES = [
 ];
 
 function setNoCacheHeaders(res) {
-    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-    res.setHeader('Pragma', 'no-cache');
-    res.setHeader('Expires', '0');
-    res.setHeader('Surrogate-Control', 'no-store');
+    return setPrivateNoStoreHeaders(res);
 }
 
-function formatGalleryRow(r) {
+function formatGalleryRow(r, dehydrate = false) {
     if (!r) return null;
+    const rawSrc = r.src || 'images/1 (1).jpeg';
+    const srcOut = dehydrate ? toMediaProxyUrl('gallery_images', r.id, 'primary', rawSrc) : rawSrc;
     return {
         id: String(r.id),
         sort_order: Number(r.sort_order ?? 0),
-        src: r.src || 'images/1 (1).jpeg',
+        src: srcOut,
         caption: r.caption || 'Artisanal Estate Moment',
         tag: r.tag || 'Estate & Harvest',
         created_at: r.created_at || null,
@@ -112,16 +117,16 @@ async function ensureGallerySeeded() {
     }
 }
 
-async function fetchOrderedGallery() {
+async function fetchOrderedGallery(dehydrate = false) {
     await ensureGallerySeeded();
     if (isTursoAvailable()) {
         const rows = await queryTurso('SELECT * FROM gallery_images ORDER BY sort_order ASC, created_at DESC');
         if (Array.isArray(rows)) {
-            return { rows: rows.map(formatGalleryRow), source: 'turso' };
+            return { rows: rows.map(r => formatGalleryRow(r, dehydrate)), source: 'turso' };
         }
     }
     const rows = db.prepare('SELECT * FROM gallery_images ORDER BY sort_order ASC, created_at DESC').all();
-    return { rows: rows.map(formatGalleryRow), source: 'sqlite' };
+    return { rows: rows.map(r => formatGalleryRow(r, dehydrate)), source: 'sqlite' };
 }
 
 /**
@@ -129,9 +134,10 @@ async function fetchOrderedGallery() {
  * Fetch all persisted gallery photos
  */
 router.get('/', async (req, res) => {
-    setNoCacheHeaders(res);
+    setPublicCacheHeaders(req, res, 120, 600);
     try {
-        const { rows, source } = await fetchOrderedGallery();
+        const includeRaw = req.query && req.query.include_raw === '1';
+        const { rows, source } = await fetchOrderedGallery(!includeRaw);
         return res.json({ success: true, count: rows.length, data: rows, source });
     } catch (err) {
         return res.status(500).json({ success: false, error: err.message });
@@ -151,13 +157,16 @@ router.post('/', async (req, res) => {
             return res.status(400).json({ success: false, error: 'Image source is required.' });
         }
 
-        const { rows: existing } = await fetchOrderedGallery();
+        const { rows: existing } = await fetchOrderedGallery(false);
         const minOrder = existing.reduce((min, item) => Math.min(min, Number(item.sort_order ?? 0)), 1);
+        const itemId = raw.id ? String(raw.id).trim() : ('g_' + Date.now());
+        const existingMatch = existing.find(it => it.id === itemId);
+        const resolvedSrc = rehydrateMediaValue(src, existingMatch ? [existingMatch.src] : [], existingMatch ? existingMatch.src : '');
         const now = new Date().toISOString();
         const newItem = {
-            id: raw.id ? String(raw.id).trim() : ('g_' + Date.now()),
+            id: itemId,
             sort_order: raw.sort_order !== undefined ? Number(raw.sort_order) : (minOrder - 1),
-            src,
+            src: resolvedSrc,
             caption: String(raw.caption || 'Artisanal Estate Moment').trim(),
             tag: String(raw.tag || 'Estate & Harvest').trim(),
             created_at: now,
@@ -181,8 +190,8 @@ router.post('/', async (req, res) => {
             console.warn('⚠️ [SQLite] Gallery insert notice:', e.message);
         }
 
-        const { rows } = await fetchOrderedGallery();
-        return res.status(201).json({ success: true, item: formatGalleryRow(newItem), count: rows.length, data: rows });
+        const { rows } = await fetchOrderedGallery(true);
+        return res.status(201).json({ success: true, item: formatGalleryRow(newItem, true), count: rows.length, data: rows });
     } catch (err) {
         return res.status(500).json({ success: false, error: err.message });
     }
@@ -214,7 +223,7 @@ router.delete('/:id', async (req, res) => {
             console.warn('⚠️ [SQLite] Gallery delete notice:', e.message);
         }
 
-        const { rows } = await fetchOrderedGallery();
+        const { rows } = await fetchOrderedGallery(true);
         return res.json({ success: true, count: rows.length, data: rows });
     } catch (err) {
         return res.status(500).json({ success: false, error: err.message });

@@ -2,20 +2,25 @@ const express = require('express');
 const router = express.Router();
 const { db } = require('../db/database');
 const { isTursoAvailable, queryTurso, executeTurso, batchTurso } = require('../db/turso');
+const {
+    toMediaProxyUrl,
+    rehydrateMediaValue,
+    setPrivateNoStoreHeaders,
+    setPublicCacheHeaders
+} = require('../services/mediaStore');
 
 function setNoCacheHeaders(res) {
-    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-    res.setHeader('Pragma', 'no-cache');
-    res.setHeader('Expires', '0');
-    res.setHeader('Surrogate-Control', 'no-store');
+    return setPrivateNoStoreHeaders(res);
 }
 
-function formatSlideRow(r) {
+function formatSlideRow(r, dehydrate = false) {
     if (!r) return null;
+    const rawImg = r.image || 'images/hero_slide_1.jpg';
+    const imgOut = dehydrate ? toMediaProxyUrl('hero_slides', r.id, 'primary', rawImg) : rawImg;
     return {
         id: r.id,
         sort_order: Number(r.sort_order ?? 0),
-        image: r.image || 'images/hero_slide_1.jpg',
+        image: imgOut,
         subtitle: r.subtitle || '',
         title: r.title || '',
         tagline: r.tagline || '',
@@ -79,15 +84,15 @@ function slideArgs(s) {
     ];
 }
 
-async function fetchOrderedSlides() {
+async function fetchOrderedSlides(dehydrate = false) {
     if (isTursoAvailable()) {
         const rows = await queryTurso('SELECT * FROM hero_slides ORDER BY sort_order ASC, updated_at ASC');
         if (Array.isArray(rows)) {
-            return { rows: rows.map(formatSlideRow), source: 'turso' };
+            return { rows: rows.map(r => formatSlideRow(r, dehydrate)), source: 'turso' };
         }
     }
     const rows = db.prepare('SELECT * FROM hero_slides ORDER BY sort_order ASC, updated_at ASC').all();
-    return { rows: rows.map(formatSlideRow), source: 'sqlite' };
+    return { rows: rows.map(r => formatSlideRow(r, dehydrate)), source: 'sqlite' };
 }
 
 /**
@@ -95,9 +100,10 @@ async function fetchOrderedSlides() {
  * Fetch all persisted hero slides ordered by sort_order
  */
 router.get('/', async (req, res) => {
-    setNoCacheHeaders(res);
+    setPublicCacheHeaders(req, res, 120, 600);
     try {
-        const { rows, source } = await fetchOrderedSlides();
+        const includeRaw = req.query && req.query.include_raw === '1';
+        const { rows, source } = await fetchOrderedSlides(!includeRaw);
         return res.json({ success: true, count: rows.length, data: rows, source });
     } catch (err) {
         return res.status(500).json({ success: false, error: err.message });
@@ -116,13 +122,15 @@ router.post('/', async (req, res) => {
             return res.status(400).json({ success: false, error: 'slide id and image are required.' });
         }
 
+        const existing = await fetchOrderedSlides(false);
+        const existingSlide = existing.rows.find(r => r.id === String(raw.id).trim());
+        const resolvedImg = rehydrateMediaValue(raw.image, existingSlide ? [existingSlide.image] : [], existingSlide ? existingSlide.image : '');
         const now = new Date().toISOString();
         let nextOrder = raw.sort_order;
         if (nextOrder === undefined || nextOrder === null) {
-            const existing = await fetchOrderedSlides();
             nextOrder = existing.rows.length;
         }
-        const slide = normalizeSlideInput(raw, Number(nextOrder) || 0, now);
+        const slide = normalizeSlideInput({ ...raw, image: resolvedImg }, Number(nextOrder) || 0, now);
 
         if (isTursoAvailable()) {
             const tursoRes = await executeTurso(UPSERT_SLIDE_SQL, slideArgs(slide));
@@ -137,8 +145,8 @@ router.post('/', async (req, res) => {
             console.warn('⚠️ [SQLite] Hero slide insert notice:', e.message);
         }
 
-        const { rows } = await fetchOrderedSlides();
-        return res.json({ success: true, slide: formatSlideRow(slide), count: rows.length, data: rows });
+        const { rows } = await fetchOrderedSlides(true);
+        return res.json({ success: true, slide: formatSlideRow(slide, true), count: rows.length, data: rows });
     } catch (err) {
         return res.status(500).json({ success: false, error: err.message });
     }
@@ -156,10 +164,17 @@ router.put('/sync', async (req, res) => {
             return res.status(400).json({ success: false, error: 'slides array is required.' });
         }
 
+        const existing = await fetchOrderedSlides(false);
+        const existingById = new Map(existing.rows.map(r => [r.id, r.image]));
         const now = new Date().toISOString();
         const normalized = rawSlides
             .filter(s => s && s.id && s.image)
-            .map((s, idx) => normalizeSlideInput({ ...s, sort_order: idx }, idx, now));
+            .map((s, idx) => {
+                const sid = String(s.id).trim();
+                const prevImg = existingById.get(sid) || '';
+                const resolvedImg = rehydrateMediaValue(s.image, prevImg ? [prevImg] : [], prevImg);
+                return normalizeSlideInput({ ...s, image: resolvedImg, sort_order: idx }, idx, now);
+            });
 
         if (isTursoAvailable()) {
             const stmts = [];
@@ -218,7 +233,7 @@ router.put('/sync', async (req, res) => {
         return res.json({
             success: true,
             count: normalized.length,
-            data: normalized.map(formatSlideRow)
+            data: normalized.map(s => formatSlideRow(s, true))
         });
     } catch (err) {
         return res.status(500).json({ success: false, error: err.message });
@@ -238,9 +253,12 @@ router.put('/:id', async (req, res) => {
             return res.status(400).json({ success: false, error: 'slide id and update fields are required.' });
         }
 
-        const existing = await fetchOrderedSlides();
+        const existing = await fetchOrderedSlides(false);
         const existingSlide = existing.rows.find(r => r.id === slideId);
         const mergedInput = existingSlide ? { ...existingSlide, ...raw, id: slideId } : { ...raw, id: slideId };
+        if (existingSlide && mergedInput.image) {
+            mergedInput.image = rehydrateMediaValue(mergedInput.image, [existingSlide.image], existingSlide.image);
+        }
         if (!mergedInput.image) {
             return res.status(400).json({ success: false, error: 'slide image is required.' });
         }
@@ -265,8 +283,8 @@ router.put('/:id', async (req, res) => {
             console.warn('⚠️ [SQLite] Hero slide update notice:', e.message);
         }
 
-        const { rows } = await fetchOrderedSlides();
-        return res.json({ success: true, slide: formatSlideRow(slide), count: rows.length, data: rows });
+        const { rows } = await fetchOrderedSlides(true);
+        return res.json({ success: true, slide: formatSlideRow(slide, true), count: rows.length, data: rows });
     } catch (err) {
         return res.status(500).json({ success: false, error: err.message });
     }
@@ -297,7 +315,7 @@ router.delete('/:id', async (req, res) => {
             console.warn('⚠️ [SQLite] Hero slide delete notice:', e.message);
         }
 
-        const { rows } = await fetchOrderedSlides();
+        const { rows } = await fetchOrderedSlides(true);
         return res.json({ success: true, count: rows.length, data: rows });
     } catch (err) {
         return res.status(500).json({ success: false, error: err.message });

@@ -1,0 +1,19 @@
+node_modules
+.git
+.env
+.env.*
+docs/
+tools/
+scripts/
+New folder/
+images/tea history/
+images/Tour/*.MP4
+images/Tour/*.mp4
+images/Tour/*.HEIC
+images/Tour/*.PNG
+images/Tour/IMG_3433.JPG.jpeg
+images/Tour/IMG_3433.JPG (1).jpeg
+images/New folder (2)/
+files/Axentra_Tech_*
+data/teafactory.db-shm
+data/teafactory.db-wal

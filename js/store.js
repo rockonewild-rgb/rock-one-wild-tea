@@ -2380,6 +2380,9 @@ class TeaFactoryStore {
         }
         try {
             localStorage.setItem('tea_factory_tour_settings', JSON.stringify(this.state.tourSettings));
+            if (typeof TeaFactoryAPI !== 'undefined' && typeof TeaFactoryAPI.markPublicCacheMutated === 'function') {
+                TeaFactoryAPI.markPublicCacheMutated();
+            }
             fetch('/api/tours/settings', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -7099,6 +7102,9 @@ Rock One Wild Tea Sanctuary Concierge Team
             const prodSeqAtStart = this._productsMutationSeq;
             const themeSeqAtStart = this._themeMutationSeq || 0;
             const includeOps = Boolean(this._operationalSynced || this._needsOperationalSync());
+            const tourSettingsPromise = (TeaFactoryAPI && typeof TeaFactoryAPI._fetchPublicJson === 'function')
+                ? TeaFactoryAPI._fetchPublicJson('/tours/settings').catch(() => null)
+                : fetch('/api/tours/settings').then(r => r.json()).catch(() => null);
             const [
                 prodRes, boxRes, tourRes, revRes, googRevRes,
                 annRes, inqRes, ordRes, bookRes, userRes,
@@ -7114,7 +7120,7 @@ Rock One Wild Tea Sanctuary Concierge Team
                 includeOps ? TeaFactoryAPI.fetchOrders() : Promise.resolve(null),
                 includeOps ? TeaFactoryAPI.fetchTourBookings() : Promise.resolve(null),
                 includeOps ? TeaFactoryAPI.fetchUsers() : Promise.resolve(null),
-                fetch('/api/tours/settings').then(r => r.json()).catch(() => null),
+                tourSettingsPromise,
                 TeaFactoryAPI.fetchCoupons ? TeaFactoryAPI.fetchCoupons() : Promise.resolve(null),
                 TeaFactoryAPI.fetchTraceabilityBatches ? TeaFactoryAPI.fetchTraceabilityBatches() : Promise.resolve(null),
                 TeaFactoryAPI.fetchTourAvailability ? TeaFactoryAPI.fetchTourAvailability() : Promise.resolve(null),
@@ -7351,10 +7357,43 @@ const TeaFactoryAPI = {
             : '/api')
         : '/api',
 
+    markPublicCacheMutated() {
+        try {
+            if (typeof sessionStorage !== 'undefined') {
+                sessionStorage.setItem('tea_factory_public_fresh_until', String(Date.now() + 45000));
+            }
+        } catch (_) {}
+    },
+
+    _shouldBypassPublicEdgeCache() {
+        try {
+            if (typeof sessionStorage !== 'undefined') {
+                if (sessionStorage.getItem('tea_factory_admin_auth') === 'true') return true;
+                const until = Number(sessionStorage.getItem('tea_factory_public_fresh_until') || 0);
+                if (until > Date.now()) return true;
+            }
+        } catch (_) {}
+        return false;
+    },
+
     async _fetchJsonNoCache(path) {
         const sep = path.includes('?') ? '&' : '?';
         const res = await fetch(`${this.baseUrl}${path}${sep}_t=${Date.now()}`, {
             cache: 'no-store'
+        });
+        return await res.json();
+    },
+
+    async _fetchPublicJson(path) {
+        if (this._shouldBypassPublicEdgeCache()) {
+            const sep = path.includes('?') ? '&' : '?';
+            const res = await fetch(`${this.baseUrl}${path}${sep}fresh=1&_t=${Date.now()}`, {
+                cache: 'no-store'
+            });
+            return await res.json();
+        }
+        const res = await fetch(`${this.baseUrl}${path}`, {
+            cache: 'default'
         });
         return await res.json();
     },
@@ -7375,12 +7414,8 @@ const TeaFactoryAPI = {
 
     async fetchProducts() {
         try {
-            const res = await fetch(`${this.baseUrl}/products?_t=${Date.now()}`, {
-                cache: 'no-store'
-            });
-            if (!res.ok) return null;
-            const json = await res.json();
-            return json.success ? json.data : null;
+            const json = await this._fetchPublicJson('/products');
+            return json && json.success ? json.data : null;
         } catch (e) {
             return null;
         }
@@ -7388,12 +7423,8 @@ const TeaFactoryAPI = {
 
     async fetchGallery() {
         try {
-            const res = await fetch(`${this.baseUrl}/gallery?_t=${Date.now()}`, {
-                cache: 'no-store'
-            });
-            if (!res.ok) return null;
-            const json = await res.json();
-            return json.success ? json.data : null;
+            const json = await this._fetchPublicJson('/gallery');
+            return json && json.success ? json.data : null;
         } catch (e) {
             return null;
         }
@@ -7401,6 +7432,7 @@ const TeaFactoryAPI = {
 
     async createGalleryImage(imageObj) {
         try {
+            this.markPublicCacheMutated();
             const res = await fetch(`${this.baseUrl}/gallery`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -7424,6 +7456,7 @@ const TeaFactoryAPI = {
 
     async deleteGalleryImageRemote(id) {
         try {
+            this.markPublicCacheMutated();
             const res = await fetch(`${this.baseUrl}/gallery/${encodeURIComponent(id)}`, {
                 method: 'DELETE',
                 cache: 'no-store'
@@ -7463,8 +7496,8 @@ const TeaFactoryAPI = {
 
     async fetchReviews() {
         try {
-            const json = await this._fetchJsonNoCache('/reviews');
-            return json.success ? json : null;
+            const json = await this._fetchPublicJson('/reviews');
+            return json && json.success ? json : null;
         } catch (e) {
             return null;
         }
@@ -7472,8 +7505,9 @@ const TeaFactoryAPI = {
 
     async fetchGoogleReviews(forceRefresh = false) {
         try {
-            const path = forceRefresh ? '/reviews/google?refresh=1' : '/reviews/google';
-            const json = await this._fetchJsonNoCache(path);
+            const json = forceRefresh
+                ? await this._fetchJsonNoCache('/reviews/google?refresh=1')
+                : await this._fetchPublicJson('/reviews/google');
             return json && json.success ? json : null;
         } catch (e) {
             return null;
@@ -7558,8 +7592,8 @@ const TeaFactoryAPI = {
 
     async fetchAnnouncements() {
         try {
-            const json = await this._fetchJsonNoCache('/announcements');
-            return json.success ? json.data : null;
+            const json = await this._fetchPublicJson('/announcements');
+            return json && json.success ? json.data : null;
         } catch (e) {
             return null;
         }
@@ -7813,6 +7847,7 @@ const TeaFactoryAPI = {
 
     async _sendProductRequest(method, path, product) {
         try {
+            this.markPublicCacheMutated();
             const bodyStr = await this._prepareProductPayload(product);
             const res = await fetch(`${this.baseUrl}${path}`, {
                 method,
@@ -8061,8 +8096,8 @@ const TeaFactoryAPI = {
     // Coupons CRUD
     async fetchCoupons() {
         try {
-            const json = await this._fetchJsonNoCache('/coupons');
-            return json.success ? json.data : null;
+            const json = await this._fetchPublicJson('/coupons');
+            return json && json.success ? json.data : null;
         } catch (e) {
             return null;
         }
@@ -8108,8 +8143,8 @@ const TeaFactoryAPI = {
     // Product Traceability Batches CRUD & QR Helpers
     async fetchTraceabilityBatches() {
         try {
-            const json = await this._fetchJsonNoCache('/traceability');
-            return json.success ? json.data : null;
+            const json = await this._fetchPublicJson('/traceability');
+            return json && json.success ? json.data : null;
         } catch (e) {
             return null;
         }
@@ -8188,12 +8223,8 @@ const TeaFactoryAPI = {
     // Hero Slides Persistence
     async fetchHeroSlides() {
         try {
-            const res = await fetch(`${this.baseUrl}/hero-slides?_t=${Date.now()}`, {
-                cache: 'no-store'
-            });
-            if (!res.ok) return null;
-            const json = await res.json();
-            return json.success ? json.data : null;
+            const json = await this._fetchPublicJson('/hero-slides');
+            return json && json.success ? json.data : null;
         } catch (e) {
             return null;
         }
@@ -8201,6 +8232,7 @@ const TeaFactoryAPI = {
 
     async createHeroSlide(slide) {
         try {
+            this.markPublicCacheMutated();
             const res = await fetch(`${this.baseUrl}/hero-slides`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -8224,6 +8256,7 @@ const TeaFactoryAPI = {
 
     async updateHeroSlideRemote(id, slide) {
         try {
+            this.markPublicCacheMutated();
             const res = await fetch(`${this.baseUrl}/hero-slides/${encodeURIComponent(id)}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
@@ -8247,6 +8280,7 @@ const TeaFactoryAPI = {
 
     async deleteHeroSlideRemote(id) {
         try {
+            this.markPublicCacheMutated();
             const res = await fetch(`${this.baseUrl}/hero-slides/${encodeURIComponent(id)}`, {
                 method: 'DELETE',
                 cache: 'no-store'
@@ -8268,6 +8302,7 @@ const TeaFactoryAPI = {
 
     async saveHeroSlides(slides) {
         try {
+            this.markPublicCacheMutated();
             const res = await fetch(`${this.baseUrl}/hero-slides/sync`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
@@ -8310,12 +8345,8 @@ const TeaFactoryAPI = {
 
     async fetchTourGallery() {
         try {
-            const res = await fetch(`${this.baseUrl}/tours/gallery?_t=${Date.now()}`, {
-                cache: 'no-store'
-            });
-            if (!res.ok) return null;
-            const json = await res.json();
-            return json.success ? json.data : null;
+            const json = await this._fetchPublicJson('/tours/gallery');
+            return json && json.success ? json.data : null;
         } catch (e) {
             return null;
         }
@@ -8323,6 +8354,7 @@ const TeaFactoryAPI = {
 
     async createTourPhoto(photo) {
         try {
+            this.markPublicCacheMutated();
             const res = await fetch(`${this.baseUrl}/tours/gallery`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -8338,6 +8370,7 @@ const TeaFactoryAPI = {
 
     async updateTourPhotoRemote(id, photo) {
         try {
+            this.markPublicCacheMutated();
             const res = await fetch(`${this.baseUrl}/tours/gallery/${encodeURIComponent(id)}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
@@ -8353,6 +8386,7 @@ const TeaFactoryAPI = {
 
     async deleteTourPhotoRemote(id) {
         try {
+            this.markPublicCacheMutated();
             const res = await fetch(`${this.baseUrl}/tours/gallery/${encodeURIComponent(id)}`, {
                 method: 'DELETE',
                 cache: 'no-store'
@@ -8366,7 +8400,7 @@ const TeaFactoryAPI = {
 
     async fetchThemeConfig() {
         try {
-            return await this._fetchJsonNoCache('/themes');
+            return await this._fetchPublicJson('/themes');
         } catch (e) {
             return null;
         }
@@ -8374,6 +8408,7 @@ const TeaFactoryAPI = {
 
     async saveThemeConfig(themePayload) {
         try {
+            this.markPublicCacheMutated();
             const res = await fetch(`${this.baseUrl}/themes`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -8388,6 +8423,7 @@ const TeaFactoryAPI = {
 
     async saveTourGallery(items) {
         try {
+            this.markPublicCacheMutated();
             const res = await fetch(`${this.baseUrl}/tours/gallery/sync`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },

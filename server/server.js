@@ -46,37 +46,59 @@ function ensureTursoSchemaInitialized() {
     return tursoSchemaInitPromise;
 }
 
+const PUBLIC_CDN_API_PREFIXES = [
+    '/media',
+    '/products',
+    '/hero-slides',
+    '/gallery',
+    '/announcements',
+    '/themes',
+    '/reviews',
+    '/coupons',
+    '/tours/gallery',
+    '/tours/settings',
+    '/traceability'
+];
+
 app.use(['/api', '/traceability'], async (req, res, next) => {
-    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-    res.setHeader('Pragma', 'no-cache');
-    res.setHeader('Expires', '0');
+    const isPublicRead = req.method === 'GET' && (
+        req.baseUrl === '/traceability' ||
+        PUBLIC_CDN_API_PREFIXES.some(prefix => req.path === prefix || req.path.startsWith(prefix + '/'))
+    );
+    if (!isPublicRead || (req.query && (req.query.fresh === '1' || req.query._t || req.query.include_raw === '1'))) {
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+        res.setHeader('Pragma', 'no-cache');
+        res.setHeader('Expires', '0');
+    }
     await ensureTursoSchemaInitialized();
     next();
 });
 
-// Static files with revalidated HTTP caching headers (prevent stale JS/CSS/HTML prices after updates)
-app.use(express.static(path.join(__dirname, '..'), {
-    maxAge: 0,
-    etag: true,
-    lastModified: true,
-    setHeaders: (res, filePath) => {
-        if (filePath.endsWith('.html')) {
-            res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-            res.setHeader('Pragma', 'no-cache');
-            res.setHeader('Expires', '0');
-            res.setHeader('Content-Type', 'text/html; charset=utf-8');
-        } else if (filePath.match(/\.(jpg|jpeg|png|webp|svg|gif|ico|mp3|wav|ogg|mp4|webm)$/i)) {
-            res.setHeader('Cache-Control', 'public, max-age=2592000, stale-while-revalidate=86400');
-        } else if (filePath.match(/\.(css|js)$/i)) {
-            res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
-            if (filePath.endsWith('.js')) {
-                res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
-            } else if (filePath.endsWith('.css')) {
-                res.setHeader('Content-Type', 'text/css; charset=utf-8');
+// Static files when running locally (Vercel Edge CDN serves static assets natively without serverless overhead)
+if (!process.env.VERCEL) {
+    app.use(express.static(path.join(__dirname, '..'), {
+        maxAge: 0,
+        etag: true,
+        lastModified: true,
+        setHeaders: (res, filePath) => {
+            if (filePath.endsWith('.html')) {
+                res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+                res.setHeader('Pragma', 'no-cache');
+                res.setHeader('Expires', '0');
+                res.setHeader('Content-Type', 'text/html; charset=utf-8');
+            } else if (filePath.match(/\.(jpg|jpeg|png|webp|svg|gif|ico|mp3|wav|ogg|mp4|webm)$/i)) {
+                res.setHeader('Cache-Control', 'public, max-age=2592000, stale-while-revalidate=86400');
+            } else if (filePath.match(/\.(css|js)$/i)) {
+                res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+                if (filePath.endsWith('.js')) {
+                    res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+                } else if (filePath.endsWith('.css')) {
+                    res.setHeader('Content-Type', 'text/css; charset=utf-8');
+                }
             }
         }
-    }
-}));
+    }));
+}
 
 // API Healthcheck with Turso Cloud database status
 app.get('/api/health', async (req, res) => {
@@ -97,6 +119,7 @@ app.get('/api/health', async (req, res) => {
 });
 
 // Mount Routes
+app.use('/api/media', require('./routes/media'));
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/users', require('./routes/users'));
 app.use('/api/products', require('./routes/products'));

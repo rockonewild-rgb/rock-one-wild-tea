@@ -2,12 +2,16 @@ const express = require('express');
 const router = express.Router();
 const { db } = require('../db/database');
 const { isTursoAvailable, queryTurso, executeTurso } = require('../db/turso');
+const {
+    dehydrateProductObject,
+    extractProductCandidateDataUris,
+    rehydrateMediaValue,
+    setPrivateNoStoreHeaders,
+    setPublicCacheHeaders
+} = require('../services/mediaStore');
 
 function setNoCacheHeaders(res) {
-    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-    res.setHeader('Pragma', 'no-cache');
-    res.setHeader('Expires', '0');
-    res.setHeader('Surrogate-Control', 'no-store');
+    return setPrivateNoStoreHeaders(res);
 }
 
 function normalizeProductImage(img) {
@@ -111,7 +115,7 @@ function formatProductRow(r) {
  * Fetch all products (Turso Cloud Primary)
  */
 router.get('/', async (req, res) => {
-    setNoCacheHeaders(res);
+    setPublicCacheHeaders(req, res, 120, 600);
     try {
         const { category, search, reserve } = req.query;
 
@@ -136,7 +140,7 @@ router.get('/', async (req, res) => {
 
             const tursoRows = await queryTurso(query, params);
             if (Array.isArray(tursoRows)) {
-                const formatted = tursoRows.map(formatProductRow);
+                const formatted = tursoRows.map(r => dehydrateProductObject(formatProductRow(r), req));
                 return res.json({ success: true, count: formatted.length, data: formatted, source: 'turso' });
             }
         }
@@ -160,7 +164,7 @@ router.get('/', async (req, res) => {
         query += ' ORDER BY price_usd DESC';
 
         const rows = db.prepare(query).all(...params);
-        const formatted = rows.map(formatProductRow);
+        const formatted = rows.map(r => dehydrateProductObject(formatProductRow(r), req));
         res.json({ success: true, count: formatted.length, data: formatted, source: 'sqlite' });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
@@ -172,7 +176,7 @@ router.get('/', async (req, res) => {
  * Fetch single product by ID
  */
 router.get('/:id', async (req, res) => {
-    setNoCacheHeaders(res);
+    setPublicCacheHeaders(req, res, 120, 600);
     try {
         const prodId = req.params.id;
 
@@ -180,7 +184,7 @@ router.get('/:id', async (req, res) => {
         if (isTursoAvailable()) {
             const rows = await queryTurso('SELECT * FROM products WHERE id = ?', [prodId]);
             if (Array.isArray(rows) && rows.length > 0) {
-                return res.json({ success: true, data: formatProductRow(rows[0]), source: 'turso' });
+                return res.json({ success: true, data: dehydrateProductObject(formatProductRow(rows[0]), req), source: 'turso' });
             }
         }
 
@@ -189,7 +193,7 @@ router.get('/:id', async (req, res) => {
         if (!row) {
             return res.status(404).json({ success: false, error: 'Product not found' });
         }
-        res.json({ success: true, data: formatProductRow(row), source: 'sqlite' });
+        res.json({ success: true, data: dehydrateProductObject(formatProductRow(row), req), source: 'sqlite' });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
     }
@@ -371,6 +375,8 @@ router.put('/:id', async (req, res) => {
                 : existingRow.brewing_guide)
             : {};
 
+        const existingCandidates = extractProductCandidateDataUris(existingRow);
+
         const updates = {};
         if (name !== undefined) updates.name = name;
         if (category !== undefined) updates.category = category;
@@ -388,7 +394,7 @@ router.put('/:id', async (req, res) => {
             const stockInt = typeof stock === 'number' ? stock : (stock === 'Low Stock' ? 5 : (stock === 'Rare Reserve' ? 3 : 15));
             updates.stock = stockInt;
         }
-        if (image !== undefined) updates.image = image;
+        if (image !== undefined) updates.image = rehydrateMediaValue(image, existingCandidates, existingRow?.image);
         if (description !== undefined || desc !== undefined) updates.description = description !== undefined ? description : desc;
 
         const finalTNotes = tastingNotes !== undefined ? (Array.isArray(tastingNotes) ? tastingNotes : [tastingNotes]) : (flavor_notes !== undefined ? (Array.isArray(flavor_notes) ? flavor_notes : [flavor_notes]) : undefined);
@@ -409,7 +415,8 @@ router.put('/:id', async (req, res) => {
         const dhlEnabledReq = (dhlEnabledRaw !== undefined && dhlEnabledRaw !== null) ? (dhlEnabledRaw === true || dhlEnabledRaw === 'true' || dhlEnabledRaw === 1 || dhlEnabledRaw === '1') : undefined;
         const donationPercentReq = req.body.donationPercent;
         const donationCauseReq = req.body.donationCause;
-        const imagesReq = Array.isArray(req.body.images) && req.body.images.length > 0 ? req.body.images : (Array.isArray(req.body.gallery) && req.body.gallery.length > 0 ? req.body.gallery : undefined);
+        const rawImagesReq = Array.isArray(req.body.images) && req.body.images.length > 0 ? req.body.images : (Array.isArray(req.body.gallery) && req.body.gallery.length > 0 ? req.body.gallery : undefined);
+        const imagesReq = rawImagesReq ? rawImagesReq.map(it => rehydrateMediaValue(it, existingCandidates)) : undefined;
 
         const reqBg = typeof brewing_guide === 'string'
             ? (() => { try { return JSON.parse(brewing_guide); } catch (_) { return {}; } })()
@@ -505,7 +512,7 @@ router.put('/:id', async (req, res) => {
             );
         } catch (e) {}
 
-        res.json({ success: true, message: 'Product updated successfully', id: prodId, data: formatProductRow(mergedRecord) });
+        res.json({ success: true, message: 'Product updated successfully', id: prodId, data: dehydrateProductObject(formatProductRow(mergedRecord), req) });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
     }
